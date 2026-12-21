@@ -1,15 +1,19 @@
-# 봇 시연(백엔드 B16 · 24 문서 5-3) — 손으로만 돌려요(Actions › 봇 시연 › Run workflow).
-# 시험용 홈(미리보기 주소)에 진짜 브라우저로 "많이 쓰는 날"을 흉내 내고, 요청 수를 결과 요약에 적어요.
-# 비밀 값(Settings › Secrets and variables › Actions): BOT_URL · BOT_MEMBER_ID · BOT_MEMBER_PW · (있으면) BOT_BYPASS
-# 시험용 홈의 **시험 계정**만 넣어요(진짜 홈 · 진짜 계정 말고).
+# 봇 시연 — 손으로만 돌려요(Actions › 봇 시연 › Run workflow).
+# 종류(kind):
+#   home  = 홈(V1 · 백엔드 B16 · 24 문서 5-3) — 시험용 홈에 진짜 브라우저로 "많이 쓰는 날"을 흉내 내고 요청 수를 적어요(읽기만).
+#   world = 세계형(5단계 끝 · 28 문서 "더함" ①) — GM 하나 + 참여자 여럿의 브라우저를 같이 붙여 실시간 · 연결 끊김 · 동시에 누르기 · 해금 누르기를 재요.
+#           「봇 시연 세계」 하나만 써요(없으면 만들고 · 돌 때마다 대화방 하나를 만들고 끝에 완료).
+# 비밀 값(Settings › Secrets and variables › Actions): BOT_URL · BOT_MEMBER_ID · BOT_MEMBER_PW · (world) BOT_GM_ID · BOT_GM_PW · (있으면) BOT_BYPASS
+# 시험용 홈의 **시험 계정**만 넣어요(진짜 홈 · 진짜 계정 말고). 대본이 미리보기 주소(…-git-…vercel.app)가 아니면 멈춰요.
 name: 봇 시연
 on:
   workflow_dispatch:
     inputs:
-      people: { description: "멤버 흉내 수", default: "3" }
-      entries: { description: "한 사람이 홈을 여는 수", default: "10" }
-      screens: { description: "한 번에 보는 화면 수", default: "4" }
-      guests: { description: "손님이 여는 수", default: "20" }
+      kind: { description: "종류(home = 홈 · world = 세계형)", default: "home" }
+      people: { description: "home: 멤버 흉내 수 / world: 참여자 브라우저 수(2 ~ 5)", default: "3" }
+      entries: { description: "home: 한 사람이 홈을 여는 수 / world: 여럿이 같이 쓰는 분", default: "10" }
+      screens: { description: "home: 한 번에 보는 화면 수 / world: 한 사람이 다음 행동까지 쉬는 평균(초)", default: "4" }
+      guests: { description: "home: 손님이 여는 수 / world: 300곳 큰 세계(1 = 씀 · 0 = 안 씀)", default: "20" }
 permissions:
   contents: read
 jobs:
@@ -22,7 +26,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: 봇 시연
+      - name: 봇 시연(홈)
+        if: ${{ inputs.kind != 'world' }}
         env:
           BOT_URL: ${{ secrets.BOT_URL }}
           BOT_MEMBER_ID: ${{ secrets.BOT_MEMBER_ID }}
@@ -33,3 +38,24 @@ jobs:
           BOT_SCREENS: ${{ inputs.screens }}
           BOT_GUESTS: ${{ inputs.guests }}
         run: npx playwright test -c playwright.bot.config.ts
+      - name: 봇 시연(세계형)
+        if: ${{ inputs.kind == 'world' }}
+        env:
+          BOT_URL: ${{ secrets.BOT_URL }}
+          BOT_GM_ID: ${{ secrets.BOT_GM_ID }}
+          BOT_GM_PW: ${{ secrets.BOT_GM_PW }}
+          BOT_MEMBER_ID: ${{ secrets.BOT_MEMBER_ID }}
+          BOT_MEMBER_PW: ${{ secrets.BOT_MEMBER_PW }}
+          BOT_PEOPLE: ${{ inputs.people }}
+          BOT_MINUTES: ${{ inputs.entries }}
+          BOT_GAP_S: ${{ inputs.screens }}
+          BOT_BIG: ${{ inputs.guests }}
+        run: npx playwright test -c playwright.botworld.config.ts
+      - name: 세계형 결과 표 남기기
+        if: ${{ always() && inputs.kind == 'world' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-bot-summary
+          path: test-results-botworld-summary.md
+          retention-days: 7
+          if-no-files-found: ignore
