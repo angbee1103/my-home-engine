@@ -229,6 +229,13 @@ export const RUN_LINE = { gap: 1000, burst: 200, since: 3000 } as const;
  * - name · text = 장소 이름 · 들어갈 때 지문 · lock = 막혔을 때 문구 · links = 한 장소의 연결 줄 · cost = 이동 비용 줄(1 ~ 99)
  * - pin = 핀 자리(%) · 크기(%) · max = 한 세계의 장소 수 · data = 칸 묶음 크기 끝(바이트) · seenMax = 문이 DB에 넘기는 "보이는 방" 번호 수 끝
  */
+/**
+ * 지도 화면(W5-③-나 · 시안 World-Map 크게 보기 · World-Place "멤버 첫 화면" · D1 `MAP_VIEW`)
+ * - zoom = 확대 1 ~ 4배 · 버튼 한 번에 1.4배 · fitAll = 핀이 이 수 이하면 첫 화면은 전체 · near = 아니면 지금 장소 + 가까운 곳 수(연결된 곳만 가는 세계는 nearLink곳까지 갈 수 있는 곳)
+ * - labels = 화면 안의 핀이 이 수를 넘으면 이름표를 지금 방 · 고른 핀 · 내 방이 있는 곳만(확정 2026-12-21 · D11-W5-3 15장)
+ * - pin = 크기 100%일 때 핀 지름(px — 장소의 크기 50 ~ 300%를 곱함) · tap = 누르는 칸(크기와 상관없이 — 09-3 2차) · auto = 자동 지도의 가로 ÷ 세로(시안 1000 × 560)
+ */
+export const MAP_VIEW = { zoom: { min: 1, max: 4, step: 1.4 }, fitAll: 12, near: 6, nearLink: 8, labels: 24, pin: 18, tap: 44, auto: 1000 / 560 } as const;
 export const PLACE = {
   name: 16, text: 300, lock: 120, links: 12, cost: { rows: 4, min: 1, max: 99 }, conds: 6,
   pin: { x: { min: 2, max: 98 }, y: { min: 3, max: 97 }, z: { min: 50, max: 300 } }, max: 300, data: 64 * 1024, seenMax: 400,

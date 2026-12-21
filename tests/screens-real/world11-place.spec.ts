@@ -303,7 +303,8 @@ test("테마 넷: 지도 탭 · 장소 카드 · 확인 창이 PC와 폰에서 �
       await openRow(p, "검문소");
       await shot(p, `10-${style}-${where}`);
       expect(await fits(p), `${style} ${where}`).toBe(true);
-      const over = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="map"] *, [data-testid="room-place"]')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent?.slice(0, 20)));
+      // 작은 지도(W5-③-나)는 그림 · 핀이 칸 밖으로 나가면 일부러 잘라 보여서 셈에서 빼요(글 넘침이 아니에요)
+      const over = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="map"] *:not([data-testid="map-thumb"], [data-testid="map-thumb"] *), [data-testid="room-place"]')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent?.slice(0, 20)));
       expect(over, `${style} ${where} 넘침`).toEqual([]);
       const small = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="map"] button, [data-testid="play-ltab-map"], [data-testid="play-tab-map"]')].filter((e) => e.offsetParent).map((e) => [e.textContent || e.getAttribute("aria-label"), e.getBoundingClientRect()] as const).filter(([, r]) => Math.min(r.width, r.height) < 43.5).map(([t]) => t));
       expect(small, `${style} ${where} 누르는 자리`).toEqual([]);

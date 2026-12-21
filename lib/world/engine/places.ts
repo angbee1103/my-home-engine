@@ -60,6 +60,16 @@ export type PlaceLink = { a: string; b: string; dir: (typeof LINK_DIRS)[number] 
 /** 세계 설정 › 지도(★ `rules.map`) — linkOnly = 지도를 켠 세계에서도 연결된 곳만 · start = 처음 장소 */
 export type MapRules = { linkOnly: boolean; start: string; nearOnly: boolean };
 export const MAP_RULES_0: MapRules = { linkOnly: false, start: "", nearOnly: false };
+/** 핀 모양 · 색(W5-③-나 · 시안 World-Place "지도 · 공통" · 09-3 2차) */
+export type PinShape = (typeof PIN_SHAPES)[number];
+export type PinLook = { c: string; s: PinShape };
+/** 종류마다의 기본 핀(시안 PINK0 — 일반 청록 원 · 베이스캠프 초록 네모 · 위험 지역 빨강 마름모). 색만으로 구분하면 헷갈려서 모양도 달라요 */
+export const PIN_KIND_0: Readonly<Record<PlaceKind, PinLook>> = { normal: { c: "#3fb8c8", s: "circle" }, camp: { c: "#3c8d5a", s: "square" }, danger: { c: "#c0563f", s: "diamond" } };
+/**
+ * 세계 설정 › 지도의 "보이는 것"(W5-③-나 · ★ `rules.map.pic` · `rules.map.pins` — D11-W5-3 8장).
+ * pic = 지도 그림(파일 번호 · 파일 상태 w_design · 세계에 한 장 — 없으면 자동 지도) · pins = 종류마다 기본 핀
+ */
+export type MapLook = { pic: string | null; pins: Record<PlaceKind, PinLook> };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -77,6 +87,25 @@ export function readMapRules(raw: unknown): MapRules {
   const m = obj(obj(raw).map);
   return { linkOnly: m.link_only === true, start: id(m.start), nearOnly: m.near_only === true };
 }
+
+/** 세계 설정 › 지도의 그림 · 종류 기본 핀 읽기 — 틀린 값은 처음 값 */
+export function readMapLook(raw: unknown): MapLook {
+  const m = obj(obj(raw).map);
+  const pins = obj(m.pins);
+  const kind = (k: PlaceKind): PinLook => {
+    const x = obj(pins[k]);
+    return { c: typeof x.c === "string" && COLOR.test(x.c) ? x.c.toLowerCase() : PIN_KIND_0[k].c, s: one(x.s, PIN_SHAPES, PIN_KIND_0[k].s) };
+  };
+  const pic = obj(m.pic).file;
+  return { pic: typeof pic === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(pic) ? pic : null, pins: { normal: kind("normal"), camp: kind("camp"), danger: kind("danger") } };
+}
+/** 세계 설정 화면의 지도 칸(연결된 곳만 · 처음 장소 · 연결된 곳만 지도에 + 그림 · 종류 기본 핀) */
+export function mapFieldsOf(raw: unknown): { linkOnly: boolean; start: string; nearOnly: boolean; pic: { file: string } | null; pins: MapLook["pins"] } {
+  const l = readMapLook(raw);
+  return { ...readMapRules(raw), pic: l.pic ? { file: l.pic } : null, pins: l.pins };
+}
+/** 장소 하나의 핀 겉 — 이 장소만 따로 정한 색 · 모양이 있으면 그것, 없으면 종류 기본 */
+export const pinLookOf = (p: PlaceDef, pins: MapLook["pins"]): PinLook => ({ c: p.pin.c ?? pins[p.kind].c, s: p.pin.s ?? pins[p.kind].s });
 
 /** w_places의 한 줄을 읽어요 — 모르는 칸은 떨어져 나가고 틀린 값은 처음 값이 돼요 */
 export function readPlace(row: { id: string; name: string; kind: string; ord: number; rev: number; data: unknown; is_area?: unknown; area_id?: unknown }): PlaceDef {

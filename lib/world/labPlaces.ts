@@ -48,6 +48,8 @@ export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kin
 
 const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body: [{ t: body }], ...v } });
 const on = (flag: string, st: "on" | "off" = "on") => ({ what: "flag", name: flag, st, cmp: "eq", val: 0 });
+/** 지도 핀 자리(W5-③-나 — 장소 · 지도 편집(W9-③) 전이라 연습실 장소에 미리 적어 둬요 · 그림 안의 %) */
+const at = (x: number, y: number) => ({ m: "always", x, y });
 /** 장소 효과 한 줄(대상은 늘 그 장소에 있는 사람 — room) */
 const fx = (k: string, v: number, dur: string, o: Raw = {}) => ({ k, pick: "", tg: "room", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur, cond: "none", ...o });
 
@@ -56,33 +58,33 @@ export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; 
   const P = x.place;
   return {
     places: [
-      { key: "gate", name: "검문소", kind: "normal", data: { text: "철조망 너머로 검문관이 손짓한다.", when: "first" } },
+      { key: "gate", name: "검문소", kind: "normal", data: { text: "철조망 너머로 검문관이 손짓한다.", when: "first", pin: at(26, 42) } },
       {
         key: "bunker", name: "벙커 내부", kind: "camp",
         // 장소 조건이 문이에요(통행 허가 켜짐 + 도장 보유 · 방 전원) — 진입의 보이는 조건은 누른 사람만 보기 때문
         // 내보내기(W5-② · D11 9-3): 도장을 잃으면 검문소로
-        data: { text: "두꺼운 문이 닫히고 공기가 따뜻해진다.", when: "every", conds: [on(x.flag("pass")), { what: "item", name: x.item("stamp"), st: "", cmp: "ge", val: 1 }], who: "all", lock: "검문을 마친 사람만 들어갈 수 있다.", kick: true, kick_to: P("gate") },
+        data: { text: "두꺼운 문이 닫히고 공기가 따뜻해진다.", when: "every", conds: [on(x.flag("pass")), { what: "item", name: x.item("stamp"), st: "", cmp: "ge", val: 1 }], who: "all", lock: "검문을 마친 사람만 들어갈 수 있다.", kick: true, kick_to: P("gate"), pin: { ...at(11, 20), z: 130 } },
       },
-      { key: "iso", name: "격리실", kind: "normal", data: { text: "하얀 방. 문은 밖에서 잠긴다.", when: "first" } },
+      { key: "iso", name: "격리실", kind: "normal", data: { text: "하얀 방. 문은 밖에서 잠긴다.", when: "first", pin: at(14, 72) } },
       { key: "alley", name: "뒷골목", kind: "danger", data: { text: "젖은 골목에 발소리가 울린다.", pin: { m: "none" } } },
-      { key: "yard", name: "실험 마당", kind: "normal", data: { text: "넓은 마당. 이것저것 시험해 볼 수 있다." } },
-      { key: "secret", name: "비밀 연구실", kind: "danger", data: { text: "먼지 쌓인 기계가 낮게 웅웅거린다.", unlock: "flag", unlock_flag: x.flag("lab"), cost: { on: true, rows: [{ k: "coin", n: LAB_SECRET_COST }] } } },
+      { key: "yard", name: "실험 마당", kind: "normal", data: { text: "넓은 마당. 이것저것 시험해 볼 수 있다.", pin: at(48, 52) } },
+      { key: "secret", name: "비밀 연구실", kind: "danger", data: { text: "먼지 쌓인 기계가 낮게 웅웅거린다.", unlock: "flag", unlock_flag: x.flag("lab"), cost: { on: true, rows: [{ k: "coin", n: LAB_SECRET_COST }] }, pin: at(46, 14) } },
       // 핀 등장 조건 — 튜토리얼을 마친 캐릭터가 방에 한 명이라도 있으면 그 방 지도에(장면 8)
-      { key: "hall", name: "안내소", kind: "normal", data: { text: "게시판에 오늘의 공지가 붙어 있다.", pin: { m: "cond", conds: [on(x.flag("tut"))] } } },
+      { key: "hall", name: "안내소", kind: "normal", data: { text: "게시판에 오늘의 공지가 붙어 있다.", pin: { ...at(32, 84), m: "cond", conds: [on(x.flag("tut"))] } } },
       // 지역(W5-② · D6c): 폐건물 — 해금 전 · 들어갈 때만 보는 오염도 조건(방 전원) · 연결된 곳만 지도에. 안쪽 1층(처음 · 나갈 수 있음) · 2층 · 지하(나갈 수 있음)
       {
         key: "ruin", name: "폐건물", kind: "danger", isArea: true,
-        data: { unlock: "flag", unlock_flag: x.flag("ruin"), conds: [{ what: "bar", name: "pol", st: "", cmp: "le", val: LAB_RUIN_POL }], who: "all", lock: "오염된 사람은 들어갈 수 없다.", area_start: P("f1"), near_only: true },
+        data: { unlock: "flag", unlock_flag: x.flag("ruin"), conds: [{ what: "bar", name: "pol", st: "", cmp: "le", val: LAB_RUIN_POL }], who: "all", lock: "오염된 사람은 들어갈 수 없다.", area_start: P("f1"), near_only: true, pin: at(82, 16) },
       },
-      { key: "f1", name: "1층", kind: "danger", area: "ruin", data: { text: "깨진 유리문 너머로 로비가 보인다.", can_exit: true } },
-      { key: "f2", name: "2층", kind: "danger", area: "ruin", data: { text: "복도 끝까지 형광등이 깜빡인다." } },
-      { key: "b1", name: "지하", kind: "danger", area: "ruin", data: { text: "물 떨어지는 소리가 울린다. 비상구 표시가 희미하다.", when: "every", can_exit: true } },
+      { key: "f1", name: "1층", kind: "danger", area: "ruin", data: { text: "깨진 유리문 너머로 로비가 보인다.", can_exit: true, pin: at(30, 66) } },
+      { key: "f2", name: "2층", kind: "danger", area: "ruin", data: { text: "복도 끝까지 형광등이 깜빡인다.", pin: at(30, 24) } },
+      { key: "b1", name: "지하", kind: "danger", area: "ruin", data: { text: "물 떨어지는 소리가 울린다. 비상구 표시가 희미하다.", when: "every", can_exit: true, pin: at(72, 70) } },
       // ── 시간 연습(W5-③-가): 이동 비용 "행동 횟수" · 장소 효과 넷(들어올 때 · 턴마다 · 실제 N시간마다 · 머무는 동안) ──
-      { key: "store", name: "창고 뒤편", kind: "normal", data: { text: "무너진 선반 사이로 좁은 길이 나 있다.", cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }] } } },
-      { key: "herb", name: "약초밭", kind: "camp", data: { text: "쌉싸름한 풀냄새가 난다.", eff: { on: true, list: [fx("hp", 5, "enter")] } } },
-      { key: "swamp", name: "유독 늪", kind: "danger", data: { text: "발밑에서 거품이 올라온다.", eff: { on: true, list: [fx("hp", -3, "pturn")] } } },
-      { key: "rad", name: "방사능 구역", kind: "danger", data: { text: "계측기 바늘이 끝까지 넘어가 있다.", eff: { on: true, list: [fx("hp", -1, "phour", { durN: 1 })] } } },
-      { key: "rest", name: "쉼터", kind: "camp", data: { text: "낡은 소파와 꺼진 난로가 있다.", eff: { on: true, list: [fx("stat", 1, "always", { pick: x.stat ?? "s1" })] } } },
+      { key: "store", name: "창고 뒤편", kind: "normal", data: { text: "무너진 선반 사이로 좁은 길이 나 있다.", cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }] }, pin: at(72, 60) } },
+      { key: "herb", name: "약초밭", kind: "camp", data: { text: "쌉싸름한 풀냄새가 난다.", eff: { on: true, list: [fx("hp", 5, "enter")] }, pin: at(58, 86) } },
+      { key: "swamp", name: "유독 늪", kind: "danger", data: { text: "발밑에서 거품이 올라온다.", eff: { on: true, list: [fx("hp", -3, "pturn")] }, pin: at(88, 80) } },
+      { key: "rad", name: "방사능 구역", kind: "danger", data: { text: "계측기 바늘이 끝까지 넘어가 있다.", eff: { on: true, list: [fx("hp", -1, "phour", { durN: 1 })] }, pin: { ...at(90, 46), z: 70 } } },
+      { key: "rest", name: "쉼터", kind: "camp", data: { text: "낡은 소파와 꺼진 난로가 있다.", eff: { on: true, list: [fx("stat", 1, "always", { pick: x.stat ?? "s1" })] }, pin: { ...at(68, 30), c: "#d0569a", s: "heart" } } },
     ],
     links: [
       { a: P("gate"), b: P("bunker"), dir: "one" },

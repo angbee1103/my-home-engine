@@ -76,8 +76,8 @@ export type WorldGmSide = {
   sys: SysRules;
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
-  /** 세계 설정 › 지도(W5-①) */
-  map: { linkOnly: boolean; start: string; nearOnly: boolean };
+  /** 세계 설정 › 지도(W5-① · W5-③-나) */
+  map: MapFields;
   locked: boolean;
   /** 지금 가장 많이 든 가방 칸 수(이 밑으로는 못 줄여요) */
   held: number;
@@ -165,9 +165,13 @@ export type WorldFields = {
   refillBase: CharRules["refillBase"];
   /** 세계 설정 › 시스템 › 켜기(W4-③ — 29가지 켬/끔) */
   sys: SysRules;
-  /** 세계 설정 › 지도(W5-① — 지도를 켠 세계에서도 연결된 곳만 갈 수 있음 · 처음 장소의 번호 · 빈 글 = 첫 장소) */
-  map: { linkOnly: boolean; start: string; nearOnly: boolean };
+  /**
+   * 세계 설정 › 지도(W5-① — 지도를 켠 세계에서도 연결된 곳만 갈 수 있음 · 처음 장소의 번호 · 빈 글 = 첫 장소)
+   * pic · pins(W5-③-나) = 지도 그림 · 종류마다 기본 핀 — 옛 화면이 안 보내면 그대로 둬요
+   */
+  map: MapFields;
 } & RollRules & DayRules;
+export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
 export type WorldFieldKey = keyof WorldFields;
 /** 칸마다 "내가 본 값 → 새 값". 그사이 남이 바꿨으면 그 칸은 저장하지 않고 conflicts로 돌아와요 */
 export type WorldPatch = { [K in WorldFieldKey]?: { from: WorldFields[K]; to: WorldFields[K] } };
@@ -261,7 +265,18 @@ export type PlaceFace = {
    * far = GM 쪽만: 연결된 곳만 지도에서 플레이어에게는 안 보임 · kick = GM 쪽만: 내보내기를 켠 장소
    */
   area?: { inner: number; start: string | null }; exit?: boolean; exits?: string; far?: boolean; kick?: boolean;
+  /**
+   * 지도 핀(W5-③-나) — 자리(%) · 색 · 모양 · 크기(%). 핀을 안 찍은 장소(지금 이 방의 장소 · GM 쪽)는 없어요.
+   * 해금 전("?")이면 c · s = null(색 · 모양은 종류를 알려 줘서 안 보내요 — 회색 "?" 핀)
+   */
+  pin?: { x: number; y: number; c: string | null; s: PinShapeKey | null; z: number };
 };
+export type PinShapeKey = "circle" | "cross" | "square" | "heart" | "diamond";
+/**
+ * 지도 그림 · 자동 지도의 선(W5-③-나 · w_places의 map) — on = 지도를 켠 세계 · pic = 지도 그림(바깥 지도만 · 없으면 자동 지도)
+ * lines = 자동 지도의 연결 선(보이는 핀끼리만 · one = a에서 b로 가기만 · unk = 해금 전 장소로 가는 길)
+ */
+export type MapFace = { on: boolean; pic: { file: string } | null; lines: { a: string; b: string; one: boolean; unk: boolean }[] };
 /**
  * 지도 탭 · 새 방 창이 받는 것(w_places 문). on = 장소가 있는 세계 · room = 보고 있는 방(없으면 새 방 창)
  * move = 이 방을 옮길 수 있나("ok" · 방 전체가 막힌 까닭 · null = 이동할 수 없는 사람 — 지도는 볼 수 있어요)
@@ -280,6 +295,8 @@ export type PlacesView = {
    * nearOnly = 이 겹이 "연결된 곳만 지도에"(이어지지 않은 장소는 목록에 없어요 — Y7)
    */
   layer?: string | null; areaName?: string | null; hereLayer?: string | null; nearOnly?: boolean;
+  /** 지도 그림 · 연결 선(W5-③-나 — 방을 보는 지도 탭에만) */
+  map?: MapFace;
 };
 /** 플레이 화면이 처음에 받는 것. slots = 못 읽는 "참여자만" 방의 자리(번호뿐 — N1) */
 export type PlayView = {

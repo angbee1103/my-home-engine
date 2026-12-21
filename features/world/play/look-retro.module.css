@@ -353,3 +353,12 @@
   border: 2px solid var(--w-tx);
   border-radius: 0;
 }
+
+/* 지도 핀(W5-③-나) — 레트로는 그림자 0: 흐린 테 대신 글자색 테 한 줄(마름모 · 하트는 모양으로 잘려 테가 안 보여서 그대로) */
+.look[data-style] [data-k="mpin"] {
+  filter: none;
+}
+
+.look[data-style] [data-k="mpin"]:is([data-s="circle"], [data-s="square"], [data-s="cross"]) {
+  outline: 1.5px solid var(--w-tx);
+}

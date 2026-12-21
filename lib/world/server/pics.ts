@@ -30,6 +30,26 @@ export async function dropSparePics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCo
   await removeFiles(gone, ctx.store, ctx.afterCommit);
 }
 
+/**
+ * 지도 그림(W5-③-나 · 파일 상태 w_design · w_ref = "map" — 세계 안을 읽는 사람이 읽어요 · 0019).
+ * 붙일 수 있는 그림 = 이미 이 세계의 지도 그림 · 내가 올린 떠도는 그림뿐(겉 그림과 같은 규칙)
+ */
+export const MAP_PIC_REF = "map";
+export async function attachMapPic(tx: Tx, me: string, worldId: string, fileId: string): Promise<boolean> {
+  const f = await lockFile(tx, fileId);
+  if (!f || !IMAGE.includes(f.type)) return false;
+  const [x] = (await tx`select state, world_id, w_ref from app.files where id = ${fileId}`) as unknown as Raw[];
+  if (x?.state === "w_design" && x.world_id === worldId && x.w_ref === MAP_PIC_REF) return true;
+  if (f.state !== "temp" || f.owner_id !== me) return false;
+  await tx`update app.files set state = 'w_design', world_id = ${worldId}, w_ref = ${MAP_PIC_REF}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
+  return true;
+}
+/** 지금 지도 그림(keep)이 아닌 옛 지도 그림을 지워요 */
+export async function dropSpareMapPics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string, keep: string | null): Promise<void> {
+  const gone = (await ctx.tx`delete from app.files where world_id = ${worldId} and state = 'w_design' and w_ref = ${MAP_PIC_REF} and id is distinct from ${keep} returning id, state, type, variants`) as unknown as Raw[];
+  await removeFiles(gone, ctx.store, ctx.afterCommit);
+}
+
 /** 세계를 진짜 지울 때: 그 세계의 파일 줄 전부(상태와 상관없이 — 뒤 묶음의 사진도 여기서 같이) */
 export async function dropWorldFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldIds: readonly string[]): Promise<void> {
   if (!worldIds.length) return;

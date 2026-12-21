@@ -5,7 +5,7 @@
  * 이동은 그 방을 만든 사람과 GM만(서버가 다시 봐요) · 누르면 확인 창 → 서버(w_move)가 막히면 까닭.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { Pager } from "@/components/common/list/Pager";
@@ -13,7 +13,9 @@ import { useToast } from "@/components/common/toast/ToastProvider";
 import { useDoor } from "@/lib/data/useDoor";
 import { useNarrow } from "@/lib/shell/useNarrow";
 import { w_move, w_places } from "@/lib/world/data";
-import { ROOM_LIMITS } from "@/lib/world/limits";
+import { MAP_VIEW, ROOM_LIMITS } from "@/lib/world/limits";
+import { ZOOM_1, artBox } from "@/lib/world/mapView";
+import { useImageUrl } from "@/components/common/media/useImageUrl";
 import { whyText } from "@/lib/world/text";
 import { PLACE_KIND_MEAN, PLACE_KIND_NAME, PLT } from "@/lib/world/textPlace";
 import { TT } from "@/lib/world/textTime";
@@ -22,6 +24,10 @@ import world from "../world.module.css";
 import styles from "./play.module.css";
 import css from "./place.module.css";
 import { useGmOn } from "./gmMode";
+import { MapArt } from "./MapArt";
+import { MapBig } from "./MapBig";
+import { useBox } from "./useBox";
+import mcss from "./map.module.css";
 
 type Props = { v: PlayView; room: PlayRoom | null; onPick: (id: string) => void; onMoved: () => Promise<void>; /** 바뀌면 지도를 다시 받아요(방이 옮겨짐 · 새 방 · 이 방의 대화 아닌 줄) */ tick?: string };
 
@@ -55,7 +61,16 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
   const [at, setAt] = useState(1);
   const [ask, setAsk] = useState<PlaceFace | null>(null);
   const [busy, setBusy] = useState(false);
+  const [big, setBig] = useState(false);
   const data: PlacesView | null = q.data?.ok ? q.data.data : null;
+  // 지도 그림(W5-③-나 — 바깥 지도만 · 없으면 자동 지도) · 내 캐릭터가 든 다른 방이 있는 장소(작은 점 — D11-W5-3 9장 10번)
+  const pic = useImageUrl(data?.map?.pic ?? null);
+  const picUrl = pic.status === "ok" ? pic.image.url : null;
+  const ratio = pic.status === "ok" && pic.image.w > 0 && pic.image.h > 0 ? pic.image.w / pic.image.h : MAP_VIEW.auto;
+  const mine = useMemo(() => {
+    const me = new Set(v.chars.filter((c) => c.mine).map((c) => c.id));
+    return new Set(v.rooms.filter((r) => !r.done_at && r.id !== room?.id && r.place && r.chars.some((c) => me.has(c))).map((r) => r.place!.id));
+  }, [v.chars, v.rooms, room?.id]);
   if (q.isLoading) return <p className={world.small}>{PLT.loading}</p>;
   if (!data) return <p className={world.small}>{PLT.loadFail}</p>;
   if (!data.on)
@@ -67,6 +82,7 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
     );
   if (!room) return <p className={world.small}>{PLT.noRoom}</p>;
   const list = data.list;
+  const pins = list.filter((p) => p.pin);
   const pages = Math.max(1, Math.ceil(list.length / per));
   const page = Math.min(at, pages);
   const roomsAt = (p: PlaceFace) => v.rooms.filter((r) => r.place?.id === p.id && !r.done_at);
@@ -222,7 +238,6 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
           ) : null}
         </div>
       ) : null}
-      <h3 className={css.sub}>{PLT.head}</h3>
       {data.layer || data.hereLayer ? (
         <div className={css.layer} data-testid="map-layer">
           <b>{data.layer ? PLT.layerPath(data.areaName ?? "") : PLT.layerOut}</b>
@@ -241,6 +256,10 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
           ) : null}
         </div>
       ) : null}
+      {data.map?.on && pins.length ? (
+        <MapThumb pins={pins} lines={data.map.lines} url={picUrl} ratio={ratio} mine={mine} gm={!!data.gm} onOpen={() => setBig(true)} />
+      ) : null}
+      <h3 className={css.sub}>{PLT.head}</h3>
       <ul className={css.list}>
         {list.slice((page - 1) * per, page * per).map((p) => {
           const open = sel === p.id;
@@ -265,6 +284,9 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
         {data.linkOnly ? ` ${PLT.noteLink}` : ""}
         {data.nearOnly ? ` ${PLT.nearNote}` : ""}
       </p>
+      {big && data.map?.on && pins.length ? (
+        <MapBig onClose={() => setBig(false)} pins={pins} lines={data.map.lines} url={picUrl} ratio={ratio} mine={mine} gm={!!data.gm} linkOnly={data.linkOnly} card={card} all={list} />
+      ) : null}
       {ask ? (
         <Dialog
           open
@@ -289,5 +311,23 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
         </Dialog>
       ) : null}
     </div>
+  );
+}
+
+/** 작은 지도(지도 탭 맨 위 — 시안 .mthumb) · 누르면 크게 보기. 핀은 작게 · 이름표 없음 · 누를 수 없음 */
+function MapThumb({ pins, lines, url, ratio, mine, gm, onOpen }: { pins: PlaceFace[]; lines: NonNullable<PlacesView["map"]>["lines"]; url: string | null; ratio: number; mine: ReadonlySet<string>; gm: boolean; onOpen: () => void }) {
+  const [el, setEl] = useState<HTMLButtonElement | null>(null);
+  const vp = useBox(el);
+  const art = artBox(vp, ratio);
+  return (
+    <button ref={setEl} type="button" className={mcss.thumb} aria-label={PLT.mv.thumbAria} onClick={onOpen} data-testid="map-thumb">
+      {art.w ? <MapArt pins={pins} lines={lines} url={url} ratio={ratio} vp={vp} art={art} zoom={ZOOM_1} mine={mine} gm={gm} labels="none" /> : null}
+      <span className={mcss.thumbTag} aria-hidden="true">
+        <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M7 1.5h3.5V5M5 10.5H1.5V7M10.5 1.5 7 5M1.5 10.5 5 7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>{" "}
+        {PLT.mv.thumb}
+      </span>
+    </button>
   );
 }

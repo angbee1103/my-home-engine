@@ -53,13 +53,14 @@ export async function lockRoom(ctx: DoorCtx, id: unknown): Promise<RoomLock | Fa
 }
 
 /** 잠그지 않고 방을 읽어요(읽은 곳 적기처럼 방을 안 바꾸는 일) — 읽을 수 없으면 같은 "없음" */
-export async function peekRoom(ctx: DoorCtx, id: unknown): Promise<RoomLock | Fail> {
+/** known = 문이 이미 본 세계(같은 세계의 방이면 세계를 다시 안 읽어요 — W5-③-나 지도 문) */
+export async function peekRoom(ctx: DoorCtx, id: unknown, known?: RoomLock["w"]): Promise<RoomLock | Fail> {
   const { tx, viewer: v } = ctx;
   const [r] = isIdLike(id)
     ? ((await tx`select r.id, r.world_id, r.name, r.mode, r.hidden, r.by_gm, r.made_by, r.done_at, r.place_id, r.tz, r.deleted_at, app.w_place_open2(p.data, p.area_id, a.data, a.is_area) as open
                   from app.w_rooms r left join app.w_places p on p.id = r.place_id left join app.w_places a on a.id = p.area_id where r.id = ${id}`) as unknown as Raw[])
     : [];
-  const w = await peekWorld(ctx, r?.world_id ?? null);
+  const w = known && r?.world_id === known.id ? known : await peekWorld(ctx, r?.world_id ?? null);
   if (isFail(w)) return w;
   if (!r || r.deleted_at) return NOT_FOUND; // 지운 방은 누구에게도 없는 방(되살리기는 휴지통 문이 따로 — D11-W5-1 11장)
   const chars = ((await tx`

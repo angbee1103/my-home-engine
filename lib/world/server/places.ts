@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { CondCtx } from "../engine/cond";
-import { inLayer, layerOf, lookIn, nearIds, readLink, readMapRules, readPlace, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink } from "../engine/places";
+import { inLayer, layerOf, lookIn, nearIds, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink } from "../engine/places";
 import { readEntry, type Block } from "../engine/blocks";
 import type { Sheet } from "../engine/types";
 import { PLACE } from "../limits";
@@ -14,23 +14,28 @@ import { loadSheets, type Loaded } from "./sheet";
  * 장소를 DB에서 싣는 곳(W5-① · D11-W5-1) — 장소 표는 서버만 읽어요(Y66). 겉은 문이 이 파일의 셈으로 걸러서 줘요.
  * 보이는지 · 갈 수 있는지의 규칙은 엔진(lib/world/engine/places.ts) 하나예요 — 여기서는 싣고 · 조건이 볼 세상을 채워요.
  */
-export type PlaceSet = { list: PlaceDef[]; by: Map<string, PlaceDef>; links: PlaceLink[]; map: MapRules; sys: SysRules };
+export type PlaceSet = { list: PlaceDef[]; by: Map<string, PlaceDef>; links: PlaceLink[]; map: MapRules; sys: SysRules; /** 지도 그림 · 종류 기본 핀(W5-③-나) */ look: MapLook };
 
 /** 그 세계의 장소 · 연결 · 지도 설정(장소가 없으면 빈 목록) */
 export async function placeSet(tx: Tx, world: string): Promise<PlaceSet> {
-  const rows = (await tx`select id, name, kind, ord, rev, data, is_area, area_id from app.w_places where world_id = ${world} order by ord, id limit ${PLACE.max}`) as unknown as Raw[];
+  // 장소 · 연결 · 규칙을 한 번에 보내요(W5-③-나 — 지도 문의 오가는 횟수 줄이기)
+  const [rows, linkRows, pRows] = (await Promise.all([
+    tx`select id, name, kind, ord, rev, data, is_area, area_id from app.w_places where world_id = ${world} order by ord, id limit ${PLACE.max}`,
+    tx`select a, b, dir from app.w_place_links where world_id = ${world} order by a, b`,
+    tx`select rules from app.w_world_private where world_id = ${world}`,
+  ])) as unknown as [Raw[], Raw[], Raw[]];
   const raw = rows.map(rowPlace);
   const linksRaw = raw.length
-    ? ((await tx`select a, b, dir from app.w_place_links where world_id = ${world} order by a, b`) as unknown as Raw[]).flatMap((r) => {
+    ? linkRows.flatMap((r) => {
         const l = readLink({ a: r.a as string, b: r.b as string, dir: r.dir as string });
         return l ? [l] : [];
       })
     : [];
   // 지역 칸을 맞추고 다른 겹끼리의 연결은 버려요(P24 · W5-②)
   const { list, links } = tidyAreas(raw, linksRaw);
-  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  const [p] = pRows;
   const rules = (p?.rules ?? {}) as Raw;
-  return { list, by: new Map(list.map((x) => [x.id, x])), links, map: readMapRules(rules), sys: readSys(rules.sys) };
+  return { list, by: new Map(list.map((x) => [x.id, x])), links, map: readMapRules(rules), sys: readSys(rules.sys), look: readMapLook(rules) };
 }
 /** w_places의 한 줄 → PlaceDef(지역 칸 포함) */
 export const rowPlace = (r: Raw): PlaceDef =>
@@ -64,26 +69,29 @@ export type Seer = {
   scope: (flag: string) => "world" | "room" | "char" | undefined;
   cond: (char: Sheet | null, room: string | null, roomN: number, place: string | null) => CondCtx;
 };
-export async function seerFor(tx: Tx, world: string, chars: readonly string[], rooms: readonly string[], now: Date): Promise<Seer> {
+export async function seerFor(tx: Tx, world: string, chars: readonly string[], rooms: readonly string[], now: Date, pre?: Loaded): Promise<Seer> {
   const ids = [...new Set(chars)];
-  const l = await loadSheets(tx, world, ids, now);
-  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 — 결과는 그대로) · pre = 이미 실은 캐릭터 한 벌(같은 문이 판을 실었으면 다시 안 읽어요 — chars가 그 안에 다 든 것일 때만 넘겨요)
+  const [l, pRows, defs, vals, wsRows, tzRows, seenRows] = await Promise.all([
+    pre ?? loadSheets(tx, world, ids, now),
+    tx`select rules from app.w_world_private where world_id = ${world}`,
+    tx`select id, scope from app.w_flag_defs where world_id = ${world}`,
+    tx`
+      select flag_id, room_id, character_id from app.w_flag_values
+       where world_id = ${world} and ((room_id is null and character_id is null) or room_id = any(${[...rooms]}) or character_id = any(${ids}))`,
+    tx`select day from app.w_world_state where world_id = ${world}`,
+    rooms.length ? tx`select id, tz from app.w_rooms where id = any(${[...rooms]}) and world_id = ${world}` : Promise.resolve([]),
+    ids.length ? tx`select character_id, ending_id from app.w_endings where character_id = any(${ids})` : Promise.resolve([]),
+  ]);
+  const [p] = pRows as unknown as Raw[];
   const sys = readSys(((p?.rules ?? {}) as Raw).sys);
-  const defs = (await tx`select id, scope from app.w_flag_defs where world_id = ${world}`) as unknown as Raw[];
-  const scope = new Map(defs.map((d) => [d.id as string, d.scope as "world" | "room" | "char"]));
-  const vals = (await tx`
-    select flag_id, room_id, character_id from app.w_flag_values
-     where world_id = ${world} and ((room_id is null and character_id is null) or room_id = any(${[...rooms]}) or character_id = any(${ids}))`) as unknown as Raw[];
-  const on = new Set(vals.map((v) => (v.room_id ? `${v.flag_id}@r:${v.room_id}` : v.character_id ? `${v.flag_id}@${v.character_id}` : (v.flag_id as string))));
-  const [ws] = (await tx`select day from app.w_world_state where world_id = ${world}`) as unknown as Raw[];
+  const scope = new Map((defs as unknown as Raw[]).map((d) => [d.id as string, d.scope as "world" | "room" | "char"]));
+  const on = new Set((vals as unknown as Raw[]).map((v) => (v.room_id ? `${v.flag_id}@r:${v.room_id}` : v.character_id ? `${v.flag_id}@${v.character_id}` : (v.flag_id as string))));
+  const [ws] = wsRows as unknown as Raw[];
   const day = Number(ws?.day ?? 1);
   // 방의 시간대(W5-③-가 — 조건 "시간대"는 그 방의 것 · 시간대를 끈 세계는 안 맞음)
-  const tzOf = new Map(
-    rooms.length && l.w.dayRules.tzOn ? ((await tx`select id, tz from app.w_rooms where id = any(${[...rooms]}) and world_id = ${world}`) as unknown as Raw[]).map((r) => [r.id as string, tzFit(l.w.dayRules, Number(r.tz ?? 0))]) : [],
-  );
-  const seen = new Set(
-    ids.length ? ((await tx`select character_id, ending_id from app.w_endings where character_id = any(${ids})`) as unknown as Raw[]).map((r) => `${r.character_id as string}:${r.ending_id as string}`) : [],
-  );
+  const tzOf = new Map(l.w.dayRules.tzOn ? (tzRows as unknown as Raw[]).map((r) => [r.id as string, tzFit(l.w.dayRules, Number(r.tz ?? 0))]) : []);
+  const seen = new Set((seenRows as unknown as Raw[]).map((r) => `${r.character_id as string}:${r.ending_id as string}`));
   const flagOn = (room: string | null) => (flag: string, char: string | null): boolean => {
     const sc = scope.get(flag);
     if (sc === "world") return on.has(flag);
@@ -108,18 +116,18 @@ export function lookFrom(s: Seer, p: PlaceDef, chars: readonly string[], room: s
  * 보임 = 내 캐릭터 가운데 하나라도 그 방의 장소를 볼 수 있음(해금 플래그의 범위가 방이면 그 방의 값). 구경꾼 · 캐릭터 없는 사람 = 늘 보이고 처음부터 열렸거나 세계 플래그로 해금된 곳만.
  */
 export async function seenRooms(tx: Tx, world: string, viewer: string | null, now: Date): Promise<string[]> {
-  const rows = (await tx`
-    select r.id, r.place_id, (select count(*)::int from app.w_room_chars rc where rc.room_id = r.id) as n
-      from app.w_rooms r join app.w_places p on p.id = r.place_id left join app.w_places a on a.id = p.area_id
-     where r.world_id = ${world} and r.deleted_at is null and not app.w_place_open2(p.data, p.area_id, a.data, a.is_area)
-     order by r.last_at desc nulls last, r.id
-     limit ${PLACE.seenMax}`) as unknown as Raw[];
+  const [rows, mineRows] = (await Promise.all([
+    tx`
+      select r.id, r.place_id, (select count(*)::int from app.w_room_chars rc where rc.room_id = r.id) as n
+        from app.w_rooms r join app.w_places p on p.id = r.place_id left join app.w_places a on a.id = p.area_id
+       where r.world_id = ${world} and r.deleted_at is null and not app.w_place_open2(p.data, p.area_id, a.data, a.is_area)
+       order by r.last_at desc nulls last, r.id
+       limit ${PLACE.seenMax}`,
+    viewer ? tx`select id from app.w_characters where world_id = ${world} and owner_id = ${viewer} and state = 'ok' and body <> 'dead' order by id` : Promise.resolve([]),
+  ])) as unknown as [Raw[], Raw[]];
   if (!rows.length) return [];
-  const mine = viewer
-    ? ((await tx`select id from app.w_characters where world_id = ${world} and owner_id = ${viewer} and state = 'ok' and body <> 'dead' order by id`) as unknown as Raw[]).map((r) => r.id as string)
-    : [];
-  const places = await placesById(tx, world, rows.map((r) => r.place_id as string));
-  const s = await seerFor(tx, world, mine, rows.map((r) => r.id as string), now);
+  const mine = mineRows.map((r) => r.id as string);
+  const [places, s] = await Promise.all([placesById(tx, world, rows.map((r) => r.place_id as string)), seerFor(tx, world, mine, rows.map((r) => r.id as string), now)]);
   return rows.flatMap((r) => {
     const p = places.get(r.place_id as string);
     return p && lookFrom(s, p, mine, r.id as string, Number(r.n), p.id, mine.length === 0, places) === "yes" ? [r.id as string] : [];

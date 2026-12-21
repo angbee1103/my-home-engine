@@ -1,5 +1,5 @@
 import "server-only";
-import { readMapRules } from "../../engine/places";
+import { mapFieldsOf } from "../../engine/places";
 import { ROLL_KEYS, readRoll, readSys, rollFit, type RollRules, type SysRules } from "../../rollRules";
 import { DAY_KEYS, readDayRules } from "../../day";
 import { writeAudit } from "@/lib/server/audit";
@@ -22,7 +22,7 @@ import { cut, sendRoomNews } from "../live";
 import { voidRuns, voidTimers } from "../board";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
-import { attachWorldPic, dropSparePics } from "../pics";
+import { attachMapPic, attachWorldPic, dropSpareMapPics, dropSparePics } from "../pics";
 
 /** 새 세계 · 설정 저장 · 진행 상태 · 지우기(D6a 13장 "세계" · 시안 10-5 새 세계 만들기 · GM 탭 · 11-1) */
 
@@ -117,7 +117,7 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     ...readRoll(p?.rules),
     ...readDayRules(p?.rules),
     sys: readSys((p?.rules as Raw | null | undefined)?.sys),
-    map: readMapRules(p?.rules),
+    map: mapFieldsOf(p?.rules),
   };
 }
 
@@ -201,6 +201,9 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 처음 장소는 이 세계의 장소만(W5-①)
       const start = change.includes("map") ? (next.map as WorldFields["map"]).start : "";
       if (start && !((await tx`select 1 from app.w_places where id = ${start} and world_id = ${w.id}`) as unknown as Raw[]).length) return invalid("map");
+      // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)
+      const mapPic = change.includes("map") ? (next.map as WorldFields["map"]).pic : undefined;
+      if (mapPic && !(await attachMapPic(tx, v.id!, w.id, mapPic.file))) return invalid("map");
       // 그림: 내가 올린 떠도는 그림 · 이미 이 세계의 그림만
       for (const [k, at] of [["pic", "pic"], ["intro_pic", "intro"], ["sys_pic", "sys"]] as const) {
         if (!change.includes(k)) continue;
@@ -232,10 +235,14 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       const ruleVal = (k: WorldFieldKey): unknown => {
         if (k !== "map") return next[k];
         const m = next.map as WorldFields["map"];
-        return { ...obj(obj(p?.rules).map), link_only: m.linkOnly, start: m.start, near_only: m.nearOnly === true };
+        return {
+          ...obj(obj(p?.rules).map), link_only: m.linkOnly, start: m.start, near_only: m.nearOnly === true,
+          ...(m.pic !== undefined ? { pic: m.pic } : {}), ...(m.pins ? { pins: m.pins } : {}),
+        };
       };
       if (rules.length) await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.map((k) => [k, ruleVal(k)])) } as never)} where world_id = ${w.id}`;
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
+      if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);
       return done({ saved: true as const });
     }),
 });

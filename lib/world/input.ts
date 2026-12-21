@@ -12,6 +12,7 @@ import { bodyText, lineText } from "./text-clean";
 import { SYS_PIC, WORLD_APPROVE, WORLD_BRIGHT, WORLD_FONTS, WORLD_JOIN, WORLD_MAKERS, WORLD_PALETTES, WORLD_SPEC, WORLD_STYLES } from "./keys";
 import { HAPPEN, WORLD_LIMITS as L } from "./limits";
 import type { SysPic, WorldFieldKey, WorldFields, WorldHome } from "./types";
+import { PIN_SHAPES, PLACE_KINDS } from "./engine/places";
 
 export { bodyText, lineText } from "./text-clean";
 
@@ -54,8 +55,26 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
     // 연결된 곳만 지도에(W5-②)는 옛 화면이 안 보낼 수 있어서 없으면 끔
     if (!m || typeof m.linkOnly !== "boolean" || typeof m.start !== "string" || !(m.start === "" || /^[A-Za-z0-9_-]{1,64}$/.test(m.start))) return null;
     if (m.nearOnly !== undefined && typeof m.nearOnly !== "boolean") return null;
-    if (Object.keys(m).some((k) => k !== "linkOnly" && k !== "start" && k !== "nearOnly")) return null;
-    return { value: { linkOnly: m.linkOnly, start: m.start, nearOnly: m.nearOnly === true } as WorldFields[K] };
+    if (Object.keys(m).some((k) => !["linkOnly", "start", "nearOnly", "pic", "pins"].includes(k))) return null;
+    const out: WorldFields["map"] = { linkOnly: m.linkOnly, start: m.start, nearOnly: m.nearOnly === true };
+    // 지도 그림 · 종류 기본 핀(W5-③-나) — 없으면 그대로 둠(옛 화면) · 그림은 파일 번호 모양만(내 것 · 이 세계의 것인지는 저장하는 문이 봐요)
+    if (m.pic !== undefined) {
+      const f = m.pic === null ? null : m.pic && typeof m.pic === "object" && !Array.isArray(m.pic) ? (m.pic as Record<string, unknown>).file : undefined;
+      if (f !== null && !(typeof f === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f) && Object.keys(m.pic as object).length === 1)) return null;
+      out.pic = f === null ? null : { file: f };
+    }
+    if (m.pins !== undefined) {
+      const pins = m.pins && typeof m.pins === "object" && !Array.isArray(m.pins) ? (m.pins as Record<string, unknown>) : null;
+      if (!pins || Object.keys(pins).length !== PLACE_KINDS.length) return null;
+      const got = {} as NonNullable<WorldFields["map"]["pins"]>;
+      for (const k of PLACE_KINDS) {
+        const x = pins[k] && typeof pins[k] === "object" ? (pins[k] as Record<string, unknown>) : null;
+        if (!x || Object.keys(x).length !== 2 || typeof x.c !== "string" || !/^#[0-9a-fA-F]{6}$/.test(x.c) || !(PIN_SHAPES as readonly unknown[]).includes(x.s)) return null;
+        got[k] = { c: x.c.toLowerCase(), s: x.s as (typeof PIN_SHAPES)[number] };
+      }
+      out.pins = got;
+    }
+    return { value: out as WorldFields[K] };
   }
   switch (key as WorldFieldKey) {
     case "name":

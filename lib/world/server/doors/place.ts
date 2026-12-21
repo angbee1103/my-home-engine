@@ -4,13 +4,13 @@ import type { Fail } from "@/lib/data/types";
 import { isIdLike } from "@/lib/server/ids";
 import { memberish } from "@/lib/auth/can";
 import { gmSide, worldCan, type WorldReason } from "../../can";
-import { costText, layerOf, linked, startOf, type PlaceDef } from "../../engine/places";
+import { costText, layerOf, linked, pinLookOf, startOf, type PlaceDef } from "../../engine/places";
 import { ACT_SYS, type ActKind } from "../../engine/acts";
 import { effectLater } from "../../engine/apply";
 import { validEffect } from "../../engine/valid";
 import { TT, placeFxFace } from "../../textTime";
 import { mapMove, moveWhy, type MoveFail } from "../../engine/run";
-import type { PlaceFace, PlacesView } from "../../types";
+import type { MapFace, PlaceFace, PlacesView } from "../../types";
 import { done, isFail, onceDoor, peekWorld, stop, type Raw } from "../common";
 import { loadBoard, lockRun, saveBoard } from "../board";
 import { entryMoves, lookFrom, nearCheck, placeSet, seenRooms, seerFor, stuckOf, type PlaceSet } from "../places";
@@ -82,32 +82,39 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
     const w = await peekWorld(ctx, input.world);
     if (isFail(w)) return w;
     if (worldCan(v, "world.enter", w.t).result !== "ok") return NOT_FOUND;
-    const set = await placeSet(tx, w.id);
-    const off: PlacesView = { on: false, room: null, move: null, linkOnly: false, list: [], open: [], with: [], visited: [] };
-    if (!set.list.length) return done(off);
     // 캐릭터 모드(asChar)면 GM 쪽도 참여자가 보는 지도 그대로(D11-W5-3 14장)
     const gm = gmSide(w.t.seat) && memberish(v) && !input.asChar;
+    // 서로 기다릴 것 없는 물음은 한 번에(W5-③-나 · D11-W5-3 15장 — 지도 문이 시험용 홈에서 약 0.5초였어요)
+    const [set, counts, r] = await Promise.all([placeSet(tx, w.id), roomsAt(ctx, w.id, gm), input.room === null ? Promise.resolve(null) : peekRoom(ctx, input.room, w)]);
+    const off: PlacesView = { on: false, room: null, move: null, linkOnly: false, list: [], open: [], with: [], visited: [] };
+    if (!set.list.length) return done(off);
     const linkOnly = !set.sys.map || set.map.linkOnly;
-    const counts = await roomsAt(ctx, w.id, gm);
-    if (input.room === null) {
+    if (r === null) {
       // 새 방 창 — 내가 열 수 있는 장소만(겉은 이름뿐)
       return done({ ...off, on: true, linkOnly, open: await openPlaces(ctx, w.id, set, gm) });
     }
-    const r = await peekRoom(ctx, input.room);
     if (isFail(r)) return r;
     if (r.w.id !== w.id) return NOT_FOUND;
     const inRoom = v.id !== null && r.chars.some((c) => c.owner === v.id);
     // 보는 눈: GM 쪽 · 그 방에 든 사람 = 그 방의 캐릭터로(방 지도) / 그 밖(구경 · 관전) = 좁은 쪽(Y5)
     const eyes = gm || inRoom ? r.chars.filter((c) => c.owner !== null && c.body !== "dead").map((c) => c.id) : [];
-    const seer = await seerFor(tx, w.id, eyes, [r.id], now);
     const may = worldCan(v, "room.move", { ...w.t, made: r.made, by_gm: r.by_gm, done: r.done });
-    const x = may.result === "ok" ? await loadBoard(ctx, r, false) : null;
+    const hereP = r.place ? set.by.get(r.place) : undefined;
+    const picId = set.sys.map ? set.look.pic : null;
+    const [x, near, mkRows, ways, picRows] = await Promise.all([
+      may.result === "ok" ? loadBoard(ctx, r, false) : Promise.resolve(null),
+      nearCheck(tx, w.id, set, v.id, hereP),
+      tx`select visited from app.w_room_marks where room_id = ${r.id}`,
+      gm ? entryMoves(tx, w.id) : Promise.resolve(null),
+      picId ? tx`select 1 from app.files where id = ${picId} and world_id = ${w.id} and state = 'w_design' and w_ref = 'map'` : Promise.resolve([]),
+    ]);
+    // 판을 실었으면 그 캐릭터 한 벌(방의 캐릭터 전부 — 보는 눈은 그 안)을 다시 안 읽어요
+    const seer = await seerFor(tx, w.id, eyes, [r.id], now, x?.l);
     if (x) {
       x.b.places = set.by; // 지역 · 나갈 수 있는 곳을 셈하려고 세계의 장소 전부(W5-②)
       settle(x.b, x.l.w.kit); // 볼 때 계산(적지 않아요 — 보여 줄 모습만)
     }
     const roomWhy = x ? moveWhy(x.b, x.l.w.kit, undefined, set.links, linkOnly, gm) : null;
-    const hereP = r.place ? set.by.get(r.place) : undefined;
     const hereLayer = hereP ? layerOf(hereP) : null;
     // 보는 겹(W5-② · D6c 4장 6): GM 쪽은 어느 겹이든 · 그 밖은 바깥 지도와 이 방이 든 지역만(다른 지역의 안은 들어가야 보여요)
     const want = input.layer === "" ? null : typeof input.layer === "string" && set.by.get(input.layer)?.isArea ? input.layer : input.layer === null ? hereLayer : null;
@@ -126,8 +133,13 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
     const look = (p: PlaceDef) => (p.id === r.place ? "yes" : lookFrom(seer, p, eyes, r.id, r.chars.length, r.place, eyes.length === 0, set.by));
     // 연결된 곳만 지도에(D11 9-5 · Y7): 바깥은 세계 설정 · 지역 안은 그 지역의 칸. 지금 장소 + 이어진 곳 + 내 방이 있는 곳만(이름도 안 보내요)
     const nearOnly = layer === null ? set.map.nearOnly : set.by.get(layer)?.nearOnly === true;
-    const near = await nearCheck(tx, w.id, set, v.id, hereP);
     const inner = (a: PlaceDef) => set.list.filter((p) => p.area === a.id && (gm || look(p) === "yes")).length;
+    // 지도 핀(W5-③-나) — 핀을 안 찍은 장소는 없음 · "?"는 자리만(색 · 모양은 종류를 알려 줘서 안 보내요)
+    const pinOf = (p: PlaceDef, q: boolean): Pick<PlaceFace, "pin"> => {
+      if (p.pin.m === "none") return {};
+      const l = q ? null : pinLookOf(p, set.look.pins);
+      return { pin: { x: p.pin.x, y: p.pin.y, c: l?.c ?? null, s: l?.s ?? null, z: q ? 100 : p.pin.z } };
+    };
     const list = set.list.flatMap((p): PlaceFace[] => {
       if (layerOf(p) !== layer) return [];
       // 지역 줄은 그 안에 있어도 "지금 이 방"으로 보이되, 누르면 처음 장소로 옮길 수 있어요
@@ -143,10 +155,11 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
           id: p.id, name: p.name, kind: p.kind, here, text: p.text, when: p.when,
           go: here && !p.isArea ? null : why ? faceGo(why) : null, lock: null, cost: "", lack: [],
           rooms: roomsIn(p, counts, set.list), near: nearFrom(p, hereP, set.links), seen, ...extra, ...fxOf(p.isArea ? startOf(p, set.by) : p), ...(far ? { far: true } : {}), ...(p.kick ? { kick: true } : {}),
+          ...pinOf(p, false),
         }];
       }
       if (seen === "no" || far) return [];
-      if (seen === "q") return [{ id: p.id, name: null, kind: null, here: false, text: "", when: null, go: may.result === "ok" ? "place_q" : null, lock: null, cost: "", lack: [], rooms: 0, near: false }];
+      if (seen === "q") return [{ id: p.id, name: null, kind: null, here: false, text: "", when: null, go: may.result === "ok" ? "place_q" : null, lock: null, cost: "", lack: [], rooms: 0, near: false, ...pinOf(p, true) }];
       const why = x ? moveWhy(x.b, x.l.w.kit, p, set.links, linkOnly) : null;
       const dest = p.isArea ? startOf(p, set.by) : p;
       return [{
@@ -167,18 +180,30 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
         rooms: roomsIn(p, counts, set.list),
         near: nearFrom(p, hereP, set.links),
         ...extra, ...(why && !why.ok && why.why === "area_exit" && why.msg ? { exits: why.msg } : {}),
+        ...pinOf(p, false),
       }];
     });
+    // 지도 그림(바깥 지도만 · 이 세계의 지도 그림 파일이 있을 때만 — 없거나 지워졌으면 자동 지도) · 자동 지도의 선(보이는 핀끼리만 — D11 9-5)
+    const pic = picId && layer === null && (picRows as unknown as Raw[]).length ? { file: picId } : null;
+    const pinned = new Map(list.filter((p) => p.pin).map((p) => [p.id, p]));
+    const unk = (p: PlaceFace) => (gm ? p.seen !== "yes" : p.name === null);
+    const lines: MapFace["lines"] = pic || !set.sys.map
+      ? []
+      : set.links.flatMap((l) => {
+          const a = pinned.get(l.a);
+          const b = pinned.get(l.b);
+          return a && b ? [{ a: l.a, b: l.b, one: l.dir === "one", unk: unk(a) || unk(b) }] : [];
+        });
     // 방 전체가 막힌 까닭(장소와 상관없는 것 — 진행 중 · 묶임 · 제한시간 · 행동 못 함)은 장소 하나 없이 본 답에서
     const move: PlacesView["move"] = may.result !== "ok" ? null : roomWhy && !roomWhy.ok && roomWhy.why !== "place_gone" ? (moveFail(roomWhy).reason as WorldReason) : "ok";
-    const [mk] = (await tx`select visited from app.w_room_marks where room_id = ${r.id}`) as unknown as Raw[];
+    const [mk] = mkRows as unknown as Raw[];
     const area = layer ? set.by.get(layer) : undefined;
     return done({
       on: true, room: { id: r.id, place: r.place }, move, linkOnly, list, open: [],
       with: r.chars.filter((c) => c.owner !== null && c.body !== "dead").map((c) => c.name),
       visited: ((mk?.visited as string[] | undefined) ?? []).filter((id) => list.some((p) => p.id === id && p.name !== null)),
-      layer, areaName: area?.name ?? null, hereLayer, nearOnly,
-      ...(gm ? { gm: true, stuck: stuckOf(set, await entryMoves(tx, w.id)) } : {}),
+      layer, areaName: area?.name ?? null, hereLayer, nearOnly, map: { on: set.sys.map, pic, lines },
+      ...(gm ? { gm: true, stuck: stuckOf(set, ways ?? []) } : {}),
     });
   },
 });

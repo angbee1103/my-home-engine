@@ -567,3 +567,69 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 세계 설정 › 시스템 › 지도 › 종류마다 기본 핀(W5-③-나 · 시안 World-Place "지도 · 공통") */
+.pinKinds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.pinKind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pinKind > b {
+  min-width: 76px;
+  font-size: 13px;
+}
+
+.pinKind > input[type="color"] {
+  width: var(--touch);
+  height: var(--touch);
+  padding: 2px;
+  border: 1.5px solid var(--ln, currentColor);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.pinKind > select {
+  flex: 1;
+  min-width: 120px;
+  max-width: 200px;
+}
+
+.pinDot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.pinDot[data-s="circle"],
+.pinDot[data-s="cross"] {
+  border-radius: 50%;
+}
+
+.pinDot[data-s="square"] {
+  border-radius: 2px;
+}
+
+.pinDot[data-s="diamond"] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.pinDot[data-s="heart"] {
+  clip-path: polygon(50% 24%, 60% 5%, 76% 0, 93% 9%, 100% 27%, 93% 48%, 76% 66%, 60% 82%, 50% 100%, 40% 82%, 24% 66%, 7% 48%, 0 27%, 7% 9%, 24% 0, 40% 5%);
+}
+
+.pinDot[data-s="cross"] {
+  background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff);
+  background-size: 64% 16%, 16% 64%;
+  background-position: center;
+  background-repeat: no-repeat;
+}

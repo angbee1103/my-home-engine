@@ -1,0 +1,402 @@
+/* 지도 그림 · 자동 지도 · 핀 · 크게 보기(W5-③-나 · 시안 World-Map .mthumb · .mapw2 · .zpsw · .zpln · .mapart.node) — 색 · 모서리 · 테두리는 그 세계의 것 */
+
+/* ── 작은 지도(지도 탭 맨 위 — 누르면 크게 보기) ── */
+.thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin: 4px 0 8px;
+  padding: 0;
+  overflow: hidden;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  cursor: pointer;
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--w-ac);
+  outline-offset: 2px;
+}
+
+.thumbTag {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 3;
+  padding: 2px 8px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* ── 보는 칸 · 그림 ── */
+.vp {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: var(--w-bg);
+}
+
+.vp[data-pan="1"] {
+  cursor: grab;
+}
+
+.vp[data-pan="1"]:active {
+  cursor: grabbing;
+}
+
+.art {
+  position: absolute;
+  transform-origin: 50% 50%;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* 자동 지도 — 모눈 바탕(테마의 바탕색 위) */
+.art[data-auto="1"] {
+  background-color: var(--w-bg);
+  background-image: linear-gradient(color-mix(in srgb, var(--w-tx) 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--w-tx) 14%, transparent) 1px, transparent 1px);
+  background-size: 5% 10%;
+  background-repeat: repeat;
+}
+
+/* ── 연결 선: 실선 = 오가기 · 점선 화살표 = 한쪽만 · 회색 = 해금 전으로 가는 길(확대해도 굵기 그대로) ── */
+.line {
+  position: absolute;
+  display: block;
+  height: 0;
+  border-top: calc(3px / var(--mz, 1)) solid var(--w-ac);
+  margin-top: calc(-1.5px / var(--mz, 1));
+  transform-origin: 0 50%;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.line[data-one="1"] {
+  border-top-style: dashed;
+}
+
+.line[data-one="1"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(-8px / var(--mz, 1));
+  border: calc(6px / var(--mz, 1)) solid transparent;
+  border-left: calc(10px / var(--mz, 1)) solid var(--w-ac);
+}
+
+.line[data-unk="1"] {
+  border-top-color: var(--mu);
+}
+
+.line[data-unk="1"]::after {
+  border-left-color: var(--mu);
+}
+
+/* ── 핀: 누르는 칸은 크기와 상관없이 TOUCH 이상 · 확대해도 크기 그대로(그림의 확대만큼 되돌려 줄여요) ── */
+.pin {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--touch), var(--ph));
+  height: max(var(--touch), var(--ph));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--mz, 1)));
+  transform-origin: 50% 50%;
+  cursor: pointer;
+}
+
+.pin[data-on="1"],
+.pin[data-cur="1"] {
+  z-index: 2;
+}
+
+.pin:focus-visible {
+  outline: 2px solid var(--w-ac);
+  outline-offset: 0;
+  border-radius: 50%;
+}
+
+span.pin {
+  cursor: default;
+  pointer-events: none;
+}
+
+.pin[data-dim="1"] > .shape {
+  opacity: 0.55;
+}
+
+/* 모양 다섯(시안 PSH) — 그림 위에서도 보이게 흰 테 + 어두운 테(레트로는 그림자 대신 테두리만 — 아래) */
+.shape {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ph);
+  height: var(--ph);
+  font-style: normal;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85));
+}
+
+.shape[data-s="circle"] {
+  border-radius: 50%;
+}
+
+.shape[data-s="square"] {
+  border-radius: 2px;
+  transform: scale(0.9);
+}
+
+.shape[data-s="diamond"] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform: scale(1.15);
+}
+
+.shape[data-s="cross"] {
+  border-radius: 50%;
+  background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff);
+  background-size: 64% 16%, 16% 64%;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1.1);
+}
+
+.shape[data-s="heart"] {
+  clip-path: polygon(50% 24%, 52% 17%, 55% 11%, 60% 5%, 68% 1%, 76% 0, 85% 3%, 93% 9%, 98% 17%, 100% 27%, 98% 38%, 93% 48%, 85% 57%, 76% 66%, 68% 74%, 60% 82%, 55% 89%, 51% 95%, 50% 100%, 49% 95%, 45% 89%, 40% 82%, 32% 74%, 24% 66%, 15% 57%, 7% 48%, 2% 38%, 0 27%, 2% 17%, 7% 9%, 15% 3%, 24% 0, 32% 1%, 40% 5%, 45% 11%, 48% 17%);
+  transform: scale(1.15);
+}
+
+/* 해금 전 "?" — 회색 점선 동그라미(색 · 모양은 종류를 알려 줘서 안 보내요) */
+.shape[data-s="q"] {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px dashed #1d1b18;
+  border-radius: 50%;
+  background-color: #d8cfbd;
+  color: #1d1b18;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 지역 핀 — 테두리 두 겹(D11 9-1 4번) */
+.ring {
+  position: absolute;
+  inset: -6px;
+  border: 4px double var(--w-tx);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* 지금 이 방 — 강조색 고리 */
+.pin[data-cur="1"] > .shape::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 3px solid var(--w-ac);
+  border-radius: 50%;
+}
+
+.shape[data-s="diamond"]::after,
+.shape[data-s="heart"]::after {
+  display: none;
+}
+
+.pin[data-cur="1"] > .shape[data-s="diamond"],
+.pin[data-cur="1"] > .shape[data-s="heart"] {
+  outline: 3px solid var(--w-ac);
+  outline-offset: 4px;
+}
+
+/* 내 캐릭터가 든 다른 방이 있는 곳 — 작은 점 */
+.mine {
+  position: absolute;
+  top: calc(50% - var(--ph) / 2 - 6px);
+  left: calc(50% + var(--ph) / 2 - 2px);
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--w-sf);
+  border-radius: 50%;
+  background-color: var(--w-ac);
+  pointer-events: none;
+}
+
+/* 이름표 = 테마의 칸(data-k="chip") · 핀 바로 아래 */
+.lab {
+  position: absolute;
+  top: calc(50% + var(--ph) / 2 + 3px);
+  left: 50%;
+  max-width: 160px;
+  overflow: hidden;
+  padding: 1px 7px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pin[data-q="1"] > .lab {
+  border-style: dashed;
+  font-weight: 400;
+}
+
+.pin[data-on="1"] > .lab,
+.pin[data-cur="1"] > .lab {
+  border-color: var(--w-ac);
+  color: var(--w-ac);
+}
+
+.rm {
+  position: absolute;
+  top: calc(50% + var(--ph) / 2 + 24px);
+  left: 50%;
+  padding: 0 5px;
+  border-radius: var(--w-rd);
+  background-color: color-mix(in srgb, var(--w-sf) 85%, transparent);
+  color: var(--mu);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 작은 지도의 핀 — 작게 · 이름표 없음 */
+.thumb .pin {
+  width: var(--ph);
+  height: var(--ph);
+  transform: translate(-50%, -50%) scale(0.62);
+}
+
+.thumb .line {
+  border-top-width: 2px;
+  margin-top: -1px;
+}
+
+/* ── 크게 보기 창 ── */
+.big {
+  width: 1180px;
+  max-width: calc(100vw - 32px);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.bar > b {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--mu);
+}
+
+.bar > button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bar > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.body {
+  display: flex;
+  min-height: 0;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  overflow: hidden;
+}
+
+.body > .vp {
+  flex: 1;
+  min-width: 0;
+  height: min(560px, calc(100dvh - 240px));
+}
+
+.side {
+  flex: none;
+  width: 360px;
+  max-height: min(560px, calc(100dvh - 240px));
+  overflow-y: auto;
+  padding: 0 10px 10px;
+  border-left: var(--w-bd) solid var(--ln);
+  background-color: var(--w-bg);
+}
+
+.help {
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .big {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .bar > b {
+    font-size: 12px;
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .body > .vp {
+    flex: none;
+    height: 250px;
+  }
+
+  .side {
+    width: auto;
+    max-height: 38dvh;
+    border-left: 0;
+    border-top: var(--w-bd) solid var(--ln);
+  }
+
+  .lab {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art {
+    transition: none;
+  }
+}

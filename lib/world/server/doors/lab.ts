@@ -26,7 +26,7 @@ import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
 import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, labPlaceEntries, labPlaces, type LabIds, type LabPlaceKey } from "../../labPlaces";
 import { placeData, readPlace } from "../../engine/places";
-import { LAB_BIG_ENTRY, LAB_BIG_FLAG, LAB_BIG_KEY, LAB_BIG_LAB, bigWorld } from "../../labBig";
+import { LAB_BIG, LAB_BIG_300, LAB_BIG_300_ARG, LAB_BIG_ENTRY, LAB_BIG_FLAG, LAB_BIG_KEY, LAB_BIG_LAB, bigWorld } from "../../labBig";
 import { dropStates, loadSheets, saveSheets } from "../sheet";
 
 /**
@@ -71,8 +71,9 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
   mode: "write",
   open: "signed_in",
   input: (args) => {
+    // 큰 세계 재기의 300곳 판은 셋째 칸에 LAB_BIG_300_ARG(W5-③-나)
     const char = args[2] ?? null;
-    return (OPS as readonly unknown[]).includes(args[1]) && (char === null || isIdLike(char)) ? { ok: true, value: { room: args[0], op: args[1] as LabOp, char, key: args[3] } } : { ok: false, fail: invalid("op") };
+    return (OPS as readonly unknown[]).includes(args[1]) && (char === null || isIdLike(char) || (args[1] === "bigworld" && char === LAB_BIG_300_ARG)) ? { ok: true, value: { room: args[0], op: args[1] as LabOp, char, key: args[3] } } : { ok: false, fail: invalid("op") };
   },
   run: async (ctx, { room, op, char, key }) => {
     if (!labOn()) return NOT_FOUND;
@@ -83,7 +84,7 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       if (!gmSide(r.w.t.seat) || worldCan(ctx.viewer, "world.config", r.w.t).result !== "ok") return NOT_FOUND;
       if (op === "blocks" || op === "flag") return done({ n: await labBlocks(ctx, r.w.id, op, char) });
       if (op === "places") return done({ n: await labPlacesOp(ctx, r.w.id, r.id, r.place) });
-      if (op === "bigworld") return done({ n: await labBigOp(ctx, r.w.id, r.id) });
+      if (op === "bigworld") return done({ n: await labBigOp(ctx, r.w.id, r.id, char === LAB_BIG_300_ARG) });
       const ids = r.chars.filter((c) => c.owner !== null && (op === "give" ? c.body !== "dead" : c.id === char)).map((c) => c.id);
       if (!ids.length) return done({ n: 0 });
       await lockInOrder(tx, { chars: ids });
@@ -321,7 +322,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
  * 재는 것은 화면이 해요(문마다 LAB_BIG.calls번 불러 걸린 시간 — 진짜 길 Vercel → Supabase의 값). 놓는 것은 거래 하나예요.
  * 새 방마다 누른 방의 캐릭터(주인 있음)가 들어가요 — 사람이 든 방이어야 해금 알림 줄 · 잠금 길을 밟아요(빈 방은 건너뛰어요).
  */
-export async function labBigOp(ctx: DoorCtx, world: string, room: string): Promise<number> {
+export async function labBigOp(ctx: DoorCtx, world: string, room: string, big300 = false): Promise<number> {
   const { tx, now } = ctx;
   const had = ((await tx`select id from app.w_places where world_id = ${world} and starts_with(data ->> 'lab_key', ${LAB_BIG_KEY})`) as unknown as Raw[]).map((r) => r.id as string);
   if (had.length) {
@@ -345,7 +346,10 @@ export async function labBigOp(ctx: DoorCtx, world: string, room: string): Promi
     return ids.get(k)!;
   };
   const pre = `${newId().slice(0, 8)}-`;
-  const made = bigWorld(place, f!.id as string, (s) => `${pre}${s}`);
+  // 300곳 판: 이 세계에 이미 있는 장소만큼 바깥 장소를 줄여 한도(PLACE.max)를 안 넘어요
+  const [cnt] = big300 ? ((await tx`select count(*)::int as n from app.w_places where world_id = ${world}`) as unknown as Raw[]) : [];
+  const size = big300 ? { ...LAB_BIG_300, outer: Math.max(LAB_BIG.rooms, LAB_BIG_300.outer - Number(cnt?.n ?? 0)) } : LAB_BIG;
+  const made = bigWorld(place, f!.id as string, (s) => `${pre}${s}`, size);
   for (const [i, pl] of made.places.entries()) {
     const area = pl.area ? place(pl.area) : null;
     const got = readPlace({ id: place(pl.key), name: pl.name, kind: "normal", ord: 1000 + i, rev: 1, data: pl.data, is_area: pl.isArea, area_id: area });

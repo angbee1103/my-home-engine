@@ -15,10 +15,13 @@ import type { SysKey } from "@/lib/world/keys";
 import type { WorldDetail } from "@/lib/world/types";
 import { useDoor } from "@/lib/data/useDoor";
 import { w_places } from "@/lib/world/data";
-import { PLT } from "@/lib/world/textPlace";
+import { PLACE_KIND_NAME, PLT } from "@/lib/world/textPlace";
+import { PIN_KIND_0, PIN_SHAPES, PLACE_KINDS, mapFieldsOf } from "@/lib/world/engine/places";
+import { Button } from "@/components/common/Button";
+import { Guide } from "../Guide";
 import { CountField } from "../Field";
 import styles from "../world.module.css";
-import { Segs } from "./parts";
+import { PicField, Segs } from "./parts";
 import set from "./set.module.css";
 import type { WorldDraft } from "./useWorldDraft";
 
@@ -107,7 +110,50 @@ export function MapSub({ dr, d }: P) {
       )}
       <p className={styles.small}>{T.startSub}</p>
       {errors.map ? <p className={styles.err}>{T.err}</p> : null}
-      <p className={styles.small}>{T.later}</p>
+      <PicField
+        label={T.picLab}
+        hint={T.picHint}
+        value={f.map.pic ?? null}
+        slots={[{ key: "map", label: T.picLab, ratio: null }]}
+        crops={{}}
+        onPick={(img) => ("file" in img ? put({ map: { ...f.map, pic: { file: img.file } } }) : undefined)}
+        onDrop={() => put({ map: { ...f.map, pic: null } })}
+        testId="set-map-pic"
+      />
+      <PinKinds dr={dr} />
+      <Guide>{T.later}</Guide>
     </>
+  );
+}
+
+/** 종류마다 기본 핀(시안 World-Place "지도 · 공통" pc0 · ps0 …) — 색 · 모양 · 미리보기 */
+function PinKinds({ dr }: { dr: WorldDraft }) {
+  const { now: f, set: put } = dr;
+  const T = PLT.set;
+  const pins = f.map.pins ?? mapFieldsOf(null).pins;
+  const same = PLACE_KINDS.every((k) => pins[k].c === PIN_KIND_0[k].c && pins[k].s === PIN_KIND_0[k].s);
+  const putKind = (k: (typeof PLACE_KINDS)[number], x: Partial<(typeof pins)[typeof k]>) => put({ map: { ...f.map, pins: { ...pins, [k]: { ...pins[k], ...x } } } });
+  return (
+    <div data-testid="set-map-pins">
+      <p className={set.lab}>{T.pinsHead}</p>
+      <div className={set.pinKinds}>
+        {PLACE_KINDS.map((k) => (
+          <div key={k} className={set.pinKind}>
+            <i className={set.pinDot} data-s={pins[k].s} style={{ backgroundColor: pins[k].c }} aria-hidden="true" />
+            <b>{PLACE_KIND_NAME[k]}</b>
+            <input type="color" value={pins[k].c} aria-label={T.pinColor(PLACE_KIND_NAME[k])} onChange={(e) => putKind(k, { c: e.target.value.toLowerCase() })} data-testid={`set-pin-c-${k}`} />
+            <select className={styles.input} value={pins[k].s} aria-label={T.pinShape(PLACE_KIND_NAME[k])} onChange={(e) => putKind(k, { s: e.target.value as (typeof PIN_SHAPES)[number] })} data-testid={`set-pin-s-${k}`}>
+              {PIN_SHAPES.map((x) => (
+                <option key={x} value={x}>
+                  {PLT.shapeName[x]}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      <Guide>{T.pinsSub}</Guide>
+      {same ? null : <Button onClick={() => put({ map: { ...f.map, pins: { ...PIN_KIND_0 } } })}>{T.pinBack}</Button>}
+    </div>
   );
 }

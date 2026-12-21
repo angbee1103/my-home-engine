@@ -103,45 +103,63 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const world = r.w.id;
   const ids = r.chars.map((c) => c.id);
   if (lock && ids.length) await lockInOrder(tx, { chars: ids });
-  const entries = await entriesOf(tx, world, r.place);
-  const [run] = (await tx`select data from app.w_runs where room_id = ${r.id}`) as unknown as Raw[];
+  // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 · D11-W5-3 15장 — 같은 연결에서 줄지어 보내 오가는 횟수를 줄임 · 차례 · 결과는 그대로)
+  const busyQ = ids.length
+    ? Promise.all([
+        tx`select room_id, bound from app.w_runs where world_id = ${world} and room_id <> ${r.id} and bound && ${ids}::text[]`,
+        // 제한시간이 도는 다른 방에 든 캐릭터도 이 방에서 묶여요(D6b 8-3 · Y60 — 그때그때 셈 · D11-W4-3 6장 3번)
+        tx`
+          select rc.character_id, t.room_id from app.w_timers t join app.w_room_chars rc on rc.room_id = t.room_id
+           where t.world_id = ${world} and t.room_id <> ${r.id} and t.ends > ${now}::timestamptz and rc.character_id = any(${ids}::text[])`,
+      ])
+    : Promise.resolve([[], []]);
+  const [entries, runRows, tmRows, wsRows, pRows, busyRows, defsRows, valsRows, mkRows, openRows, here] = await Promise.all([
+    entriesOf(tx, world, r.place),
+    tx`select data from app.w_runs where room_id = ${r.id}`,
+    tx`select data from app.w_timers where room_id = ${r.id}`,
+    tx`select day from app.w_world_state where world_id = ${world}`,
+    tx`select rules from app.w_world_private where world_id = ${world}`,
+    busyQ,
+    // 플래그 — 정의(번호 → 범위) · 켜진 값(세계 · 이 방 · 이 방의 캐릭터)
+    tx`select id, name, scope from app.w_flag_defs where world_id = ${world}`,
+    tx`
+      select flag_id, room_id, character_id from app.w_flag_values
+       where world_id = ${world} and ((room_id is null and character_id is null) or room_id = ${r.id} or character_id = any(${ids}::text[]))`,
+    // 장소(W5-①) — 이 방이 와 본 곳 · 더 열 수 있는 방 수
+    tx`select visited from app.w_room_marks where room_id = ${r.id}`,
+    tx`select count(*)::int as n from app.w_rooms where world_id = ${world} and done_at is null`,
+    hereChars(tx, r.id, ids),
+  ]);
+  const [run] = runRows as unknown as Raw[];
   const runNow = (run?.data as Run | undefined) ?? null;
   if (runNow && typeof runNow.day !== "number") runNow.day = 0; // 일차를 모르던 흐름(W4-③ 앞) — 일차 +1은 안 맞음으로
-  const [tm] = (await tx`select data from app.w_timers where room_id = ${r.id}`) as unknown as Raw[];
+  const [tm] = tmRows as unknown as Raw[];
   const timer = (tm?.data as Timer | undefined) ?? null;
-  const [ws] = (await tx`select day from app.w_world_state where world_id = ${world}`) as unknown as Raw[];
+  const [ws] = wsRows as unknown as Raw[];
   const day = Number(ws?.day ?? 1);
   const blocks = [...entries.flatMap((e) => e.blocks), ...(runNow?.snap ?? []), ...(timer?.after ?? [])];
-  const l = await loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...(extra.items ?? [])], { room: r.id });
-  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  const [p] = pRows as unknown as Raw[];
   const rules = (p?.rules ?? {}) as Raw;
   const busy = new Map<string, string>();
-  if (ids.length) {
-    for (const x of (await tx`select room_id, bound from app.w_runs where world_id = ${world} and room_id <> ${r.id} and bound && ${ids}::text[]`) as unknown as Raw[])
-      for (const c of x.bound as string[]) busy.set(c, x.room_id as string);
-    // 제한시간이 도는 다른 방에 든 캐릭터도 이 방에서 묶여요(D6b 8-3 · Y60 — 그때그때 셈 · D11-W4-3 6장 3번)
-    for (const x of (await tx`
-      select rc.character_id, t.room_id from app.w_timers t join app.w_room_chars rc on rc.room_id = t.room_id
-       where t.world_id = ${world} and t.room_id <> ${r.id} and t.ends > ${now}::timestamptz and rc.character_id = any(${ids}::text[])`) as unknown as Raw[])
-      if (!busy.has(x.character_id as string)) busy.set(x.character_id as string, x.room_id as string);
-  }
+  for (const x of busyRows[0] as unknown as Raw[]) for (const c of x.bound as string[]) busy.set(c, x.room_id as string);
+  for (const x of busyRows[1] as unknown as Raw[]) if (!busy.has(x.character_id as string)) busy.set(x.character_id as string, x.room_id as string);
+  const defs = defsRows as unknown as Raw[];
+  const on = new Set((valsRows as unknown as Raw[]).map((v) => (v.room_id ? `${v.flag_id}@r` : v.character_id ? `${v.flag_id}@${v.character_id}` : (v.flag_id as string))));
+  const [mk] = mkRows as unknown as Raw[];
+  const [open] = openRows as unknown as Raw[];
+  // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
+  const [l, places, endings, seen] = await Promise.all([
+    loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
+    placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]),
+    endingDefs(tx, world, endingRefs(blocks)),
+    seenOf(tx, ids),
+  ]);
   const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
-  // 플래그 — 정의(번호 → 범위) · 켜진 값(세계 · 이 방 · 이 방의 캐릭터)
-  const defs = (await tx`select id, name, scope from app.w_flag_defs where world_id = ${world}`) as unknown as Raw[];
-  const vals = (await tx`
-    select flag_id, room_id, character_id from app.w_flag_values
-     where world_id = ${world} and ((room_id is null and character_id is null) or room_id = ${r.id} or character_id = any(${ids}::text[]))`) as unknown as Raw[];
-  const on = new Set(vals.map((v) => (v.room_id ? `${v.flag_id}@r` : v.character_id ? `${v.flag_id}@${v.character_id}` : (v.flag_id as string))));
   const keys = keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH);
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
-  // 장소(W5-①) — 이 방의 장소 + 블록이 가리키는 곳 · 이 방이 와 본 곳 · 더 열 수 있는 방 수
-  const places = await placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]);
-  const [mk] = (await tx`select visited from app.w_room_marks where room_id = ${r.id}`) as unknown as Raw[];
-  const [open] = (await tx`select count(*)::int as n from app.w_rooms where world_id = ${world} and done_at is null`) as unknown as Raw[];
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);
   const tz = tzFit(dayRules, r.tz);
-  const here = await hereChars(tx, r.id, ids);
   const sheets = new Map(l.now);
   const hourLine = timeOn(l, sheets, { place: r.place ? (places.get(r.place) ?? null) : null, here, paused: r.w.status !== "live" });
   const b: Board = {
@@ -150,7 +168,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     room: r.id, sysName: (r.w.row.sys_name as string) || "", chars, sheets,
     flags: { scope: new Map(defs.map((d) => [d.id as string, d.scope as "world" | "room" | "char"])), names: new Map(defs.map((d) => [d.id as string, d.name as string])), on },
     coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map(), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
-    day, dayRules, timer, endings: await endingDefs(tx, world, endingRefs(blocks)), seen: await seenOf(tx, ids),
+    day, dayRules, timer, endings, seen,
   };
   if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });
   return { r, l, b, entries, rules, day0: day, on0: new Set(on) };

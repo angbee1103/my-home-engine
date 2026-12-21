@@ -1,6 +1,6 @@
 "use client";
 /**
- * 큰 세계 재기(W5-② · D11-W5-2 2장 ②) — 시험용 홈의 GM 연습 칸 안. 누르면 그 세계에 장소 100곳 · 방 30개를 놓고
+ * 큰 세계 재기(W5-② · D11-W5-2 2장 ② · 300곳 판은 W5-③-나) — 시험용 홈의 GM 연습 칸 안. 누르면 그 세계에 장소 100곳(또는 300곳) · 방 30개를 놓고
  * 문마다 LAB_BIG.calls번 불러 걸린 시간(진짜 길 Vercel → Supabase)을 표로 보여 줘요. 다시 누르면 놓았던 것을 지워요.
  * 표는 [표 복사]로 그대로 붙여 넣을 수 있어요(숫자만 — 장소 · 방 이름은 안 들어가요).
  */
@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { w_entries, w_lab, w_places, w_play, w_press } from "@/lib/world/data";
-import { LAB_BIG, LAB_BIG_ENTRY } from "@/lib/world/labBig";
+import { LAB_BIG, LAB_BIG_300_ARG, LAB_BIG_ENTRY } from "@/lib/world/labBig";
 import { whyText } from "@/lib/world/text";
 import { BT } from "@/lib/world/textBag";
 import type { PlayRoom } from "@/lib/world/types";
@@ -46,10 +46,10 @@ export function LabBig({ world, room, busy, setBusy }: { world: string; room: Pl
     }
     return row;
   };
-  const run = async () => {
+  const run = async (big300: boolean) => {
     setBusy(true);
     setRows(null);
-    const r = await w_lab(room.id, "bigworld", null).catch(() => null);
+    const r = await w_lab(room.id, "bigworld", big300 ? LAB_BIG_300_ARG : null).catch(() => null);
     if (!r?.ok) {
       setBusy(false);
       return toast.show(whyText(r && !r.ok ? r.reason : undefined, BT.fail));
@@ -85,8 +85,11 @@ export function LabBig({ world, room, busy, setBusy }: { world: string; room: Pl
     <div className={bagCss.labBig} data-testid="lab-big">
       <p>{L.hint}</p>
       <div className={bagCss.acts}>
-        <Button data-k="btn" disabled={busy} onClick={() => void run()} data-testid="lab-bigworld">
+        <Button data-k="btn" disabled={busy} onClick={() => void run(false)} data-testid="lab-bigworld">
           {L.run}
+        </Button>
+        <Button data-k="btn" disabled={busy} onClick={() => void run(true)} data-testid="lab-bigworld-300">
+          {L.run300}
         </Button>
         {rows ? (
           <Button data-k="btn" onClick={() => void copy()} data-testid="lab-big-copy">

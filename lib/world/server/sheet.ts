@@ -40,12 +40,13 @@ const ms = (v: unknown): number | null => (v instanceof Date ? v.getTime() : v ?
 
 /** 세계 설정 + 쓸 아이템들. need = 아이템 번호를 더 읽을 캐릭터들(가방에 든 것) · extra = 더 읽을 아이템 번호(블록이 주고 빼는 것 — W4-②) */
 export async function worldKit(tx: Tx, world: string, now: Date, need: readonly string[], extra: readonly string[] = []): Promise<WorldKit> {
-  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  const [pRows, wsRows] = await Promise.all([tx`select rules from app.w_world_private where world_id = ${world}`, tx`select day from app.w_world_state where world_id = ${world}`]);
+  const [p] = pRows as unknown as Raw[];
   const raw = (p?.rules ?? {}) as Raw;
   const rules = readRules(raw);
   const lists = readLists(raw.lists);
   // 행동 횟수를 채우는 열쇠(W5-③-가 · D11-W5-3 4장) — 실제 하루(채우는 시각) 또는 세계 일차 · GM만 채우면 없음
-  const [ws] = (await tx`select day from app.w_world_state where world_id = ${world}`) as unknown as Raw[];
+  const [ws] = wsRows as unknown as Raw[];
   const actAt = ACTS.some((k) => rules.acts[k] > 0) ? refillKey(rules, now.getTime(), Number(ws?.day ?? 1)) : null;
   const seen: EffectWorld = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
   const rows = (await tx`
@@ -68,16 +69,18 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
 export type Loaded = { w: WorldKit; before: Map<string, Sheet>; now: Map<string, Sheet>; owner: Map<string, string | null> };
 export async function loadSheets(tx: Tx, world: string, ids: readonly string[], now: Date, extra: readonly string[] = [], opt: { room?: string } = {}): Promise<Loaded> {
   const list = [...ids];
-  const w = await worldKit(tx, world, now, list, extra);
-  const [chars, states, bags, fxs, claims, held] = [
-    (await tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`) as unknown as Raw[],
-    (await tx`select character_id, hp, pol, men, money, acts, acts_at, place_at from app.w_char_state where character_id = any(${list})`) as unknown as Raw[],
-    (await tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
-    (await tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord from app.w_effects where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
-    (await tx`select id, character_id, item_id, grade, n, src, ord from app.w_claims where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
+  // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 — 같은 연결에서 줄지어 보내 오가는 횟수를 줄임 · 결과는 그대로)
+  const [w, ...rows] = await Promise.all([
+    worldKit(tx, world, now, list, extra),
+    tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`,
+    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room from app.w_char_state where character_id = any(${list})`,
+    tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
+    tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
+    tx`select id, character_id, item_id, grade, n, src, ord from app.w_claims where character_id = any(${list}) order by ord, id`,
     // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
-    (await tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`) as unknown as Raw[],
-  ];
+    tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`,
+  ]);
+  const [chars, states, bags, fxs, claims, held] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -104,7 +107,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   const key = w.kit.actAt ?? null;
   const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at), key) : tidy(s, at));
   const after = new Map([...before].map(([id, s]) => [id, fresh(s)]));
-  await placeTime(tx, w, after, opt.room ?? null);
+  await placeTime(tx, w, after, opt.room ?? null, new Map(states.map((x) => [x.character_id as string, (x.at_room as string | null) ?? null])));
   return { w, before, now: after, owner: new Map(chars.map((c) => [c.id as string, (c.owner_id as string | null) ?? null])) };
 }
 
@@ -112,10 +115,9 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
  * 캐릭터마다 지금 있는 방의 시간대 · 장소와 장소 효과 "머무는 동안"을 kit에 달아요(W5-③-가 · D11-W5-3 3장 · 6장).
  * 지금 있는 방을 모르면 room(판을 싣는 방)으로 봐요 — 둘 다 없으면 그 캐릭터는 "모름"(조건 안 맞음 · 머무는 동안 없음)
  */
-async function placeTime(tx: Tx, w: WorldKit, sheets: ReadonlyMap<string, Sheet>, room: string | null): Promise<void> {
+async function placeTime(tx: Tx, w: WorldKit, sheets: ReadonlyMap<string, Sheet>, room: string | null, at: ReadonlyMap<string, string | null>): Promise<void> {
   const ids = [...sheets.keys()];
   if (!ids.length) return;
-  const at = new Map(((await tx`select character_id, at_room from app.w_char_state where character_id = any(${ids})`) as unknown as Raw[]).map((x) => [x.character_id as string, (x.at_room as string | null) ?? null]));
   const roomOf = new Map(ids.flatMap((id): [string, string][] => { const r = at.get(id) ?? room; return r ? [[id, r]] : []; }));
   const roomIds = [...new Set(roomOf.values())];
   if (!roomIds.length) return;

@@ -1,4 +1,5 @@
 /** 세계 설정의 칸 표(11-1) — 칸이 어느 구역 · 어느 작은 탭에 있는지 · 저장된 값을 화면 모양으로 · 값을 사람이 읽는 글로 · 틀린 칸 찾기 */
+import { mapFieldsOf } from "@/lib/world/engine/places";
 import { checkField } from "@/lib/world/input";
 import { readIntroFit, readPicFit } from "@/lib/world/fit";
 import { BARS, type SysPicKind } from "@/lib/world/keys";
@@ -45,7 +46,7 @@ export function fieldsOf(d: WorldDetail): WorldFields {
     allow_copy: g?.allow_copy ?? false, allow_reexport: g?.allow_reexport ?? false, join: d.join, max: d.max, per_char: d.per_char, spec: d.spec, sys_name: d.sys_name, sys_pic: d.sys_pic,
     style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
     bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
-    ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? { linkOnly: false, start: "", nearOnly: false },
+    ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null),
   };
 }
 
@@ -137,7 +138,7 @@ export function say(key: WorldFieldKey, v: unknown): string {
       return named(FT.time.fmtName);
     case "map": {
       const m = v as WorldFields["map"];
-      return `${m.linkOnly ? PLT.set.linkOn : PLT.set.linkOff}${m.nearOnly ? ` · ${PLT.set.nearOn}` : ""} · ${m.start ? PLT.set.startSet : PLT.set.startFirst}`;
+      return `${m.linkOnly ? PLT.set.linkOn : PLT.set.linkOff}${m.nearOnly ? ` · ${PLT.set.nearOn}` : ""} · ${m.start ? PLT.set.startSet : PLT.set.startFirst} · ${m.pic ? PLT.set.picOn : PLT.set.picOff}`;
     }
     case "sys":
       return short(SYSTEMS.filter((k) => (v as WorldFields["sys"])[k]).map((k) => SYS_NAME[k][0]).join(" · ")) || WT.set.none;
