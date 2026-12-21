@@ -5,7 +5,7 @@
  * 이동은 그 방을 만든 사람과 GM만(서버가 다시 봐요) · 누르면 확인 창 → 서버(w_move)가 막히면 까닭.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { Pager } from "@/components/common/list/Pager";
@@ -13,7 +13,7 @@ import { useToast } from "@/components/common/toast/ToastProvider";
 import { useDoor } from "@/lib/data/useDoor";
 import { useNarrow } from "@/lib/shell/useNarrow";
 import { w_move, w_places } from "@/lib/world/data";
-import { MAP_VIEW, ROOM_LIMITS } from "@/lib/world/limits";
+import { MAP_FRESH, MAP_VIEW, ROOM_LIMITS } from "@/lib/world/limits";
 import { ZOOM_1, artBox } from "@/lib/world/mapView";
 import { useImageUrl } from "@/components/common/media/useImageUrl";
 import { whyText } from "@/lib/world/text";
@@ -52,12 +52,26 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
   const [sel, setSel] = useState("");
   // 처음 그릴 때는 위의 물음이 이미 받아요 — 그 뒤 tick이 바뀔 때만 다시(보던 목록은 그대로 두고 뒤에서)
   const seen = useRef(tick);
-  const { refetch } = q;
+  const { refetch, dataUpdatedAt } = q;
   useEffect(() => {
     if (seen.current === tick) return;
     seen.current = tick;
     void refetch();
   }, [tick, refetch]);
+  // 장소 줄을 펼칠 때 · 이 화면으로 돌아올 때 — 받은 지 조금 지났으면 한 번 더(고침 2026-12-22 · D11-W6-1 11장).
+  // 같은 방 사람의 행동(입김 검문의 도장 같은 것)으로 조건이 풀렸는데 지켜보던 화면의 [옮기기]가 막혀 있던 일 — 누르려는 때 최신이 되게
+  const stale = useCallback(() => Date.now() - dataUpdatedAt > MAP_FRESH.pickAfter, [dataUpdatedAt]);
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && stale()) void refetch();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [stale, refetch]);
+  const pickRow = (id: string) => {
+    setSel(id);
+    if (id && stale()) void refetch();
+  };
   const [at, setAt] = useState(1);
   const [ask, setAsk] = useState<PlaceFace | null>(null);
   const [busy, setBusy] = useState(false);
@@ -266,7 +280,7 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
           const n = roomsAt(p).length;
           return (
             <li key={p.id} className={css.row} data-cur={p.here ? "1" : undefined} data-testid="place-row">
-              <button type="button" className={styles.rm} data-k="rm" aria-expanded={open} onClick={() => setSel(open ? "" : p.id)}>
+              <button type="button" className={styles.rm} data-k="rm" aria-expanded={open} onClick={() => pickRow(open ? "" : p.id)}>
                 <span>
                   <b>{p.name ?? PLT.unknown}</b>
                   <small>{PLT.sub({ here: p.here, kind: p.area ? PLT.areaTag : p.kind ? PLACE_KIND_NAME[p.kind] : null, rooms: p.area ? p.rooms : n })}</small>

@@ -236,6 +236,11 @@ export const RUN_LINE = { gap: 1000, burst: 200, since: 3000, cap: 3000 } as con
  * - labels = 화면 안의 핀이 이 수를 넘으면 이름표를 지금 방 · 고른 핀 · 내 방이 있는 곳만(확정 2026-12-21 · D11-W5-3 15장)
  * - pin = 크기 100%일 때 핀 지름(px — 장소의 크기 50 ~ 300%를 곱함) · tap = 누르는 칸(크기와 상관없이 — 09-3 2차) · auto = 자동 지도의 가로 ÷ 세로(시안 1000 × 560)
  */
+/**
+ * 지도를 다시 받는 때(고침 2026-12-22 · D11-W6-1 11장) — 장소 줄을 펼칠 때 · 화면으로 돌아올 때, 받은 지 이만큼(ms) 지났으면 한 번 더 받아요.
+ * 다른 사람의 행동으로 장소 조건이 풀렸는데 [옮기기]가 막혀 보이던 일을 막아요(누를 때 바로 최신)
+ */
+export const MAP_FRESH = { pickAfter: 1500 } as const;
 export const MAP_VIEW = { zoom: { min: 1, max: 4, step: 1.4 }, fitAll: 12, near: 6, nearLink: 8, labels: 24, pin: 18, tap: 44, auto: 1000 / 560 } as const;
 export const PLACE = {
   name: 16, text: 300, lock: 120, links: 12, cost: { rows: 4, min: 1, max: 99 }, conds: 6,

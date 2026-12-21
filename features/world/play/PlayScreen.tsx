@@ -172,10 +172,12 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const lines = feed.feeds[id]?.state === "ok" ? feed.feeds[id].lines : null;
   useSeen(v.prefs !== null, id, lines ? (lines.at(-1)?.at ?? room?.last_at ?? null) : null);
   // 지도가 새로 받을 때(W5-① 확인 12-19) — 방이 옮겨지거나 방이 새로 생기거나(방 목록의 장소) · 이 방에 대화 아닌 줄(진입 · [이동] · 해금 · 지문)이 오면.
-  // 대화 · 주사위 줄로는 안 불러요(한 줄마다 서버를 부르지 않게)
+  // 대화 · 주사위 줄로는 안 불러요(한 줄마다 서버를 부르지 않게). 카드 줄이 바뀐 때(rev — 투표 · 판정이 닫힘 같은 것)도 새로 받아요(고침 2026-12-22 · D11-W6-1 11장)
   const mapTick = useMemo(() => {
-    const last = lines ? [...lines].reverse().find((l) => l.kind !== "chat" && l.kind !== "dice") : undefined;
-    return `${id}|${v.rooms.map((r) => `${r.id}:${r.place?.id ?? ""}`).join(",")}|${last?.id ?? ""}`;
+    const flow = lines ? lines.filter((l) => l.kind !== "chat" && l.kind !== "dice") : [];
+    const last = flow.at(-1);
+    const turned = flow.reduce((a, l) => (l.rev && l.rev > a ? l.rev : a), "");
+    return `${id}|${v.rooms.map((r) => `${r.id}:${r.place?.id ?? ""}`).join(",")}|${last?.id ?? ""}|${turned}`;
   }, [id, v.rooms, lines]);
   // 안 읽은 수 = 서버가 센 것(목록을 받을 때) + 그 뒤로 온 신호. 이번에 연 방은 0부터 다시 세요
   if (bumps.of !== got || !bumps.zero.includes(id) || bumps.n[id]) {
