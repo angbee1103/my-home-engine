@@ -26,6 +26,8 @@ test-results-db/
 .peek/
 test-results-bot/
 test-results-bot-summary.md
+test-results-botworld/
+test-results-botworld-summary.md
 
 # 자동 시험이 그때그때 만드는 시험용 서명 열쇠(W2-②)
 tests/supabase/supabase/signing_keys.json
