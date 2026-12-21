@@ -1,0 +1,987 @@
+/* 서식 글 편집기 · 보여 주기 — 시안 2-5 Write-v2(PC 도구 줄) · 2-6 Write-v2-M(모바일 아래 줄) · 6-5 Card-Write */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  min-width: 0;
+}
+
+/* 글 전체 글꼴(기본 글꼴 넷의 실제 글꼴은 F5에서 정해요 — 지금은 기기 글꼴로 비슷하게) */
+.editor[data-font="sans"] .prose,
+.view[data-font="sans"] {
+  font-family: var(--font-sans);
+}
+.editor[data-font="serif"] .prose,
+.view[data-font="serif"] {
+  font-family: var(--font-serif, "Nanum Myeongjo", "Batang", serif);
+}
+.editor[data-font="hand"] .prose,
+.view[data-font="hand"] {
+  font-family: var(--font-hand, "Nanum Pen Script", cursive);
+}
+.editor[data-font="dot"] .prose,
+.view[data-font="dot"] {
+  font-family: var(--font-dot, "DungGeunMo", monospace);
+}
+
+/* ── 도구 줄 ─────────────────────────────────────────── */
+
+.toolbarWrap {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--c-sf);
+  border-bottom: 1px solid var(--c-tx);
+}
+
+/* 페이지와 같이 굴러가는 편집기: 홈 메뉴줄 바로 아래에 붙어요(메뉴줄에 안 가리게 · useOnPage) */
+.editor[data-page="1"] .toolbarWrap {
+  top: var(--menubar-h);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 6px 12px;
+}
+
+.slot,
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.slot + .slot {
+  padding-left: 6px;
+  border-left: 1px solid var(--c-line-soft);
+}
+
+.slot:empty {
+  display: none;
+}
+
+.tb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--c-tx);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tb:hover,
+.tb[aria-pressed="true"],
+.tb[aria-expanded="true"] {
+  border-color: var(--c-tx);
+}
+
+.tb:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tb[data-mark="bold"] {
+  font-weight: 700;
+}
+.tb[data-mark="italic"] {
+  font-style: italic;
+}
+.tb[data-mark="underline"] {
+  text-decoration: underline;
+}
+.tb[data-mark="strike"] {
+  text-decoration: line-through;
+}
+
+.colorTb {
+  flex-direction: column;
+  gap: 0;
+  line-height: 1;
+}
+
+.colorTb i {
+  display: block;
+  width: 18px;
+  height: 4px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.selWrap {
+  display: inline-flex;
+}
+
+.sel {
+  height: 36px;
+  border: 1px solid var(--c-line-soft);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-size: 13px;
+  padding: 0 6px;
+}
+
+.presetSel {
+  width: 58px;
+  margin-left: 4px;
+}
+
+.sizeWrap {
+  display: inline-flex;
+}
+
+.sizeInput {
+  width: 46px;
+  height: 36px;
+  border: 1px solid var(--c-line-soft);
+  background: var(--c-sf);
+  text-align: center;
+  font-size: 13px;
+  -moz-appearance: textfield;
+}
+
+.barLabel,
+.mobileOnly {
+  display: none;
+}
+
+
+.aa {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* ── 본문 칸 ─────────────────────────────────────────── */
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+.prose {
+  min-height: 320px;
+  padding: 24px 24px 40px;
+  font-size: 17px;
+  line-height: var(--rich-lh, 1.9);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.prose p,
+.view p {
+  margin: 0 0 0.6em;
+  min-height: 1em;
+}
+
+.prose hr,
+.view hr {
+  border: 0;
+  border-top: var(--border) solid var(--c-tx);
+  margin: 18px 0;
+}
+
+.prose :global(hr.ProseMirror-selectednode) {
+  outline: 2px solid var(--c-ac);
+}
+
+.prose a,
+.view a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose mark,
+.view mark {
+  padding: 0 2px;
+}
+
+.prose :global(p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--c-tx-soft);
+  pointer-events: none;
+}
+
+/* 편집기 안의 사진 · 유튜브 한 줄 */
+.nodeBox {
+  position: relative;
+  margin: 0 0 18px;
+  border: 1px dashed transparent;
+}
+
+.nodeBox[data-selected="1"] {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.nodeBox img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.nodeRemove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  cursor: pointer;
+}
+
+.ytCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border: var(--border) solid var(--c-tx);
+  background: color-mix(in srgb, var(--c-tx) 6%, var(--c-sf));
+  font-size: 14px;
+}
+
+.ytCard > span {
+  display: grid;
+  flex: 1;
+  min-width: 140px;
+}
+
+.ytCard small {
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.ytPlay,
+.ytOut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ytFrame {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+
+/* 누르기 전의 영상 칸(16:9) — 영상이 들어갈 자리와 같은 크기 */
+.ytWait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #151515;
+  border: var(--border) solid var(--c-tx);
+}
+
+.ytWait .ytPlay {
+  min-height: 52px;
+  padding: 0 20px;
+  border-color: #f2f2f2;
+  background: #f2f2f2;
+  color: #111;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ytWait .ytOut {
+  border: 0;
+  background: none;
+  color: #ddd;
+  text-decoration: underline;
+}
+
+.ytFrame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ── 보여 주기 ───────────────────────────────────────── */
+
+.view {
+  font-size: 17px;
+  line-height: var(--rich-lh, 1.9);
+  overflow-wrap: anywhere;
+}
+
+.viewImg,
+.viewYt {
+  margin: 0 0 18px;
+}
+
+.viewImg img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* ── 작은 창들 ───────────────────────────────────────── */
+
+.lab {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.freeSw {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.sw {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--c-line-soft);
+  cursor: pointer;
+}
+
+.freeSw .sw {
+  width: 100%;
+}
+
+.sw[aria-pressed="true"] {
+  outline: 2px solid var(--c-tx);
+  outline-offset: 2px;
+}
+
+.swNone {
+  background: var(--c-sf);
+  background-image: linear-gradient(135deg, transparent 47%, var(--c-warn) 48% 52%, transparent 53%);
+}
+
+.hexRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.hexLabel,
+.field {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.hexLabel input,
+.field input {
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.formCol {
+  display: grid;
+  gap: 10px;
+}
+
+.rowEnd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bad {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-warn);
+}
+
+/* ── 모바일: 시안 2-6 — 도구는 아래 줄(사진 · 유튜브 · 텍스트 · 링크 · 더보기)에서 펼쳐요 ── */
+@media (max-width: 640px) {
+  .toolbarWrap,
+  .editor[data-page="1"] .toolbarWrap {
+    order: 3;
+    top: auto;
+    bottom: 0;
+    border-bottom: 0;
+    border-top: var(--border) solid var(--c-tx);
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+  }
+
+  .slot + .slot {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .slot {
+    display: none;
+    padding: 4px 6px;
+    border-top: 1px solid var(--c-line-soft);
+    gap: 2px 6px;
+  }
+
+  .slotBar {
+    display: flex;
+    order: 3;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .toolbarWrap[data-sub="text"] .slotText,
+  .toolbarWrap[data-sub="color"] .slotText,
+  .toolbarWrap[data-sub="hl"] .slotText,
+  .toolbarWrap[data-sub="more"] .slotMore,
+  .toolbarWrap[data-mode="bold"] .slotText {
+    display: flex;
+  }
+
+  /* 글자색 · 형광펜 색 줄(폰) — 한 줄 · 넘치면 이 줄 안에서만 옆으로 밀어요 */
+  .slotPalette {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    contain: inline-size;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 6px;
+    padding: 6px 12px;
+  }
+
+  .slotPalette .sw {
+    flex: none;
+  }
+
+  .hexTb {
+    flex: none;
+    width: auto;
+    padding: 0 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* 쓰는 동안(글 칸에 초점 · F7 고칠 것): 도구 줄을 자판 바로 위에 붙여요(--kb = 자판 높이 — useKeyboardBar).
+     자판이 없으면 화면 아래(아래 탭이 있으면 그 위). 글 칸 아래에는 도구 줄만큼 빈자리를 둬요 */
+  .editor[data-kbd="1"] .toolbarWrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(var(--kb, 0px), var(--bottom-bar, 0px));
+    z-index: 55;
+    padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--kb, 0px)));
+  }
+
+  /* 자판이 올라와 있으면 기기 아래 여백(홈 줄 자리)은 자판이 덮고 있어요 — 줄 아래에 빈 띠가 생기지 않게 */
+  :global(html[data-kb-open="1"]) .editor[data-kbd="1"] .toolbarWrap {
+    padding-bottom: 0;
+  }
+
+  .editor[data-kbd="1"] .content {
+    padding-bottom: 120px;
+  }
+
+  /* 굵게만 칸(메모 낱장 · 투두 내용 — 짧은 글)은 칸 안 빈자리를 거의 안 둬요(F9 고칠 것 — 칸 안이 휑해 보임).
+     자판 위 도구 줄에 가리지 않는 것은 칸 바깥 아래 자리(메모 잇는 칸)와 굴려 맞추는 여백이 맡아요 */
+  .editor[data-kbd="1"][data-mode="bold"] .content {
+    padding-bottom: 12px;
+  }
+
+  /* [텍스트]: 시안 2-6처럼 한 줄 — 크기 − 칸 + · B I U S · 정렬 · 글자색 · 형광펜. 넘치면 이 줄 안에서만 옆으로 밀어요(화면은 안 넘침) */
+  .slotText {
+    flex-wrap: nowrap;
+    contain: inline-size; /* 긴 줄이 글 상자 폭을 밀어내지 않게 — 폭은 상자를 따르고 안에서만 밀어요 */
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 0;
+  }
+
+  .slotText .group {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .sizeInput {
+    width: var(--touch); /* 누르는 자리 44px(손가락) */
+  }
+
+  /* [더보기]: 가로선 · 줄간격 · 글꼴(시안 2-6) */
+  .slotMore {
+    padding: 6px 12px;
+  }
+
+  .paraGroup {
+    gap: 6px 10px;
+    padding: 2px 6px;
+  }
+
+  .hrBtn {
+    order: -1;
+    width: auto;
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 4px;
+  }
+
+
+  .paraGroup .selWrap {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tb {
+    min-width: var(--touch);
+    height: var(--touch);
+  }
+
+  .sel,
+  .sizeInput {
+    height: var(--touch);
+  }
+
+  .insertGroup {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    gap: 0;
+  }
+
+  .insertGroup .tb {
+    flex-direction: column;
+    height: 56px;
+    font-size: 11px;
+    border-right: 1px solid var(--c-line-soft);
+  }
+
+  .barLabel,
+  .mobileOnly {
+    display: inline-flex;
+  }
+
+  .insertGroup .mobileOnly {
+    display: flex;
+  }
+
+  .pcOnly {
+    display: none;
+  }
+
+  .prose {
+    min-height: 240px;
+    padding: 18px 16px 28px;
+  }
+
+  .sw {
+    width: var(--touch);
+    height: var(--touch);
+  }
+}
+
+/* 편집기 안의 올린 영상 줄 아래 안내(포스팅 본문 — 확정 2026-12-03) */
+.nodeHint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* 편집기 안에서는 영상을 작게(글을 쓰는 자리를 덮지 않게) */
+.nodeBox video {
+  max-height: 360px;
+}
+
+/* ── 사진 묶음 · 접은 글(포스팅 본문만 — 2026-12-16) ─────────── */
+
+/* 겉에 테두리 · 바탕색 없이(2026-12-16) — 고르면 nodeBox의 테두리가 보여요 */
+.galBox {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.galBox p.galHead {
+  margin: 0;
+  min-height: 0;
+  font-weight: 700;
+}
+
+.galHead span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+}
+
+.galBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 고른 방법(‹ › / 세로로) */
+.galBtns [role="radio"][aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+/* 접은 글 — 겉에 테두리 없이 꺽쇠만(2026-12-16). 쓰는 동안은 어디까지 접히는지 보이게 바탕만 아주 옅게 */
+.foldEdit {
+  margin: 0 0 18px;
+  background: color-mix(in srgb, var(--c-tx) 4%, var(--c-sf));
+}
+
+.foldEdit[data-selected="1"] {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.foldEditHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.foldTitleInput {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.foldOpen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.foldEditBody {
+  padding: 8px 16px 4px 38px;
+}
+
+.fold {
+  margin: 0 0 18px;
+}
+
+.foldBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.foldBtn svg {
+  flex: none;
+  transition: transform 0.18s;
+}
+
+.foldBtn:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.foldBtn:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.fold[data-open="1"] .foldBtn svg {
+  transform: rotate(90deg);
+}
+
+.foldBody {
+  --bleed-in: 26px; /* 세로로 이은 사진은 이 들여쓰기도 덮어요(PhotoStrip) */
+  padding: 6px 0 0 26px; /* 꺽쇠(18) + 틈(8) — 안쪽 글이 제목 글자에 맞춰 들어가요 */
+}
+
+.foldBody[hidden] {
+  display: none;
+}
+
+/* ── 사진 크기 · 나란히 놓기(포스팅 본문 — 2026-12-16) ─────────── */
+
+.photoLine {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.photoLine[data-active="1"] {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.photoCell {
+  cursor: grab;
+}
+
+.photoCell[data-on="1"] {
+  outline: 2px dashed var(--c-ac);
+  outline-offset: -3px;
+}
+
+.photoCell[data-dragging="1"] {
+  opacity: 0.35;
+}
+
+.photoNone {
+  flex: 1;
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+}
+
+/* 모퉁이 손잡이 — 누르는 자리는 넓게, 보이는 네모는 작게 */
+.corner {
+  position: absolute;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: none;
+  touch-action: none;
+}
+
+.corner::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: var(--border) solid var(--c-ac);
+  background: var(--c-sf);
+}
+
+.photoLine[data-active="1"] .corner {
+  display: block;
+}
+
+@media (hover: hover) {
+  .photoLine:hover .corner {
+    display: block;
+  }
+}
+
+.corner[data-corner="nw"] {
+  top: -14px;
+  left: -14px;
+  cursor: nwse-resize;
+}
+.corner[data-corner="ne"] {
+  top: -14px;
+  right: -14px;
+  cursor: nesw-resize;
+}
+.corner[data-corner="sw"] {
+  bottom: -14px;
+  left: -14px;
+  cursor: nesw-resize;
+}
+.corner[data-corner="se"] {
+  bottom: -14px;
+  right: -14px;
+  cursor: nwse-resize;
+}
+
+.photoLine + .nodeRemove {
+  z-index: 2;
+}
+
+.photoPct {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #000 62%, transparent);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+.photoTools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
+.photoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.photoBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.photoHint {
+  flex: 1 0 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.forTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .forMouse {
+    display: none;
+  }
+  .forTouch {
+    display: inline;
+  }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .corner {
+    width: var(--touch);
+    height: var(--touch);
+  }
+  .corner::before {
+    inset: 14px;
+  }
+  .corner[data-corner="nw"],
+  .corner[data-corner="ne"] {
+    top: -22px;
+  }
+  .corner[data-corner="sw"],
+  .corner[data-corner="se"] {
+    bottom: -22px;
+  }
+  .corner[data-corner="nw"],
+  .corner[data-corner="sw"] {
+    left: -16px;
+  }
+  .corner[data-corner="ne"],
+  .corner[data-corner="se"] {
+    right: -16px;
+  }
+  .photoTools {
+    margin-top: 24px;
+  }
+  .photoBtn {
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+}
+
+/* 잡은 사진의 작은 그림 · 놓일 자리 줄(화면 맨 위에 띄워요) */
+.dragGhost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.dragGhost img {
+  display: block;
+  max-width: 120px;
+  max-height: 120px;
+  border: 2px solid var(--c-ac);
+}
+
+.dropMark {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  background: var(--c-ac);
+}
+
+.dropMark[hidden] {
+  display: none;
+}
+
+.dropMark[data-can="full"] {
+  background: var(--c-warn);
+}
+
+/* 양쪽 정렬 문단은 마지막 줄만 왼쪽(쓰는 곳 · RichView와 같게) */
+.prose :global(p[style*="justify"]) {
+  text-align-last: left;
+}

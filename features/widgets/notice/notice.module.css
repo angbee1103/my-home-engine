@@ -1,0 +1,257 @@
+/*
+ * 흐르는 공지 위젯(F18 ② · 시안 8-13 · 8-14) — 흐르는 글 · 레이아웃 다섯.
+ * 색은 테마 색(--c-*) · 위젯 색(--tx · --ac · --mu · --ln) · 공지 글자색(--nc) · 띠 바탕(--bb / --bt)에서만.
+ */
+
+/* ── 흐르는 글 공통 ─────────────────────────────────── */
+
+.mq {
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+  min-width: 0;
+}
+
+.tr {
+  display: inline-flex;
+  animation: mqL var(--dur, 20s) linear infinite;
+  will-change: transform;
+}
+
+.mq[data-dir="right"] .tr {
+  animation-name: mqR;
+}
+
+.mq[data-dir="stop"] .tr,
+.mq[data-hp="1"]:hover .tr,
+.mq[data-hp="1"]:focus-within .tr {
+  animation-play-state: paused;
+}
+
+@keyframes mqL {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes mqR {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* 기기의 "동작 줄이기" — 흐르지 않아요(맨 앞 공지부터 보여요) */
+@media (prefers-reduced-motion: reduce) {
+  .tr {
+    animation: none;
+  }
+}
+
+.half,
+.item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.it {
+  padding: 0 0.2em;
+  color: inherit;
+}
+
+.lk {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.lk:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.sp {
+  padding: 0 1.1em;
+  opacity: 0.7;
+}
+
+.empty {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  opacity: 0.7;
+  white-space: normal;
+}
+
+/* ── 바탕화면에 붙이는 공지(글씨만 · 전광판 · 테이프) ── */
+
+.placed {
+  color: var(--nc);
+  transform-origin: 50% 50%;
+}
+
+.placed[data-layout="text"] {
+  padding: 4px 0;
+}
+
+.placed[data-layout="tick"] {
+  background: #141414;
+  padding: 8px 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #2a2a2a;
+}
+
+.placed[data-layout="tick"] .mq {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--nc) 70%, transparent);
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 35%, transparent 40%);
+  background-size: 5px 5px;
+}
+
+.placed[data-layout="tick"] .empty {
+  color: #eeeeee;
+  padding: 0 12px;
+}
+
+.placed[data-layout="tape"] {
+  position: relative;
+  background: color-mix(in srgb, var(--c-ac) 30%, var(--c-sf));
+  padding: 7px 0;
+  opacity: 0.96;
+}
+
+.placed[data-layout="tape"][data-tape="stripe"] {
+  background: repeating-linear-gradient(-45deg, var(--c-sf) 0 10px, color-mix(in srgb, var(--c-ac) 40%, var(--c-sf)) 10px 20px);
+}
+
+/* 테이프의 찢긴 양끝(시안 그대로) */
+.placed[data-layout="tape"]::before,
+.placed[data-layout="tape"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: inherit;
+}
+
+.placed[data-layout="tape"]::before {
+  left: -8px;
+  clip-path: polygon(100% 0, 0 12%, 60% 25%, 0 40%, 70% 55%, 0 70%, 60% 85%, 0 100%, 100% 100%);
+}
+
+.placed[data-layout="tape"]::after {
+  right: -8px;
+  clip-path: polygon(0 0, 100% 10%, 40% 25%, 100% 40%, 30% 55%, 100% 70%, 40% 85%, 100% 100%, 0 100%);
+}
+
+.placed[data-layout="tape"] .empty {
+  padding: 0 12px;
+}
+
+/* 모바일: 쌓인 칸 폭 가득 · 테이프 끝이 넘치지 않게 안쪽으로 */
+.placed[data-mobile="1"][data-layout="tape"] {
+  margin: 0 8px;
+}
+
+/* ── 상단 띠 ─────────────────────────────────────────── */
+
+.bar {
+  background: var(--bb);
+  color: var(--bt);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 30px;
+}
+
+.bar .ic {
+  flex: none;
+  display: flex;
+  opacity: 0.85;
+}
+
+.bar .mq {
+  flex: 1;
+}
+
+/* ── 창 ─────────────────────────────────────────────── */
+
+.win {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--tx);
+}
+
+.win .hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-family: var(--font-sans);
+  color: var(--mu);
+}
+
+.win .mq {
+  color: var(--nc);
+  border-top: 1px solid var(--ln);
+  border-bottom: 1px solid var(--ln);
+  padding: 6px 0;
+}
+
+.all {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-family: var(--font-sans);
+}
+
+.all li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.all b {
+  color: var(--ac);
+  font-weight: 700;
+  flex: none;
+}
+
+.all .lk {
+  min-height: 24px;
+}
+
+@media (pointer: coarse) {
+  /* 폰: 흐르는 글 속 링크도 누르는 자리 44px */
+  .mq .lk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .all li {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .all .lk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

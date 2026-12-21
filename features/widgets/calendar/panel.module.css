@@ -1,0 +1,189 @@
+/* 캘린더 설정 탭의 작은 부품(F17 ② · 시안 8-7 오른쪽 패널 — 일정 줄 · 색 넷 · 스티커 보관함) */
+
+.row1 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row1 input[type="date"] {
+  width: 150px;
+  flex: none;
+}
+.row1 .grow {
+  flex: 1;
+  min-width: 120px;
+}
+.rl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex: 1;
+}
+.kcs {
+  display: flex;
+  gap: 4px;
+}
+.kcs button {
+  width: 36px;
+  height: 36px;
+  border: var(--border) solid transparent;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kcs button i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: block;
+}
+.kcs button[aria-checked="true"] {
+  border-color: var(--c-tx);
+}
+.segs {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 1.5px;
+  margin-left: auto;
+}
+.segs button {
+  min-height: 36px;
+  margin: 0 0 -1.5px -1.5px;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.segs button[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+.crow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.sw {
+  width: 36px;
+  height: 36px;
+  border: var(--border) solid var(--c-tx);
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.sw input {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.stray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--c-ac);
+}
+.it {
+  position: relative;
+}
+.pk {
+  width: 56px;
+  height: 56px;
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 25%, var(--c-sf));
+  background: var(--c-sf);
+  padding: 9px;
+  cursor: pointer;
+  box-sizing: border-box;
+  display: block;
+  color: inherit;
+}
+.pk[aria-pressed="true"] {
+  border-color: var(--c-tx);
+  outline: 2px solid var(--c-tx);
+  outline-offset: 1px;
+}
+.rm {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.armed {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-size: 12px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.armed button {
+  min-height: 36px;
+  border: var(--border) solid var(--c-sf);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .kcs button,
+  .sw,
+  .segs button,
+  .armed button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sw {
+    width: 44px;
+    height: 44px;
+  }
+  .rm {
+    width: 44px;
+    height: 44px;
+    right: -14px;
+    top: -14px;
+    background: transparent;
+    border-color: transparent;
+  }
+  .rm svg {
+    background: var(--c-sf);
+    border: var(--border) solid var(--c-tx);
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    padding: 5px;
+    box-sizing: border-box;
+  }
+}

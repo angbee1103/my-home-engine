@@ -1,0 +1,26 @@
+/* 폰 ⋯ 창(아래에서 올라오는 창) 안의 버튼 줄 — 목록 줄의 ⋯ · 글 보기의 ⋯가 같이 써요(시안 2-2 · 2-4) */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-sf);
+  font: inherit;
+  font-size: 15px;
+  color: var(--c-tx);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sheetBtn:last-child {
+  border-bottom: 0;
+}

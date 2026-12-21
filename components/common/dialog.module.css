@@ -1,0 +1,137 @@
+/* 창 — 시안 Login(13-1) · Board-Posting-v2(2-1)의 창 모양 */
+
+.dialog {
+  padding: 0;
+  margin: auto;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--c-shade) 45%, transparent);
+}
+
+.wide {
+  width: 620px;
+}
+
+/* 누른 버튼 아래 작은 창(PC) — 바깥은 어둡게 하지 않아요 */
+.small {
+  width: 300px;
+}
+
+.dialog[data-anchored="1"] {
+  position: fixed;
+  margin: 0;
+  box-shadow: 3px 3px 0 var(--c-tx);
+}
+
+.dialog[data-anchored="1"]::backdrop {
+  background: transparent;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+}
+
+/*
+ * 들어오는 움직임은 창 자체에 걸어요. 안쪽 글에 걸면 움직이는 동안 안쪽이 창보다 몇 px 커져서
+ * 오른쪽에 스크롤 막대가 잠깐 생겼다 사라져요(확인 2026-12-01 · 시험 parts.spec.ts가 지켜봐요).
+ */
+.dialog[open] {
+  animation: dlgIn var(--motion-duration) ease-out backwards;
+}
+
+.small .inner {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.small .title {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.body {
+  font-size: 14px;
+  line-height: 1.7;
+  display: grid;
+  gap: 8px;
+}
+
+.body p {
+  margin: 0;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 모바일: 아래에서 올라오는 창 */
+@media (max-width: 640px) {
+  .dialog,
+  .wide,
+  .small {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 88dvh;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    box-shadow: none;
+  }
+
+  .inner,
+  .small .inner {
+    padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialog[open] {
+    animation-name: sheetIn;
+  }
+
+  .footer > * {
+    flex: 1;
+  }
+}
+
+@keyframes dlgIn {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-distance);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    translate: 0 24px;
+    opacity: 0.6;
+  }
+}
+
+/* 창이 열려 있는 동안 뒤 화면이 같이 밀리지 않게 */
+:global(html[data-dialog-open="1"]) {
+  overflow: hidden;
+}

@@ -1,0 +1,123 @@
+import { CANARY_B1 } from "../../seed/people";
+import type { Line } from "../types";
+
+/**
+ * B. 회원 정보(D7 5장 B).
+ * B1에서 켠 것은 "표를 직접"(바깥 열쇠 rls · 안쪽 읽기 inner) 몫이에요. 서버 문(api · can · fake)으로 도는 줄은 그 문을 만드는 B3에서 더해요
+ * (tests/access/plan.ts의 B1-d · B3-c · B4-d · B5 ~ B8-d · B10).
+ */
+const M = "table:app.members";
+export const B: Line[] = [
+  { id: "B1-a", who: "guest", action: "table.select", target: M, via: ["inner"], expect: "rows0", say: "손님으로 내려가 멤버 표를 읽으면 0줄(남의 아이디 · 가입한 날 · 마지막으로 온 때 · 가입 질문 답 0)", since: "B1" },
+  {
+    id: "B1-b",
+    who: ["pending", "rejected", "world_only", "member1", "member2"],
+    action: "table.select",
+    target: M,
+    via: ["inner"],
+    expect: "own",
+    leak: [CANARY_B1.answer],
+    say: "승인 대기 · 거절됨 · 세계 전용 멤버 · 멤버가 멤버 표를 읽으면 자기 줄만(남의 줄 0)",
+    since: "B1",
+  },
+  { id: "B1-c", who: "owner", action: "table.select", target: M, via: ["inner"], expect: "ok", say: "주인은 멤버 표를 전부 읽어요(되는 것도 시험)", since: "B1" },
+  {
+    id: "B3-a",
+    who: "co",
+    delegates: "only:members",
+    action: "table.select",
+    target: `${M}#pending`,
+    via: ["inner"],
+    expect: "rows0",
+    leak: [CANARY_B1.answer],
+    say: "'멤버 관리'만 맡은 공동 작성자에게 승인 대기 줄 · 가입 질문 답 0",
+    since: "B1",
+  },
+  { id: "B3-b", who: "co", delegates: "only:members", action: "table.select", target: `${M}#approved`, via: ["inner"], expect: "ok", say: "'멤버 관리'만 맡은 공동 작성자는 승인된 사람(주인 · 공동 작성자 · 멤버 · 세계 전용 멤버)의 줄을 읽어요", since: "B1" },
+  { id: "B4-a", who: "co", delegates: "only:approve", action: "table.select", target: `${M}#approved`, via: ["inner"], expect: "own", say: "'가입 승인'만 맡은 공동 작성자에게 승인된 멤버 줄은 자기 줄뿐", since: "B1" },
+  { id: "B4-b", who: "co", delegates: "only:approve", action: "table.select", target: "table:app.invite_codes", via: ["inner"], expect: "rows0", say: "'가입 승인'만 맡은 공동 작성자에게 초대 코드 0줄", since: "B1" },
+  { id: "B4-c", who: "co", delegates: "only:approve", action: "table.select", target: `${M}#pending`, via: ["inner"], expect: "ok", say: "'가입 승인'을 맡으면 승인 대기 줄(가입 질문 답 포함)을, '가입 방식'을 맡으면 초대 코드를 읽어요", since: "B1" },
+  {
+    id: "B8-a",
+    who: ["member1", "co"],
+    delegates: "all",
+    action: "table.select",
+    target: "table:app.home_private",
+    via: ["inner"],
+    expect: "rows0",
+    leak: [CANARY_B1.home_id],
+    say: "멤버 · 공동 작성자(스위치를 다 맡아도)가 홈 안쪽 설정(맡기기 값 · 홈 번호)을 읽으면 0줄",
+    since: "B1",
+  },
+  { id: "B8-b", who: ["member1", "co"], delegates: "all", action: "table.select", target: "table:app.audit_log", via: ["inner"], expect: "rows0", leak: [CANARY_B1.audit], say: "멤버 · 공동 작성자가 관리 기록을 읽으면 0줄", since: "B1" },
+  { id: "B8-c", who: "owner", action: "table.select", target: "table:app.audit_log", via: ["inner"], expect: "ok", say: "주인은 홈 안쪽 설정 · 관리 기록을 읽어요(되는 것도 시험)", since: "B1" },
+  { id: "B9-a", who: "everyone", action: "table.select", target: "table:app.schema_migrations", via: ["rls", "inner"], expect: "rows0", say: "주인을 포함해 누구든, 변경 번호 표를 직접 읽으면 0줄(바깥 열쇠 · 안쪽 읽기 둘 다)", since: "B0" },
+  { id: "B9-b", who: "everyone", action: "table.select", target: "table:app.reset_codes", via: ["rls", "inner"], expect: "rows0", leak: [CANARY_B1.reset], say: "주인을 포함해 누구든, 다시 정하기 코드 표를 직접 읽으면 0줄(바깥 열쇠 · 안쪽 읽기 둘 다)", since: "B1" },
+  { id: "B9-d", who: "everyone", action: "table.select", target: "table:app.post_secrets", via: ["rls", "inner"], expect: "rows0", say: "주인을 포함해 누구든, 글 비밀 표(글 비밀번호의 지문 · 판 번호)와 통과표를 직접 읽으면 0줄(바깥 열쇠 · 안쪽 읽기 둘 다)", since: "B4" },
+  { id: "B9-c", who: "everyone", action: "table.select", target: "table:app.rate_counters", via: ["rls", "inner"], expect: "rows0", leak: [CANARY_B1.rate], say: "주인을 포함해 누구든, 세는 표를 직접 읽으면 0줄(바깥 열쇠 · 안쪽 읽기 둘 다)", since: "B1" },
+  // ── B3: 서버 문(api)과 가짜 문(fake)으로 같은 일 ──
+  {
+    id: "B1-d",
+    who: ["guest", "pending", "rejected", "world_only", "member1"],
+    action: "member_list",
+    target: "door:member_list",
+    via: ["api", "fake"],
+    expect: "denied",
+    leak: [CANARY_B1.answer],
+    say: "멤버 목록 서버 문: 손님 · 승인 대기 · 거절됨 · 세계 전용 멤버 · 멤버는 거절 — 남의 아이디 · 가입한 날 · 마지막으로 온 때 · 가입 질문 답 0",
+    since: "B3",
+  },
+  {
+    id: "B3-c",
+    who: "co",
+    delegates: "only:members",
+    action: "join_pending_list",
+    target: "door:join_pending_list",
+    via: ["api", "fake"],
+    expect: "denied",
+    leak: [CANARY_B1.answer],
+    say: "서버 문으로도: '멤버 관리'만 맡은 공동 작성자에게 승인 대기 줄 · 가입 질문 답 0(멤버 목록에도 승인 대기는 안 실려요)",
+    since: "B3",
+  },
+  { id: "B4-d", who: "co", delegates: "only:approve", action: "join_config_get", target: "door:member_list · join_config_get", via: ["api", "fake"], expect: "denied", say: "서버 문으로도: '가입 승인'만 맡은 공동 작성자에게 승인된 멤버 목록 · 초대 코드 목록 0(거절)", since: "B3" },
+  { id: "B5", who: "co", action: "join_decide", target: "role:co", via: ["api", "fake"], expect: "denied", say: "공동 작성자가 공동 작성자를 만들기 — 승인할 때 '공동 작성자로' · 역할 바꾸기로 '공동 작성자' 모두 거절(주인만)", since: "B3" },
+  { id: "B6", who: "co", action: "member_role", target: "member:주인 · 다른 공동 작성자 · 자기 자신", via: ["api", "fake"], expect: "denied", say: "공동 작성자가 주인 · 다른 공동 작성자 · 자기 자신의 역할 바꾸기 · 내보내기 · 다시 정하기 코드 — 거절(아무것도 안 바뀜)", since: "B3" },
+  { id: "B7", who: ["owner", "co", "member1"], action: "member_reset_code", target: "member:자기 자신", via: ["api", "fake"], expect: "denied", say: "주인이 자기 자신의 역할 바꾸기 · 내보내기 · 탈퇴 / 누구든 자기 다시 정하기 코드 만들기 — 거절", since: "B3" },
+  {
+    id: "B8-d",
+    who: ["member1", "co"],
+    delegates: "all",
+    action: "delegate_set",
+    target: "door:delegate_get · delegate_set · audit_list",
+    via: ["api", "fake"],
+    expect: "denied",
+    leak: [CANARY_B1.home_id, CANARY_B1.audit],
+    say: "서버 문으로도: 멤버 · 공동 작성자(스위치를 다 맡아도)가 맡기기 값 읽기 · 바꾸기 · 관리 기록 — 거절 · 홈 번호 · 기록 0(공동 작성자는 '내가 맡은 것'만 get_viewer로)",
+    since: "B3",
+  },
+  {
+    id: "B10-a",
+    who: ["owner", "co"],
+    action: "join_decide",
+    target: "member:승인 대기 · 다시 정하기 코드",
+    via: ["api", "fake"],
+    expect: "absent",
+    say: "승인 · 거절 뒤 가입 질문 답 · 연령 확인 표시가 지워져 있음 / 공동 작성자가 다시 정하기 코드를 만들면 관리 기록에 한 줄 남고 코드 자체는 기록 · DB 어디에도 없음(지문만 — 주인 알림은 B13)",
+    since: "B3",
+  },
+  // ── B13: 공동 작성자의 다시 정하기 코드 → 주인에게 알림(해 보는 일은 tests/db/notify.test.ts) ──
+  { id: "B10-b", who: "co", action: "member_reset_code", target: "member:멤버 1의 다시 정하기 코드 → 주인의 알림", via: ["api", "fake"], expect: "absent", say: "공동 작성자가 다시 정하기 코드를 만들면 주인에게 알림이 한 줄 가요(늘 옴 · 끌 수 없음) — 알림 · 기기 알림 어디에도 코드 글자 0 · 주인이 만들면 아무에게도 안 감", since: "B13" },
+  // ── B4: 글 · 댓글에 붙은 쓴 사람 ──
+  { id: "B2", who: ["guest", "member1", "co", "owner"], action: "list_posts", target: "post:글 · 댓글의 쓴 사람", via: ["api", "fake"], expect: "absent", say: "글에 붙은 쓴 사람은 닉네임 · 주인인가뿐(아이디 · 역할 · 가입한 날 0) · 나간 사람은 빈 칸(화면에 '나간 멤버') — 댓글은 B6에서", since: "B4" },
+  // ── B16: 전체 훑기(해 보는 일은 tests/db/final.test.ts) ──
+  {
+    id: "B11",
+    who: "everyone",
+    action: "*",
+    target: "table:* · door:* · 오류 정보 복사",
+    via: ["api"],
+    expect: "absent",
+    say: "모든 표 · 모든 응답(사람 열 명 × 읽기 문 전부 × 시험 자료의 번호 전부 + 쓰기 문에 틀린 값) · 쿠키 · 서버 기록 · 오류 정보 복사에 계정 · 글 비밀번호(그대로) · 비밀번호의 지문 · 서버 열쇠 · 로그인 표시 · 세는 열쇠 · 접속한 곳(IP 그대로) 0",
+    since: "B16",
+  },
+];

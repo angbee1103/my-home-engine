@@ -1,0 +1,1085 @@
+/*
+ * 페어 바로 편집(시안 5-15 PC · 5-16 모바일).
+ * 페어틀 탭은 기본형 어둡게의 미리보기라 시안의 어두운 색을 그대로 써요(페어틀의 모양 — 테마 색과 따로) ·
+ * 위 줄 · 목록 카드 탭 · 창은 테마 색 넷에서. 눌러서 채우는 칸의 표시 색은 시안의 편집 색(#8a93f2).
+ */
+
+.root {
+  --edit: #8a93f2;
+  --edit-soft: rgb(138 147 242 / 0.14);
+  --ln: rgb(255 255 255 / 0.16);
+  width: 100%;
+  min-height: 100vh;
+  position: relative;
+  color: #f2f2f2;
+  background: #0f0f12;
+  font-family: var(--efb, inherit);
+}
+
+.root[data-tab="card"] {
+  --ln: color-mix(in srgb, var(--c-tx) 14%, transparent);
+  color: var(--c-tx);
+  background: var(--c-bg);
+}
+
+/* ── 위 줄 ─────────────────────────────────────── */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  min-height: 56px;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border-bottom: var(--border) solid var(--c-tx);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 20px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.barRow {
+  display: contents;
+}
+
+.bb {
+  min-height: 34px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.bb.solid {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.barTitle {
+  font-size: 15px;
+}
+
+.tabs {
+  display: flex;
+  padding-left: var(--border);
+}
+
+.tab {
+  min-height: 34px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 14px;
+  margin-left: calc(var(--border) * -1);
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  position: relative;
+}
+
+.sel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sel select,
+.pw {
+  height: 34px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.pw {
+  width: 120px;
+  padding: 0 8px;
+}
+
+.note {
+  flex-basis: 100%;
+  order: 9;
+  font-size: 12px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.saveNote {
+  color: color-mix(in srgb, var(--c-tx) 55%, var(--c-sf));
+}
+
+.barEnd {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.mobileOnly {
+  display: none !important;
+}
+
+/* ── 눌러서 채우는 칸(.etf) · 그림 칸(.slot) ──────────── */
+.etf {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  line-height: inherit;
+  background: var(--edit-soft);
+  border: 0;
+  border-bottom: 1.5px dashed var(--edit);
+  border-radius: 0;
+  padding: 0 2px;
+  margin: 0;
+  field-sizing: content;
+  min-width: 2.5em;
+  max-width: 100%;
+  box-sizing: border-box;
+  vertical-align: baseline;
+  outline: none;
+  cursor: text;
+}
+
+.etf:focus {
+  background: rgb(138 147 242 / 0.3);
+  box-shadow: 0 0 0 2px var(--edit);
+}
+
+.etf::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}
+
+textarea.etf {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 1.6em;
+}
+
+/* 손가락으로 누르는 기기: 눌러서 채우는 칸도 TOUCH_MIN(--touch) 이상(CLAUDE.md 6장) */
+@media (pointer: coarse) {
+  .etf,
+  textarea.etf {
+    padding: 6px 4px;
+    min-height: var(--touch);
+    min-width: var(--touch);
+    vertical-align: middle;
+  }
+
+  .cardCtl .sel {
+    min-height: var(--touch);
+  }
+}
+
+.slot {
+  position: relative;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+  background: none;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+.slot[data-empty="1"] {
+  border: 2px dashed currentColor;
+  background: rgb(138 147 242 / 0.12);
+  opacity: 0.85;
+}
+
+.slot > :not(.chip) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slot[data-empty="1"] > .slotText {
+  position: static;
+  width: auto;
+  height: auto;
+}
+
+.chip {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  background: #fff;
+  color: #111;
+  font-size: 11px;
+  padding: 3px 8px;
+  border: 1px solid #111;
+}
+
+.root[data-view="1"] .chip,
+.slot[data-empty="1"] .chip {
+  display: none;
+}
+
+.root[data-view="1"] .slot {
+  cursor: default;
+}
+
+.root[data-view="1"] .slot[data-empty="1"] {
+  border-style: solid;
+  border-width: 0;
+  background: rgb(128 128 128 / 0.12);
+}
+
+.root[data-view="1"] .slot[data-empty="1"] > .slotText {
+  display: none;
+}
+
+.lab {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  opacity: 0.65;
+}
+
+/* ── 페어틀 탭: 큰 그림(히어로) ──────────────────── */
+.hero {
+  position: relative;
+  height: 680px;
+  overflow: hidden;
+}
+
+.heroImg {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  color: #fff;
+  background-color: #2a2c36;
+  font-size: 14px;
+}
+
+.heroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 50%, rgb(0 0 0 / 0.78) 100%);
+  pointer-events: none;
+}
+
+.heroText {
+  position: absolute;
+  left: 32px;
+  bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 620px;
+  color: #fff;
+}
+
+.heroName {
+  margin: 0;
+  font-family: var(--efn, var(--font-title));
+  font-weight: 900;
+  font-size: 64px;
+  line-height: 1.1;
+}
+
+.heroSub {
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  opacity: 0.8;
+}
+
+.heroIntro {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.heroChars {
+  position: absolute;
+  right: 32px;
+  bottom: 34px;
+  display: grid;
+  gap: 8px;
+}
+
+.heroChar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: rgb(15 15 18 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.5);
+  color: #fff;
+  padding: 8px 14px 8px 8px;
+  min-width: 230px;
+  box-sizing: border-box;
+}
+
+.bust {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  color: #fff;
+  font-size: 10px;
+}
+
+.heroCharText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.charName {
+  font-family: var(--efn, var(--font-title));
+  font-size: 17px;
+}
+
+.heroCharMeta {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* ── 페어틀 탭: 아래 ─────────────────────────────── */
+.body {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 44px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.chars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.charSec {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 18px;
+  border-top: 4px solid var(--point);
+  padding-top: 18px;
+  position: relative;
+  min-width: 0;
+}
+
+.full {
+  aspect-ratio: 3 / 5;
+  width: 100%;
+}
+
+.charInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.charBig {
+  font-family: var(--efn, var(--font-title));
+  font-size: 24px;
+}
+
+.tb {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tb th {
+  width: 60px;
+  text-align: left;
+  font-weight: 500;
+  opacity: 0.65;
+  font-size: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  vertical-align: top;
+}
+
+.tb td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  line-height: 1.7;
+}
+
+.featLine {
+  display: block;
+}
+
+.colors {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.cpick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--touch);
+  padding: 0 12px 0 10px;
+  border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.cpick:focus-within {
+  outline: 2px solid var(--edit);
+  outline-offset: 1px;
+}
+
+.cbox {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+}
+
+.cbox input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+
+.bub {
+  border: 1px solid currentColor;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.noteBox {
+  font-size: 13px;
+  line-height: 1.7;
+  opacity: 0.85;
+}
+
+.xrm {
+  position: absolute;
+  right: 0;
+  top: 22px;
+  z-index: 2;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  cursor: pointer;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.addChar {
+  grid-column: 1 / -1;
+  min-height: 56px;
+  color: inherit;
+  border: 2px dashed currentColor;
+  background: rgb(138 147 242 / 0.12);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 키 막대 — 키재기 눈금(바닥은 가장 작은 키 아래 PAIR_HEIGHT_BAR.below cm · 눈금 10cm) */
+.heights {
+  --hb-w: 52px;
+  --hb-gap: 48px;
+  padding: 14px 14px 8px 48px;
+  border: 1px solid var(--ln);
+}
+
+.hplot {
+  position: relative;
+  height: 150px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--hb-gap);
+  border-bottom: 1.5px solid currentColor;
+}
+
+.htick {
+  position: absolute;
+  left: -34px;
+  right: 0;
+  height: 0;
+  border-top: 1px solid rgb(128 128 128 / 0.22);
+  pointer-events: none;
+}
+
+.htick > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translateY(-50%);
+  font-size: 10px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hcol {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 var(--hb-w);
+  min-width: 0;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.hbar {
+  width: 100%;
+}
+
+.hnames {
+  display: flex;
+  justify-content: center;
+  gap: var(--hb-gap);
+  padding-top: 6px;
+  font-size: 12px;
+}
+
+.hnames > span {
+  flex: 0 1 var(--hb-w);
+  min-width: 0;
+  text-align: center;
+}
+
+.small {
+  margin: 8px 0 0;
+  font-size: 12px;
+  opacity: 0.7;
+  line-height: 1.6;
+}
+
+.rels {
+  max-width: 640px;
+}
+
+.rrow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--ln);
+  padding: 5px 0;
+  font-size: 14px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rl {
+  flex: none;
+  min-width: 60px;
+  opacity: 0.65;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.rv {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rv .etf {
+  flex: 1;
+}
+
+.etx {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.erm {
+  position: relative;
+  width: var(--touch);
+  height: var(--touch);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  cursor: pointer;
+  padding: 0;
+}
+
+.eadd {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  border: 2px dashed var(--edit);
+  background: rgb(138 147 242 / 0.1);
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+}
+
+.extraSlot {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+}
+
+.extraRm {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  z-index: 3;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  cursor: pointer;
+  padding: 0;
+}
+
+.extraLabel {
+  font-size: 12px;
+}
+
+/* ── 목록 카드 탭 ─────────────────────────────────── */
+.cardTab {
+  padding: 40px 24px 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  color: var(--c-tx);
+}
+
+.cardIntro {
+  margin: 0;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  text-align: center;
+  line-height: 1.7;
+}
+
+.cardCtl {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cardCtl select {
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+}
+
+.nameSeg {
+  display: inline-flex;
+  align-items: center;
+}
+
+.nameSeg button {
+  min-height: var(--touch);
+  min-width: 56px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+  cursor: pointer;
+  margin-left: calc(var(--border) * -1);
+}
+
+.nameSeg button:first-of-type {
+  margin-left: 8px;
+}
+
+.nameSeg button[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.cardPreview {
+  --page-bg: var(--c-bg);
+  width: 300px;
+  max-width: 100%;
+}
+
+.cardPreview[data-theme="cd"] {
+  width: 320px;
+}
+
+.cardPreview[data-theme="ticket"] {
+  width: 270px;
+}
+
+.cardPreview[data-theme="obi"] {
+  width: auto;
+}
+
+.cardSlot {
+  width: 100%;
+  height: 100%;
+  color: inherit;
+}
+
+/* ── 창 ───────────────────────────────────────────── */
+.fontTabs {
+  display: flex;
+  margin-bottom: 12px;
+  padding-left: var(--border);
+}
+
+.fontTab {
+  flex: 1;
+  min-height: var(--touch);
+  margin-left: calc(var(--border) * -1);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fontTab[aria-selected="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.fontList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fontOpt {
+  min-height: 52px;
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 25%, var(--c-sf));
+  background: var(--c-sf);
+  color: var(--c-tx);
+  text-align: left;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.fontOpt small {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: color-mix(in srgb, var(--c-tx) 55%, var(--c-sf));
+}
+
+.fontOpt[aria-pressed="true"] {
+  border-color: var(--c-tx);
+  box-shadow: inset 0 0 0 1.5px var(--c-tx);
+}
+
+.fontAdd {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+
+.fontInput {
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.err {
+  margin: 8px 0 0;
+  color: var(--c-warn);
+  font-size: 13px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu > * {
+  justify-content: flex-start;
+}
+
+.themeList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.themeOpt {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 25%, var(--c-sf));
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.themeOpt[aria-current="true"] {
+  border-color: var(--c-tx);
+  box-shadow: inset 0 0 0 1.5px var(--c-tx);
+  font-weight: 700;
+}
+
+/* ── 폰(시안 5-16) ─────────────────────────────────── */
+@media (max-width: 640px) {
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+
+  .barRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .bb,
+  .tab,
+  .sel select,
+  .pw {
+    min-height: var(--touch);
+    height: var(--touch);
+  }
+
+  .barTitle {
+    flex: 1;
+    font-size: 14px;
+  }
+
+  .tabs {
+    flex: 1;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 0 8px;
+  }
+
+  .sel select {
+    font-size: 12px;
+    max-width: 118px;
+  }
+
+  .visRow {
+    font-size: 12px;
+  }
+
+  .visRow select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .pw {
+    width: 112px;
+  }
+
+  .note {
+    order: 0;
+  }
+
+  .wideOnly {
+    display: none !important;
+  }
+
+  .mobileOnly {
+    display: inline-flex !important;
+  }
+
+  /* 폰: 글 · 이름표는 그림 위 아래쪽에 차례로 쌓여요(칸이 커져도 겹치지 않게 — 시안 5-16의 히어로 높이가 저절로 늘어남) */
+  .hero {
+    height: auto;
+    min-height: 560px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 200px 16px 16px;
+    box-sizing: border-box;
+  }
+
+  .heroImg {
+    justify-content: flex-start !important;
+    padding: 84px 24px 0 !important;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .heroText {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    max-width: none;
+  }
+
+  .heroName {
+    font-size: 36px;
+  }
+
+  .heroChars {
+    position: relative;
+    right: auto;
+    bottom: auto;
+  }
+
+  .heroChar {
+    padding: 6px 10px 6px 6px;
+    min-width: 0;
+  }
+
+  .body {
+    padding: 28px 16px 40px;
+    gap: 28px;
+  }
+
+  .chars {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .charSec {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .heights {
+    --hb-w: 44px;
+    --hb-gap: clamp(10px, 4vw, 28px);
+    padding-right: 10px;
+  }
+
+  .extras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cardTab {
+    padding: 20px 16px 40px;
+    gap: 14px;
+  }
+
+  .cardPreview[data-theme="cd"] {
+    width: 280px;
+  }
+
+  .fontList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

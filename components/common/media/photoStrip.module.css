@@ -1,0 +1,46 @@
+/* 여백 없이 세로로 이어 보는 사진 묶음 — PhotoStrip.tsx · 2026-12-16 */
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  /* 글 판의 안쪽 여백까지 덮어요. --bleed = 판의 여백 · --bleed-in = 접은 글 안쪽의 들여쓰기(왼쪽만) */
+  margin-inline: calc(-1 * (var(--bleed, 0px) + var(--bleed-in, 0px))) calc(-1 * var(--bleed, 0px));
+  line-height: 0;
+}
+
+.cut {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* 폰처럼 화면 배율이 딱 떨어지지 않으면(2.625배 …) 이음매에 바탕색이 실금으로 비쳐요 — 1px씩 겹쳐서 막아요 */
+.strip > * + * {
+  margin-top: -1px;
+}
+
+.cut:focus-visible {
+  position: relative;
+  outline: 2px solid var(--c-ac);
+  outline-offset: -2px;
+}
+
+.strip .pic {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+}
+
+.none {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--c-tx) 7%, var(--c-sf));
+}

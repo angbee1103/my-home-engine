@@ -1,0 +1,261 @@
+/* 위젯 안 사진 칸 · 설정 › 내용 탭의 부품(F17) */
+
+/* ── 사진 한 칸(위젯 색 변수 --tx · --sf · --mu) ── */
+.pic {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.pic[data-empty="1"] {
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--tx) 9%, transparent) 0 1px, transparent 1px 9px);
+}
+
+.plain {
+  background-size: cover;
+  background-position: 50% 30%;
+}
+
+/* ── 설정 › 내용 ── */
+.sec {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.field:first-child .sec,
+.sec:first-child {
+  margin-top: 2px;
+}
+
+.hint {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--c-tx-soft);
+}
+
+.err {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 1.5px;
+}
+
+.seg button {
+  min-height: 36px;
+  margin: 0 0 -1.5px -1.5px;
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.seg button[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.range {
+  display: grid;
+  grid-template-columns: 52px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 12px;
+}
+
+.range input {
+  width: 100%;
+  accent-color: var(--c-tx);
+}
+
+.range output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item {
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.item[data-on="1"] {
+  outline: 2px solid var(--c-ac);
+  outline-offset: -1px;
+}
+
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 6px 6px;
+}
+
+/* 작은 그림 아래 "바꾸기" 띠 — 누르면 다른 사진으로(마우스 없이도 보이게 늘 보여요) */
+.swap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--c-sf);
+  background: color-mix(in srgb, var(--c-tx) 72%, transparent);
+  pointer-events: none;
+}
+.thumb {
+  position: relative;
+  width: 60px;
+  height: 44px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--c-tx);
+  background: color-mix(in srgb, var(--c-tx) 7%, var(--c-sf));
+  padding: 0;
+  cursor: pointer;
+  --tx: var(--c-tx);
+  --sf: var(--c-sf);
+  --mu: var(--c-tx-soft);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+.text[aria-invalid="true"] {
+  border-color: var(--c-warn);
+}
+
+.rowTools {
+  display: flex;
+  flex: none;
+}
+
+.xs {
+  width: 32px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--c-tx-soft);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.xs:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.more {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 0 6px;
+}
+
+.detail {
+  border-top: 1px solid var(--c-line-soft);
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: color-mix(in srgb, var(--c-tx) 3%, var(--c-sf));
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.switchRow {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: var(--border) solid var(--c-line-soft);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--c-ac);
+}
+
+@media (pointer: coarse) {
+  .seg button,
+  .text,
+  .more,
+  .range {
+    min-height: var(--touch);
+  }
+
+  /* 글자가 짧은 단추(· / ✦ · 3초 등)도 폭까지 손가락 크기로(F23 가-02) */
+  .seg button {
+    min-width: var(--touch);
+  }
+
+  .xs {
+    width: var(--touch);
+    height: var(--touch);
+  }
+}

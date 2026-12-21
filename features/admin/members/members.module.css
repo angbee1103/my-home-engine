@@ -1,0 +1,361 @@
+/* 제어판 › 멤버 · 내 정보(F21 ① · 시안 12-5 · 12-6 · 12-8 — .tbar · .mt · .pc · .inv · .dg · .kv) */
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.why {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  align-self: center;
+}
+
+.askBody {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.askBody p {
+  margin: 8px 0 0;
+}
+
+.code {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  padding: 4px 8px;
+  border: 1px dashed var(--c-tx);
+  background: var(--c-bg);
+  word-break: break-all;
+}
+
+.sel {
+  min-height: var(--touch);
+  max-width: 100%;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+}
+
+/* ── 멤버 탭 ── */
+
+.tbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.search {
+  flex: 1;
+  min-width: 180px;
+  max-width: 300px;
+}
+
+.mtable {
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.mrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 0.9fr) 236px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--c-tx) 18%, transparent);
+}
+
+.mrow:first-child {
+  border-top: 0;
+}
+
+.mhead {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  min-height: 36px;
+}
+
+.mname {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mname b {
+  overflow-wrap: anywhere;
+}
+
+.mlab {
+  display: none;
+}
+
+.macts {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.pg {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.pgb {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  cursor: pointer;
+}
+
+.pgb[aria-current="page"] {
+  background: var(--c-tx);
+  color: var(--c-bg);
+}
+
+/* ── 가입 승인 ── */
+
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.pcard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  min-width: 0;
+}
+
+.phead {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+}
+
+.pname {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.plab {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.pans {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--c-tx) 30%, transparent);
+  background: var(--c-bg);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.noAns {
+  color: var(--c-tx-soft);
+}
+
+.pacts {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.pick {
+  flex: 1;
+  min-width: 110px;
+  display: flex;
+}
+
+.pick .sel {
+  width: 100%;
+}
+
+/* ── 가입 방식 · 초대 코드 ── */
+
+.invs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inv {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--c-tx) 30%, transparent);
+}
+
+.invInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.invActs {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── 맡기기 ── */
+
+.dgList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.dgBar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.dgBar b {
+  margin-right: auto;
+}
+
+.h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.ownerOnly {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ── 내 정보 ── */
+
+.facts {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid color-mix(in srgb, var(--c-tx) 18%, transparent);
+}
+
+.facts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-tx) 18%, transparent);
+  font-size: 14px;
+}
+
+.facts li span {
+  color: var(--c-tx-soft);
+}
+
+.leaveBox {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--c-tx);
+}
+
+@media (max-width: 640px) {
+  .search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .mhead {
+    display: none;
+  }
+
+  .mrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name role"
+      "joined last"
+      "acts acts";
+    row-gap: 6px;
+  }
+
+  .mrow > :nth-child(1) {
+    grid-area: name;
+  }
+
+  .mrow > :nth-child(2) {
+    grid-area: role;
+  }
+
+  .mrow > :nth-child(3) {
+    grid-area: joined;
+  }
+
+  .mrow > :nth-child(4) {
+    grid-area: last;
+    text-align: right;
+  }
+
+  .mrow > :nth-child(5) {
+    grid-area: acts;
+    justify-content: stretch;
+  }
+
+  .macts > * {
+    flex: 1;
+  }
+
+  .mlab {
+    display: inline;
+    color: var(--c-tx-soft);
+  }
+
+  .pgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

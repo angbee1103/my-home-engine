@@ -1,0 +1,116 @@
+/* 페어 화면 자리(F12 전까지) — 페어틀 편집 줄(시안 5-3 · 5-4의 .ectl · .etx) */
+
+.page {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: var(--border) solid var(--c-tx);
+  padding-bottom: 6px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-size: 13px;
+  margin-right: auto;
+}
+
+.eset {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.etx {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+  cursor: pointer;
+  opacity: 0.72;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.etx:hover,
+.etx:focus-visible {
+  opacity: 1;
+}
+
+.b {
+  opacity: 1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.st {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.narrow {
+  display: none;
+}
+
+.title {
+  margin: 28px 0 4px;
+  font-family: var(--font-title);
+  font-size: 40px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  margin: 0;
+  font-size: 15px;
+}
+
+.frame {
+  margin: 14px 0 0;
+  display: inline-block;
+  background: var(--c-tx);
+  color: var(--c-bg);
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.soft {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 8px 16px calc(24px + var(--bottom-bar, 0px));
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: inline-flex;
+  }
+  .title {
+    font-size: 28px;
+  }
+}

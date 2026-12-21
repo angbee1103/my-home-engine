@@ -1,0 +1,305 @@
+/*
+ * 위젯 창(시안 10-6 · 8-27 .dw) — 색은 위젯 색 다섯 줄의 변수로만(lib/widgets/colors.ts):
+ * --wl 선 · 그림자 / --wb 윗줄 · --bt 윗줄 글자 / --sf 몸통 / --tx 글자 / --ac 강조 · --on 강조 위 글자 / --mu 흐린 글자 / --ln 옅은 선.
+ * 창 그림자 크기는 테마의 창 그림자(--shadow-step).
+ */
+
+.win {
+  position: absolute;
+  background: var(--sf);
+  color: var(--tx);
+  border: var(--border) solid var(--wl);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--wl);
+  font-size: 12px;
+  container-type: inline-size;
+  transition: outline-color 0.2s;
+}
+
+.win[data-stacked="1"] {
+  position: relative;
+  width: auto;
+  box-shadow: calc(var(--shadow-step) * 0.75) calc(var(--shadow-step) * 0.75) 0 var(--wl);
+}
+
+.win[data-max="1"] {
+  position: fixed;
+  inset: calc(var(--menubar-h) + 16px) 24px 24px 24px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+}
+
+.win[data-max="1"] .body {
+  flex: 1;
+  overflow: auto;
+}
+
+.win[data-cfg="1"] {
+  outline: 2px dashed var(--ac);
+  outline-offset: 5px;
+}
+
+.win[data-flash="1"],
+.frameless[data-flash="1"] {
+  animation: flash 1.4s ease-out;
+}
+
+@keyframes flash {
+  0%,
+  40% {
+    outline: 3px solid var(--ac);
+    outline-offset: 6px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 10px;
+  }
+}
+
+/* ── 윗줄 ─────────────────────────────────────────── */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 26px;
+  padding: 0 2px 0 8px;
+  background: var(--wb);
+  color: var(--bt);
+  border-bottom: var(--border) solid var(--wl);
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.win[data-min="1"] .bar {
+  border-bottom: 0;
+}
+
+/* 바탕화면(PC)의 위젯은 누구나 끌어 옮겨요(서랍이 꺼져 있으면 내 화면에서만) */
+.win[data-movable="1"] .bar {
+  cursor: grab;
+  touch-action: none;
+}
+
+.win[data-movable="1"] .bar:active {
+  cursor: grabbing;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 글자만큼만 넓어요 — 나머지 윗줄은 끌어서 옮기는 자리 */
+.nameInput {
+  flex: 0 1 auto;
+  field-sizing: content;
+  min-width: 3em;
+  max-width: 55%;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px dashed color-mix(in srgb, var(--bt) 50%, transparent);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.ctl {
+  display: flex;
+  flex: none;
+}
+
+/* 버튼은 작게 보이지만 누르는 자리는 넓게(PC) — 모바일은 44px */
+.cb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cb::after {
+  content: "";
+  position: absolute;
+  inset: -11px -5px;
+}
+
+.cb:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+
+/* ── 안쪽 ─────────────────────────────────────────── */
+
+.body {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.win[data-active="1"] .body {
+  overflow: auto;
+}
+
+.ph {
+  display: flex;
+  align-items: center;
+  gap: 3.6cqw;
+  padding: 4.4cqw;
+  min-height: 64px;
+}
+
+.phIcon {
+  display: flex;
+  flex: none;
+  color: var(--ac);
+}
+
+.phIcon svg {
+  width: max(22px, 9.5cqw);
+  height: max(22px, 9.5cqw);
+}
+
+.phText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.phText b {
+  font-size: max(12px, 4.8cqw);
+}
+
+.phText span {
+  font-size: max(10.5px, 3.6cqw);
+  color: var(--mu);
+}
+
+/* 오른쪽 아래 모서리 — 끌어서 크기(시안처럼 표시는 없고 화살표만 바뀜 · R4 ⑦) */
+.rz {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* ── 창 없는 위젯(대사 이미지 · 흐르는 공지 · 꾸밈 창 — 꾸밈 창은 제 윗줄을 그림) ── */
+
+.frameless {
+  position: absolute;
+  container-type: inline-size;
+  color: var(--c-tx);
+}
+
+.frameless .ph {
+  border: 1.5px dashed color-mix(in srgb, var(--c-tx) 40%, transparent);
+  background: color-mix(in srgb, var(--c-sf) 70%, transparent);
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 6px;
+}
+
+.frameless .phIcon {
+  color: var(--c-ac);
+}
+
+.frameless .phText span {
+  color: var(--c-tx-soft);
+}
+
+.frameless[data-movable="1"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.frameless[data-edit="1"] {
+  touch-action: none;
+}
+
+.frameless[data-stacked="1"] {
+  position: relative;
+  width: auto !important;
+  max-width: 200px;
+}
+
+/* 흐르는 공지(F18 ②) — 쌓아서 그릴 때는 칸 폭 가득 · 상단 띠는 홈 폭 가득(옮기지 않음) */
+.frameless[data-kind="notice"][data-stacked="1"] {
+  max-width: none;
+}
+
+/* 꾸밈 창(F19) — 제 윗줄을 그려요 · 쌓아서 그릴 때는 칸 폭 가득 */
+.frameless[data-kind="popup"][data-stacked="1"] {
+  max-width: none;
+}
+
+/* 대사 이미지(F19) — 쌓아서 그릴 때 가운데 */
+.frameless[data-kind="quote"][data-stacked="1"] {
+  margin: 0 auto;
+}
+
+.frameless[data-band="1"] {
+  position: relative;
+  width: 100% !important;
+  max-width: none;
+  left: auto !important;
+  top: auto !important;
+  cursor: default;
+}
+
+/* ── 모바일(쌓아서) — 버튼 44px · 크게 보기 · ⚙ 없음 ───────── */
+
+@media (max-width: 640px) {
+  .bar {
+    height: 44px;
+    padding: 0 0 0 12px;
+    font-size: 13px;
+  }
+
+  .cb {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cb::after {
+    inset: 0;
+  }
+
+  .maxBtn,
+  .gear {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win[data-flash="1"],
+  .frameless[data-flash="1"] {
+    animation: none;
+    outline: 3px solid var(--ac);
+    outline-offset: 6px;
+  }
+}
+
+html[data-motion="off"] .win[data-flash="1"],
+html[data-motion="off"] .frameless[data-flash="1"] {
+  animation: none;
+  outline: 3px solid var(--ac);
+  outline-offset: 6px;
+}
+
+/* 모바일에 쌓을 때는 자리 표시가 너무 길지 않게(F17 ~ F19의 진짜 내용은 제 키를 가져요) */
+.win[data-stacked="1"] .ph {
+  max-height: 180px;
+}

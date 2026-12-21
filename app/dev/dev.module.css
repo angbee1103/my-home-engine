@@ -1,0 +1,168 @@
+.page {
+  min-height: 100dvh;
+  background: var(--c-bg);
+  color: var(--c-tx);
+  padding: 24px clamp(16px, 4vw, 48px) 48px;
+  --shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+  --c-tx-soft: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  --c-line-soft: color-mix(in srgb, var(--c-tx) 18%, var(--c-sf));
+}
+
+.top {
+  max-width: 960px;
+  margin: 0 auto 20px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  text-decoration: none;
+}
+
+.h1 {
+  margin: 4px 0 4px;
+  font-size: 24px;
+}
+
+.meta {
+  margin: 0;
+  color: var(--c-tx-soft);
+  font-size: 13px;
+}
+
+.box {
+  max-width: 960px;
+  margin: 0 auto 20px;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  padding: 20px;
+}
+
+.h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.note {
+  margin: 0 0 14px;
+  color: var(--c-tx-soft);
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 14px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+}
+
+.choice[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+}
+
+.swatches {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: var(--border) solid var(--c-tx);
+}
+
+.code {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.icons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: var(--border) solid var(--c-line-soft, currentColor);
+}
+
+.iconName {
+  font-size: 11px;
+  color: var(--c-tx-soft);
+}
+
+/* 앱 틀 눌러 보기(F5) — 주소로 바로 가기 목록(손가락으로 누르기 쉽게) */
+.goList {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 2;
+}
+
+.goList a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 4px;
+}
+
+/* F6 확인용 표(가짜 계정) */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+  text-align: left;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,1147 @@
+/*
+ * 캘린더 위젯(F17 ② · 시안 8-7 · 8-8) — 레이아웃 여섯: 포스터 · 달력 한 장 · 동그라미 · 플래너 · 포토 캘린더 · 사진 위 달력.
+ * 크기는 위젯 폭을 따라 같이 커져요(cqw — 시안 그대로). 색은 위젯 색 줄(--sf --tx --ac --ln --mu --on --wl)과 일정 색 넷(--k0 ~ --k3).
+ * 글꼴: 시안의 구글 글꼴(Archivo Black · Anton · Inter Tight · Gowun Dodum) 대신 이 홈이 내려주는 기본 글꼴(고딕 굵게 · 손글씨) —
+ * 바깥 글꼴 서버에 묻지 않게(F5 · 23-F17b 2장 ③).
+ */
+
+.root {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+  color: var(--tx);
+  background: var(--sf);
+}
+.gw {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cb {
+  position: relative;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+button.cb {
+  cursor: pointer;
+}
+button.cb:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+/*
+ * 글꼴은 테마를 따라요(확인 23-F17b 6장): 큰 달 숫자 · 달 이름 = 테마의 제목 글꼴, 나머지 = 테마의 본문 글꼴.
+ */
+
+/*
+ * 날짜 스티커 — 처음 크기 · 자리는 레이아웃마다(아래), 직접 그날 보기에서 맞춘 크기(--ss) · 자리(--sdx · --sdy)를 그 위에 얹어요.
+ * 칸 밖으로 나가도 잘리지 않게 칸은 넘침을 보여요(옆 칸 위에 그려져요 · 누르기는 칸이 받아요).
+ * 기울이지 않아요(확정 2026-12-13 — 전에는 레이아웃마다 -4 ~ -8°).
+ */
+.stk {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  width: min(44%, 9cqw);
+  aspect-ratio: 1;
+  display: block;
+  transform: translate(var(--sdx, 0%), var(--sdy, 0%)) scale(var(--ss, 1));
+  pointer-events: none;
+  color: var(--ac);
+  z-index: 2;
+}
+.stk[data-k="ring"] {
+  left: -1%;
+  top: -3%;
+  right: auto;
+  bottom: auto;
+  width: min(70%, 13cqw);
+}
+.stk[data-k="img"] {
+  width: min(62%, 13cqw);
+}
+.evl {
+  display: block;
+  font-size: max(8px, 1.55cqw);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--kc);
+}
+.bell {
+  vertical-align: -1px;
+  margin-left: 2px;
+}
+.mini {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4cqw 0.8cqw;
+  font-family: var(--font-body);
+  font-size: max(7px, 1.45cqw);
+  text-align: center;
+  line-height: 1.5;
+}
+.mini .h {
+  font-weight: 800;
+}
+.mini .o {
+  opacity: 0;
+}
+.num {
+  font-family: var(--font-title);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 아래 줄 · 연도 고르기 ── */
+.ft {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-top: 1px solid var(--ln);
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 12px;
+  background: var(--sf);
+  color: var(--tx);
+  position: relative;
+}
+.nb {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 12px;
+}
+.nb:hover {
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+}
+.ym {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+.sp {
+  flex: 1;
+}
+.yp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--ln);
+  background: var(--sf);
+  color: var(--tx);
+}
+.yp button {
+  border: 1.5px solid var(--ln);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.yp button[aria-pressed="true"] {
+  background: var(--tx);
+  color: var(--sf);
+  border-color: var(--wl, var(--tx));
+}
+.root[data-mob="1"] .nb,
+.root[data-mob="1"] .yp button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* ── 그날 보기 ── */
+.sheet {
+  border-top: 1.5px solid var(--wl, var(--tx));
+  background: var(--sf);
+  color: var(--tx);
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.sh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sh b {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+.er {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.er .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--kc);
+  flex: none;
+}
+.er > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.er small {
+  color: var(--mu);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.none {
+  color: var(--mu);
+}
+.add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.add input {
+  flex: 1;
+  min-width: 120px;
+  height: 32px;
+  border: 1.5px solid var(--ln);
+  background: var(--sf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.prd label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.prd input {
+  min-width: 118px;
+}
+.kd {
+  display: flex;
+  gap: 2px;
+}
+.kd button {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kd button i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--kc);
+  display: block;
+}
+.kd button[aria-pressed="true"] i {
+  outline: 2px solid var(--wl, var(--tx));
+  outline-offset: 2px;
+}
+.pill {
+  border: 1.5px solid var(--wl, var(--tx));
+  background: var(--tx);
+  color: var(--sf);
+  font: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gh {
+  border: 1.5px solid var(--ln);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.gh[aria-pressed="true"],
+.gh[aria-checked="true"] {
+  border-color: var(--wl, var(--tx));
+  font-weight: 700;
+}
+.sts {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sts .s {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid transparent;
+  background: none;
+  padding: 5px;
+  cursor: pointer;
+  box-sizing: border-box;
+  color: var(--ac);
+}
+.sts .s[aria-pressed="true"] {
+  border-color: var(--wl, var(--tx));
+}
+.look {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0 2px;
+  border-top: 1px dashed var(--ln);
+  margin-top: 6px;
+}
+.look > button {
+  justify-self: start;
+}
+.form {
+  border-top: 1px solid var(--ln);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ft2 {
+  margin: 0;
+  font-weight: 700;
+  font-size: 12px;
+}
+.ft3 {
+  margin: -2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.75;
+}
+.root[data-mob="1"] .add input,
+.root[data-mob="1"] .pill,
+.root[data-mob="1"] .gh {
+  min-height: 44px;
+  height: 44px;
+}
+.root[data-mob="1"] .kd button,
+.root[data-mob="1"] .sts .s,
+.root[data-mob="1"] .sh .nb {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── 1 포스터 ── */
+.poster {
+  color: var(--ac);
+  background: var(--sf);
+}
+.poster .hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 5cqw;
+  padding: 7cqw 5cqw 4cqw;
+}
+.poster .mon {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 21cqw;
+  line-height: 0.78;
+  letter-spacing: -0.03em;
+}
+.poster .mini {
+  width: 30cqw;
+}
+.poster .wd {
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-size: max(9px, 2.9cqw);
+  text-align: center;
+  padding: 0 0 1.6cqw;
+}
+.poster .gr {
+  margin: 0 5cqw 5cqw;
+  border-top: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+}
+.poster .cb {
+  aspect-ratio: 1 / 0.9;
+  min-height: 0;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  padding: 1.2cqw 1.3cqw;
+  overflow: visible;
+}
+.poster .n {
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-size: max(9px, 2.5cqw);
+  line-height: 1.2;
+}
+.poster .cb[data-out] .n {
+  opacity: 0;
+}
+.poster .cb[data-today] .n {
+  background: currentColor;
+  padding: 0 0.8cqw;
+  align-self: flex-start;
+}
+.poster .cb[data-today] .n span {
+  color: var(--sf);
+}
+.poster .cb[data-sel] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* ── 2 달력 한 장 ── */
+.sheetL {
+  background: var(--sf);
+  color: var(--tx);
+  padding: 6cqw 5cqw 5cqw;
+}
+.sheetL .hd {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4cqw;
+  align-items: end;
+  margin-bottom: 6cqw;
+}
+.sheetL .mon {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 22cqw;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+}
+.sheetL .mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  align-items: flex-start;
+  gap: 2cqw;
+}
+.sheetL .circ {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  width: 8cqw;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 3.2cqw;
+}
+.sheetL .yr {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 4.6cqw;
+  line-height: 0.95;
+}
+.sheetL .rt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1.4cqw;
+}
+.sheetL .rt .nn {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 4cqw;
+}
+.sheetL .rt .mini {
+  width: 100%;
+  max-width: 38cqw;
+  padding-bottom: 2cqw;
+  border-bottom: 1px solid currentColor;
+}
+.sheetL .tb {
+  border-left: 1px solid var(--wl, currentColor);
+  border-top: 1px solid var(--wl, currentColor);
+}
+.sheetL .wdr > span {
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(9px, 2.6cqw);
+  padding: 1.4cqw 0;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+.sheetL .cb {
+  aspect-ratio: 1 / 0.82;
+  min-height: 0;
+  border-right: 1px solid var(--wl, currentColor);
+  border-bottom: 1px solid var(--wl, currentColor);
+  padding: 1.4cqw 1.6cqw;
+  overflow: visible;
+}
+.sheetL .n {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(10px, 3.4cqw);
+  position: relative;
+  z-index: 1;
+}
+.sheetL .cb[data-out] .n {
+  opacity: 0.32;
+  font-weight: 400;
+}
+.sheetL .cb[data-today] .n {
+  color: var(--ac);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sheetL .cb[data-sel] {
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+}
+.sheetL .pl {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  bottom: 0;
+  background: var(--ac);
+  z-index: 0;
+}
+.sheetL .cb[data-pl="t"] .pl {
+  top: 6%;
+  border-radius: 999px 999px 0 0;
+}
+.sheetL .cb[data-pl="b"] .pl {
+  bottom: 6%;
+  border-radius: 0 0 999px 999px;
+}
+.sheetL .cb[data-pl="tb"] .pl {
+  top: 6%;
+  bottom: 6%;
+  border-radius: 999px;
+}
+.sheetL .ev {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.sheetL .cb[data-pl] .n,
+.sheetL .cb[data-pl] .evl {
+  color: var(--on);
+}
+.sheetL .evl[data-more] {
+  color: var(--mu);
+}
+
+/* ── 3 동그라미 ── */
+.dots {
+  background: var(--ac);
+  color: var(--tx);
+  padding: 6cqw 5cqw 5cqw;
+}
+.dots .mon {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 24cqw;
+  line-height: 0.8;
+  letter-spacing: -0.05em;
+}
+.dots .wdr {
+  margin: 3cqw 0 1.4cqw;
+}
+.dots .wdr > span {
+  text-align: center;
+  font-weight: 700;
+  font-size: max(9px, 2.8cqw);
+}
+.dots .wk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--tx);
+  border-radius: 999px;
+  padding: 0.9cqw 1.2cqw;
+  margin-bottom: 1.2cqw;
+}
+.dots .cb {
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+}
+.dots .n {
+  width: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: max(9px, 3cqw);
+  color: var(--ac);
+}
+.dots .cb[data-ev] .n {
+  background: var(--ac);
+  color: var(--tx);
+}
+.dots .cb[data-today] .n {
+  box-shadow: inset 0 0 0 0.7cqw var(--sf);
+}
+.dots .cb[data-sel] .n {
+  outline: 0.6cqw solid var(--sf);
+  outline-offset: 0.3cqw;
+}
+.dots .cb[data-out] .n {
+  opacity: 0;
+}
+.dots .stk {
+  right: -6%;
+  bottom: -6%;
+  width: 44%;
+  color: var(--sf);
+}
+.dots .stk[data-k="ring"] {
+  left: -8%;
+  top: -8%;
+  width: 116%;
+  right: auto;
+  bottom: auto;
+}
+.dots .stk[data-k="img"] {
+  width: 60%;
+}
+.dots .lg {
+  display: flex;
+  gap: 4cqw;
+  font-size: max(10px, 2.4cqw);
+  margin-top: 2cqw;
+  font-weight: 600;
+}
+.dots .lg i {
+  display: inline-block;
+  width: 2.6cqw;
+  height: 2.6cqw;
+  border-radius: 50%;
+  background: var(--tx);
+  vertical-align: -2px;
+  margin-right: 1cqw;
+}
+
+/* ── 4 플래너 ── */
+.plan {
+  display: grid;
+  grid-template-columns: 22cqw 1fr;
+  background: var(--sf);
+  color: var(--tx);
+}
+.plan .rail {
+  border-right: 1px solid var(--ln);
+  padding: 5cqw 3cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 4cqw;
+  align-items: stretch;
+}
+.plan .vm {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 15cqw;
+  line-height: 0.8;
+  color: var(--ac);
+  letter-spacing: -0.03em;
+  align-self: center;
+}
+.plan .mt {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: max(9px, 2cqw);
+  color: var(--ac);
+  border-bottom: 1px solid var(--ln);
+  padding-bottom: 0.8cqw;
+  margin-bottom: 0.8cqw;
+}
+.plan .rail .mini {
+  font-size: max(7px, 1.3cqw);
+}
+.plan .main {
+  padding: 5cqw 4cqw 4cqw;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.plan .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1.5px solid var(--ac);
+  padding-bottom: 1.4cqw;
+  color: var(--ac);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 5cqw;
+}
+.plan .wdr > span {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: max(8px, 1.8cqw);
+  text-align: center;
+  padding: 2cqw 0 1.2cqw;
+}
+.plan .gr {
+  border-top: 1px solid var(--ln);
+  border-left: 1px solid var(--ln);
+}
+.plan .cb {
+  aspect-ratio: 1 / 0.86;
+  min-height: 0;
+  border-right: 1px solid var(--ln);
+  border-bottom: 1px solid var(--ln);
+  padding: 0.9cqw;
+  overflow: visible;
+}
+.plan .n {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(9px, 2cqw);
+}
+.plan .cb[data-out] .n {
+  opacity: 0.3;
+}
+.plan .cb[data-today] .n {
+  color: var(--ac);
+  font-weight: 800;
+}
+.plan .cb[data-sel] {
+  outline: 1.5px solid var(--ac);
+  outline-offset: -1.5px;
+}
+.plan .chip {
+  display: block;
+  margin-top: 0.5cqw;
+  padding: 0.3cqw 0.6cqw;
+  background: color-mix(in srgb, var(--kc) 22%, var(--sf));
+  font-family: var(--font-body);
+  font-size: max(8px, 1.45cqw);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan .more {
+  font-size: max(8px, 1.3cqw);
+  color: var(--mu);
+  margin-top: 0.3cqw;
+}
+.notes {
+  margin-top: 3cqw;
+  border: 1px solid var(--ln);
+  padding: 2cqw 2.4cqw;
+}
+.nt {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: max(10px, 2.2cqw);
+  color: var(--ac);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  border-bottom: 1px dashed transparent;
+  display: block;
+}
+input.nt:hover,
+input.nt:focus {
+  border-bottom-color: currentColor;
+}
+.memo {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: repeating-linear-gradient(transparent 0 calc(max(18px, 3.6cqw) - 1px), var(--ln) calc(max(18px, 3.6cqw) - 1px) max(18px, 3.6cqw));
+  line-height: max(18px, 3.6cqw);
+  font-family: var(--font-body);
+  font-size: max(12px, 2cqw);
+  color: inherit;
+  padding: 0;
+  margin-top: 1cqw;
+  min-height: calc(max(18px, 3.6cqw) * 3);
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: block;
+}
+textarea.memo:focus-visible {
+  outline: 1.5px solid var(--ac);
+  outline-offset: 2px;
+}
+
+/* ── 5 포토 캘린더 ── */
+.photo {
+  background: var(--sf);
+  color: var(--tx);
+}
+.photo .ph {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--tx) 7%, var(--sf));
+}
+.pi {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+}
+.photo .ph[data-empty] .pi {
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--tx) 9%, transparent) 0 1px, transparent 1px 9px);
+}
+.photo .ph::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+.photo .ov {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  bottom: 4cqw;
+  z-index: 1;
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4cqw;
+}
+.photo .bn {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 20cqw;
+  line-height: 0.78;
+  letter-spacing: -0.05em;
+}
+.photo .sub {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(10px, 2.6cqw);
+  letter-spacing: 0.16em;
+  text-align: right;
+  line-height: 1.5;
+}
+.photo .body {
+  padding: 4cqw 5cqw 5cqw;
+}
+.photo .wdr > span {
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(9px, 2.4cqw);
+  color: var(--mu);
+  padding-bottom: 2cqw;
+}
+.photo .cb {
+  aspect-ratio: 1 / 0.78;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 1cqw;
+}
+.photo .n {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(10px, 3.2cqw);
+  width: 7cqw;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.photo .cb[data-out] .n {
+  opacity: 0;
+}
+.photo .cb[data-dow="0"] .n,
+.photo .cb[data-hol] .n {
+  color: var(--ac);
+}
+.photo .cb[data-today] .n {
+  background: var(--tx);
+  color: var(--sf);
+}
+.photo .cb[data-sel] .n {
+  outline: 1.5px solid var(--wl, var(--tx));
+  outline-offset: 1px;
+}
+.dts {
+  display: flex;
+  gap: 0.8cqw;
+  margin-top: 0.8cqw;
+}
+.dts i {
+  width: 1.3cqw;
+  height: 1.3cqw;
+  min-width: 4px;
+  min-height: 4px;
+  border-radius: 50%;
+  background: var(--kc);
+}
+.photo .stk {
+  right: 4%;
+  bottom: 4%;
+  width: 40%;
+}
+.photo .stk[data-k="ring"] {
+  left: 50%;
+  top: -4%;
+  width: min(56%, 9cqw);
+  margin-left: calc(min(56%, 9cqw) / -2);
+}
+
+/* ── 6 사진 위 달력 ── */
+.ovl .ob {
+  position: relative;
+  aspect-ratio: 7 / 4;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  color: #fff;
+  background-color: #2a2a2a;
+}
+.ovl .pi {
+  z-index: 0;
+}
+.ovl .ob[data-empty] .pi {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 9px);
+}
+.ovl .ob::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0, rgba(0, 0, 0, 0.2) 34%, rgba(0, 0, 0, 0.58) 100%);
+  pointer-events: none;
+}
+.ovl .oL,
+.ovl .oR {
+  position: relative;
+  z-index: 2;
+}
+.ovl .oL {
+  padding: 3.4cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.3);
+}
+.ovl .om {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 15cqw;
+  line-height: 0.78;
+  letter-spacing: -0.05em;
+}
+.ovl .oy {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(10px, 1.5cqw);
+  letter-spacing: 0.18em;
+  margin-top: 1.8cqw;
+}
+.ovl .oc {
+  font-size: max(10px, 1.4cqw);
+  opacity: 0.85;
+  margin-top: 0.8cqw;
+}
+.ovl .oR {
+  padding: 2.6cqw 3cqw 2.6cqw 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ovl .wdr > span {
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(9px, 1.3cqw);
+  opacity: 0.8;
+  padding-bottom: 0.8cqw;
+}
+.ovl .cb {
+  aspect-ratio: 1 / 0.66;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3cqw;
+}
+.ovl .n {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: max(10px, 1.8cqw);
+  width: 4.4cqw;
+  min-width: 18px;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.ovl .cb[data-out] .n {
+  opacity: 0;
+}
+.ovl .cb[data-today] .n {
+  background: #fff;
+  color: #111;
+}
+.ovl .cb[data-sel] .n {
+  outline: 1.5px solid #fff;
+  outline-offset: 1px;
+}
+.ovl .dts {
+  gap: 0.5cqw;
+  min-height: 0.8cqw;
+  margin-top: 0;
+}
+.ovl .dts i {
+  width: 0.8cqw;
+  height: 0.8cqw;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+.ovl .stk {
+  color: #fff;
+  width: min(46%, 4.8cqw);
+  right: 6%;
+  bottom: 2%;
+}
+.ovl .stk[data-k="ring"] {
+  left: 50%;
+  top: -6%;
+  width: min(70%, 6.4cqw);
+  margin-left: calc(min(70%, 6.4cqw) / -2);
+}
+
+/*
+ * 좁은 칸(폰 · 460px 아래로 줄인 창): 플래너는 옆 칸(지난달 · 다음 달 작은 달력)을 위로 올리고,
+ * 사진 위 달력은 사진(큰 달 숫자) 아래에 달력을 놓아요 — 날짜 칸이 손가락으로 누를 만한 크기가 되게(23-F17b 2장 ③).
+ */
+@container (max-width: 459px) {
+  .plan {
+    grid-template-columns: 1fr;
+  }
+  .plan .rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--ln);
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 4cqw;
+    padding: 4cqw 4cqw 3cqw;
+  }
+  .plan .rail > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .plan .vm {
+    writing-mode: horizontal-tb;
+    transform: none;
+    font-size: 13cqw;
+    align-self: flex-end;
+  }
+  .plan .rail .mini {
+    font-size: max(7px, 2.4cqw);
+  }
+  .plan .mt {
+    font-size: max(9px, 3cqw);
+  }
+  .plan .n {
+    font-size: max(10px, 3.2cqw);
+  }
+  .plan .chip,
+  .plan .more {
+    font-size: max(8px, 2.4cqw);
+  }
+  .ovl .ob {
+    aspect-ratio: auto;
+    grid-template-columns: 1fr;
+  }
+  .ovl .oL {
+    min-height: 40cqw;
+  }
+  .ovl .om {
+    font-size: 26cqw;
+  }
+  .ovl .oy,
+  .ovl .oc {
+    font-size: max(10px, 3cqw);
+  }
+  .ovl .oR {
+    padding: 2cqw 4cqw 4cqw;
+  }
+  .ovl .wdr > span {
+    font-size: max(9px, 2.8cqw);
+  }
+  .ovl .n {
+    width: 9cqw;
+    font-size: max(10px, 3.4cqw);
+  }
+  .ovl .dts i {
+    width: 1.6cqw;
+    height: 1.6cqw;
+  }
+  .ovl .stk {
+    width: min(34%, 7cqw);
+  }
+  .ovl .stk[data-k="ring"] {
+    width: min(70%, 12cqw);
+    margin-left: calc(min(70%, 12cqw) / -2);
+  }
+}
+
+/* 폰: 날짜 칸은 누르는 자리 44px 이상(칸이 조금 길어져요) */
+.root[data-mob="1"] button.cb {
+  min-height: 44px;
+  aspect-ratio: auto;
+}
+
+/* 빈 모습 · 막힘 한 줄 */
+.empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--mu);
+  font-size: 12px;
+}

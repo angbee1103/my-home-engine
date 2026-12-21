@@ -1,0 +1,87 @@
+/* 홈 아이콘 꾸미기(F16) */
+
+.pic {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  object-fit: contain;
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 14px;
+  max-width: 190px;
+}
+
+.btn {
+  font-size: 12px;
+}
+
+.hint {
+  margin: 0;
+  padding: 2px 6px;
+  background: var(--c-sf);
+  border: 1px solid var(--c-tx);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--c-tx);
+}
+
+.pick {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.opt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 96px;
+  padding: 12px 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.opt[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--c-ac);
+  font-weight: 700;
+}
+
+.empty {
+  width: 40px;
+  height: 34px;
+  border: 1.5px dashed var(--c-tx-soft);
+}
+
+@media (max-width: 640px) {
+  .bar {
+    max-width: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 10px;
+  }
+}
+
+.err {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.note {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--c-tx-soft);
+}

@@ -1,0 +1,548 @@
+/* 포스팅 목록 — 시안 2-1(PC 1440) · 2-2(모바일 390)의 모양. 틀(검색 · 태그 · 쪽 번호)은 F3 목록 틀 */
+
+.page {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* [새 글 쓰기] — PC는 글자 버튼 · 폰은 연필(시안 2-2) */
+.writeIcon {
+  display: none;
+}
+
+/* ── 리스트 머리줄 ─────────────────────────────────────── */
+
+.listHead,
+.line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 110px 100px;
+  gap: 12px;
+  align-items: center;
+}
+
+.listHead[data-comments="1"],
+.list[data-comments="1"] .line {
+  grid-template-columns: 48px minmax(0, 1fr) 110px 48px 100px;
+}
+
+.listHead[data-editing="1"],
+.list[data-editing="1"] .line {
+  grid-template-columns: 44px 48px minmax(0, 1fr) 110px 100px;
+}
+
+.listHead[data-comments="1"][data-editing="1"],
+.list[data-comments="1"][data-editing="1"] .line {
+  grid-template-columns: 44px 48px minmax(0, 1fr) 110px 48px 100px;
+}
+
+.listHead {
+  margin-top: 12px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.end {
+  text-align: right;
+}
+
+/* ── 상자(리스트 · 썸네일) ─────────────────────────────── */
+
+.list,
+.thumb {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  min-width: 0;
+}
+
+.list {
+  border-top: 0;
+}
+
+.thumb {
+  margin-top: 12px;
+}
+
+.item {
+  border-bottom: 1px solid var(--c-line-soft);
+  min-width: 0;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.picked {
+  background: color-mix(in srgb, var(--c-ac) 14%, var(--c-sf));
+}
+
+.line {
+  padding: 10px 16px;
+  min-height: 52px;
+}
+
+.no,
+.date,
+.cm {
+  font-size: 13px;
+  color: var(--c-tx-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: var(--font-title);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-tx);
+  text-decoration: none;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.4;
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+}
+
+.title:hover {
+  color: var(--c-tx-soft);
+}
+
+.title:disabled {
+  cursor: default;
+  color: var(--c-tx);
+}
+
+.chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  min-width: 0;
+}
+
+.chip {
+  display: inline-block;
+  border: 1px solid var(--c-tx);
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 6px;
+  color: var(--c-tx);
+  white-space: nowrap;
+}
+
+.lockChip {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.metaInline {
+  display: none;
+}
+
+.metaBlock {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.clamp2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 고르기 칸 — 누르는 자리 44px(TOUCH_MIN) */
+.check,
+.checkGap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.checkOver {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--c-sf) 88%, transparent);
+  border-right: var(--border) solid var(--c-tx);
+  border-bottom: var(--border) solid var(--c-tx);
+  z-index: 1;
+}
+
+.checkOver input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+/* [수정] [삭제] · ⋯ */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+
+.actionsWide {
+  display: flex;
+  gap: 2px;
+}
+
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  justify-content: center;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  padding: 0 6px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.lnk:hover {
+  color: var(--c-tx);
+}
+
+.more {
+  display: none;
+  min-width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* 잠금 줄(F3 부품) */
+.lockItem {
+  padding: 0 8px;
+}
+
+/* ── 썸네일 목록 ───────────────────────────────────────── */
+
+.thumbRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+}
+
+.thumbLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--c-tx);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.thumbLink:disabled {
+  cursor: default;
+}
+
+.thumbLink .thumbImg {
+  flex: none;
+  width: 160px;
+  height: 120px;
+  border: 1px solid var(--c-line-soft);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.thumbMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.thumbMain .title {
+  font-size: 19px;
+  min-height: 0;
+  display: -webkit-box;
+}
+
+.excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.thumbRow .actions {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.thumbRow .actionsWide {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* 글자 카드(대표 이미지 없음) */
+.textCard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+  box-sizing: border-box;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--c-tx);
+  background: color-mix(in srgb, var(--c-ac) 9%, var(--c-sf));
+  overflow: hidden;
+}
+
+/* ── 사진 카드 ─────────────────────────────────────────── */
+
+.photo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 20px;
+  margin-top: 20px;
+}
+
+.photo > .lockItem {
+  padding: 0;
+  border: 0;
+}
+
+.card {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card.picked {
+  outline: 3px solid var(--c-ac);
+}
+
+.cardImgBox {
+  position: relative;
+}
+
+.cardImgLink {
+  display: block;
+  width: 100%;
+  color: var(--c-tx);
+  text-decoration: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cardImg {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.cardBody {
+  padding: 8px 6px 6px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 1;
+}
+
+.cardText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card .title {
+  font-size: 17px;
+  display: -webkit-box;
+  min-height: var(--touch);
+  padding-top: 4px;
+}
+
+.card .metaInline,
+.list .metaInline {
+  display: none;
+}
+
+.card .chips .metaInline {
+  display: inline;
+}
+
+/* ── 폰(시안 2-2) ─────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .page {
+    padding: 8px 16px 24px;
+  }
+
+  .writeWide {
+    display: none !important;
+  }
+
+  .writeIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    background: var(--c-ac);
+    border: var(--border) solid var(--c-ac);
+    color: var(--c-on-ac);
+  }
+
+  .listHead {
+    display: none;
+  }
+
+  .list {
+    border-top: var(--border) solid var(--c-tx);
+    margin-top: 12px;
+  }
+
+  .list .line,
+  .list[data-comments="1"] .line,
+  .list[data-editing="1"] .line,
+  .list[data-comments="1"][data-editing="1"] .line {
+    display: flex;
+    gap: 8px;
+    padding: 8px 4px 8px 14px;
+  }
+
+  .list[data-editing="1"] .line {
+    padding-left: 4px;
+  }
+
+  .no,
+  .date,
+  .cm,
+  .actionsWide,
+  .metaBlock,
+  .excerpt {
+    display: none;
+  }
+
+  .lineMain {
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .list .metaInline,
+  .thumb .metaInline {
+    display: inline;
+  }
+
+  .more {
+    display: inline-flex;
+  }
+
+  .thumbRow {
+    padding: 12px 4px 12px 12px;
+    gap: 6px;
+  }
+
+  .thumbLink {
+    gap: 12px;
+  }
+
+  .thumbLink .thumbImg {
+    width: 88px;
+    height: 88px;
+  }
+
+  .thumbMain .title {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .photo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .cardImg {
+    aspect-ratio: 1 / 1;
+  }
+
+  .cardBody {
+    padding: 8px 0 0 10px;
+    align-items: flex-start;
+  }
+
+  .card .title {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+}

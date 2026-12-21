@@ -1,0 +1,14 @@
+# 자동 시험(GitHub Actions)에서만 띄우는 Supabase 묶음의 설정이에요(백엔드 B0 실험 6 · 7 · X1-01).
+# 진짜 홈 · 시험용 홈과 상관없어요. 비밀 값은 없어요(이 묶음의 키는 누구나 아는 연습용 값이에요).
+project_id = "v2-b0"
+
+[auth]
+# 새 가입을 끈 프로젝트 — 설치 가이드가 시킬 설정과 같아요(D10 2장 ①)
+enable_signup = false
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+[analytics]
+enabled = false

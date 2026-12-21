@@ -1,0 +1,211 @@
+/* 그림과 글 눌러 보기 — 확인용 화면(만드는 동안만). 진짜 글쓰기 화면은 F7부터 */
+
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.box {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  min-width: 0;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 18px;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-warn);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.push {
+  flex: 1;
+}
+
+.label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.input,
+.select {
+  min-height: var(--touch);
+  padding: 8px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.titleWrap {
+  display: block;
+  min-width: 0;
+}
+
+.title {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: transparent;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 700;
+  outline-offset: 4px;
+}
+
+.previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.prev {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.prev > span:first-child,
+.prevBox {
+  border: 1px solid var(--c-line-soft);
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.thumb {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+  text-align: left;
+  font-size: 11px;
+}
+
+.thumb > span:last-child {
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 16px;
+  border: var(--border) dashed var(--c-tx);
+  text-align: center;
+  font-size: 14px;
+  color: var(--c-tx-soft);
+}
+
+.drop[data-over="1"] {
+  border-color: var(--c-ac);
+  color: var(--c-tx);
+}
+
+.json {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px;
+  background: color-mix(in srgb, var(--c-tx) 6%, var(--c-sf));
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.posted {
+  padding: 16px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: var(--border);
+}
+
+.segBtn {
+  min-height: var(--touch);
+  padding: 0 12px;
+  margin-left: calc(var(--border) * -1);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.segBtn[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.stackWrap {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fileBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: 0 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fileBtn:focus-within {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}

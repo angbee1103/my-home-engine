@@ -1,0 +1,211 @@
+/* 테마 위젯 › 설정 탭(F18 ① · 시안 8-21 오른쪽 패널) — 서랍 안 색(--c-*)을 써요 */
+
+.list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+.row[data-cur="1"] {
+  outline: 2px solid var(--c-ac);
+  outline-offset: -1px;
+}
+.sw {
+  display: flex;
+  flex: none;
+}
+.sw i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--c-tx);
+  margin-left: -3px;
+}
+.sw i:first-child {
+  margin-left: 0;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+}
+.name:hover,
+.name:focus {
+  border-color: var(--c-tx);
+  background: var(--c-bg);
+}
+.badge {
+  flex: none;
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--c-ac);
+  color: var(--c-ac);
+}
+.sm {
+  flex: none;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sm[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+.x {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.x[aria-disabled="true"] {
+  opacity: 0.35;
+}
+.copy {
+  margin: 4px 0 14px;
+}
+.info {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-tx-soft);
+}
+.tx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.tx input {
+  min-height: 36px;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+}
+/* 테마마다 사진(F18 ① 6장) */
+.pics {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pic {
+  border: 1px solid color-mix(in srgb, var(--c-tx) 25%, transparent);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.picHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.thumb {
+  width: 64px;
+  height: 42px;
+  flex: none;
+  border: var(--border) solid var(--c-tx);
+  position: relative;
+  overflow: hidden;
+  display: block;
+  padding: 0;
+}
+.thumb.round {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.thumb > i {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.thumb > div {
+  width: 100%;
+  height: 100%;
+}
+.picName {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picBtns {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  align-items: center;
+}
+.more {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-tx);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 32px;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (pointer: coarse) {
+  .more {
+    min-height: 44px;
+  }
+  .name,
+  .sm,
+  .tx input {
+    min-height: 44px;
+  }
+  .x {
+    width: 44px;
+    height: 44px;
+  }
+}

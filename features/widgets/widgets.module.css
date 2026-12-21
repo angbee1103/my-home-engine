@@ -1,0 +1,147 @@
+/*
+ * 홈 바탕화면의 위젯 자리 · 모바일 홈의 쌓인 위젯 · 모바일 위젯 탭(F16).
+ */
+
+/* PC: 바탕화면 전체를 덮는 판(누르는 것은 위젯만 — 폴더는 그대로 눌려요) */
+.layer {
+  grid-area: 2 / 1;
+  position: relative;
+  z-index: 2;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+.layer > * {
+  pointer-events: auto;
+}
+
+.layer[data-drop="1"] {
+  outline: 2px dashed var(--c-ac);
+  outline-offset: -10px;
+}
+
+/* 상단 띠(흐르는 공지 — F18 ②): 메뉴줄 바로 아래 홈 폭 가득 · PC는 홈 판의 첫 줄 */
+.bands {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 모바일: 위에서 아래로(시안 1-2) — 작은 위젯은 둘씩 나란히 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stackGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stackGrid:empty {
+  display: none;
+}
+
+.full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.half {
+  min-width: 0;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  text-decoration: none;
+}
+
+/* ── 모바일 위젯 탭 ───────────────────────────────── */
+
+.owner {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--c-tx);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ownerNote {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-tx-soft);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.opened {
+  padding: 12px 16px 16px;
+  border-bottom: 1px solid var(--c-tx);
+  background: color-mix(in srgb, var(--c-tx) 4%, var(--c-sf));
+}
+
+.note {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+}
+
+.sub {
+  margin: 0;
+  padding: 12px 16px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.subNote {
+  margin: 0;
+  padding: 0 16px 8px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}

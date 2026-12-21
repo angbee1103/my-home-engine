@@ -1,0 +1,135 @@
+/* 티켓형(시안 5-1 · 5-2) — 바탕 = 카드 색 · 절취선 구멍은 페이지 바탕 색 */
+
+.ticket {
+  padding: 14px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.poster {
+  aspect-ratio: 4 / 5;
+  display: flex;
+}
+
+.poster > * {
+  flex: 1;
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.year {
+  font-size: 12px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.no {
+  font-family: var(--lf, inherit);
+  font-size: 11px;
+  margin-top: -6px;
+}
+
+.perf {
+  position: relative;
+  border-top: 1.5px dashed currentColor;
+  margin: 4px 0;
+}
+
+.perf::before,
+.perf::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--page-bg, var(--c-bg));
+}
+
+.perf::before {
+  left: -24px;
+}
+
+.perf::after {
+  right: -24px;
+}
+
+.info {
+  font-family: var(--lf, inherit);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cells {
+  font-family: var(--lf, inherit);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 8px;
+  font-size: 13px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: span 2;
+}
+
+.cap {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  opacity: 0.75;
+}
+
+@media (max-width: 640px) {
+  .ticket {
+    padding: 10px 8px 12px;
+    gap: 6px;
+  }
+  .name {
+    font-size: 15px;
+  }
+  .info {
+    font-size: 10px;
+    line-height: 1.55;
+  }
+  .perf::before {
+    left: -18px;
+  }
+  .perf::after {
+    right: -18px;
+  }
+  .cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 11px;
+  }
+  .cell[data-narrow-hide="1"] {
+    display: none;
+  }
+  .wide {
+    grid-column: span 1;
+    text-align: right;
+  }
+}

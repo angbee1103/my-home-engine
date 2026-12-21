@@ -1,0 +1,47 @@
+/*
+ * 커서 이펙트(F19 ② · 시안 8-23 · 8-24).
+ * 커서 모양을 켜면 진짜 커서를 숨기고 그림이 마우스를 따라와요(GIF도 움직이게 — 시안 메모).
+ * 글 칸 위에서는 진짜 글 커서로 돌아가요(글자를 고를 자리가 보이게). 창(가운데 창)이 열리면 진짜 커서로 돌아가요(그림이 창 뒤에 깔리지 않게).
+ */
+
+.layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+}
+
+.layer[data-area="1"] {
+  position: absolute;
+  z-index: 60;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cur {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  display: none;
+  z-index: 2147483001;
+  will-change: transform;
+}
+
+.cur[data-area="1"] {
+  position: absolute;
+  z-index: 61;
+}
+
+.cur[data-on="1"] {
+  display: block;
+}

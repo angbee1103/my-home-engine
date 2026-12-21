@@ -1,0 +1,18 @@
+.warn {
+  color: var(--c-warn);
+  font-weight: 700;
+}
+
+.typed {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.field {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 15px;
+}

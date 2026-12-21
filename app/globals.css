@@ -1,0 +1,245 @@
+/*
+ * 기본 디자인 값 — 모든 화면이 이 값을 따라가요(00 문서 3장 · D1 4-6).
+ * 테마 색은 4개뿐이에요: 바탕(--c-bg) · 면(--c-sf) · 글씨(--c-tx) · 포인트(--c-ac).
+ * 테마를 바꾸면 이 네 값만 바뀌어요(테마 입히기는 F5).
+ * 아래 처음 값은 시안 1-3 "따뜻한 종이 톤"이에요(시안의 예시 값 — 진짜 홈은 테마의 값을 씀).
+ */
+
+:root {
+  /* 테마 색 4개 */
+  --c-bg: #ebe6dd;
+  --c-sf: #fffdf8;
+  --c-tx: #1d1b18;
+  --c-ac: #c4553f;
+
+  /* 테마 색에서 섞어 만드는 보조 색(새 색을 만들지 않고 넷을 섞기만) */
+  --c-tx-soft: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  --c-line-soft: color-mix(in srgb, var(--c-tx) 18%, var(--c-sf));
+
+  /*
+   * 테마 색에서 정해지는 색 둘(사람이 고르는 색이 아니에요 — 시안 13-1 · 12-1과 같은 규칙).
+   * - 포인트 위의 글자: 포인트가 밝으면 검정, 어두우면 흰색
+   * - 경고(되돌릴 수 없는 일 · 고칠 곳): 바탕이 밝으면 #b3261e, 어두우면 #ff8a7a
+   * 테마를 입힐 때(F5) 바탕 · 포인트의 밝기로 다시 계산해요. 지금 값은 종이 톤 기준이에요.
+   */
+  --c-on-ac: #ffffff;
+  --c-warn: #b3261e;
+  /* 창 뒤를 어둡게 하는 색(시안: #111의 45%) */
+  --c-shade: #111111;
+
+  /* 선 · 그림자 (BORDER · SHADOW_STEPS) */
+  --border: 1.5px;
+  --shadow-step: 4px; /* 테마의 창 그림자: 0 / 2 / 4 / 6px */
+  --shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+
+  /* 누르는 자리 (TOUCH_MIN) */
+  --touch: 44px;
+  /* 홈 첫 화면의 보안 공지 띠 높이(F21 ②) */
+  --band-h: 52px;
+
+  /* 움직임 (MOTION_IN) */
+  --motion-distance: 4px;
+  --motion-duration: 0.26s;
+  --motion-stagger: 0.02s;
+  --motion-screen: 0.2s;
+
+  /*
+   * 글꼴 — 기본 글꼴 넷(D5 15장 C)의 실제 글꼴(F5에서 정함 · app/fonts.ts · CREDITS.md).
+   * 본문(--font-body) · 제목(--font-title)은 테마가 이 넷 가운데서 골라요(테마 입히기가 바꿔요).
+   */
+  --font-sans: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-serif: "Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --font-hand: "Gaegu", "Noto Sans KR", sans-serif;
+  --font-dot: var(--font-galmuri, "Galmuri11"), "Noto Sans KR", monospace;
+  --font-body: var(--font-sans);
+  /* 창 · 화면 제목 글꼴 — 시안은 명조(serif) */
+  --font-title: var(--font-serif);
+
+  /* PC 메뉴줄 높이(시안 1-1 · 손가락으로 쓰는 큰 화면에서는 아래에서 44px로) */
+  --menubar-h: 32px;
+  /* 모바일 아래 탭의 높이 — 알림 · 고르기 줄이 그 위에 떠요(F5 앱 틀이 html[data-tabs]로 켬) */
+  --bottom-bar: 0px;
+  /* 목록의 고르기 줄이 모바일 화면 아래에 붙어 있는 동안의 높이 — 알림이 그 위에 떠요(시안 2-2 · F3) */
+  --select-bar: 0px;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--c-bg);
+  color: var(--c-tx);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-x: hidden; /* 가로 스크롤 없음 — 넘치는 화면은 시험이 잡아요 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+/* 키보드로 움직일 때만 보이는 초점 테두리 */
+:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+/* 화면 읽기 도구에만 읽히는 글 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  html[data-select-bar="1"] {
+    --select-bar: 64px;
+  }
+
+  /* 아래 탭(F5)이 있는 화면 — 본문이 탭에 가리지 않게 */
+  html[data-tabs="1"] {
+    --bottom-bar: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 화면 자판이 올라와 있는 동안 아래 탭은 숨어요(lib/shell/useKeyboardOpen · 2026-12-15) */
+  html[data-kb-open="1"] {
+    --bottom-bar: 0px;
+  }
+
+  html[data-tabs="1"] body {
+    padding-bottom: var(--bottom-bar);
+  }
+}
+
+@media (pointer: coarse) and (min-width: 641px) {
+  :root {
+    --menubar-h: 44px;
+  }
+}
+
+/*
+ * 홈의 "모션 끄기"(제어판 › 홈 정보 — D4 5-7 · MOTION_IN): 화면이 들어올 때와 마우스를 올렸을 때의 움직임을 꺼요.
+ * 화면 효과 · 커서 효과는 여기가 아니라 각자의 설정에서 꺼요(F19). 바탕 사진은 겹치지 않고 바로 바뀌어요.
+ */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* 기기의 "동작 줄이기"를 켠 사람에게는 움직임을 끔 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── 화면 효과 · 커서 이펙트(F19 ② — components/effects) ── */
+
+/* ── 효과를 받는 화면(가끔 글리치 · VHS 띠 · 글리치 2가 그 화면을 흔들어요) ── */
+
+[data-fx-dist="glitch"] > :not([data-fx-skip]) {
+  animation: fxHg 5s steps(1) infinite;
+}
+
+@keyframes fxHg {
+  0%,
+  88%,
+  100% {
+    transform: none;
+    filter: none;
+    clip-path: none;
+  }
+  89% {
+    transform: translate(-6px, 1px) skewX(-3deg);
+    filter: hue-rotate(60deg);
+    clip-path: inset(10% 0 55% 0);
+  }
+  91% {
+    transform: translate(5px, -1px);
+    clip-path: inset(45% 0 20% 0);
+    filter: none;
+  }
+  93% {
+    transform: translate(-2px, 0) skewX(2deg);
+    filter: saturate(2);
+    clip-path: none;
+  }
+}
+
+[data-fx-dist="vhs"] > :not([data-fx-skip]) {
+  animation: fxTj 4.5s linear infinite;
+}
+
+@keyframes fxTj {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateX(2px);
+  }
+  11% {
+    transform: translateX(-3px);
+  }
+  12% {
+    transform: none;
+  }
+  38% {
+    transform: translateX(-2px) skewX(0.6deg);
+  }
+  39% {
+    transform: none;
+  }
+  62% {
+    transform: translateX(3px);
+  }
+  63% {
+    transform: none;
+  }
+}
+
+/* 커서 모양을 켜면 진짜 커서를 숨겨요(글 칸은 글 커서 · 설정 화면 미리보기 판[data-fx-own]은 제 커서) */
+html[data-fx-cursor="1"] *:not([data-fx-own]):not([data-fx-own] *) {
+  cursor: none !important;
+}
+
+html[data-fx-cursor="1"] :is(input:not([type="button"], [type="submit"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable="true"], [contenteditable=""]):not([data-fx-own] *) {
+  cursor: text !important;
+}

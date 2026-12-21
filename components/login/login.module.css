@@ -1,0 +1,364 @@
+/* 로그인 쪽 화면 — 시안 13-1 · 13-2(Login · Login-M)의 .top · .lgw · .lgc · .row · .pwr · .alert · .okbox · .ckall · .lnk · .tl · .f2 · .agebox */
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-bg);
+  color: var(--c-tx);
+}
+
+/* 위 줄: ← 홈 · 홈 이름 · 화면 이름 (시안 .top) */
+.top {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  background: var(--c-sf);
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.homeName {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 17px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pageName {
+  font-size: 14px;
+  padding-left: 14px;
+  border-left: var(--border) solid var(--c-line-soft);
+  white-space: nowrap;
+}
+
+/* 가운데 카드 (시안 .lgw · .lgc) */
+.wrap {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 20px 36px;
+}
+
+.card {
+  width: 440px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 22px 22px 20px;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+}
+
+.wide {
+  width: 700px;
+}
+
+.card h1 {
+  margin: 0 0 4px;
+  font-family: var(--font-title);
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+/* 칸 */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.rowHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c-tx-soft);
+}
+
+.count {
+  font-size: 11px;
+  color: var(--c-tx-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  border-radius: 0;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-size: 16px; /* 폰에서 칸을 누를 때 화면이 커지지 않게 */
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--c-warn);
+  box-shadow: inset 0 0 0 1px var(--c-warn);
+}
+
+.pwRow {
+  display: flex;
+  gap: 6px;
+}
+
+.pwRow .input {
+  flex: 1;
+}
+
+.err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.alert {
+  margin: 0 0 14px;
+  padding: 9px 11px;
+  border: var(--border) solid var(--c-warn);
+  background: var(--c-sf);
+  color: var(--c-warn);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.okbox {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-bg);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* 네모 체크 칸 (시안 .ckall) */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.check i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.check[aria-checked="true"] i {
+  background: var(--c-tx);
+  box-shadow: inset 0 0 0 3px var(--c-sf);
+}
+
+.full {
+  width: 100%;
+  font-size: 15px;
+}
+
+/* 아래 글자 링크 줄 (시안 .lnk · .tl) */
+.links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 가입 신청: 두 칸 배치 (시안 .f2 — 폰은 한 칸) */
+.grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 16px;
+}
+
+.ageBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-bg);
+  font-size: 13px;
+}
+
+.ageBox[data-bad="true"] {
+  border-color: var(--c-warn);
+}
+
+.why {
+  margin-top: 8px;
+}
+
+/* 단계 표시(설치 화면) */
+.steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.steps li {
+  padding: 4px 8px;
+  border: var(--border) solid var(--c-line-soft);
+  color: var(--c-tx-soft);
+}
+
+.steps li[aria-current="step"] {
+  border-color: var(--c-tx);
+  color: var(--c-tx);
+  font-weight: 700;
+}
+
+.checks {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.checks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+}
+
+.checks small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.mark {
+  flex: none;
+  font-weight: 700;
+}
+
+.mark[data-ok="false"] {
+  color: var(--c-warn);
+}
+
+/* 오류 정보 글(복사가 안 될 때 직접 고르게) */
+.infoText {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--c-line-soft);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.homeText {
+  display: inline;
+}
+
+@media (max-width: 640px) {
+  .top {
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  .homeText {
+    display: none; /* 폰은 "←"만(시안 13-2) — 이름은 aria-label */
+  }
+
+  .pageName {
+    padding-left: 10px;
+  }
+
+  .wrap {
+    padding: 20px 14px 28px;
+  }
+
+  .card {
+    padding: 16px 14px;
+    box-shadow: none;
+  }
+
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acts > * {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .card {
+    animation: cardIn var(--motion-duration) cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-distance))); /* 위에서 내려와요 — 아래로 넘쳐 스크롤 막대가 잠깐 생기지 않게 */
+  }
+}

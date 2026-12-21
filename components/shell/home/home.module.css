@@ -1,0 +1,327 @@
+/*
+ * 홈 바탕화면 · 모바일 홈(시안 1-1 · 1-2 · 1-3). 색은 테마 색 넷에서만 섞어요.
+ */
+
+.home {
+  position: relative;
+  flex: 1;
+  min-height: calc(100dvh - var(--menubar-h));
+  overflow: hidden;
+}
+
+/* 보안 공지 띠가 있으면 그 높이만큼 줄여요(F21 ② — 띠는 바탕 위가 아니라 바로 위 한 줄) */
+.home[data-band="1"] {
+  min-height: calc(100dvh - var(--menubar-h) - var(--band-h));
+}
+
+/* ── 바탕 무늬 ───────────────────────────────────────── */
+
+.wall {
+  position: absolute;
+  inset: 0;
+  background-color: var(--c-bg);
+  pointer-events: none;
+}
+
+/* 선 굵기 --wall-line = 1px(제어판 미리보기는 줄여 그려서 선이 사라지지 않게 그만큼 굵혀요 — ScreenPreview) */
+.wall[data-wall="grid"] {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--c-tx) 8%, transparent) var(--wall-line, 1px), transparent var(--wall-line, 1px)),
+    linear-gradient(90deg, color-mix(in srgb, var(--c-tx) 8%, transparent) var(--wall-line, 1px), transparent var(--wall-line, 1px));
+  background-size: 28px 28px;
+}
+
+.wall[data-wall="dots"] {
+  background-image: radial-gradient(color-mix(in srgb, var(--c-tx) 22%, transparent) var(--wall-line, 1px), transparent var(--wall-line, 1px));
+  background-size: 10px 10px;
+}
+
+/*
+ * 사진 바탕: 홈 판 길이와 상관없이 화면 크기 판에 붙여요(화면을 따라와요).
+ * 위젯을 아래로 끌어 홈 판이 길어져도 사진이 다시 커지거나 밀리지 않게.
+ */
+.wall[data-wall="photo"] {
+  overflow: clip;
+}
+
+.wallStage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* 제어판 미리보기: 정해진 크기 판(화면을 따라오지 않음) */
+.wallStagePv {
+  position: absolute;
+  inset: 0;
+}
+
+.wallPhoto {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition-property: opacity;
+  transition-timing-function: ease;
+}
+
+.wallPhoto[data-on="1"] {
+  opacity: 1;
+}
+
+/* ── 폴더(게시판 바로가기) ───────────────────────────── */
+
+.desk {
+  position: relative;
+  z-index: 1;
+  padding: 24px;
+}
+
+.folders {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 14px 10px;
+  max-height: calc(100dvh - var(--menubar-h) - 48px);
+}
+
+.folder {
+  /* 아이콘 크기(F20 ② 고침 — 테마마다 · 모든 아이콘 한꺼번에) = --icon-s 배수 */
+  width: calc(88px * var(--icon-s, 1));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6px * var(--icon-s, 1));
+  padding: 4px 0;
+  color: var(--c-tx);
+  font-size: calc(12px * (1 + (var(--icon-s, 1) - 1) * 0.5));
+  text-align: center;
+  text-decoration: none;
+  transform-origin: 50% 40%;
+  transition: transform 0.14s ease;
+}
+
+.folderGlyph {
+  width: calc(40px * var(--icon-s, 1));
+  height: calc(34px * var(--icon-s, 1));
+  flex: none;
+}
+
+/* 그림 아이콘(F16)도 같은 배수로 */
+.folder > img {
+  width: calc(40px * var(--icon-s, 1));
+  height: calc(40px * var(--icon-s, 1));
+}
+
+/* 이름: 네모 칸 · 테두리 없이 글자만(2026-12-07) */
+.folderName {
+  max-width: 100%;
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+}
+
+/* 마우스를 올리면 살짝 커져요(2026-12-07) — 마우스가 있는 기기만 · 모션 끄기 · 동작 줄이기면 움직임 없이 바로 */
+@media (hover: hover) {
+  .folder:hover {
+    transform: scale(1.08);
+  }
+}
+
+.folder:focus-visible {
+  transform: scale(1.08);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder {
+    transition: none;
+  }
+}
+
+/* 아이콘 꾸미기 중(F16) — 폴더가 누르는 단추가 돼요 */
+button.folder {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: calc(12px * (1 + (var(--icon-s, 1) - 1) * 0.5));
+  cursor: pointer;
+}
+
+.folder[data-pick="1"] {
+  outline: 1.5px dashed var(--c-ac);
+  outline-offset: 2px;
+}
+
+/*
+ * PC: 폴더 칸과 위젯 판이 같은 자리에 겹쳐요.
+ * 홈은 화면 높이 한 판이에요(2026-12-07 — 위젯을 아래로 내려도 스크롤 · 바탕이 안 채워진 흰 줄이 생기지 않게).
+ * 위젯 · 스티커는 이 판 안에서만 움직여요(features/widgets/deskBounds.ts).
+ */
+@media (min-width: 641px) {
+  .home {
+    height: calc(100dvh - var(--menubar-h));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  /* 첫 줄 = 상단 띠(없으면 높이 0) · 둘째 줄 = 폴더 칸과 위젯 판이 겹치는 바탕화면 */
+  .desk {
+    grid-area: 2 / 1;
+  }
+}
+
+/* ── 모바일 ─────────────────────────────────────────── */
+
+.panel {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .home {
+    min-height: calc(100dvh - 52px - var(--bottom-bar));
+    overflow: visible;
+  }
+
+  .home[data-band="1"] {
+    min-height: calc(100dvh - 52px - var(--bottom-bar) - var(--band-h));
+  }
+
+  .desk {
+    padding: 16px;
+  }
+
+  .home:not([data-tab="home"]) .desk {
+    display: none;
+  }
+
+  /* 게시판 바로가기 칸(시안 1-2 — 흰 칸 안에 4줄 격자) */
+  .folders {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 4px;
+    max-height: none;
+    padding: 14px 8px;
+    background: var(--c-sf);
+    border: var(--border) solid var(--c-tx);
+  }
+
+  .folder {
+    width: auto;
+    min-height: 64px;
+    font-size: 12px;
+  }
+
+  /* 폰은 4칸 격자라 그림만 좁은 범위(--icon-s-m)로 따라가요 */
+  .folderGlyph {
+    width: calc(34px * var(--icon-s-m, 1));
+    height: calc(28px * var(--icon-s-m, 1));
+  }
+
+  .folder > img {
+    width: calc(40px * var(--icon-s-m, 1));
+    height: calc(40px * var(--icon-s-m, 1));
+  }
+
+
+
+  .panel {
+    position: relative;
+    z-index: 1;
+    display: block;
+    background: var(--c-sf);
+    border-bottom: var(--border) solid var(--c-tx);
+  }
+
+  .panelTitle {
+    margin: 0;
+    padding: 18px 16px 10px;
+    font-family: var(--font-title);
+    font-size: 20px;
+  }
+
+  .panelHint {
+    margin: 0;
+    padding: 0 16px 10px;
+    font-size: 12px;
+    color: var(--c-tx-soft);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 1px solid var(--c-tx);
+    background: var(--c-sf);
+    color: var(--c-tx);
+    font-size: 15px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .row:last-child {
+    border-bottom: 0;
+  }
+
+  .rowSub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    font-size: 12px;
+    color: var(--c-tx-soft);
+  }
+
+  .rowNote {
+    margin: 0;
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--c-tx-soft);
+  }
+
+  .themeList {
+    padding: 10px 0 4px;
+    border-bottom: 1px solid var(--c-tx);
+    background: color-mix(in srgb, var(--c-tx) 4%, var(--c-sf));
+  }
+
+  .themeRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .themeName {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .check {
+    width: 16px;
+    display: inline-grid;
+    place-items: center;
+  }
+}

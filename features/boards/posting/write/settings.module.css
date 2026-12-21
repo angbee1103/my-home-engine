@@ -1,0 +1,488 @@
+/* 포스팅 글 설정 칸들 — 시안 2-5 아래 접는 칸 · 2-6 [다음] 창(SettingsPanel · CoverField · LookField · RelatedField) */
+
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-tx);
+  padding: 0 8px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: 0 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.solid {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.lab {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+.warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-warn);
+  font-weight: 700;
+}
+
+/* 설정 칸들 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.card {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  padding: 14px 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 16px;
+}
+
+.fieldLabel {
+  display: block;
+}
+
+.inp {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  padding: 0 10px;
+}
+
+.inp[aria-invalid="true"] {
+  border-color: var(--c-warn);
+}
+
+.help {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tagc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--c-tx);
+  padding-left: 8px;
+  font-size: 13px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tagc button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  cursor: pointer;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.opt input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.opts {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+
+.optsCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.fs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.seg {
+  display: inline-flex;
+  border: var(--border) solid var(--c-tx);
+  align-self: flex-start;
+}
+
+.seg button {
+  min-height: var(--touch);
+  border: 0;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--c-tx);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.rowBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 대표 이미지 */
+.coverRow,
+.lookRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.coverSide,
+.lookSide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.coverPc {
+  width: 192px;
+  max-width: 100%;
+  border: 1px solid var(--c-line-soft);
+}
+
+.coverMob {
+  width: 144px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.coverNone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  background-color: color-mix(in srgb, var(--c-tx) 7%, var(--c-sf));
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 0 1px, transparent 1px 8px);
+}
+
+.coverMob .coverNone {
+  aspect-ratio: 1 / 1;
+}
+
+/* 글 배경 */
+.swRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sw {
+  width: var(--touch);
+  height: var(--touch);
+  border: 1px solid var(--c-tx);
+  cursor: pointer;
+  padding: 0;
+}
+
+.sw[aria-pressed="true"] {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 1px;
+}
+
+.hex {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.hex input {
+  width: 88px;
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.photoBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.plab {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  min-width: 84px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.step {
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.stv {
+  min-width: 48px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 작은 미리보기 */
+.mini {
+  position: relative;
+  overflow: hidden;
+  width: 220px;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--c-tx);
+  background: var(--c-bg);
+}
+
+.miniBar {
+  position: relative;
+  height: 10px;
+  background: var(--c-sf);
+  border-bottom: 1px solid var(--c-tx);
+}
+
+.miniBox {
+  position: relative;
+  overflow: hidden;
+  margin: 14px 24px;
+  height: calc(100% - 38px);
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.miniBare {
+  position: relative;
+  margin: 14px 24px;
+  height: calc(100% - 38px);
+}
+
+.miniLines {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.miniLines i {
+  display: block;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.miniLines .miniT {
+  height: 7px;
+  width: 60%;
+  opacity: 0.8;
+}
+
+/* 연관 포스트 찾기 */
+.hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-line-soft);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hit:hover {
+  background: color-mix(in srgb, var(--c-ac) 8%, var(--c-sf));
+}
+
+.hitTitle {
+  font-family: var(--font-title);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coverRow,
+  .lookRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 연관 포스트 찾기 — 여러 개를 한 번에 고르기(2026-12-19) */
+.hitsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hit {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.hit[data-on] {
+  background: color-mix(in srgb, var(--c-ac) 14%, var(--c-sf));
+}
+
+.hit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hitCheck {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.hitText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hitsDone {
+  align-self: flex-end;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

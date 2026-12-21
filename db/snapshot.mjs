@@ -1,0 +1,139 @@
+/**
+ * 홈 백업의 자료 묶음을 DB에서 읽어요(백엔드 B15 · D5 8-2 · 15장 B "표가 곧 파일").
+ *
+ * 쓰는 곳 셋이 **같은 함수**를 써요 — 백업 파일 만들기(문 backup_make) · 주마다 자동 백업(날마다 도는 일) · 가져오기 직전 자동 백업 ·
+ * **업데이트 직전 자동 백업**(빌드가 DB를 바꾸기 전 — scripts/db/migrate.mjs). 마지막 것은 TS를 못 읽는 변경 실행기에서 돌아서
+ * 이 파일은 그냥 JS예요(db/runner.mjs · checks.mjs와 같음).
+ *
+ * 줄의 모양 = 표의 칸 그대로(to_jsonb). 그래서 옛 모양의 DB(아직 변경을 안 적용한 DB)에서도 그대로 읽혀요 —
+ * 없는 표는 건너뛰고(빈 목록) · 없는 칸은 안 실려요. 되돌릴 때(B15 ②) 없는 칸은 처음 값으로 채워요.
+ *
+ * **안 넣는 것**(D5 8-2 · D7 K3 · 시험 backup.test.ts K3): 사람 쪽(계정 · 역할 · 맡기기 · 비밀번호 · 로그인) · 서버만 읽는 자리(열쇠) ·
+ * 코드 · 세는 표 · 관리 기록 · 백업 기록 · 쓰던 글 · 알림 · 알림 설정 · 기기 · 글 모양 · 책 설정 · 지난 배치 · 메모 본 곳 · 공지 읽음 ·
+ * 문 여닫는 칸(가입 방식 · 가입 질문 · 연령 안내 · 손님에게 보이기 · 검색 로봇) · **휴지통에 있는 것과 거기 딸린 것** ·
+ * 파일 표의 올린 사람 칸 · 쓰던 글 · 올리는 중 · 임시 파일.
+ * 글쓴이는 번호 · 아이디 · 닉네임만(authors).
+ */
+
+/** 파일에 들어가는 표 — 서버 판(로그는 묶음 모양 log_heads · log_chunks — D10-B9 · 24 문서 8장 ⑤) */
+export const SNAPSHOT_TABLES = [
+  "boards",
+  "posts",
+  "post_secrets",
+  "comments",
+  "memo_entries",
+  "log_heads",
+  "log_chunks",
+  "log_speakers",
+  "post_links",
+  "themes",
+  "widgets",
+  "placed_stickers",
+  "calendar_events",
+  "calendar_colors",
+  "calendar_stickers",
+  "calendar_memos",
+  "ddays",
+  "link_banners",
+  "stickers",
+  "color_sets",
+  "files",
+];
+
+/** 홈 공개 설정의 꾸밈 칸만(가짜 문 lib/data/fake/backupFile.ts의 HOME_DECOR와 같은 목록 — 시험이 견줘요) */
+export const SNAPSHOT_HOME_DECOR = ["name", "name_en", "intro", "logo", "tab_icon", "app_name", "app_icon", "motion_off", "main_theme", "my_banner"];
+
+/** 파일 표에서 넣는 상태(글에 붙은 것 · 꾸밈 · 로그 얼굴 · 디데이 사진) */
+export const SNAPSHOT_FILE_STATES = ["post", "decor", "face", "dday"];
+
+/** 표 이름 차례로 늘 같은 글 — 도장 · "바뀐 것이 없나"를 볼 때(가짜 문 canonical과 같은 셈) */
+export function canonical(data) {
+  return Object.keys(data)
+    .sort()
+    .map((k) => `${k}:${JSON.stringify(data[k])}`)
+    .join("\n");
+}
+
+/** 줄 목록 하나(jsonb 배열) — 표가 없으면 빈 목록 */
+async function rowsOf(sql, have, table, query) {
+  if (!have.has(table)) return [];
+  const [r] = await query();
+  return Array.isArray(r?.rows) ? r.rows : [];
+}
+
+/**
+ * 지금 홈의 자료 묶음 · 개수 · 홈 번호.
+ * sql = 거래(한 순간의 모습으로 읽어요 — 문의 거래 · repeatable read로 연 거래) 또는 연결.
+ */
+export async function takeSnapshot(sql) {
+  const have = new Set((await sql`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'app' and c.relkind in ('r', 'p')`).map((r) => r.relname));
+  const liveBoards = sql`select b.id from app.boards b where b.deleted_at is null`;
+  const livePosts = sql`select p.id from app.posts p join app.boards b on b.id = p.board_id where p.deleted_at is null and b.deleted_at is null`;
+  const strip = sql`- 'deleted_at' - 'deleted_by'`;
+
+  const data = {};
+  data.boards = await rowsOf(sql, have, "boards", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.ord, r_.id), '[]'::jsonb) as rows from app.boards r_ where r_.deleted_at is null`);
+  data.posts = await rowsOf(sql, have, "posts", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.posts r_ where r_.id in (${livePosts})`);
+  data.post_secrets = await rowsOf(sql, have, "post_secrets", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.post_id), '[]'::jsonb) as rows from app.post_secrets r_ where r_.post_id in (${livePosts})`);
+  data.comments = await rowsOf(
+    sql,
+    have,
+    "comments",
+    () => sql`
+      select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.comments r_
+      where r_.deleted_at is null and r_.post_id in (${livePosts})
+        and (r_.parent_id is null or exists (select 1 from app.comments x where x.id = r_.parent_id and x.deleted_at is null))`,
+  );
+  data.memo_entries = await rowsOf(sql, have, "memo_entries", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.memo_entries r_ where r_.deleted_at is null and r_.post_id in (${livePosts})`);
+  data.log_heads = await rowsOf(sql, have, "log_heads", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.post_id), '[]'::jsonb) as rows from app.log_heads r_ where r_.post_id in (${livePosts})`);
+  data.log_chunks = await rowsOf(sql, have, "log_chunks", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.post_id, r_.tab, r_.no), '[]'::jsonb) as rows from app.log_chunks r_ where r_.post_id in (${livePosts})`);
+  data.log_speakers = await rowsOf(
+    sql,
+    have,
+    "log_speakers",
+    () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.log_speakers r_ where r_.board_id in (${liveBoards}) and (r_.post_id is null or r_.post_id in (${livePosts}))`,
+  );
+  data.post_links = await rowsOf(sql, have, "post_links", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.a, r_.b, r_.kind), '[]'::jsonb) as rows from app.post_links r_ where r_.a in (${livePosts}) and r_.b in (${livePosts})`);
+  data.themes = await rowsOf(sql, have, "themes", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.ord, r_.id), '[]'::jsonb) as rows from app.themes r_`);
+  data.widgets = await rowsOf(sql, have, "widgets", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.theme_id, r_.z, r_.id), '[]'::jsonb) as rows from app.widgets r_ where r_.deleted_at is null`);
+  data.placed_stickers = await rowsOf(sql, have, "placed_stickers", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.theme_id, r_.z, r_.id), '[]'::jsonb) as rows from app.placed_stickers r_`);
+  data.calendar_events = await rowsOf(sql, have, "calendar_events", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.calendar_events r_`);
+  data.calendar_colors = await rowsOf(sql, have, "calendar_colors", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.i), '[]'::jsonb) as rows from app.calendar_colors r_`);
+  data.calendar_stickers = await rowsOf(sql, have, "calendar_stickers", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.day), '[]'::jsonb) as rows from app.calendar_stickers r_`);
+  data.calendar_memos = await rowsOf(sql, have, "calendar_memos", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.month), '[]'::jsonb) as rows from app.calendar_memos r_`);
+  data.ddays = await rowsOf(sql, have, "ddays", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.ddays r_`);
+  data.link_banners = await rowsOf(sql, have, "link_banners", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.link_banners r_`);
+  data.stickers = await rowsOf(sql, have, "stickers", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.stickers r_`);
+  data.color_sets = await rowsOf(sql, have, "color_sets", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.color_sets r_`);
+  data.files = await rowsOf(
+    sql,
+    have,
+    "files",
+    () => sql`
+      select coalesce(jsonb_agg(to_jsonb(r_) - 'owner_id' order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.files r_
+      where r_.state = any(${SNAPSHOT_FILE_STATES}) and r_.draft_id is null
+        and (r_.post_id is null or r_.post_id in (${livePosts}))
+        and (r_.board_id is null or r_.board_id in (${liveBoards}))`,
+  );
+
+  // 글쓴이(글 · 댓글 · 메모 낱장에 이름이 남은 사람) — 번호 · 아이디 · 닉네임만
+  const ids = new Set();
+  for (const r of [...data.posts, ...data.comments, ...data.memo_entries]) if (typeof r.author_id === "string") ids.add(r.author_id);
+  data.authors = ids.size ? (await sql`select id, login_id, nickname from app.members where id = any(${[...ids]}) order by id`).map((m) => ({ id: m.id, login_id: m.login_id, nickname: m.nickname })) : [];
+
+  // 홈 꾸밈 칸만
+  const [hp] = have.has("home_public") ? await sql`select to_jsonb(h) as row from app.home_public h limit 1` : [];
+  const home = { v: 1 };
+  for (const k of SNAPSHOT_HOME_DECOR) if (hp?.row && hp.row[k] !== undefined) home[k] = hp.row[k];
+  data.home = home;
+
+  const [pr] = have.has("home_private") ? await sql`select home_id from app.home_private limit 1` : [];
+  const counts = {
+    boards: data.boards.filter((b) => b.t === "board").length,
+    posts: data.posts.length,
+    photos: data.files.filter((f) => f.state === "post").length,
+    themes: data.themes.length,
+    members: data.authors.length,
+  };
+  return { data, counts, home_id: pr?.home_id ?? "" };
+}

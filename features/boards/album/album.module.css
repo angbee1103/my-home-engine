@@ -1,0 +1,270 @@
+/* 앨범 목록 — 시안 3-1(PC 1440) · 3-2(모바일 390). 틀(검색 · 태그 · 쪽 번호)은 F3 목록 틀 */
+
+.page {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* [사진 올리기] — PC는 글자 버튼 · 폰은 사진 그림 버튼(시안 3-2) */
+.uploadIcon {
+  display: none;
+}
+
+.wideOnly {
+  display: inline;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+/* ── 칸 ─────────────────────────────────────────────── */
+
+.box {
+  margin-top: 12px;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  padding: 20px;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.cell,
+.lockCell {
+  position: relative;
+  min-width: 0;
+}
+
+.cellBtn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.cellBtn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cellImg {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.cell[data-picked="1"] .cellBtn {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+/* 마우스를 올리면 아래에 태그(시안 3-1 .cap) */
+.cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 6px;
+  background: var(--c-sf);
+  border-top: 1px solid var(--c-line-soft);
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .cellBtn:hover .cap {
+    opacity: 1;
+  }
+}
+
+.cellBtn:focus-visible .cap {
+  opacity: 1;
+}
+
+/* 묶음 표시(시안 3-1 왼쪽 위 겹친 네모 + "3장") */
+.bundle {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  height: 22px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+/* 고르기 칸(편집 중 · 오른쪽 위 44px 자리) */
+.check {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--c-ac);
+}
+
+/* ── 태그 고르기(태그 붙이기 창 · 올리기 · 크게 보기의 고치기) ─ */
+
+.tagPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tagPick {
+  min-height: 36px;
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tagPick[aria-pressed="true"] {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.tagPick:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tagNew {
+  border-style: dashed;
+}
+
+.newTag {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.newTagInput {
+  width: 9em;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+}
+
+.soft {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  line-height: 1.6;
+}
+
+.err {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-warn);
+}
+
+/* ── 폰(시안 3-2) ─────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .page {
+    padding: 8px 16px 24px;
+  }
+
+  .uploadWide {
+    display: none !important;
+  }
+
+  .uploadIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: var(--border) solid var(--c-tx);
+    background: var(--c-sf);
+    color: var(--c-tx);
+  }
+
+  .wideOnly {
+    display: none;
+  }
+
+  .narrowOnly {
+    display: inline;
+  }
+
+  /* 사진 칸은 화면 끝까지(시안 3-2) */
+  .box {
+    border: 0;
+    padding: 2px 0;
+    margin: 12px -16px 0;
+    background: transparent;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .cellBtn {
+    border: 0;
+  }
+
+  .cell[data-picked="1"] .cellBtn {
+    outline-offset: -3px;
+  }
+
+  .bundle {
+    top: 5px;
+    left: 5px;
+  }
+
+  .tagPick {
+    min-height: var(--touch);
+    padding: 0 12px;
+  }
+
+  .newTagInput {
+    min-height: var(--touch);
+  }
+}

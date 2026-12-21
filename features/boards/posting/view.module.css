@@ -1,0 +1,442 @@
+/* 포스팅 글 보기 — 시안 2-3(PC) · 2-4(모바일) · 글 배경 · 겉 테두리(look.tsx) */
+
+.area {
+  position: relative;
+  width: 100%;
+  /* 겉 테두리 없음 + 글 배경이면 메뉴줄 아래 화면 끝까지 깔려요(시안 2-3) */
+  min-height: calc(100dvh - var(--menubar-h));
+  /*
+   * 이 칸 안에서 층을 따로 쌓아요(2026-12-08 · 글 배경이 있으면 화면 효과 입자가 안 보이던 것):
+   * 글 배경(이 칸의 바탕) → 배경 사진 · 덮는 막(.area > .layer · -2) → 화면 효과 "뒤" 층(-1 · ScreenFx) → 글.
+   * 전에는 이 칸이 층을 만들지 않아서 "뒤" 층(-1)이 이 칸의 바탕 색 밑으로 들어가 가려졌어요.
+   */
+  isolation: isolate;
+}
+
+.area > .layer {
+  z-index: -2;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.wrap {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  box-sizing: border-box;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--c-tx);
+}
+
+.back:hover {
+  color: var(--c-tx-soft);
+}
+
+.topBtns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.sq {
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  box-sizing: border-box;
+  padding: 0;
+  cursor: pointer;
+}
+
+a.sq:hover {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.sqOff {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.moreBtn {
+  display: none;
+}
+
+.btn {
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn[aria-expanded="true"] {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.btnSolid {
+  min-height: var(--touch);
+  padding: 0 18px;
+  border: var(--border) solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* 글 판 — 겉 테두리 있음 / 없음 */
+.framed {
+  position: relative;
+  overflow: hidden;
+  --bleed: 52px; /* 양옆 여백 — 세로로 이은 사진이 판 끝까지 닿게(PhotoStrip) */
+  padding: 44px var(--bleed);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+}
+
+.bare {
+  position: relative;
+  --bleed: 8px;
+  padding: 36px var(--bleed) 44px;
+}
+
+.lookInner {
+  position: relative;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--c-tx);
+  font-size: 12px;
+  padding: 1px 8px;
+  color: var(--c-tx);
+  text-decoration: none;
+  min-height: 24px;
+}
+
+.chipOn {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.title {
+  margin: 16px 0 12px;
+  font-family: var(--font-title);
+  font-size: 38px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.soft {
+  font-size: 14px;
+  color: var(--c-tx-soft);
+}
+
+.metaActs {
+  display: flex;
+}
+
+.lnk,
+.lnkBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  padding: 0 6px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.lnk:hover,
+.lnkBtn:hover {
+  color: var(--c-tx);
+}
+
+.prose {
+  margin-top: 30px;
+}
+
+/* 글 브금 */
+.bgm {
+  margin: 22px auto 0;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bgmTop {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 44px;
+  align-items: center;
+  color: var(--c-tx-soft);
+}
+
+.bgmTitle {
+  text-align: center;
+  min-width: 0;
+  font-size: 15px;
+  color: var(--c-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bgmX {
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx-soft);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bgmNote {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.bgmBtns {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+
+.bgmBtn {
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bgmPlay {
+  width: 52px;
+  height: 52px;
+}
+
+.bgmBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.bgmShow {
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+/* 댓글 칸 — 겉 테두리 있음이면 글 판에 이어 붙고, 없음이면 선 하나 */
+.cmFramed {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  border-top: 0;
+}
+
+.cmBare {
+  border-top: var(--border) solid var(--c-tx);
+  margin-top: 8px;
+}
+
+/* 연관 포스트(PC 옆 칸) */
+.rel {
+  flex: 1 1 280px;
+  max-width: 320px;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border: var(--border) solid var(--c-tx);
+  margin-top: 58px;
+}
+
+.relHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px 4px 16px;
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.relHeadTitle {
+  font-family: var(--font-title);
+  font-size: 17px;
+}
+
+.relList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.relItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--c-line-soft);
+  color: var(--c-tx);
+  text-decoration: none;
+}
+
+.relItem:hover {
+  background: color-mix(in srgb, var(--c-ac) 8%, var(--c-sf));
+}
+
+.relItem[aria-current="page"] {
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.relTitle {
+  font-family: var(--font-title);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.relMeta {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.relNote {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+/* 비밀번호 글을 주소로 열었을 때 */
+.lockedPage {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+.lockedTitle {
+  margin: 16px 0 8px;
+  font-family: var(--font-title);
+  font-size: 30px;
+}
+
+@media (max-width: 640px) {
+  .area {
+    min-height: calc(100dvh - 52px - var(--bottom-bar));
+  }
+
+  .wrap {
+    padding: 12px 12px 24px;
+  }
+
+  .framed {
+    --bleed: 18px;
+    padding: 22px var(--bleed) 28px;
+  }
+
+  .bare {
+    --bleed: 4px;
+    padding: 16px var(--bleed) 28px;
+  }
+
+  .title {
+    margin: 12px 0 8px;
+    font-size: 26px;
+    line-height: 1.4;
+  }
+
+  .soft {
+    font-size: 12px;
+  }
+
+  .metaActs {
+    display: none;
+  }
+
+  .moreBtn {
+    display: inline-flex;
+  }
+
+  .prose {
+    margin-top: 18px;
+  }
+}

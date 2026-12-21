@@ -1,0 +1,98 @@
+/* 화면 효과 칸 — 시안 2-5 글 설정 카드 */
+
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.legend {
+  padding: 0;
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.full,
+.cell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sel {
+  width: 100%;
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+/* 직접 고르기 · 양 · 속도 막대 · 그라데이션 색(2026-12-07) */
+.rangeHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.num {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  width: 100%;
+  min-height: var(--touch);
+  margin: 0;
+  accent-color: var(--c-ac);
+}
+
+.colorCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--touch);
+}
+
+.color {
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 2px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+}
+
+/* 필터 상세(2026-12-08 · FxFilterDetail) — 고른 필터 아래 한 묶음 */
+.detail {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: var(--border) dashed var(--c-line-soft, var(--c-tx));
+  min-width: 0;
+}
+
+.detailHead {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}

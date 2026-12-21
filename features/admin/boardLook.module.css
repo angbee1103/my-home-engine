@@ -1,0 +1,316 @@
+/* 제어판 › 게시판 꾸미기 · 꾸미기 창(요청 2026-12-04) */
+
+/* 구역 */
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 24px 80px;
+  box-sizing: border-box;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 70%, var(--c-bg));
+  text-decoration: none;
+}
+.h1 {
+  margin: 4px 0 6px;
+  font-family: var(--font-title);
+  font-size: 26px;
+}
+.sub {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--c-tx) 70%, var(--c-bg));
+}
+.rows {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--c-tx) 14%, var(--c-sf));
+  min-width: 0;
+}
+.rows li:first-child {
+  border-top: 0;
+}
+.chips {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.chips i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--c-tx) 35%, transparent);
+  display: block;
+}
+.rowName {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rowName b {
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.rowName small {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+/* 창 안 작은 미리보기 */
+.pv {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid var(--c-tx);
+  background: var(--p-bg);
+  color: var(--p-tx);
+  margin: 0 0 14px;
+  height: 168px;
+}
+.pvLayer {
+  position: absolute;
+  inset: 0;
+}
+.pvDim {
+  background: color-mix(in srgb, var(--p-bg) var(--dim), transparent);
+}
+.pvInner {
+  position: relative;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pvHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pvHead b {
+  font-family: var(--font-title);
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pvBtn {
+  background: var(--p-ac);
+  color: var(--p-on);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  flex: none;
+}
+.pvList {
+  background: var(--p-sf);
+  border: 1px solid color-mix(in srgb, var(--p-tx) 30%, transparent);
+}
+.pvList > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 13px;
+  border-top: 1px solid color-mix(in srgb, var(--p-tx) 12%, transparent);
+}
+.pvList > div:first-child {
+  border-top: 0;
+}
+.pvList small {
+  color: color-mix(in srgb, var(--p-tx) 60%, var(--p-sf));
+}
+
+.lead {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 70%, var(--c-sf));
+}
+.fs {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--c-tx) 15%, var(--c-sf));
+  margin: 0 0 14px;
+  padding: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lg {
+  padding: 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.opt input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.cGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.cRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cName {
+  width: 64px;
+  flex: none;
+  font-size: 13px;
+}
+.swatch {
+  width: var(--touch);
+  height: var(--touch);
+  padding: 2px;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+  flex: none;
+}
+.hex {
+  min-width: 0;
+  width: 100%;
+  max-width: 120px;
+  min-height: var(--touch);
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.warn {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--c-warn);
+}
+.photoBox {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: start;
+}
+.photoBox > .note {
+  grid-column: 1 / -1;
+}
+.thumb {
+  width: 180px;
+  aspect-ratio: 4 / 3;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 60%, var(--c-bg));
+}
+.thumbImg {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+}
+.photoSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.dim {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  width: 100%;
+}
+.dim input {
+  width: 100%;
+  min-height: var(--touch);
+  accent-color: var(--c-ac);
+}
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+@media (max-width: 640px) {
+  .cGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .photoBox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .thumb {
+    width: 100%;
+  }
+}
+
+/* 제어판 틀 안(F20 — 게시판 구역) */
+.embedded {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  padding: 16px 18px;
+  max-width: 880px;
+}
+
+.h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+/* 뒷배경 사진 맞추기 미리보기(B5 고침 2026-12-10) — 그 화면 비율의 판 · 사진 + 바탕색 덮개 */
+.adjPv {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  overflow: hidden;
+  border: 1.5px solid var(--c-tx);
+  border-radius: 6px;
+  background: var(--c-bg);
+}
+.adjPv[data-device="mob"] {
+  max-width: 180px;
+}
+.adjPvPhoto,
+.adjPvDim {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+}
+.adjPvDim {
+  background: color-mix(in srgb, var(--c-bg) var(--dim), transparent);
+}

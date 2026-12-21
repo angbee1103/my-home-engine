@@ -1,0 +1,476 @@
+/* 미니갤러리 위젯의 안(F17 · 시안 8-3 Gallery-Widget의 CSS를 위젯 색 변수 그대로 옮김) */
+
+.wb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--tx);
+}
+
+.ti {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 0;
+  margin: 0;
+  border-bottom: 1px dashed currentColor;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+
+.ti:focus {
+  border-bottom-style: solid;
+}
+
+.nb {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+}
+
+.nb:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scr {
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.scr::-webkit-scrollbar {
+  display: none;
+}
+
+:global([data-active="1"]) .scr {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+/* 1 보안 확인 */
+.cap {
+  padding: 8px;
+}
+
+.hd {
+  display: flex;
+  gap: 12px;
+  background: var(--ac);
+  color: var(--on);
+  padding: 12px 12px 12px 16px;
+  align-items: stretch;
+}
+
+.hdTx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.l1,
+.l3 {
+  font-size: 13px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.l2 {
+  font-size: 21px;
+  font-weight: 700;
+  padding-left: 4px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ic {
+  position: relative;
+  width: 26%;
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+  background-color: var(--sf);
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.g3 {
+  position: relative;
+  aspect-ratio: 1;
+  margin-top: 8px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--tx) 7%, var(--sf));
+}
+
+.big {
+  position: absolute;
+  inset: 0;
+}
+
+.tiles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.tl {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--sf);
+  transition: box-shadow 0.15s;
+}
+
+.g3[data-mode="nine"] .tl {
+  background-color: color-mix(in srgb, var(--tx) 7%, var(--sf));
+}
+
+/* 칸 안 사진도 테두리 안쪽으로(고른 칸은 두껍게) */
+.tl > div {
+  z-index: 0;
+}
+
+.tl[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 12px var(--sf);
+}
+
+.tl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ck {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--on);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.tl[aria-pressed="true"] .ck {
+  display: flex;
+}
+
+.emptyOver {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--mu);
+  pointer-events: none;
+}
+
+.ft {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ln);
+  color: color-mix(in srgb, var(--tx) 70%, var(--sf));
+}
+
+.vf {
+  margin-left: auto;
+  min-height: 40px;
+  min-width: 110px;
+  max-width: 50%;
+  border: 0;
+  background: var(--ac);
+  color: var(--on);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  padding: 0 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.vf .ti {
+  text-align: center;
+  font-weight: 700;
+}
+
+/* 2 사진 탐색기 */
+.pbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-bottom: 1.5px solid var(--wl);
+  font-size: 12px;
+}
+
+.ab {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--wl);
+  background: var(--sf);
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.gscr {
+  aspect-ratio: 420 / 292;
+}
+
+.gl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 10px;
+  padding: 12px;
+}
+
+.it {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.itPic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  width: 100%;
+  border: 1px solid var(--ln);
+  box-sizing: border-box;
+  background-color: color-mix(in srgb, var(--tx) 7%, var(--sf));
+}
+
+.itName {
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 3px;
+  align-self: center;
+  max-width: 100%;
+}
+
+.it[aria-pressed="true"] .itPic {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.it[aria-pressed="true"] .itName {
+  background: var(--ac);
+  color: var(--on);
+}
+
+.stb {
+  display: flex;
+  border-top: 1.5px solid var(--wl);
+  font-size: 11.5px;
+  min-height: 24px;
+}
+
+.stb > span {
+  display: block;
+  line-height: 24px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.stb > span + span {
+  border-left: 1px solid var(--ln);
+}
+
+.stbGrow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3 밀착 인화지(몸통이 잉크 색 — LMAP film: sf ← 글자 · tx ← 배경) */
+.film {
+  background: var(--tx);
+  color: var(--sf);
+}
+
+.edge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 0;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--ac);
+  font-weight: 700;
+}
+
+.edgeTx {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.14em;
+}
+
+.edge .ti {
+  flex: 1;
+  width: auto;
+  letter-spacing: 0.14em;
+}
+
+.fscr {
+  aspect-ratio: 440 / 252;
+}
+
+.film .empty {
+  color: color-mix(in srgb, var(--sf) 70%, var(--tx));
+}
+
+.strip {
+  padding: 0 10px;
+}
+
+.holes {
+  height: 7px;
+  margin: 7px 2px;
+  background: repeating-linear-gradient(90deg, var(--sf) 0 9px, transparent 9px 19px);
+  opacity: 0.9;
+}
+
+.fr {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fm {
+  position: relative;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fmPic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  background-color: color-mix(in srgb, var(--sf) 12%, var(--tx));
+}
+
+.fmEmpty {
+  display: block;
+  aspect-ratio: 3 / 2;
+}
+
+.no {
+  font-size: 9.5px;
+  color: var(--ac);
+  letter-spacing: 0.08em;
+  text-align: left;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ring {
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: -6px;
+  aspect-ratio: 3 / 2.1;
+  border: 2.5px solid var(--ac);
+  border-radius: 50%;
+  transform: rotate(-4deg);
+  display: none;
+  pointer-events: none;
+}
+
+.fm[aria-pressed="true"] .ring {
+  display: block;
+}
+
+/* 모바일(쌓인 위젯) · 손가락 기기 — 누르는 자리 44px */
+.wb[data-mob="1"] .nb,
+.wb[data-mob="1"] .vf {
+  min-width: var(--touch);
+  min-height: var(--touch);
+}
+
+@media (pointer: coarse) {
+  .nb,
+  .vf {
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+}

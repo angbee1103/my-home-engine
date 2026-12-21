@@ -1,0 +1,736 @@
+/*
+ * 위젯 서랍(시안 8-27 (가) · 8-28) — PC는 오른쪽 패널, 모바일은 아래에서 올라오는 판.
+ * 서랍 자체는 홈 테마의 색(--c-*)을 따라요(위젯 색이 아니라).
+ */
+
+.panel {
+  position: fixed;
+  top: calc(var(--menubar-h) + 10px);
+  right: 10px;
+  bottom: 10px;
+  z-index: 50;
+  width: 360px;
+  max-width: calc(100vw - 20px);
+  display: flex;
+  flex-direction: column;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  transition:
+    transform var(--motion-duration) ease,
+    opacity var(--motion-duration) ease;
+}
+
+/* 위젯을 끄는 동안 옆으로 비켜요(반투명 띠만) */
+.panel[data-peek="1"] {
+  transform: translateX(calc(100% - 26px));
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.panel[data-sheet="1"] {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: var(--bottom-bar);
+  width: auto;
+  max-width: none;
+  max-height: 78vh;
+  border-width: var(--border) 0 0;
+  box-shadow: 0 calc(var(--shadow-step) * -1) 0 var(--c-line-soft);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 4px 0 12px;
+  border-bottom: var(--border) solid var(--c-tx);
+  font-weight: 700;
+}
+
+.headTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editTag {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.headBtns {
+  display: inline-flex;
+}
+
+.ib {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ib:hover {
+  background: var(--c-line-soft);
+}
+
+.themeLine {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  color: var(--c-tx-soft);
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: var(--border) solid var(--c-tx);
+  overflow: hidden;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  border-right: 1px solid var(--c-line-soft);
+  background: transparent;
+  color: var(--c-tx-soft);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+  /* 탭이 다섯이면(테마 위젯) 칸이 좁아 글자가 밖으로 나가던 것을 두 줄로(F18 ① 확인 6장) */
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.tab:last-child {
+  border-right: 0;
+}
+
+/* 탭이 다섯 넘게(캘린더 — 일정 · 보기 · 스티커 · 사진이 더해짐) 두 줄로(F17 ②) */
+.tabs[data-many="1"] {
+  flex-wrap: wrap;
+}
+
+.tabs[data-many="1"] .tab {
+  flex: 1 0 25%;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--c-tx);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--c-tx);
+}
+
+.tab i {
+  font-style: normal;
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--c-tx-soft);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 14px;
+  overscroll-behavior: contain;
+}
+
+.foot {
+  border-top: var(--border) solid var(--c-tx);
+  padding: 8px 10px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 32vh;
+  overflow: auto;
+}
+
+.hint {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--c-tx-soft);
+}
+
+.err {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.empty {
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--c-tx-soft);
+}
+
+.soon {
+  margin: 8px 0;
+  padding: 14px 12px;
+  border: 1.5px dashed var(--c-line-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.sec {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sec:first-child {
+  margin-top: 2px;
+}
+
+/* ── 위젯 줄 ─────────────────────────────────────── */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.it {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  padding: 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.it.drag {
+  cursor: grab;
+  touch-action: none;
+}
+
+.k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: var(--border) solid var(--c-tx);
+  background: color-mix(in srgb, var(--c-tx) 5%, var(--c-sf));
+}
+
+.tx {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.tx b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx span {
+  font-size: 11.5px;
+  color: var(--c-tx-soft);
+}
+
+.ac {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ab {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+@media (pointer: coarse) {
+  .ab {
+    min-height: var(--touch);
+  }
+}
+
+.imp {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--c-line-soft);
+}
+
+/* ── 새 위젯 ─────────────────────────────────────── */
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kind .k {
+  border: 0;
+  background: transparent;
+  width: 24px;
+  height: 24px;
+}
+
+.kind[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.lys {
+  margin-top: 14px;
+  padding: 10px;
+  border: var(--border) dashed var(--c-tx);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .chip {
+    min-height: var(--touch);
+    min-width: var(--touch); /* "창"처럼 글자가 짧은 모양 이름(F23 가-02) */
+  }
+}
+
+.chip[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.newRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.newRow .hint {
+  margin: 0;
+}
+
+/* ── 모바일 홈 탭 ────────────────────────────────── */
+
+.mobWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 10px;
+  align-items: start;
+}
+
+.mobList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.mrow[data-off="1"] .mn {
+  color: var(--c-tx-soft);
+  text-decoration: line-through;
+}
+
+.mrow .hint {
+  margin: 0;
+  flex: 1;
+  font-size: 11px;
+}
+
+.mn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 3px;
+  min-height: 170px;
+  padding: 14px 5px 8px;
+  border: var(--border) solid var(--c-tx);
+  border-radius: 12px;
+  background: var(--c-bg);
+}
+
+.phone i {
+  flex: 1 1 100%;
+  padding: 3px 4px;
+  border: 1px solid var(--c-tx);
+  background: var(--c-sf);
+  font-style: normal;
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone i[data-half="1"] {
+  flex-basis: calc(50% - 2px);
+}
+
+/* ── 설정 화면 ───────────────────────────────────── */
+
+.cfgHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.cfgName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cfgName span {
+  font-size: 11.5px;
+  color: var(--c-tx-soft);
+}
+
+.range {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+}
+
+.range input {
+  width: 100%;
+  accent-color: var(--c-tx);
+}
+
+.range output {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.nameForm {
+  display: flex;
+  flex-direction: column;
+}
+
+.input {
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--c-warn);
+}
+
+/* ── 색 ──────────────────────────────────────────── */
+
+.seg {
+  display: flex;
+  border: var(--border) solid var(--c-tx);
+  margin: 4px 0 8px;
+}
+
+.seg button {
+  flex: 1;
+  min-height: var(--touch);
+  border: 0;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: var(--border) solid var(--c-tx);
+}
+
+.seg button[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cline {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.cline[data-off="1"] {
+  opacity: 0.45;
+}
+
+.sw {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.sw::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.sw::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.sw::-moz-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.clabel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.clabel small {
+  font-size: 11px;
+  color: var(--c-tx-soft);
+}
+
+.hex {
+  width: 88px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+}
+
+.hex[aria-invalid="true"] {
+  border-color: var(--c-warn);
+}
+
+.sets {
+  margin-top: 14px;
+}
+
+.setList {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  border: var(--border) solid var(--c-tx);
+}
+
+.setBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dots {
+  display: inline-flex;
+}
+
+.dots i {
+  width: 14px;
+  height: 14px;
+  margin-right: -3px;
+  border: 1px solid var(--c-tx);
+  border-radius: 50%;
+}
+
+/* ── 접은 줄 · 닫을 때 묻기 줄 ────────────────────── */
+
+.ebar {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--menubar-h) + 10px);
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: calc(100vw - 20px);
+  padding: 6px 8px 6px 14px;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+
+.ebar b {
+  color: var(--c-ac);
+}
+
+.ebar.ask {
+  top: auto;
+  bottom: calc(var(--bottom-bar) + 16px);
+}
+
+.askBtns {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.ghost {
+  position: fixed;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: none;
+  }
+}
+
+html[data-motion="off"] .panel {
+  transition: none;
+}
+
+/* 서랍이 낮을 때(폰) 머리 · 탭 · 아래 도구는 줄지 않고 가운데만 스크롤 */
+.head,
+.themeLine,
+.tabs,
+.cfgHead,
+.foot {
+  flex: none;
+}
+
+/* 폰: [색] 탭의 색 동그라미 · 색 코드 칸도 손가락 크기(F23 가-01) — 위의 .sw · .hex보다 뒤에 둬야 이겨요 */
+@media (pointer: coarse) {
+  .sw {
+    width: var(--touch);
+    height: var(--touch);
+  }
+
+  .hex {
+    min-height: var(--touch);
+  }
+}

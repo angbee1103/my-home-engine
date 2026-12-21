@@ -1,0 +1,1265 @@
+/* 메모형 — 시안 4-1(PC 1440) · 4-2(모바일 390) · 4-3 · 4-4(새 메모). 목록 틀(검색 · 태그 · 쪽 번호)은 F3 목록 틀 */
+
+.page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.wideOnly {
+  display: inline-flex;
+}
+
+.writeIcon {
+  display: none;
+}
+
+/* 진행 상태 거르기(시안 4-1 — 테두리 있는 고르는 칸) */
+.stSel select {
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+/* ── 목록 카드 ──────────────────────────────────────── */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+  align-items: stretch;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 140px;
+  padding: 14px 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  box-sizing: border-box;
+  min-width: 0;
+  transition: box-shadow var(--motion-duration) ease-out, translate var(--motion-duration) ease-out;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .card:hover {
+    box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+  }
+}
+
+.card[data-picked="1"] {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.lockCard {
+  justify-content: center;
+}
+
+.cardTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: -8px -10px 0 0;
+  min-height: var(--touch); /* 고정 단추가 없는 칸도 같은 높이(제목 줄이 나란히) */
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  min-width: 0;
+}
+
+.pin {
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pin[aria-pressed="true"] {
+  color: var(--c-ac);
+}
+
+.pinMark {
+  display: inline-flex;
+  color: var(--c-ac);
+}
+
+.cardTitle {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--c-tx);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  min-height: var(--touch);
+  overflow-wrap: anywhere;
+  display: block;
+}
+
+.cardTitle:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cardBottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--c-line-soft);
+  padding-top: 6px;
+  font-size: 12px;
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 상태 딱지 — 진행 중 = 테두리만 · 완결 = 채움(시안 4-1) */
+.st {
+  border: 1px solid var(--c-tx);
+  font-size: 11px;
+  padding: 0 5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.st[data-st="done"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.fresh,
+.freshDot {
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  font-size: 11px;
+  padding: 0 5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.pinText {
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.lnk {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  padding: 4px 6px;
+  min-height: var(--touch);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lnk:hover {
+  color: var(--c-tx);
+}
+
+.more,
+.iconBtn {
+  flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  margin: -8px 0 -8px -12px;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--c-ac);
+  margin: 0;
+}
+
+.cardMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 폰 ⋯ 창의 버튼 줄(시안 4-2) */
+.sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-sf);
+  font: inherit;
+  font-size: 15px;
+  color: var(--c-tx);
+  cursor: pointer;
+}
+
+.sheetBtn:last-child {
+  border-bottom: 0;
+}
+
+/* ── 타래 ─────────────────────────────────────────────── */
+
+.threadPage {
+  width: 100%;
+  padding: 28px 24px 48px;
+  box-sizing: border-box;
+}
+
+.thread {
+  width: 820px;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* 판 이름 줄(가운데 이름 · 아래 테두리). 시안의 가는 줄무늬는 타래 보기 · 새 메모 창 둘 다 뺌(2026-12-11 · 25-B7 기록 8장) */
+.ttl {
+  height: 24px;
+  border-bottom: var(--border) solid var(--c-tx);
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+}
+
+.ttl span {
+  background: var(--c-sf);
+  padding: 0 8px;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--c-tx);
+  margin: 0 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.head {
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.headBody {
+  padding: 12px 24px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.headRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-left: -6px;
+}
+
+.soft {
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.titleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.threadTitle {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 26px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.headActs {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  max-width: 100%;
+}
+
+.headFoot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+.titleForm {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.titleInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font-family: var(--font-title);
+  font-size: 20px;
+  padding: 0 10px;
+  box-sizing: border-box;
+}
+
+.metaForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-start;
+  font-size: 13px;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.metaTag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metaTag input {
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  padding: 0 10px;
+  width: 160px;
+  box-sizing: border-box;
+}
+
+.metaBtns {
+  display: flex;
+  gap: 8px;
+  align-self: flex-end;
+  margin-left: auto;
+}
+
+/* 폰 머리(시안 4-2 — ← · 제목 · "#태그 · 상태 · 공개 범위" · ⋯) */
+.headM {
+  border-bottom: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  padding: 0 4px;
+}
+
+.headM .metaForm {
+  padding: 10px 8px;
+}
+
+.headMRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+}
+
+.headMTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.headMTitle h1 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headMTitle span {
+  font-size: 11px;
+  color: var(--c-tx-soft);
+}
+
+.entries {
+  position: relative;
+  height: 470px;
+  overflow-y: auto;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: color-mix(in srgb, var(--c-tx) 3%, var(--c-sf));
+  overscroll-behavior: contain;
+}
+
+.loading {
+  margin: auto;
+  color: var(--c-tx-soft);
+  font-size: 14px;
+}
+
+.entry {
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-margin: 16px;
+  transition: outline-color 0.3s ease-out;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.entry[data-flash="1"] {
+  outline-color: var(--c-ac);
+}
+
+.entryHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin: -8px -8px -6px 0;
+}
+
+.who {
+  font-size: 13px;
+}
+
+.entryActs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.freshDot {
+  margin-right: 4px;
+}
+
+.entryText {
+  font-size: 15px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.entryText p {
+  margin: 0;
+}
+
+/* 타래의 글 정렬(2026-12-16) — 올라간 낱장 · 쓰는 칸 · 고치는 칸이 같은 정렬이에요.
+   양쪽: 줄의 양 끝을 맞추고 끝줄(줄바꿈 앞 포함)은 왼쪽. 낱말 사이가 크게 벌어지지 않게 글자 단위로 줄을 바꿔요 */
+.entry[data-align="center"] .entryText,
+.entry[data-align="center"] .entryEdit :global([role="textbox"]),
+.editorBox[data-align="center"] :global([role="textbox"]) {
+  text-align: center;
+}
+
+.entry[data-align="right"] .entryText,
+.entry[data-align="right"] .entryEdit :global([role="textbox"]),
+.editorBox[data-align="right"] :global([role="textbox"]) {
+  text-align: right;
+}
+
+.entry[data-align="justify"] .entryText,
+.entry[data-align="justify"] .entryEdit :global([role="textbox"]),
+.editorBox[data-align="justify"] :global([role="textbox"]) {
+  text-align: justify;
+  text-align-last: left;
+  word-break: normal;
+}
+
+.entry[data-align="center"] .pics {
+  justify-content: center;
+}
+
+.entry[data-align="right"] .pics {
+  justify-content: flex-end;
+}
+
+.entryText a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.entryEdit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entryEditBtns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* 낱장 사진 — 크기는 예전 4:3 칸 그대로(긴 쪽 = --mp) · 모양은 그림의 비율대로(F9 고칠 것 · 댓글 사진과 같은 생각) */
+.pics {
+  --mp: 257px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.pics[data-n="1"] {
+  --mp: 300px;
+}
+
+.picBtn {
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid var(--c-line-soft);
+  padding: 0;
+  background: var(--c-line-soft);
+  cursor: zoom-in;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.picBtn[data-shape="wide"] {
+  width: var(--mp);
+}
+
+.picBtn[data-shape="tall"] {
+  height: var(--mp);
+}
+
+.picBtn[data-shape="square"] {
+  width: calc(var(--mp) * 0.75);
+  height: calc(var(--mp) * 0.75);
+  cursor: default;
+}
+
+.picImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.jump {
+  position: sticky;
+  bottom: 0;
+  align-self: center;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: var(--border) solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  flex: none;
+}
+
+/* 이어 쓰는 칸 */
+.compose {
+  border-top: var(--border) solid var(--c-tx);
+  padding: 12px 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composeEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  line-height: 1.6;
+}
+
+.addBtn {
+  flex: none;
+}
+
+.composeBlocked {
+  border-top: var(--border) solid var(--c-tx);
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--c-tx) 6%, var(--c-sf));
+  color: var(--c-tx-soft);
+  font-size: 13px;
+}
+
+/* ── 낱장을 쓰는 칸(첫 메모 · 이어 쓰기 공통) ─────────── */
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.tool {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 1px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  flex-wrap: wrap;
+}
+
+.toolNote {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  margin-right: 4px;
+}
+
+/* 견본 — 보이는 네모는 26px · 누르는 자리는 44px */
+.sw {
+  position: relative;
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 보이는 네모 — 색은 --sw(전에는 background: inherit라 투명이 물려져 색이 안 보였음 · F9 고칠 것).
+   흰 바탕 위 흰 견본도 보이게 테두리는 글씨 색을 섞어 또렷하게 */
+.sw::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: var(--sw);
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 45%, transparent);
+}
+
+.sw[aria-pressed="true"]::before {
+  outline: 2px solid var(--c-tx);
+  outline-offset: 2px;
+}
+
+.bgDot {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1.4px solid var(--c-tx);
+}
+
+.swRow {
+  display: flex;
+}
+
+.boldTool {
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.boldTool[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.picNote {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.editorBox {
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  min-width: 0;
+}
+
+/*
+ * 쓰는 칸은 채팅 칸처럼 어느 정도까지만 늘고 그 뒤로는 칸 안에서 굴러요(2026-12-07 — 웹에서 끝없이 늘어나 위를 보면서 쓸 수 없었음).
+ * 올라간 낱장(타래)은 그대로 전체가 다 보여요. 폰에서 자판이 올라온 동안은 아래 @media의 30% 규칙이 먼저예요.
+ */
+.editorBox :global([role="textbox"]),
+.entryEdit :global([role="textbox"]) {
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.editorBox :global([role="textbox"]) {
+  min-height: 72px;
+}
+
+/* 쓰는 칸 · 고치는 칸의 글씨 = 올라간 낱장 글씨(.entryText 15px · 줄 간격은 ENTRY_LINE_HEIGHT)와 같게
+   (2026-12-06 — 편집기 기본 17px이라 쓰는 칸이 더 커 보였음) */
+.editorBox :global([role="textbox"]),
+.entryEdit :global([role="textbox"]) {
+  font-size: 15px;
+  word-break: keep-all;
+}
+
+/* 아이폰 사파리는 16px보다 작은 글 칸을 누르면 화면을 확대해 버려요 — 아이폰에서만 16px(1px 차이) */
+@supports (-webkit-touch-callout: none) {
+  .editorBox :global([role="textbox"]),
+  .entryEdit :global([role="textbox"]) {
+    font-size: 16px;
+  }
+}
+
+.newPics {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 10px 10px;
+}
+
+.newPic {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--c-line-soft);
+  overflow: hidden;
+}
+
+/* 빼기 × — 보이는 네모는 작게 · 누르는 자리는 44px(F8과 같은 생각) */
+.picX {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  background: transparent;
+  color: var(--c-tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.picX::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  background: var(--c-sf);
+  border: 1px solid var(--c-line-soft);
+}
+
+.picX > * {
+  position: relative;
+}
+
+/* ── 새 메모(시안 4-3 · 4-4) ──────────────────────────── */
+
+.writePage {
+  width: 100%;
+  padding: 32px 24px 56px;
+  box-sizing: border-box;
+}
+
+.panel {
+  width: 760px;
+  max-width: 100%;
+  margin: 0 auto;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.postedPanel {
+  width: 420px;
+  padding: 24px;
+  gap: 14px;
+  margin-top: 80px;
+}
+
+.postedPanel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.postedTitle {
+  font-family: var(--font-title);
+  font-size: 20px;
+}
+
+.postedBtns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.writeTop {
+  display: flex;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.writeBody {
+  padding: 18px 24px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lab {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.bigTitle {
+  width: 100%;
+  box-sizing: border-box;
+  height: 46px;
+  border: 0;
+  border-bottom: var(--border) solid var(--c-tx);
+  background: transparent;
+  color: var(--c-tx);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 22px;
+  padding: 0 2px;
+  outline: 0;
+}
+
+.bigTitle:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}
+
+.err {
+  color: var(--c-warn);
+  font-size: 13px;
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tg {
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.tg[aria-pressed="true"] {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.tgNew {
+  border-style: dashed;
+}
+
+.newTag {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.newTag input {
+  height: var(--touch);
+  width: 130px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+  box-sizing: border-box;
+}
+
+.optRow {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.optVis {
+  min-width: 0;
+}
+
+.seg {
+  display: flex;
+  padding-left: 1.5px;
+}
+
+.seg button {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  margin-left: -1.5px;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.pinCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pinCheck input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--c-ac);
+  margin: 0;
+}
+
+.writeFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 24px 18px;
+  margin-top: 10px;
+  border-top: var(--border) solid var(--c-tx);
+}
+
+.writeBtns {
+  display: flex;
+  gap: 8px;
+}
+
+/* ── 폰 ───────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .pics {
+    --mp: 160px;
+  }
+
+  .pics[data-n="1"] {
+    --mp: 300px;
+  }
+
+  /* 쓰는 동안 글자 꾸미기 줄이 화면 아래(자판 위)에 붙어요 — [올리기]가 그 줄 밑에 숨지 않게 아래에 자리를 더 둬요 */
+  .panel:has([data-kbd="1"]) {
+    padding-bottom: 76px;
+  }
+
+  /* 메모 잇는 칸: [B]는 바탕 단추 옆(EntryFields) — 편집기의 자판 위 도구 줄은 숨겨요(2026-12-06) */
+  .compose [data-kbd-bar] {
+    display: none;
+  }
+
+  /* 쓰는 동안은 칸 전체가 자판 바로 위에 붙고 아래 탭은 숨어요(2026-12-06 — 위 메모를 올려 보면서 쓰기 · 보는 자리를 넓게).
+     위치 = 자판 높이(--kb — useKeyboardBar) · 아래 탭이 숨으니 --bottom-bar는 0.
+     글 칸은 보이는 화면의 30%까지 커지고 그 뒤로는 칸 안에서 굴러요 · [잇기]는 도구 줄 오른쪽으로 */
+  :global(html):has(.compose [data-kbd="1"]) {
+    --bottom-bar: 0px;
+    --dock-bar: var(--compose-h, 160px); /* 알림이 붙은 칸 위로 뜨게(toast.module.css) */
+  }
+
+  :global(html):has(.compose [data-kbd="1"]) :global([data-bottom-tabs]) {
+    display: none;
+  }
+
+  .compose:has([data-kbd="1"]) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--kb, 0px) + var(--kb-bar, 0px));
+    z-index: 54;
+    background: var(--c-sf);
+    padding: 6px 12px 8px;
+    gap: 6px;
+  }
+
+  .compose:has([data-kbd="1"]) .tools {
+    padding-right: 72px;
+  }
+
+  /* 붙은 동안 사진 안내 글은 자리를 비켜요(화면 읽기 도구에는 그대로 읽혀요) */
+  .compose:has([data-kbd="1"]) .picNote {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .compose:has([data-kbd="1"]) .composeEnd {
+    position: absolute;
+    top: 6px;
+    right: 12px;
+  }
+
+  .compose:has([data-kbd="1"]) .editorBox {
+    max-height: calc(var(--vvh, 100dvh) * 0.3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .compose:has([data-kbd="1"]) .editorBox :global([role="textbox"]) {
+    min-height: 48px;
+  }
+
+  /* 폰 잇는 칸의 글 칸 안쪽 여백 = 올라간 낱장의 여백과 비슷하게(편집기 기본 24px은 좁은 화면에서 휑하고 줄이 일찍 꺾여요) */
+  .compose .editorBox :global([role="textbox"]) {
+    padding: 12px 14px;
+  }
+
+  /* 칸이 떠 있는 동안 타래 아래에 칸만큼 자리를 둬요 — 맨 끝 메모도 칸 위로 올려 볼 수 있게 · 칸이 빠진 자리 때문에 화면이 튀지 않게 */
+  .threadPage:has(.compose [data-kbd="1"]) {
+    padding-bottom: calc(var(--kb, 0px) + var(--kb-bar, 0px) + var(--compose-h, 160px));
+  }
+
+  .page {
+    padding: 16px 16px 48px;
+  }
+
+  .wideOnly {
+    display: none;
+  }
+
+  .writeIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch);
+    min-height: var(--touch);
+    color: var(--c-tx);
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .card {
+    flex-direction: row;
+    align-items: flex-start;
+    min-height: 0;
+    padding: 4px 0 4px 14px;
+    gap: 4px;
+  }
+
+  .card .check {
+    margin: 0 0 0 -14px;
+    align-self: center;
+  }
+
+  .card .cardTitle {
+    font-size: 17px;
+  }
+
+  .threadPage {
+    padding: 0;
+  }
+
+  .thread {
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+
+  .entries {
+    height: auto;
+    min-height: 40dvh;
+    overflow: visible;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .entry {
+    padding: 12px 4px 14px 14px;
+  }
+
+  /* 오른쪽 여백이 좁은 것은 ⋯ 단추 몫이라, 글 · 사진은 왼쪽과 같은 여백을 줘요(양쪽 정렬이면 글이 테두리에 닿아 보였음 · 2026-12-16) */
+  .entryText,
+  .entry .pics,
+  .entryEdit {
+    margin-right: 10px;
+  }
+
+  .jump {
+    bottom: calc(var(--bottom-bar, 0px) + 8px);
+  }
+
+  .compose {
+    padding: 8px 12px 12px;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .composeEnd {
+    justify-content: flex-end;
+  }
+
+  .composeBlocked {
+    padding: 14px 16px;
+  }
+
+  .writePage {
+    padding: 0;
+  }
+
+  .panel {
+    border-left: 0;
+    border-right: 0;
+    box-shadow: none;
+  }
+
+  .postedPanel {
+    width: auto;
+    margin: 40px 16px;
+    border: var(--border) solid var(--c-tx);
+  }
+
+  .writeBody {
+    padding: 14px 16px 6px;
+  }
+
+  .writeFoot {
+    padding: 12px 16px 16px;
+  }
+
+  .optRow {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .metaTag input {
+    width: 100%;
+  }
+
+  .metaTag {
+    flex: 1 1 100%;
+  }
+}

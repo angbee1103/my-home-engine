@@ -1,0 +1,81 @@
+/* 대사 이미지 · 스티커 보관함 설정 패널(F19)의 작은 조각 — 그림 미리보기 · 내 스티커 줄 · 고른 스티커 칸 */
+
+.prev {
+  width: 120px;
+  height: 120px;
+  margin: 4px 0 10px;
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 25%, transparent);
+  background-color: var(--c-sf);
+  background-image:
+    linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 7%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-tx) 7%, transparent) 75%),
+    linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 7%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-tx) 7%, transparent) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  text-align: center;
+}
+
+.prev i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.ulist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.u {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 25%, transparent);
+  background: var(--c-sf);
+}
+
+.u > i {
+  position: absolute;
+  inset: 4px;
+}
+
+.u button {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (pointer: coarse) {
+  .u button {
+    width: 44px;
+    height: 44px;
+    right: -16px;
+    top: -16px;
+  }
+}
+
+.sel {
+  border-top: 1px solid color-mix(in srgb, var(--c-tx) 15%, transparent);
+  margin-top: 12px;
+  padding-top: 10px;
+}

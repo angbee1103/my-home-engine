@@ -1,0 +1,704 @@
+/*
+ * 제어판 › 커서 이펙트 · 화면 효과(F19 ② · 시안 8-23 ~ 8-26).
+ * 화면 틀은 제어판 홈 테마 색(--c-*), 미리보기 판은 고치는 테마의 색(--hb 바탕 · --hs 면 · --ht 글씨 · --ha 포인트).
+ */
+
+.page {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 24px 80px;
+  box-sizing: border-box;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 70%, var(--c-bg));
+  text-decoration: none;
+}
+
+.h1 {
+  margin: 4px 0 6px;
+  font-family: var(--font-title);
+  font-size: 26px;
+}
+
+.sub {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  max-width: 900px;
+  color: color-mix(in srgb, var(--c-tx) 70%, var(--c-bg));
+}
+
+.themeRow {
+  margin: 16px 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 32px;
+  align-items: start;
+}
+
+.panel {
+  position: sticky;
+  top: calc(var(--menubar-h) + 16px);
+  background: var(--c-sf);
+  border: 1.5px solid var(--c-tx);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+/* ── 패널 칸 ───────────────────────────────────────── */
+
+.ptabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1.5px solid var(--c-tx);
+  margin: 0 -18px;
+  padding: 0 18px;
+  gap: 4px 12px;
+}
+
+.ptab {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.ptab[aria-pressed="true"] {
+  color: var(--c-tx);
+  font-weight: 700;
+}
+
+.tabBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.lab {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 66%, var(--c-sf));
+  margin: 0 0 6px;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--c-tx) 66%, var(--c-sf));
+}
+
+.segs {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 1.5px;
+}
+
+.sg {
+  min-height: var(--touch);
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  cursor: pointer;
+  margin: 0 0 -1.5px -1.5px;
+}
+
+.sg[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ico i {
+  width: 14px;
+  height: 14px;
+  display: block;
+  color: var(--c-ac);
+}
+
+.sg[aria-pressed="true"] .ico i {
+  color: var(--c-sf);
+}
+
+.ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.st3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.st3 button {
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 8px 4px;
+  min-height: var(--touch);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.st3 button[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.pv {
+  width: 34px;
+  height: 34px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  display: block;
+}
+
+.rng {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  min-height: var(--touch);
+}
+
+.rng > span:first-child {
+  width: 92px;
+  flex: none;
+}
+
+.rng input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--c-tx);
+}
+
+.rngV {
+  width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.crow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: var(--touch);
+}
+
+.crow > span:first-child {
+  width: 78px;
+  flex: none;
+  font-size: 12px;
+}
+
+.sw {
+  width: var(--touch);
+  height: var(--touch);
+  border: 1.5px solid var(--c-tx);
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.sw input {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.hx {
+  width: 100px;
+  height: var(--touch);
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.bad {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.gradBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grad {
+  height: 18px;
+  border: 1.5px solid var(--c-tx);
+}
+
+.gdots {
+  display: flex;
+  gap: 4px;
+}
+
+.gdots i {
+  flex: 1;
+  height: 14px;
+  max-width: 14px;
+  border-radius: 50%;
+  display: block;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.slotRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.slotBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.thumb {
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border: 1.5px solid var(--c-tx);
+  background:
+    linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--c-tx) 8%, transparent) 75%),
+    linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--c-tx) 8%, transparent) 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    6px 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.thumbImg {
+  position: absolute;
+  inset: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.thumbVid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.use {
+  font-size: 12.5px;
+  line-height: 1.75;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ── 미리보기 판 ─────────────────────────────────── */
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  height: 640px;
+  background-color: var(--hb);
+  color: var(--ht);
+  border: 1.5px solid var(--c-tx);
+  user-select: none;
+  min-width: 0;
+}
+
+.stage[data-wall="grid"] {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ht) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ht) 8%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.stage[data-wall="dots"] {
+  background-image: radial-gradient(color-mix(in srgb, var(--ht) 22%, transparent) 1.2px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+
+/* 판 안의 커서 그림이 켜져 있으면 진짜 커서를 숨겨요(판 안에서만) */
+.stage[data-shape="1"],
+.stage[data-shape="1"] * {
+  cursor: none !important;
+}
+
+.wph {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.wph::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--hb) 60%, transparent);
+}
+
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
+.stageHint {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  right: 16px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--ht) 60%, var(--hb));
+  pointer-events: none;
+  z-index: 40;
+}
+
+.scope {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  color: color-mix(in srgb, var(--ht) 65%, var(--hb));
+  background: var(--hb);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.mobOff {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 44px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--ht) 70%, var(--hb));
+  z-index: 40;
+}
+
+.icons {
+  position: absolute;
+  left: 20px;
+  top: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 84px;
+  min-height: var(--touch);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.ic svg {
+  width: 46px;
+  height: 40px;
+}
+
+.ic:hover {
+  background: color-mix(in srgb, var(--ha) 14%, transparent);
+}
+
+.win {
+  position: absolute;
+  background: var(--hs);
+  border: 1.5px solid var(--ht);
+  box-shadow: 4px 4px 0 var(--ht);
+  font-size: 13px;
+  color: var(--ht);
+}
+
+.win[data-at="a"] {
+  left: 180px;
+  top: 90px;
+  width: 380px;
+}
+
+.win[data-at="b"] {
+  left: 52%;
+  top: 380px;
+  width: 260px;
+}
+
+.win[data-at="dd"] {
+  left: 80px;
+  top: 90px;
+  width: 260px;
+}
+
+.win[data-at="memo"] {
+  left: 42%;
+  top: 330px;
+  width: 320px;
+}
+
+.win[data-at="post"] {
+  left: 8%;
+  right: 8%;
+  top: 70px;
+  box-shadow: none;
+}
+
+.winT {
+  height: 28px;
+  border-bottom: 1.5px solid var(--ht);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.winB {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.6;
+}
+
+.winB p {
+  margin: 0;
+}
+
+.winB a {
+  color: var(--ha);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-block;
+  min-height: var(--touch);
+  line-height: var(--touch);
+}
+
+.winBtns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.winBtns button {
+  border: 1.5px solid var(--ht);
+  background: var(--hs);
+  color: var(--ht);
+  font: inherit;
+  font-size: 12.5px;
+  min-height: var(--touch);
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.winBtns .pri {
+  background: var(--ha);
+  border-color: var(--ha);
+  color: var(--c-on-ac, #fff);
+}
+
+.dd {
+  font-weight: 800;
+  font-size: 44px;
+  color: var(--ha);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 폰 ───────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 16px 16px 40px;
+  }
+
+  .stage {
+    height: 420px;
+  }
+
+  .win[data-at] {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+
+  .win[data-at="a"],
+  .win[data-at="post"] {
+    top: 120px;
+  }
+
+  .win[data-at="dd"] {
+    top: 60px;
+  }
+
+  .win[data-at="memo"] {
+    top: 220px;
+  }
+
+  .rng > span:first-child {
+    width: 72px;
+  }
+}
+
+/* 내 그림 커서의 누르는 점(B10 뒤 커서 고침) — 왼쪽: 그림 + 지금 점 · 오른쪽: 아홉 칸 */
+.hotBox {
+  margin-top: 12px;
+}
+
+.hotRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hotPv {
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed color-mix(in srgb, var(--c-tx) 40%, var(--c-sf));
+  background:
+    repeating-conic-gradient(color-mix(in srgb, var(--c-tx) 8%, var(--c-sf)) 0 25%, var(--c-sf) 0 50%) 0 0 / 12px 12px;
+  flex: none;
+}
+
+.hotPic {
+  position: relative;
+  display: block;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  outline: 1px solid color-mix(in srgb, var(--c-tx) 25%, transparent);
+}
+
+.hotDot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--c-ac);
+  border: 2px solid var(--c-sf);
+  box-shadow: 0 0 0 1.5px var(--c-tx);
+}
+
+.hotGrid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--touch));
+  grid-template-rows: repeat(3, var(--touch));
+  border: 1.5px solid var(--c-tx);
+}
+
+.hotCell {
+  position: relative;
+  border: 0;
+  border-right: 1px solid color-mix(in srgb, var(--c-tx) 20%, var(--c-sf));
+  border-bottom: 1px solid color-mix(in srgb, var(--c-tx) 20%, var(--c-sf));
+  background: var(--c-sf);
+  cursor: pointer;
+  padding: 0;
+}
+
+.hotCell i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.hotCell[aria-pressed="true"] {
+  background: var(--c-tx);
+}
+
+.hotCell[aria-pressed="true"] i {
+  border-color: var(--c-sf);
+  background: var(--c-ac);
+}
+
+.hotCell:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: -2px;
+  z-index: 1;
+}

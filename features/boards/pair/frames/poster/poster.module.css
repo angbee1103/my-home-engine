@@ -1,0 +1,251 @@
+/* 풀스크린형(시안 5-5 · 5-6) — 글 색 흰색 · 바탕 #141414(시안의 처음 값) */
+
+.root {
+  --tc: #ffffff;
+  --bgc: #141414;
+  --phb: rgb(255 255 255 / 0.05);
+  --pht: rgb(255 255 255 / 0.5);
+  min-height: max(640px, calc(100svh - var(--menubar-h, 0px)));
+  color: var(--tc);
+  background: var(--bgc);
+}
+
+.bg {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bgHint {
+  position: absolute;
+  left: 120px;
+  top: 50%;
+  translate: 0 -50%;
+  max-width: 50%;
+  font-weight: 700;
+  font-size: 72px;
+  line-height: 1.35;
+  opacity: 0.18;
+  text-align: left;
+  pointer-events: none;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 40%, rgb(0 0 0 / 0.35) 100%);
+  pointer-events: none;
+}
+
+.top {
+  position: absolute;
+  left: 28px;
+  top: 24px;
+  right: 28px;
+  display: flex;
+  gap: 6px;
+  z-index: 3;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ctl {
+  display: inline-flex;
+  background: color-mix(in srgb, var(--bgc) 40%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.gb {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 1px solid color-mix(in srgb, var(--tc) 50%, transparent);
+  background: color-mix(in srgb, var(--bgc) 40%, transparent);
+  color: var(--tc);
+  font: inherit;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+  backdrop-filter: blur(6px);
+}
+
+.side {
+  position: relative;
+  z-index: 2;
+  min-height: inherit;
+  box-sizing: border-box;
+  padding: 70px 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 48px;
+  pointer-events: none;
+}
+
+.side > * {
+  pointer-events: auto;
+}
+
+.text {
+  width: 520px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  z-index: 2;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--fn);
+  font-weight: 900;
+  font-size: 104px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  animation-delay: 0.05s;
+}
+
+.cast {
+  margin-top: 46px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.lines {
+  margin: 30px 0 0;
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.heads {
+  display: grid;
+  justify-content: end;
+  z-index: 2;
+}
+
+.headWrap {
+  position: relative;
+}
+
+.head {
+  color: #111;
+  font-size: 18px;
+  overflow: visible !important;
+  --phb: rgb(0 0 0 / 0.08);
+  --pht: rgb(0 0 0 / 0.55);
+}
+
+.headHint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nm {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  white-space: nowrap;
+  background: var(--tc);
+  color: var(--bgc);
+  font-size: 13px;
+  padding: 4px 10px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.head:hover .nm,
+.head:focus-visible .nm {
+  opacity: 1;
+}
+
+.headRm {
+  position: absolute !important;
+  left: -10px;
+  top: -10px;
+}
+
+.add {
+  grid-column: 1 / -1;
+  justify-self: end;
+  color: inherit;
+  border-color: currentColor !important;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+
+.in {
+  opacity: 0;
+  translate: 0 10px;
+  animation: up 0.7s ease forwards;
+}
+
+@keyframes up {
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* 모션을 끄면 처음부터 다 보여요 */
+.root[data-motion="off"] .in,
+:global(html[data-motion="off"]) .in {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .in {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .root {
+    min-height: max(560px, calc(100svh - var(--bottom-bar, 0px) - 52px));
+  }
+  .side {
+    padding: 76px 22px 40px;
+    gap: 32px;
+  }
+  .bgHint {
+    left: 24px;
+    font-size: 36px;
+    max-width: 80%;
+  }
+  .top {
+    left: 12px;
+    top: 12px;
+    right: 12px;
+  }
+  .text {
+    width: 100%;
+  }
+  .name {
+    font-size: 54px;
+  }
+  .cast {
+    margin-top: 22px;
+    font-size: 13px;
+  }
+  .lines {
+    margin-top: 16px;
+    font-size: 13px;
+    line-height: 1.75;
+  }
+}

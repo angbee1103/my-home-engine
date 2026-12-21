@@ -1,0 +1,305 @@
+/* 페어 목록(시안 5-1 PC · 5-2 모바일) — 카드 모양은 features/list-themes/pair/<모양> · 색은 테마 색 넷과 카드 색에서 */
+
+.page {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+  --page-bg: var(--c-bg);
+}
+
+.cards {
+  display: grid;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.cards[data-grid="receipt"] {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 30px 22px;
+}
+
+.cards[data-grid="cd"] {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 44px 30px;
+}
+
+.cards[data-grid="ticket"] {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 30px 26px;
+  padding: 0 10px;
+}
+
+.cards[data-grid="minimal"] {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 52px 32px;
+}
+
+/* 띠지형 — 옆으로 한 줄 · 밀어서 보기(쪽 번호 없음) */
+.cards[data-grid="row"] {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+  align-items: flex-start;
+  overscroll-behavior-x: contain;
+}
+
+.obiNote {
+  margin: 14px 0 -4px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.cards[data-grid="row"] .cell {
+  flex: none;
+}
+
+.lockCell {
+  min-height: 160px;
+}
+
+.cards[data-grid="row"] .lockCell {
+  width: 132px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.item:focus-visible {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 4px;
+}
+
+.cell[data-picked="1"] .item {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 4px;
+}
+
+.item:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* 편집 중: 왼쪽 위 체크 · 왼쪽 아래 페어틀 테마 딱지(시안 5-1 .chk · .tbadge) */
+.check {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--c-ac);
+  cursor: pointer;
+}
+
+.badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 4;
+  background: var(--c-tx);
+  color: var(--c-bg);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  padding: 3px 7px;
+  pointer-events: none;
+}
+
+.fill {
+  width: 100%;
+  height: 100%;
+}
+
+.fillCover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 들어올 때 살짝 떠오르고, 올리면 살짝 떠요(시안 2026-11-28 · 동작 줄이기 · 모션 끄기면 없음) */
+@keyframes pairIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-motion="off"])) .cell {
+    animation: pairIn 0.26s cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
+    transition: translate 0.2s ease-out;
+  }
+  :global(html:not([data-motion="off"])) .cell:nth-child(2) { animation-delay: 0.02s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(3) { animation-delay: 0.04s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(4) { animation-delay: 0.06s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(5) { animation-delay: 0.08s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(6) { animation-delay: 0.1s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(7) { animation-delay: 0.12s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(8) { animation-delay: 0.14s; }
+  :global(html:not([data-motion="off"])) .cell:nth-child(n + 9) { animation-delay: 0.16s; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-motion="off"])) .cell:hover {
+    translate: 0 -3px;
+  }
+}
+
+/* 새 페어 · 새 페어 창 */
+.newWide {
+  display: inline-flex;
+}
+
+.newIcon {
+  display: none;
+  width: var(--touch);
+  height: var(--touch);
+  align-items: center;
+  justify-content: center;
+  border: var(--border) solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+}
+
+.newField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  margin-top: 12px;
+}
+
+.newField:first-child {
+  margin-top: 0;
+}
+
+.newField input {
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 15px;
+  padding: 0 10px;
+}
+
+.frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.frameBtn {
+  min-height: var(--touch);
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 16%, var(--c-sf));
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.frameBtn[aria-pressed="true"] {
+  border: 2.5px solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.soft {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.err {
+  margin: 6px 0 0;
+  color: var(--c-warn);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 8px 16px calc(24px + var(--bottom-bar, 0px));
+  }
+
+  .cards[data-grid="receipt"],
+  .cards[data-grid="ticket"],
+  .cards[data-grid="minimal"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cards[data-grid="receipt"] {
+    gap: 22px 12px;
+  }
+
+  .cards[data-grid="cd"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px 14px;
+  }
+
+  .cards[data-grid="ticket"] {
+    gap: 22px 20px;
+    padding: 0 8px;
+  }
+
+  .cards[data-grid="minimal"] {
+    gap: 30px 12px;
+  }
+
+  .cards[data-grid="row"] {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+
+  .cards[data-grid="row"] .lockCell {
+    width: 86px;
+  }
+
+  .newWide {
+    display: none;
+  }
+
+  .newIcon {
+    display: inline-flex;
+  }
+
+  .frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

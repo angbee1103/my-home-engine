@@ -1,0 +1,139 @@
+/* 잠금 줄 — 시안 2-1의 .tc.lk(빗금 바탕 + 자물쇠) · 13-1의 .prow(자물쇠 + 글 + 날짜) */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: none;
+  color: var(--c-tx-soft);
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row:hover,
+.tile:hover {
+  background: color-mix(in srgb, var(--c-tx) 5%, var(--c-sf));
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.title {
+  color: var(--c-tx);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 16px;
+  min-width: 0;
+}
+
+/* 자물쇠 딱지 — 시안 .chip.lock(포인트 색) */
+.chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.date {
+  flex: none;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx-soft);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* 그림 자리 — 빗금 바탕 + 자물쇠 + 글 */
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  background-color: color-mix(in srgb, var(--c-tx) 7%, var(--c-sf));
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 0 1px, transparent 1px 8px);
+}
+
+.coverText {
+  max-width: 100%;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 칸이 좁으면(세션 그리드 · 띠 · 폰 앨범) 긴 글 대신 짧은 글 · 아주 좁으면 자물쇠만 — 긴 글은 화면 읽기 도구에 남아요 */
+.cover {
+  position: relative;
+  container-type: inline-size;
+}
+
+.coverShort {
+  display: none;
+  word-break: keep-all;
+}
+
+@container (max-width: 110px) {
+  .coverText[data-long="1"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .coverText[data-long="1"] + .coverShort {
+    display: block;
+  }
+}
+
+@container (max-width: 56px) {
+  .coverText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .coverText[data-long="1"] + .coverShort {
+    display: none;
+  }
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}

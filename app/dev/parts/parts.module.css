@@ -1,0 +1,233 @@
+/* 공통 부품 눌러 보기 — 확인용 화면(만드는 동안만) */
+
+.page {
+  min-height: 100dvh;
+  padding: 24px clamp(16px, 4vw, 48px) 120px;
+}
+
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.top {
+  margin-bottom: 12px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  text-decoration: none;
+}
+
+.h1 {
+  margin: 4px 0;
+  font-size: 22px;
+}
+
+.lead {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-tx-soft);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.tab {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid transparent;
+  background: none;
+  color: var(--c-tx-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* 고른 표시 = 굵게 + 진한 색(밑줄 바 없음 — D4 3-10) */
+.tab[aria-selected="true"] {
+  color: var(--c-tx);
+  font-weight: 700;
+  border-color: var(--c-tx);
+  background: var(--c-sf);
+}
+
+.panel {
+  display: grid;
+  gap: 16px;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.box {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+  padding: 16px;
+  min-width: 0;
+}
+
+.h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+  line-height: 1.6;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+.log {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: var(--border) dashed var(--c-line-soft);
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  min-height: 44px;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 14px;
+}
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--c-tx);
+}
+
+.chip {
+  display: inline-block;
+  border: 1px solid var(--c-tx);
+  font-size: 11px;
+  padding: 0 6px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.field {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 15px;
+  min-width: 0;
+}
+
+.label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.small {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.seg button {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.saveHost {
+  margin: 16px -16px -16px;
+}

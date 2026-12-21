@@ -1,0 +1,607 @@
+/* 앨범에 사진 올리기 — 시안 3-3(PC: 1080px 창) · 3-4(모바일: 화면 가득 · 단계마다 머리줄) */
+
+.page {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.panel {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 8px 4px 18px;
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.headTitle {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: 20px;
+}
+
+.iconBtn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  cursor: pointer;
+}
+
+.iconGap {
+  display: none;
+}
+
+.next {
+  flex: none;
+}
+
+.scroll {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.soft {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+  line-height: 1.7;
+}
+
+.lab {
+  display: block;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+  margin-bottom: 6px;
+}
+
+.labRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lnk {
+  min-height: var(--touch);
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--c-tx-soft);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.lnk:hover {
+  color: var(--c-tx);
+}
+
+/* ── 1. 고르기 ────────────────────────────────────────── */
+
+.drop {
+  border: 2px dashed var(--c-line-soft);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  color: var(--c-tx-soft);
+  padding: 24px;
+}
+
+.drop[data-over="1"] {
+  border-color: var(--c-ac);
+  background: color-mix(in srgb, var(--c-ac) 8%, var(--c-sf));
+}
+
+.dropText {
+  margin: 0;
+  font-size: 17px;
+  color: var(--c-tx);
+}
+
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.problems {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border: 1px solid var(--c-warn);
+  color: var(--c-warn);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ── 고른 사진 줄 ───────────────────────────────────────── */
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stripGrid,
+.stripRow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.stripGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stripRow {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stripItem {
+  position: relative;
+  min-width: 0;
+}
+
+.stripItem[data-over="1"] .stripThumb {
+  outline: 2px dashed var(--c-ac);
+  outline-offset: 2px;
+}
+
+.stripItem[data-dragging="1"] {
+  opacity: 0.5;
+}
+
+.stripThumb {
+  position: relative;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: var(--border) solid var(--c-line-soft);
+  background: var(--c-sf);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.stripThumb[aria-current="true"] {
+  border-color: var(--c-ac);
+  outline: 2px solid var(--c-ac);
+  outline-offset: -1px;
+}
+
+.stripImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.stripNo {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  padding: 0 4px;
+  font-size: 11px;
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.stripTags {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 10px;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border-top: 1px solid var(--c-line-soft);
+  padding: 1px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+/* 빼기 — 보이는 네모는 작게, 누르는 자리는 44px(TOUCH_MIN) */
+.stripRemove {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--c-tx);
+  cursor: pointer;
+}
+
+.stripRemoveFace {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.order {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.orderLabel {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+  margin-right: auto;
+}
+
+.orderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.orderBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.stripBox {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 2. 맞추기 · 설정 (PC 한 화면) ───────────────────────── */
+
+.edit {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 560px;
+}
+
+.left {
+  flex: 1 1 280px;
+  max-width: 340px;
+  border-right: 1px solid var(--c-line-soft);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.right {
+  flex: 999 1 520px;
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.fieldsHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cropRow {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.cropBox {
+  flex: 1 1 420px;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.previewCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.preview {
+  display: block;
+  width: 120px;
+  height: 120px;
+  border: var(--border) solid var(--c-tx);
+  background-repeat: no-repeat;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  max-width: 620px;
+}
+
+.input {
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+}
+
+.footBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-top: var(--border) solid var(--c-tx);
+}
+
+.footSet {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.footVis {
+  min-width: 0;
+}
+
+.footBtns {
+  display: flex;
+  gap: 8px;
+}
+
+.bundle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.bundle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-ac);
+}
+
+.bundleText {
+  display: flex;
+  flex-direction: column;
+}
+
+.bundleText .soft {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ── 폰 설정 단계 ─────────────────────────────────────── */
+
+.setBody {
+  gap: 22px;
+}
+
+.mini {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.miniImg {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1px solid var(--c-line-soft);
+}
+
+.foot {
+  padding: 12px 16px 18px;
+  border-top: var(--border) solid var(--c-tx);
+}
+
+.wideBtn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ── 3. 올리는 중 ─────────────────────────────────────── */
+
+.up {
+  padding: 40px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 420px;
+}
+
+.upTitle {
+  font-size: 17px;
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  background: var(--c-line-soft);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--c-ac);
+  transition: width 0.2s ease-out;
+}
+
+.upGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.upItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.upImg {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1px solid var(--c-line-soft);
+}
+
+.upItem[data-status="error"] .upImg {
+  opacity: 0.4;
+}
+
+.upState {
+  font-size: 11px;
+  color: var(--c-tx-soft);
+  text-align: center;
+}
+
+.upItem[data-status="error"] .upState {
+  color: var(--c-warn);
+}
+
+.upBtns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── 폰(시안 3-4) ─────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .page {
+    padding: 0;
+  }
+
+  .panel {
+    border: 0;
+    box-shadow: none;
+    min-height: 100dvh;
+  }
+
+  .head {
+    padding: 4px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--c-sf);
+  }
+
+  .headTitle {
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding-left: 4px;
+  }
+
+  .iconGap {
+    display: block;
+    width: 44px;
+    height: 44px;
+  }
+
+  .scroll {
+    padding: 12px 16px;
+    flex: 1;
+  }
+
+  .drop {
+    min-height: 320px;
+  }
+
+  .stripGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .cropBox {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .previewCol {
+    display: none;
+  }
+
+  .up {
+    padding: 28px 16px;
+  }
+
+  .upGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .upBtns {
+    flex-direction: column;
+    margin-top: auto;
+  }
+
+  .upBtns > * {
+    width: 100%;
+    justify-content: center;
+  }
+}

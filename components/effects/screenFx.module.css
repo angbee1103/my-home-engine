@@ -1,0 +1,408 @@
+/*
+ * 화면 효과(F19 ② · 시안 8-25 · 8-26 CSS 그대로 옮김) — 입자 Canvas 한 장 + 필터 한 겹.
+ * 놓이는 곳 셋: home(홈 바탕화면 · 화면 크기 판에 붙음) · page(글 · 프로필 · 페어 화면 — 화면에 붙음) · preview(설정 화면의 미리보기 판).
+ * 모든 겹은 누르기를 받지 않아요(pointer-events: none) — 효과가 단추를 가리지 않게.
+ */
+
+.root {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.root[data-where="home"] {
+  position: absolute;
+  inset: 0;
+}
+
+.root[data-where="home"][data-layer="back"] {
+  z-index: 0;
+}
+
+.root[data-where="home"][data-layer="front"] {
+  z-index: 5;
+}
+
+.root[data-where="home"][data-layer="filter"] {
+  z-index: 6;
+}
+
+/* 글 화면: 화면에 붙어요 · 뒤 = 글 칸 뒤(게시판 뒷배경보다는 위 — boardLook z -2) · 앞 = 메뉴줄(800)보다 아래 */
+.root[data-where="page"] {
+  position: fixed;
+  inset: 0;
+}
+
+.root[data-where="page"][data-layer="back"] {
+  z-index: -1;
+}
+
+.root[data-where="page"][data-layer="front"] {
+  z-index: 700;
+}
+
+.root[data-where="page"][data-layer="filter"] {
+  z-index: 701;
+}
+
+.root[data-where="preview"] {
+  position: absolute;
+  inset: 0;
+}
+
+.root[data-where="preview"][data-layer="back"] {
+  z-index: 3;
+}
+
+.root[data-where="preview"][data-layer="front"] {
+  z-index: 20;
+}
+
+.root[data-where="preview"][data-layer="filter"] {
+  z-index: 30;
+}
+
+/* 홈: 홈 판이 길어도 화면 크기 판에 붙어 따라와요(바탕 사진과 같음) */
+.view {
+  position: absolute;
+  inset: 0;
+}
+
+.root[data-where="home"] .view {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ── 진짜 눈(사진 · 영상 겹치기) — 검은 바탕은 사라지고 눈만(밝은 바탕이면 뒤집어서) ── */
+
+.ovl {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mix-blend-mode: screen;
+}
+
+.ovl[data-light="1"] {
+  mix-blend-mode: normal;
+  filter: invert(1) brightness(0.6);
+  opacity: 0.45;
+}
+
+.ovl i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -100%;
+  height: 200%;
+  background-size: var(--ow) auto;
+  background-repeat: repeat;
+  animation: ovd var(--od) linear infinite;
+  filter: brightness(1.7) contrast(1.4);
+}
+
+.ovl i + i {
+  opacity: 0.55;
+  background-size: calc(var(--ow) * 0.62) auto;
+  animation-duration: calc(var(--od) * 1.7);
+  filter: brightness(1.5) blur(1px);
+  background-position: 37% 0;
+}
+
+@keyframes ovd {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(50%);
+  }
+}
+
+.ovl video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── 필터 ─────────────────────────────────────────── */
+
+.flt {
+  position: absolute;
+  inset: 0;
+}
+
+.flt[data-f="noise"] {
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+  background-size: 180px 180px;
+  animation: nz 0.5s steps(4) infinite;
+}
+
+.flt[data-f="noise"][data-dark="1"] {
+  mix-blend-mode: screen;
+  opacity: 0.12;
+}
+
+@keyframes nz {
+  0% {
+    background-position: 0 0;
+  }
+  25% {
+    background-position: -60px 40px;
+  }
+  50% {
+    background-position: 50px -30px;
+  }
+  75% {
+    background-position: -30px -60px;
+  }
+}
+
+.flt[data-f="scan"] {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
+  animation: fk 3s steps(1) infinite;
+}
+
+.flt[data-f="scan"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.28));
+}
+
+@keyframes fk {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  47% {
+    opacity: 0.85;
+  }
+  48% {
+    opacity: 1;
+  }
+  73% {
+    opacity: 0.9;
+  }
+}
+
+.flt[data-f="glitch"] {
+  background:
+    linear-gradient(transparent 49%, rgba(255, 45, 117, 0.22) 49% 51%, transparent 51%),
+    linear-gradient(transparent 69%, rgba(0, 229, 255, 0.22) 69% 70%, transparent 70%);
+  opacity: 0;
+  animation: go 5s steps(1) infinite;
+}
+
+@keyframes go {
+  0%,
+  88%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  89%,
+  92% {
+    opacity: 1;
+  }
+}
+
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 46px;
+  top: -60px;
+  animation: tb 4.5s linear infinite;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.55) 0 1px, transparent 1px 3px),
+    linear-gradient(transparent, rgba(255, 255, 255, 0.28) 40%, rgba(0, 0, 0, 0.18) 60%, transparent);
+  mix-blend-mode: screen;
+}
+
+.band2 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  top: -20px;
+  animation: tb 4.5s linear infinite;
+  animation-delay: -0.35s;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+@keyframes tb {
+  0% {
+    top: -60px;
+  }
+  70% {
+    top: 105%;
+  }
+  100% {
+    top: 105%;
+  }
+}
+
+/* CRT 모니터 */
+.crt1 {
+  position: absolute;
+  inset: 0;
+  /* 주의: 앞에 -webkit-를 같이 적으면 빌드가 var() 값 둘을 하나로 합치며 -webkit-만 남겨서
+     크롬 · 삼성 인터넷에서 화면이 물들지 않았어요(2026-12-07). 한 줄만 적고 붙이는 일은 빌드에 맡겨요. */
+  backdrop-filter: var(--crtf);
+}
+
+.crt3 {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--crt) 16%, transparent), transparent 65%);
+  animation: cfl 4s steps(1) infinite;
+}
+
+.crt4 {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0 1px, transparent 1px 3px);
+}
+
+.crt5 {
+  position: absolute;
+  inset: 0;
+  border-radius: 38px / 30px;
+  box-shadow:
+    inset 0 0 70px 26px rgba(0, 0, 0, 0.85),
+    0 0 0 40px #000;
+}
+
+.crt6 {
+  position: absolute;
+  left: 12%;
+  top: 20%;
+  width: 70px;
+  height: 6px;
+  background: color-mix(in srgb, var(--crt) 60%, #9ff);
+  opacity: 0;
+  animation: ctr 3.3s steps(1) infinite;
+  box-shadow:
+    120px 210px 0 color-mix(in srgb, var(--crt) 60%, #fff),
+    -30px 340px 0 0 color-mix(in srgb, var(--crt) 70%, #0ff);
+}
+
+@keyframes cfl {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  31% {
+    opacity: 0.7;
+  }
+  32% {
+    opacity: 1;
+  }
+  77% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes ctr {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+  72% {
+    opacity: 0.9;
+    transform: translateX(30px);
+  }
+  75% {
+    opacity: 0.6;
+    transform: translateX(-20px) scaleX(1.6);
+  }
+}
+
+/* CRT 가끔 전환: 꺼져 있다가 전환 길이만큼 켜져요 */
+.flt[data-f="crt"][data-flash="1"] {
+  opacity: 0;
+}
+
+.flt[data-f="crt"][data-flash="1"][data-on="1"] {
+  opacity: 1;
+}
+
+/* 글리치 2 · 신호 끊김: 끊기는 동안만 보이는 파란 잡티 */
+.flt[data-f="sig"] {
+  opacity: 0;
+  background-size: 120px 120px;
+  mix-blend-mode: screen;
+  animation: nz 0.3s steps(3) infinite;
+}
+
+.flt[data-f="sig"][data-on="1"] {
+  opacity: 0.55;
+}
+
+.flt[data-f="sig"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px);
+}
+
+.svgf {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* 트래킹 박스 */
+.trk {
+  position: absolute;
+  inset: 0;
+}
+
+.trk svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.trk line {
+  stroke: var(--tbc, #fff);
+  stroke-width: 1;
+  opacity: 0.9;
+}
+
+.trk span {
+  position: absolute;
+  border: 1.5px solid var(--tbc, #fff);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+  backdrop-filter: contrast(1.15) brightness(1.08);
+  -webkit-backdrop-filter: contrast(1.15) brightness(1.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trk i {
+  font-style: normal;
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--tbc, #fff);
+  text-shadow:
+    0 0 2px var(--tbs, #000),
+    0 0 4px var(--tbs, rgba(0, 0, 0, 0.8));
+}

@@ -1,0 +1,121 @@
+/* 공개 범위 칸 — 시안 2-5(동그라미 .opt) · 6-5(붙은 버튼 .seg) */
+
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.option[data-blocked="1"] {
+  color: var(--c-tx-soft);
+  cursor: not-allowed;
+}
+
+.option[data-blocked="1"] .name {
+  text-decoration: line-through;
+}
+
+/* 동그라미 */
+.radio .options {
+  gap: 0 18px;
+}
+
+.radio .option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--c-tx);
+}
+
+/* 붙은 버튼 */
+.seg .options {
+  padding-left: var(--border);
+}
+
+.seg .option {
+  position: relative;
+  padding: 0 14px;
+  margin-left: calc(var(--border) * -1);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.seg .option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.seg .option:has(input:checked) {
+  background: var(--c-tx);
+  color: var(--c-sf);
+}
+
+.seg .option:has(input:focus-visible) {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.pw {
+  margin-top: 6px;
+  display: grid;
+  gap: 4px;
+  max-width: 320px;
+}
+
+.pw input {
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 16px;
+}
+
+.pw input[aria-invalid="true"] {
+  border-color: var(--c-warn);
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+.warn {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: var(--border) dashed var(--c-tx);
+  font-size: 12px;
+  line-height: 1.6;
+}

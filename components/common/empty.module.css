@@ -1,0 +1,16 @@
+/* 빈 화면 — 시안 2-1: 가운데 흐린 글 + 그 아래 첫 글 버튼 */
+
+.empty {
+  padding: 48px 16px 40px;
+  text-align: center;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-tx-soft);
+}
+
+.action {
+  margin: 16px 0 0;
+}

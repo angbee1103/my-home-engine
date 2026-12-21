@@ -1,0 +1,248 @@
+/* 목록 틀 눌러 보기 — 확인용 화면(만드는 동안만). 진짜 줄 · 카드 모양은 F7 ~ F15 */
+
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.push {
+  flex: 1;
+}
+
+.pick {
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pick[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.saved {
+  margin: 0;
+  min-height: 1.6em;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+.warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-warn);
+}
+
+.box {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  min-width: 0;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 19px;
+}
+
+.label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.input {
+  min-height: var(--touch);
+  padding: 8px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+/* 글자 줄 */
+.lines {
+  border: var(--border) solid var(--c-tx);
+  border-top: 0;
+  background: var(--c-sf);
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.lines .item {
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.lines .item :global([data-lock]) {
+  border-bottom: 0;
+}
+
+.picked {
+  background: color-mix(in srgb, var(--c-ac) 14%, var(--c-sf));
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-tx);
+}
+
+.line,
+.card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: var(--touch);
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.line:disabled,
+.card:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.lineMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.chip {
+  padding: 0 6px;
+  border: 1px solid var(--c-tx);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.lockChip {
+  padding: 0 6px;
+  border: 1px solid var(--c-ac);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+/* 카드 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.grid .item {
+  flex-direction: column;
+}
+
+.card {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.card .lineMain,
+.card .meta {
+  padding: 0 12px;
+}
+
+.card .meta {
+  padding-bottom: 10px;
+}
+
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-family: var(--font-title);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--c-ac) 9%, var(--c-sf));
+}
+
+.grid .check {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--c-sf) 88%, transparent);
+  border-right: var(--border) solid var(--c-tx);
+  border-bottom: var(--border) solid var(--c-tx);
+}
+
+.grid .picked .card {
+  outline: 3px solid var(--c-ac);
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

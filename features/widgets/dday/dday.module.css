@@ -1,0 +1,461 @@
+/* D-day 위젯의 안(F17 · 시안 8-5 Dday-Widget의 CSS — 크기는 위젯 폭 기준 cqw라 창을 키우면 같이 커져요) */
+
+.wb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--tx);
+  container-type: inline-size;
+}
+
+.ti {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border-bottom: 1px dashed currentColor;
+  box-sizing: border-box;
+  display: block;
+}
+
+textarea.ti {
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  line-height: 1.5;
+}
+
+.ti:focus {
+  border-bottom-style: solid;
+}
+
+/* 숫자: 시안의 Inter Tight 대신 기본 고딕 + 고른 폭 숫자(구글에 닿지 않게) */
+.rnum,
+.lnum,
+.pnum {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+  font-variant-numeric: tabular-nums;
+  display: block;
+}
+
+.pre,
+.ix {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.nm {
+  font-weight: 700;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.memo {
+  font-size: 11px;
+  color: var(--mu);
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.dt {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--mu);
+}
+
+.phw {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+
+.phw[data-fit="cover"] {
+  background-color: color-mix(in srgb, var(--tx) 6%, var(--sf));
+}
+
+.ft {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--ln);
+  min-height: 36px;
+  padding: 0 4px 0 8px;
+  font-size: 12px;
+}
+
+.pg {
+  margin-left: auto;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--mu);
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nb {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+}
+
+.nb:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ad {
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.ad:hover,
+.nb:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tx) 7%, transparent);
+}
+
+.scr {
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.scr::-webkit-scrollbar {
+  display: none;
+}
+
+:global([data-active="1"]) .scr {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  margin: 0;
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+/* 1 가로 넘김 */
+.rw {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 6cqw 0 5cqw;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.wb[data-narrow="1"] .rw {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 6cqw 0 5cqw;
+}
+
+.wb[data-narrow="1"] .rc {
+  padding: 0 7cqw;
+}
+
+.wb[data-narrow="1"] .rnum {
+  font-size: 34cqw;
+}
+
+.wb[data-narrow="1"] .rw .nm {
+  font-size: max(13px, 7cqw);
+}
+
+.wb[data-narrow="1"] .rw .pre,
+.wb[data-narrow="1"] .rw .memo {
+  font-size: max(11px, 5.5cqw);
+}
+
+.rc {
+  padding: 0 4.4cqw;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rc + .rc {
+  border-left: 1.5px solid var(--wl);
+}
+
+.rw .pre {
+  font-size: max(10px, 2.4cqw);
+}
+
+.rnum {
+  font-size: 13.6cqw;
+  margin-top: 1.2cqw;
+}
+
+.rw .nm {
+  font-size: max(12px, 2.6cqw);
+  margin-top: 4.4cqw;
+}
+
+.rw .phw {
+  margin-top: 4.4cqw;
+}
+
+.rw .memo {
+  margin-top: 4.4cqw;
+  font-size: max(10px, 1.8cqw);
+}
+
+.addc {
+  flex: 1;
+  min-height: 30cqw;
+  border: 1.5px dashed var(--ln);
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* 2 세로 목록 */
+.ls {
+  max-height: 150cqw;
+}
+
+.lr {
+  padding: 6cqw 6cqw 7cqw;
+  display: flex;
+  flex-direction: column;
+}
+
+.lr + .lr {
+  border-top: 1.5px solid var(--wl);
+}
+
+.lh {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+}
+
+.lh .ix {
+  font-size: max(10px, 2.6cqw);
+  letter-spacing: 0.14em;
+}
+
+.rule {
+  flex: 1;
+  border-top: 1px solid var(--ln);
+}
+
+.lh .dt {
+  white-space: nowrap;
+}
+
+.lnum {
+  font-weight: 300;
+  letter-spacing: -0.055em;
+  font-size: 21cqw;
+  line-height: 0.9;
+  margin-top: 5cqw;
+}
+
+.lnum small {
+  font-size: 4.2cqw;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: top;
+  line-height: 1.7;
+  margin-right: 1.6cqw;
+}
+
+.lr .nm {
+  font-size: max(13px, 4.4cqw);
+  margin-top: 4.4cqw;
+}
+
+.lr .memo {
+  margin-top: 1.6cqw;
+  font-size: max(11px, 3.3cqw);
+}
+
+.wide {
+  aspect-ratio: 16 / 9;
+  margin-top: 5cqw;
+}
+
+/* 3 한 장씩(사진이 배경) */
+.po {
+  position: relative;
+  aspect-ratio: 3 / 4.2;
+  display: flex;
+  flex-direction: column;
+  padding: 6cqw;
+  box-sizing: border-box;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+/* 장이 바뀔 때 스르륵(2026-12-16) */
+@media (prefers-reduced-motion: no-preference) {
+  .po[data-turned="1"] {
+    animation: poIn 0.5s ease both;
+  }
+}
+
+@keyframes poIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.po > .bg {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  z-index: 0;
+}
+
+.po > *:not(.bg) {
+  position: relative;
+  z-index: 1;
+}
+
+.po[data-onph="1"] {
+  color: #fff;
+  --mu: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+.po[data-onph="1"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.58) 100%);
+  pointer-events: none;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.top .ix {
+  font-size: max(10px, 2.8cqw);
+  letter-spacing: 0.16em;
+}
+
+.ttl {
+  margin-top: 5cqw;
+}
+
+.ttl .nm {
+  font-size: max(15px, 7.2cqw);
+  letter-spacing: -0.01em;
+}
+
+.ttl .memo {
+  margin-top: 1.8cqw;
+  font-size: max(11px, 3.6cqw);
+}
+
+.bot {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4cqw;
+  border-top: 1px solid var(--wl, currentColor);
+  padding-top: 3cqw;
+}
+
+.po[data-onph="1"] .bot {
+  border-top-color: currentColor;
+}
+
+.bot[data-rule="0"] {
+  border-top-color: transparent !important;
+}
+
+.bot .dt {
+  line-height: 1.5;
+}
+
+.bn {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.4cqw;
+}
+
+.bn .pre {
+  font-size: 5cqw;
+  margin-top: 1.6cqw;
+}
+
+.pnum {
+  font-size: 30cqw;
+}
+
+/* 좁은 위젯(모바일 홈의 반 칸 등) — 추가 단추는 + 그림만(이름은 화면 읽기 도구에) */
+@container (max-width: 300px) {
+  .ad span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ft {
+    padding: 0 2px;
+    gap: 0;
+  }
+}
+
+/* 모바일(쌓인 위젯) · 손가락 기기 — 누르는 자리 44px */
+.wb[data-mob="1"] .nb,
+.wb[data-mob="1"] .ad {
+  min-width: var(--touch);
+  min-height: var(--touch);
+}
+
+@media (pointer: coarse) {
+  .nb,
+  .ad {
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+}

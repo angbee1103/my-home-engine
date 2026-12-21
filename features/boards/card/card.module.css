@@ -1,0 +1,449 @@
+/* 프로필 목록(시안 6-1 PC · 6-2 모바일) — 색은 늘 테마 색 넷에서 */
+
+.page {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  box-sizing: border-box;
+  min-width: 0;
+  --card-name: var(--font-title);
+  --card-body: inherit;
+}
+
+.box {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  border-top: 0;
+  padding: 22px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  gap: 18px;
+}
+
+.cell {
+  position: relative;
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  padding: 0;
+  color: var(--c-tx);
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 3px;
+}
+
+.cell[data-picked="1"] .card {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 3px;
+}
+
+.shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.shotBtn {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.shotBtn:disabled {
+  cursor: default;
+}
+
+.shotImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 마우스를 올리면 그림 위에 아래에서 위로 옅어지는 회색 · 반투명 흰색 그라데이션이 천천히 차올라요(2026-12-02) —
+   글씨 줄(.cap)보다 아래 · 그림 밝기는 그대로 */
+.shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(150, 150, 150, 0.6) 0%, rgba(235, 235, 235, 0.38) 50%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+@media (hover: hover) {
+  .card:hover .shot::after {
+    opacity: 1;
+  }
+}
+
+/* 아래 어두운 부드러운 그라데이션 위에 글씨(시안 6-1 · 10단계) */
+.cap {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 62px 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: #fff;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.84) 10%,
+    rgba(0, 0, 0, 0.74) 22%,
+    rgba(0, 0, 0, 0.6) 34%,
+    rgba(0, 0, 0, 0.44) 46%,
+    rgba(0, 0, 0, 0.29) 58%,
+    rgba(0, 0, 0, 0.17) 70%,
+    rgba(0, 0, 0, 0.08) 82%,
+    rgba(0, 0, 0, 0.02) 92%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  font-family: var(--card-body);
+}
+
+.meta {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-family: var(--card-name);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* 편집 중 글자 바로 고치기(내 카드) — 그라데이션 위의 칸 */
+.capEdit {
+  padding-top: 44px;
+}
+
+.capInput {
+  width: 100%;
+  min-height: var(--touch);
+  box-sizing: border-box;
+  border: var(--border) solid rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  padding: 0 8px;
+}
+
+.capInput:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.capInputName {
+  font-family: var(--card-name);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.badge {
+  position: absolute;
+  left: 0;
+  top: 14px;
+  z-index: 3;
+  background: color-mix(in srgb, var(--c-tx) 78%, var(--c-sf));
+  color: var(--c-sf);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  pointer-events: none;
+}
+
+/* 편집 중: 고르기 칸(오른쪽 위) · ↑ ↓(왼쪽 위) */
+.check {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  width: var(--touch);
+  height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--c-ac);
+  cursor: pointer;
+}
+
+.bustBtn {
+  position: absolute;
+  top: calc(var(--touch) + 6px);
+  right: 0;
+  z-index: 5;
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ops {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 3px;
+  padding: 0;
+}
+
+.op {
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.op:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lockCell {
+  min-width: 0;
+}
+
+/* 목록 위 버튼(새 카드 · 폰은 그림 버튼) */
+.newWide {
+  display: inline-flex;
+}
+
+.newIcon {
+  display: none;
+  width: var(--touch);
+  height: var(--touch);
+  align-items: center;
+  justify-content: center;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-ac);
+  color: var(--c-on-ac);
+}
+
+.wideOnly {
+  display: inline;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+/* 태그 바꾸기 · 글꼴 창 */
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pick {
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.pick[aria-pressed="true"] {
+  background: var(--c-ac);
+  border-color: var(--c-ac);
+  color: var(--c-on-ac);
+  font-weight: 700;
+}
+
+.pickNew {
+  border-style: dashed;
+}
+
+.newTag {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.newTag input {
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  padding: 0 10px;
+  width: 140px;
+  box-sizing: border-box;
+}
+
+.soft {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  line-height: 1.6;
+}
+
+.err {
+  margin: 8px 0 0;
+  color: var(--c-warn);
+  font-size: 13px;
+}
+
+.fontTabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 12px;
+  padding-left: var(--border);
+}
+
+.fontTab {
+  flex: 1;
+  min-height: var(--touch);
+  margin-left: calc(var(--border) * -1);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fontTab[aria-selected="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.fontList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.fontOpt {
+  min-height: 64px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  padding: 8px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.fontOpt small {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.fontOpt[aria-pressed="true"] {
+  border-color: var(--c-ac);
+  outline: 2px solid var(--c-ac);
+  outline-offset: -3px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 8px 16px calc(24px + var(--bottom-bar, 0px));
+  }
+
+  .box {
+    padding: 12px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .cap {
+    padding: 48px 10px 11px;
+  }
+
+  .name {
+    font-size: 15px;
+  }
+
+  .newWide {
+    display: none;
+  }
+
+  .newIcon {
+    display: inline-flex;
+  }
+
+  .wideOnly {
+    display: none;
+  }
+
+  .narrowOnly {
+    display: inline;
+  }
+}

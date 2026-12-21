@@ -1,0 +1,210 @@
+/* 가짜 자료 들여다보기 — 확인용 화면(만드는 동안만). 진짜 화면의 모양은 F2 ~ F7에서 시안대로 */
+
+.page {
+  min-height: 100dvh;
+  padding: 24px clamp(16px, 4vw, 48px) 96px;
+  --soft: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+  --line: color-mix(in srgb, var(--c-tx) 18%, var(--c-sf));
+}
+
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  text-decoration: none;
+}
+
+.h1 {
+  margin: 4px 0;
+  font-size: 22px;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.col {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.box {
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+  padding: 16px;
+  min-width: 0;
+}
+
+.h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.note {
+  margin: 0 0 10px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+  text-align: left;
+}
+
+.btn[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 6px 10px;
+  border: var(--border) solid var(--line);
+  background: var(--c-sf);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item[data-lock] {
+  color: var(--soft);
+  border-style: dashed;
+}
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 12px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.small {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.field {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.select {
+  width: 100%;
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  padding: 0 8px;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.answer dt {
+  min-width: 0;
+}
+
+.answer dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.gate {
+  padding: 14px;
+  border: var(--border) dashed var(--c-tx);
+}
+
+.gateTitle {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.status {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-ac);
+}
+
+.body {
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+
+.reply {
+  margin-left: 20px;
+}
+
+.wrap > .box {
+  margin-bottom: 16px;
+}

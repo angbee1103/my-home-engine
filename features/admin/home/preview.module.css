@@ -1,0 +1,267 @@
+/*
+ * 제어판 화면 미리보기(F20 ② 고침) — 진짜 화면 크기의 판을 줄여서 보여 줘요(ScreenPreview.tsx).
+ * 폴더 크기 · 글자는 홈(components/shell/home/home.module.css)과 같은 셈이에요 — 그쪽을 고치면 여기도 같이.
+ * 이 판은 제어판을 보는 기기의 폭과 상관없이 "그 화면"으로 그려서, 홈 CSS의 @media 값을 쓰지 않고 따로 적어요.
+ */
+
+.outer {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-bg);
+}
+
+.outer[data-device="mob"] {
+  max-width: 220px;
+}
+
+.screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: var(--c-bg);
+  color: var(--c-tx);
+  pointer-events: none;
+}
+
+.stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--c-sf);
+  border-bottom: 1.5px solid var(--c-tx);
+}
+
+.tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--c-sf);
+  border-top: 1.5px solid var(--c-tx);
+}
+
+/* PC 바탕화면 폴더 — 세로로 쌓고 넘치면 옆 줄로(홈과 같음) */
+.desk {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 14px 10px;
+}
+
+.folder {
+  width: calc(88px * var(--icon-s, 1));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6px * var(--icon-s, 1));
+  padding: 4px 0;
+  font-size: calc(12px * (1 + (var(--icon-s, 1) - 1) * 0.5));
+  text-align: center;
+}
+
+.folder svg {
+  width: calc(40px * var(--icon-s, 1));
+  height: calc(34px * var(--icon-s, 1));
+  flex: none;
+}
+
+.folder img {
+  width: calc(40px * var(--icon-s, 1));
+  height: calc(40px * var(--icon-s, 1));
+  flex: none;
+  object-fit: contain;
+}
+
+.name {
+  max-width: 100%;
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+}
+
+/* 폰 — 흰 칸 안의 네 칸 격자(홈 1-2와 같음) */
+.mdesk {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 4px;
+  padding: 14px 8px;
+  background: var(--c-sf);
+  border: 1.5px solid var(--c-tx);
+}
+
+.mfolder {
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.mfolder svg {
+  width: calc(34px * var(--icon-s-m, 1));
+  height: calc(28px * var(--icon-s-m, 1));
+  flex: none;
+}
+
+.mfolder img {
+  width: calc(40px * var(--icon-s-m, 1));
+  height: calc(40px * var(--icon-s-m, 1));
+  flex: none;
+  object-fit: contain;
+}
+
+.mname {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* 미리보기 위 줄(화면 고르기 · 사진 넘기기) */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.ib {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.ib:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.pvWrap {
+  display: flex;
+  justify-content: center;
+}
+
+/* 아이콘 크기 줄 */
+.size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.size input[type="range"] {
+  flex: 1 1 140px;
+  min-width: 120px;
+  min-height: var(--touch);
+  accent-color: var(--c-ac);
+}
+
+.val {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 맞추기 창 */
+.adj {
+  display: grid;
+  gap: 12px;
+}
+
+.adjBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adjPv {
+  display: flex;
+  justify-content: center;
+}
+
+.adjPv > div {
+  max-width: 420px;
+}
+
+.adjPv > div[data-device="mob"] {
+  max-width: 180px;
+}
+
+@media (min-width: 900px) {
+  .adjGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+}
+
+/* 사진마다 작은 화면 미리보기(누르면 위 큰 미리보기가 그 사진으로) */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stripBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 132px;
+  min-height: var(--touch);
+  padding: 4px;
+  border: var(--border) solid transparent;
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stripBtn[data-device="mob"] {
+  width: 72px;
+}
+
+.stripBtn[aria-pressed="true"] {
+  border-color: var(--c-ac);
+  font-weight: 700;
+}
+
+.stripBtn:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 2px;
+}

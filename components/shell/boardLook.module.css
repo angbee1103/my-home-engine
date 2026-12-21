@@ -1,0 +1,21 @@
+/* 게시판 뒷배경(요청 2026-12-04) — 화면 맨 뒤 판 · 누르기를 막지 않아요 */
+.back {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.fill,
+.photo,
+.dim {
+  position: absolute;
+  inset: 0;
+}
+.photo {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.dim {
+  background: color-mix(in srgb, var(--c-bg) var(--dim), transparent);
+}

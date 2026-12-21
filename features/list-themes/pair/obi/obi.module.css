@@ -1,0 +1,121 @@
+/* 띠지형(시안 5-1 · 5-2) — 바탕 = 카드 색 · PC 132px · 폰 86px 폭 */
+
+.obi {
+  width: 132px;
+  min-height: 640px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 10px 10px 8px;
+  gap: 8px;
+  border: var(--border) solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.vt {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  font-weight: 900;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  align-self: center;
+}
+
+.namePic {
+  flex: 1 0 auto;
+  min-height: 300px;
+  margin: -10px -10px 0;
+  align-self: stretch;
+  display: flex;
+}
+
+.namePic > * {
+  flex: 1;
+}
+
+.rule {
+  border-top: 1.5px solid currentColor;
+}
+
+.vol {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.small {
+  font-family: var(--lf, inherit);
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tp {
+  height: 104px;
+  display: flex;
+  border: 1px dashed currentColor;
+  background: repeating-conic-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+
+.tp > * {
+  flex: 1;
+}
+
+.bar {
+  height: 40px;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px, transparent 5px 8px, currentColor 8px 11px, transparent 11px 13px, currentColor 13px 14px, transparent 14px 17px);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.code {
+  font-family: var(--lf, inherit);
+  font-size: 9px;
+}
+
+.count {
+  margin-left: auto;
+  font-family: var(--lf, inherit);
+  border: 1.5px solid currentColor;
+  padding: 1px 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .obi {
+    width: 86px;
+    min-height: 440px;
+    padding: 7px 6px 6px;
+    gap: 6px;
+  }
+  .vt {
+    font-size: 38px;
+  }
+  .namePic {
+    margin: -7px -6px 0;
+  }
+  .vol {
+    font-size: 11px;
+  }
+  .small {
+    font-size: 8px;
+  }
+  .tp {
+    height: 64px;
+  }
+  .bar {
+    height: 26px;
+  }
+  .count {
+    font-size: 9px;
+  }
+}

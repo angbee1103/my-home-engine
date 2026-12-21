@@ -1,0 +1,106 @@
+# 자동 시험 — 가지에 올릴 때마다 돌아요(D8 14장 7번: GitHub Actions는 자동 시험에만 써요).
+# 비밀 값은 쓰지 않아요(가짜 자료 단계).
+name: check
+
+on:
+  push:
+    branches: ["**"]
+    # 문서만 바뀐 올리기는 시험할 코드가 없어서 건너뛰어요(2026-12-09 — Actions 시간 아끼기, 검토는 그대로)
+    paths-ignore:
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 무엇을 돌릴지 정해요(scripts/ci/check-plan.sh — 규칙은 그 파일 머리말) · 2026-12-15 Actions 시간 줄이기(28-W0-3 기록 7장)
+  #   main · test-home : 같은 커밋이 이미 통과한 몫은 건너뛰고, 화면 시험은 PC + 모바일을 통과한 적이 없으면 전부
+  #   main은 하나 더   : 마지막으로 전부 통과한 뒤로 화면에 닿는 파일이 안 바뀌었으면 화면 시험을 건너뜀
+  #   그 밖의 가지     : 화면에 닿는 파일이 바뀐 가지만 PC 화면 시험 · 이미 통과한 커밋(앞으로 감기)은 전부 건너뜀
+  #   이 일이 실패하면 평소처럼 전부 돌려요.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip_check: ${{ steps.p.outputs.skip_check }}
+      screens: ${{ steps.p.outputs.screens }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/ci/check-plan.sh
+
+  check:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.skip_check != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 형 검사 · 코드 규칙 · 단위 시험
+        run: npm run check
+      - name: 진짜 자료 빌드에 만드는 동안만 쓰는 도구 · 가짜 자료가 없는지
+        run: npm run check:strip
+      - name: 라이브러리 취약점 검사(높음 이상)
+        run: npm audit --audit-level=high --omit=dev
+
+  # 화면 시험은 위 검사가 통과(또는 건너뜀)한 뒤에만 — 형 검사에서 떨어진 커밋에 30분을 쓰지 않게
+  # 이름의 (full) · (pc)는 check-plan.sh가 찾는 이름이에요(바꾸면 그 파일도 같이)
+  screens:
+    needs: [plan, check]
+    if: ${{ !cancelled() && needs.check.result != 'failure' && needs.plan.outputs.screens != 'none' }}
+    name: screens (${{ needs.plan.outputs.screens || 'full' }})
+    runs-on: ubuntu-latest
+    # 화면 시험이 묶음마다 늘어요(B15에서 약 35분 — PC + 모바일) → 45분(B16)
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 화면 시험용 브라우저 받기
+        run: npx playwright install --with-deps chromium
+      - name: 화면 시험
+        env:
+          MODE: ${{ needs.plan.outputs.screens || 'full' }}
+        run: |
+          if [ "$MODE" = "pc" ]; then
+            echo "PC 1440만(모바일 390은 시험용 홈 · main에 올릴 때)"
+            npx playwright test --project=pc
+          else
+            echo "PC 1440 + 모바일 390"
+            npm run test:screens
+          fi
+      - name: 실패한 화면 시험의 화면 내용 보이기(기록에서 바로 읽게)
+        if: failure()
+        run: find test-results -name error-context.md -print -exec cat {} \; | head -400
+      # 실패한 때만 · 3일만 남겨요 — 남긴 파일은 Actions 저장 공간(분과 같은 예산)을 써요(26 문서 6장 · B16)
+      - name: 찍은 화면 남기기(실패한 때만)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: test-results/
+          retention-days: 3

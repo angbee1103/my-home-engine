@@ -1,0 +1,182 @@
+# 백엔드 자동 시험(25 문서 4장 ② · 실험 28) — 서버 · DB 쪽 파일이 바뀐 올리기에서만 돌아요.
+# 매번 빈 DB를 새로 띄워: 변경 전부 → 시험 자료 → 점검 → 정답지 · 문 틀 · 예산 틀 시험.
+# 진짜 홈 · 시험용 홈의 주소 · 키는 쓰지 않아요(비밀 값 0 — 여기서 띄우는 DB와 Supabase 묶음은 연습용 값이에요).
+name: backend
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "db/**"
+      - "lib/server/**"
+      - "lib/data/server/**"
+      - "lib/data/fake/seed*.ts"
+      - "lib/auth/**"
+      - "app/api/**"
+      - "scripts/db/**"
+      - "scripts/experiments/**"
+      - "tests/db/**"
+      - "tests/access/**"
+      - "tests/seed/**"
+      - "tests/budget/**"
+      - "tests/supabase/**"
+      - "tests/screens-real/**"
+      - "playwright.real.config.ts"
+      - "lib/security/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ① 그냥 PostgreSQL + "가장 느슨한 옛 기본값" 흉내(작업 공간과 같은 모양)
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: DB 시험(빈 DB → 변경 전부 → 시험 자료 → 점검 · 정답지 · 문 틀 · 예산 틀)
+        run: npm run test:db
+      - name: 빌드 때 도는 변경 실행기를 그대로(두 번 — 둘째는 할 일이 없어야 해요)
+        env:
+          NEXT_PUBLIC_DATA_SOURCE: server
+          POSTGRES_URL: postgres://postgres:postgres@localhost:5432/build_trial
+          POSTGRES_URL_NON_POOLING: postgres://postgres:postgres@localhost:5432/build_trial
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -qc "create database build_trial"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d build_trial -q -v ON_ERROR_STOP=1 -f db/support/local-shim.sql
+          node scripts/db/migrate.mjs
+          node scripts/db/migrate.mjs
+      - name: B0 실험(쓰기 길 · 로그인 조각 · 역할을 내려 읽기)
+        run: node scripts/experiments/b0-db.mjs
+      # B5 — 저장소 길(lib/server/storage/r2.ts)을 S3 꼴 저장소에 HTTP로. MinIO는 서명 · 끝나는 때 · 묶은 머리말을 엄격히 봐요.
+      # Docker Hub의 minio/minio는 없어졌어요(2026-12-10 · pull access denied) → quay.io 이미지 → MinIO의 옛 판 실행 파일 → moto(덜 엄격) 차례로.
+      # moto로 돌면 엄격한 줄을 건너뛰고 "저장소:" 줄에 남겨요. 열쇠는 시험용 값이에요(비밀 아님).
+      - name: 저장소 길(S3 꼴 저장소 · MinIO 또는 moto)
+        run: |
+          MINIO_TAG=RELEASE.2025-04-22T22-12-26Z
+          export MINIO_ROOT_USER=testkey MINIO_ROOT_PASSWORD=testsecret123
+          strict=0
+          if docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD quay.io/minio/minio:$MINIO_TAG server /data; then
+            strict=1; echo "저장소: MinIO(quay.io 이미지 · 엄격)"
+          elif curl -sfL -o /tmp/minio "https://dl.min.io/server/minio/release/linux-amd64/archive/minio.$MINIO_TAG"; then
+            chmod +x /tmp/minio && mkdir -p /tmp/minio-data && (/tmp/minio server /tmp/minio-data --address :9000 > /tmp/minio.log 2>&1 &)
+            strict=1; echo "저장소: MinIO(옛 판 실행 파일 · 엄격)"
+          fi
+          if [ "$strict" = "1" ]; then
+            for i in $(seq 1 40); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 1; done
+            S3_TEST_ENDPOINT=http://127.0.0.1:9000 S3_TEST_KEY=testkey S3_TEST_SECRET=testsecret123 S3_TEST_STRICT=1 npm run test:db -- tests/db/storage-s3.test.ts
+          else
+            pip install --quiet "moto[server]"
+            (python3 -m moto.server -p 9000 &) ; sleep 4
+            echo "저장소: moto(덜 엄격 — 엄격한 줄 건너뜀)"
+            S3_TEST_ENDPOINT=http://127.0.0.1:9000 npm run test:db -- tests/db/storage-s3.test.ts
+          fi
+
+  # ② 진짜 Supabase 묶음(DB · 로그인 서비스 · 자료 길)을 띄워서 — Supabase 모양의 DB에서도 같은 결과인지 + 로그인 문 실험
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Supabase 묶음 띄우기
+        run: |
+          supabase --version
+          supabase start --workdir tests/supabase -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,realtime,postgres-meta || supabase start --workdir tests/supabase
+          supabase status --workdir tests/supabase -o env | grep -E '^[A-Z_]+=' | sed 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' >> "$GITHUB_ENV"
+      - name: 이 DB의 모양(판 · 주인 역할 · 바깥 방에 처음부터 있는 것)
+        run: |
+          psql "$DB_URL" -Atc "select version()" -c "select current_user, rolsuper, rolcreaterole, rolbypassrls from pg_roles where rolname = current_user" \
+            -c "select 'public 표: ' || count(*) from pg_tables where schemaname = 'public'" \
+            -c "select 'public 함수: ' || count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'" \
+            -c "select 'public 기본 권한: ' || coalesce(string_agg(defaclobjtype::text || ':' || defaclacl::text, ' | '), '없음') from pg_default_acl a join pg_namespace n on n.oid = a.defaclnamespace where n.nspname = 'public'"
+      - name: 빌드 때 도는 변경 실행기(Supabase 모양의 DB에)
+        env:
+          NEXT_PUBLIC_DATA_SOURCE: server
+        run: |
+          POSTGRES_URL="$DB_URL" POSTGRES_URL_NON_POOLING="$DB_URL" node scripts/db/migrate.mjs
+          POSTGRES_URL="$DB_URL" POSTGRES_URL_NON_POOLING="$DB_URL" node scripts/db/migrate.mjs
+      - name: DB 시험(같은 DB에 그대로)
+        run: TEST_DATABASE_URL="$DB_URL" TEST_DATABASE_MODE=inplace npm run test:db
+      - name: B0 실험 — DB 쪽(Supabase의 주인 역할로)
+        run: TEST_DATABASE_URL="$DB_URL" node scripts/experiments/b0-db.mjs
+      - name: B0 실험 — 로그인 문(실험 6 · 7 · X1-01) · 자료 길로 안쪽 방 두드리기
+        run: node scripts/experiments/b0-auth-doors.mjs
+
+  # ③ 진짜 서버로 도는 화면 시험(B16 · 중요한 길만) — 진짜 서버 빌드 + 시험 자료 DB + S3 꼴 저장소(moto)로
+  #    손님 화면 · 한 브라우저에서 쓴 글이 다른 브라우저에 · 사진 올리기 · 백업 → 바꾸기 → 되돌리기 · 연결 점검 · CSP에 막힌 것 0.
+  #    값은 모두 시험용(비밀 아님) — 진짜 홈 · 시험용 홈의 값을 쓰지 않아요.
+  real-screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_PUBLIC_DATA_SOURCE: server
+      POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/real_home
+      R2_ENDPOINT: http://127.0.0.1:9000
+      R2_REGION: us-east-1
+      R2_ACCESS_KEY_ID: testkey
+      R2_SECRET_ACCESS_KEY: testsecret
+      R2_BUCKET_PUBLIC: v2-pub-test
+      R2_BUCKET_PRIVATE: v2-priv-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 저장소(moto) · 통 둘
+        run: |
+          pip install --quiet "moto[server]"
+          (python3 -m moto.server -p 9000 > /tmp/moto.log 2>&1 &) ; sleep 4
+          curl -sf -X PUT http://127.0.0.1:9000/v2-pub-test && curl -sf -X PUT http://127.0.0.1:9000/v2-priv-test
+      - name: 시험 DB(빈 DB → 변경 전부 → 시험 자료)
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -qc "create database real_home"
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d real_home -q -v ON_ERROR_STOP=1 -f db/support/local-shim.sql
+          TEST_DATABASE_URL="$POSTGRES_URL" TEST_DATABASE_MODE=inplace npx vitest run --config vitest.db.config.mts tests/db/seed.test.ts
+      - name: 화면 시험용 브라우저 받기
+        run: npx playwright install --with-deps chromium
+      - name: 진짜 서버 화면 시험
+        run: npx playwright test -c playwright.real.config.ts
+      - name: 실패한 화면의 내용 보이기
+        if: failure()
+        run: find test-results-real -name error-context.md -print -exec cat {} \; | head -300

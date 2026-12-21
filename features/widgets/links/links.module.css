@@ -1,0 +1,355 @@
+/*
+ * 배너창 위젯(F18 ② · 시안 8-19 · 8-20) — 목록 · 작은 버튼 · 흐르는 띠 + 위젯 아래 내 배너.
+ * 색은 위젯 색(--tx · --ac · --mu · --ln · --sf · --wl · --on)과 배너마다의 글자 배너 바탕(--bc / --bt2)에서만.
+ */
+
+.wb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+/* 배너 한 칸 */
+.bn {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bc);
+  color: var(--bt2);
+  box-sizing: border-box;
+  flex: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fill:hover {
+  filter: brightness(1.06);
+}
+
+.fill:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.ov {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ov i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+  flex: none;
+}
+
+.empty {
+  padding: 26px 14px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+/* ── 목록 ───────────────────────────────────────────── */
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 14px 8px;
+  font-size: 11px;
+  color: var(--mu);
+  letter-spacing: 0.04em;
+}
+
+.hd b {
+  color: var(--tx);
+  font-weight: 700;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rw {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--ln);
+  min-width: 0;
+}
+
+.lt {
+  width: 150px;
+  max-width: 40%;
+  aspect-ratio: 5 / 1;
+  font-size: 11px;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tx b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx span {
+  font-size: 11px;
+  color: var(--mu);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.go {
+  color: var(--ac);
+  display: flex;
+  flex: none;
+  padding: 4px;
+}
+
+/* ── 작은 버튼 ──────────────────────────────────────── */
+
+.grid {
+  padding: 14px;
+}
+
+.gr {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.btn {
+  width: 100%;
+  aspect-ratio: 88 / 31;
+  font-size: 10px;
+  outline: 1px solid var(--ln);
+}
+
+.btn .ov {
+  padding: 0 6px;
+  justify-content: center;
+}
+
+/* 작은 버튼은 올리면 이름이 보여요(title) */
+.ft {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--mu);
+}
+
+/* ── 흐르는 띠 ──────────────────────────────────────── */
+
+.flow {
+  padding: 14px 0;
+}
+
+.mq {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.tr {
+  display: inline-flex;
+  animation: fl var(--dur, 30s) linear infinite;
+  will-change: transform;
+}
+
+.half {
+  display: inline-flex;
+  gap: 10px;
+  padding-right: 10px;
+}
+
+.mq:hover .tr,
+.mq:focus-within .tr {
+  animation-play-state: paused;
+}
+
+@keyframes fl {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 기기의 "동작 줄이기" — 흐르지 않고 옆으로 밀어서 봐요(둘째 벌은 숨김) */
+@media (prefers-reduced-motion: reduce) {
+  .mq {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .tr {
+    animation: none;
+  }
+
+  .half[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+.fl {
+  width: 180px;
+  aspect-ratio: 5 / 1;
+  font-size: 11px;
+}
+
+.lb {
+  padding: 10px 14px 0;
+  font-size: 11px;
+  color: var(--mu);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── 내 배너 ────────────────────────────────────────── */
+
+.mine {
+  border-top: 1.5px solid var(--wl, var(--tx));
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--ac) 7%, var(--sf));
+}
+
+.k {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--mu);
+  flex: none;
+}
+
+.wide {
+  width: 120px;
+  aspect-ratio: 5 / 1;
+  font-size: 10px;
+}
+
+.sm {
+  width: 88px;
+  aspect-ratio: 88 / 31;
+  font-size: 10px;
+}
+
+.cp {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--wl, var(--tx));
+  background: var(--sf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.code {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  border: 1.5px solid var(--wl, var(--tx));
+  background: var(--sf);
+  color: var(--tx);
+  padding: 8px;
+  resize: vertical;
+}
+
+.code .cp {
+  align-self: flex-end;
+}
+
+@media (pointer: coarse) {
+  .cp,
+  .go {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .gr {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* 폰: 배너 칸도 누르는 자리 44px(그림은 칸 안에 맞춰 보여요) */
+  .lt,
+  .fl {
+    aspect-ratio: auto;
+    height: 44px;
+  }
+
+  .fl {
+    width: 220px;
+  }
+}

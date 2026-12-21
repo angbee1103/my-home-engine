@@ -1,0 +1,276 @@
+/*
+ * 테마 위젯(F18 ① · 시안 8-21 · 8-22의 tw-list · tw-card · tw-dots 그대로).
+ * 크기는 위젯 폭을 따라요 — 처음 폭 260px에서 시안 크기 그대로, 창을 늘리면 글자 · 칸 · 동그라미가 같은 비율로 커져
+ * 가로세로 비율이 유지돼요(F18 ① 확인 6장). --u = 처음 폭 기준 1px(폭 ÷ 260). 너무 작거나 커지지 않게 막아요.
+ */
+
+.box {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.wb {
+  --u: clamp(0.75px, calc(100cqw / 260), 2.4px);
+  display: flex;
+  flex-direction: column;
+  color: var(--tx);
+  min-width: 0;
+  font-size: calc(var(--u) * 13);
+}
+
+.badge {
+  font-size: calc(var(--u) * 10);
+  padding: calc(var(--u) * 1) calc(var(--u) * 6);
+  border: 1px solid var(--ac);
+  color: var(--ac);
+  flex: none;
+  letter-spacing: 0.02em;
+}
+
+.nm {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 목록 */
+.list {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 6) 0;
+}
+.list button {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+  border: 0;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-size: calc(var(--u) * 13);
+  padding: calc(var(--u) * 9) calc(var(--u) * 14);
+  cursor: pointer;
+  text-align: left;
+  min-height: calc(var(--u) * 36);
+}
+.list button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ac) 12%, var(--sf));
+}
+.sw4 {
+  display: flex;
+  flex: none;
+}
+.sw4 i {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: 50%;
+  border: 1.2px solid var(--wl);
+  margin-left: calc(var(--u) * -3);
+}
+.sw4 i:first-child {
+  margin-left: 0;
+}
+.ck {
+  width: calc(var(--u) * 14);
+  display: flex;
+  color: var(--ac);
+  flex: none;
+}
+.ck svg {
+  width: 100%;
+  height: auto;
+}
+
+/* 미리보기 카드 — 스크롤 막대 없이 ‹ › 단추로 넘겨요(확인 7장) */
+.strip {
+  position: relative;
+  min-width: 0;
+}
+.card {
+  display: flex;
+  gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 12);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 calc(var(--u) * 12);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.card::-webkit-scrollbar {
+  display: none;
+}
+.card > button {
+  scroll-snap-align: start;
+}
+.nav {
+  position: absolute;
+  top: calc(var(--u) * 48);
+  transform: translateY(-50%);
+  width: max(28px, calc(var(--u) * 28));
+  height: max(28px, calc(var(--u) * 28));
+  border-radius: 50%;
+  border: var(--border) solid var(--wl);
+  background: var(--sf);
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.nav svg {
+  width: 45%;
+  height: 45%;
+}
+.navL {
+  left: calc(var(--u) * 4);
+}
+.navR {
+  right: calc(var(--u) * 4);
+}
+.nav:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.card button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--tx);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 6);
+  flex: none;
+  width: calc(var(--u) * 112);
+  text-align: left;
+}
+.pv {
+  height: calc(var(--u) * 72);
+  border: var(--border) solid var(--wl);
+  position: relative;
+  overflow: hidden;
+  display: block;
+}
+.pv b {
+  position: absolute;
+  left: calc(var(--u) * 10);
+  top: calc(var(--u) * 12);
+  width: calc(var(--u) * 52);
+  height: calc(var(--u) * 30);
+  border: 1.2px solid;
+  display: block;
+}
+.pv u {
+  position: absolute;
+  right: calc(var(--u) * 10);
+  bottom: calc(var(--u) * 10);
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 18);
+  border-radius: 50%;
+  display: block;
+}
+/* 사진을 넣은 테마(F18 ① 6장) — 칸을 사진이 채워요 */
+.photo {
+  position: absolute;
+  inset: 0;
+}
+.card button[aria-pressed="true"] .pv {
+  outline: 2.5px solid var(--ac);
+  outline-offset: 2px;
+}
+.nl {
+  font-size: calc(var(--u) * 12);
+  display: flex;
+  gap: calc(var(--u) * 6);
+  align-items: center;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 동그라미 */
+.dots {
+  padding: calc(var(--u) * 12) calc(var(--u) * 14);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 10);
+}
+.row {
+  display: flex;
+  gap: calc(var(--u) * 10);
+  flex-wrap: wrap;
+}
+.row button {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  border-radius: 50%;
+  border: var(--border) solid var(--wl);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  flex: none;
+}
+.row button[aria-pressed="true"] {
+  outline: 2.5px solid var(--ac);
+  outline-offset: 2px;
+}
+.row button .photo {
+  border-radius: 50%;
+}
+.now {
+  font-size: calc(var(--u) * 12);
+  color: var(--mu);
+  display: flex;
+  gap: calc(var(--u) * 6);
+  align-items: center;
+}
+.now b {
+  color: var(--tx);
+  font-weight: 700;
+}
+
+.viewing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 4) calc(var(--u) * 8);
+  padding: calc(var(--u) * 6) calc(var(--u) * 14) calc(var(--u) * 8);
+  font-size: calc(var(--u) * 12);
+  color: var(--mu);
+  border-top: 1px solid var(--ln);
+}
+.viewing button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--tx);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+
+/* 손가락 — 누르는 자리 44px(폭을 줄여도 이보다 작아지지 않아요) */
+@media (pointer: coarse) {
+  .list button,
+  .viewing button {
+    min-height: max(44px, calc(var(--u) * 36));
+  }
+  .row button {
+    width: max(44px, calc(var(--u) * 34));
+    height: max(44px, calc(var(--u) * 34));
+  }
+  .card button {
+    min-height: 44px;
+  }
+  .nav {
+    width: 44px;
+    height: 44px;
+  }
+}

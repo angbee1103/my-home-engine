@@ -1,0 +1,750 @@
+/* RPG 정보창(시안 5-11 · 5-12) — 시안의 남색 밤하늘 · 이중 테두리 창 · 노란 강조 그대로 */
+
+.root {
+  --ln: #4a5170;
+  --fg: #e8e1c4;
+  --phb: rgb(255 255 255 / 0.07);
+  --pht: rgb(255 255 255 / 0.55);
+  color: #e8e1c4;
+  background: #0b0f1d;
+  background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+  padding: 24px 32px 40px;
+}
+
+.win {
+  background: #151a2c;
+  border: 3px double #e8e1c4;
+  outline: 2px solid #0a0d18;
+  color: #e8e1c4;
+}
+
+/* ── 위 줄 ── */
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.back {
+  color: #e8e1c4;
+  font-size: 13px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+}
+
+.party {
+  padding: 6px 22px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ctl {
+  display: inline-flex;
+}
+
+/* 시안은 32px — 누르는 자리 TOUCH_MIN */
+.btn {
+  min-height: var(--touch);
+  border: 2px solid #4a5170;
+  background: #1b2238;
+  color: #e8e1c4;
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  cursor: pointer;
+  min-width: var(--touch);
+}
+
+.asData {
+  color: #a9a48c;
+  font-size: 13px;
+  margin-left: 6px;
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+}
+
+.ib,
+.ibText {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: #e8e1c4;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 0;
+}
+
+.ibText {
+  font-size: 12px;
+  padding: 0 10px;
+  color: #a9a48c;
+}
+
+/* ── 파티 줄 ── */
+
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.partyRow {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.chars {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.charWrap {
+  position: relative;
+}
+
+.charRm {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+}
+
+.ch {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 2px solid #4a5170;
+  background: #1b2238;
+  color: #e8e1c4;
+  padding: 6px 12px 6px 6px;
+  cursor: pointer;
+  font: inherit;
+  min-height: var(--touch);
+  text-align: left;
+}
+
+.ch[aria-pressed="true"] {
+  border-color: #ffe28a;
+  background: #252d4a;
+}
+
+.chBust {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 2px solid;
+}
+
+.chText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  width: 180px;
+  min-width: 0;
+}
+
+/* 세로 줄 안에서는 늘어나지 않게(높이 10px 그대로) */
+.chText .gauge {
+  flex: none;
+}
+
+.chText strong {
+  font-size: 14px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chPic {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  cursor: pointer;
+  padding: 0;
+  z-index: 3;
+}
+
+.chPic::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.addChar {
+  min-width: 150px;
+}
+
+.together {
+  margin-left: auto;
+  font-size: 13px;
+  color: #a9a48c;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gauge {
+  height: 10px;
+  background: #0a0d18;
+  border: 1px solid #4a5170;
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: block;
+}
+
+.gauge i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  transform-origin: left;
+  animation: fill 0.9s ease 0.7s both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ── 두 창 ── */
+
+.grid {
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.fullWin {
+  padding: 10px;
+}
+
+.full {
+  width: 100%;
+  border-top: 4px solid;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 2px solid #e8e1c4;
+  padding: 0 6px;
+}
+
+.tab {
+  border: 0;
+  background: none;
+  color: #a9a48c;
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  min-height: var(--touch);
+}
+
+.tab[aria-pressed="true"] {
+  color: #ffe28a;
+  border-bottom-color: #ffe28a;
+}
+
+.tab[aria-pressed="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent currentColor;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.pane {
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.who {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.bust {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border: 2px solid;
+}
+
+.whoText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 26px;
+  font-family: var(--fn);
+  overflow-wrap: anywhere;
+}
+
+.dim {
+  font-size: 13px;
+  color: #a9a48c;
+}
+
+.dimSmall {
+  font-size: 13px;
+  color: #a9a48c;
+}
+
+.lvLine {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.k {
+  color: #a9a48c;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sv {
+  white-space: nowrap;
+}
+
+.estat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ecolor {
+  width: var(--touch);
+  height: var(--touch);
+  padding: 2px;
+  border: 1.5px dashed var(--edit);
+  background: var(--edit-soft);
+  cursor: pointer;
+}
+
+.enum {
+  width: 60px;
+  height: var(--touch);
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--edit-soft);
+  border: 0;
+  border-bottom: 1.5px dashed var(--edit);
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+.feats {
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.root[data-editing="0"] .feats > div::before {
+  content: "· ";
+}
+
+.colors {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.chip i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #e8e1c4;
+  display: inline-block;
+}
+
+.note {
+  font-size: 13px;
+  color: #a9a48c;
+  border-top: 1px dashed #4a5170;
+  padding-top: 10px;
+}
+
+/* 대사 탭 */
+.talk {
+  padding: 14px 18px 18px;
+  position: relative;
+  margin-top: 10px;
+}
+
+.talkName {
+  position: absolute;
+  top: -14px;
+  left: 14px;
+  background: #151a2c;
+  padding: 0 8px;
+  color: #ffe28a;
+  font-size: 14px;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talkText {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tw {
+  animation: type 1.4s steps(22) 0.9s both;
+}
+
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.blink {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  color: #ffe28a;
+  animation: blink 1s steps(2, end) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.relEdit {
+  font-size: 13px;
+}
+
+/* 그림 탭 */
+.arts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.artWrap {
+  position: relative;
+  display: block;
+}
+
+.art {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 2px solid #4a5170;
+}
+
+.artRm {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+}
+
+.artAdd {
+  aspect-ratio: 1 / 1;
+}
+
+/* 그림이 0장이면 보기에서 빈칸(고침 2026-12-03) */
+.arts:empty {
+  min-height: 160px;
+}
+
+/* SD 토큰(PC — 투명 배경 · 둥실둥실) */
+.sd {
+  position: absolute;
+  right: 40px;
+  bottom: 28px;
+  width: 170px;
+  height: 170px;
+  z-index: 3;
+  --phb: transparent;
+  animation:
+    sdin 0.6s ease 1s both,
+    bob 2.6s ease-in-out 1.6s infinite;
+}
+
+@keyframes sdin {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* 창이 열리는 움직임(위아래로 납작하게 → 펼침) */
+.ani {
+  animation: open 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0s) both;
+  transform-origin: center;
+}
+
+@keyframes open {
+  from {
+    transform: scaleY(0.03) scaleX(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* 편집 중에는 창이 다시 열리지 않게 · 글자도 바로 */
+.root[data-editing="1"] .ani,
+.root[data-editing="1"] .tw {
+  animation: none;
+}
+
+/* ── 폰(시안 5-12) ── */
+@media (max-width: 640px) {
+  .root {
+    min-height: calc(100svh - var(--bottom-bar, 0px) - 52px);
+    padding: 0 0 calc(24px + var(--bottom-bar, 0px));
+    background-size: 16px 16px;
+  }
+
+  .top {
+    margin: 0;
+    padding: 0 4px;
+    min-height: 52px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    border-bottom: 2px solid #e8e1c4;
+  }
+
+  .party {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    border: 0;
+    outline: 0;
+    background: none;
+    padding: 0;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  .tools {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .body {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .partyRow {
+    margin-bottom: 0;
+  }
+
+  .chars {
+    display: grid;
+    grid-template-columns: repeat(var(--cc, 2), minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .charRm {
+    right: -4px;
+    top: -12px;
+  }
+
+  .ch {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+    padding: 5px 8px 5px 5px;
+    min-height: 52px;
+  }
+
+  .chBust {
+    width: 38px;
+    height: 38px;
+  }
+
+  .chText {
+    width: auto;
+    flex: 1;
+  }
+
+  .chText strong {
+    font-size: 12px;
+  }
+
+  .addChar {
+    grid-column: 1 / -1;
+  }
+
+  .gauge {
+    height: 9px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .fullWin {
+    padding: 8px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 0 8px;
+  }
+
+  .pane {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .who {
+    gap: 12px;
+  }
+
+  .bust {
+    width: 68px;
+    height: 68px;
+  }
+
+  .name {
+    font-size: 20px;
+  }
+
+  .dim,
+  .lvLine {
+    font-size: 12px;
+  }
+
+  .st {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .k {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+
+  .feats {
+    font-size: 13px;
+  }
+
+  .note {
+    font-size: 12px;
+    padding-top: 8px;
+  }
+
+  .talk {
+    padding: 12px 14px 16px;
+  }
+
+  .talkName {
+    top: -13px;
+    left: 10px;
+    font-size: 13px;
+  }
+
+  .talkText {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .arts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .dimSmall {
+    font-size: 12px;
+  }
+}

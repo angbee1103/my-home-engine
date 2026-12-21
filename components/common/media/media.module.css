@@ -1,0 +1,583 @@
+/* 그림 넣기 · 자르기 · 앨범에서 고르기 · 원본 보기 · 올리기 줄 — 시안 5-15 Pair-Edit · 2-5 Write-v2 · 3-3 Album-Upload · 5-3 Pair-Full */
+
+.help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+}
+
+/* 빈 그림 칸(못 읽음 · 없음) — 시안의 .ph 빗금 */
+.slotEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background-color: color-mix(in srgb, var(--c-tx) 7%, var(--c-sf));
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 0 1px, transparent 1px 8px);
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.slotImg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.slotCrop {
+  display: block;
+  width: 100%;
+  background-repeat: no-repeat;
+}
+
+/* ── 그림 넣기 창 ─────────────────────────────────────── */
+
+.slotTabs {
+  display: flex;
+  padding-left: var(--border);
+}
+
+.slotTab {
+  flex: 1;
+  min-height: var(--touch);
+  margin-left: calc(var(--border) * -1);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.slotTab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.slotTab[aria-selected="true"],
+.slotTab[aria-pressed="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+.pickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dropZone {
+  display: grid;
+  gap: 8px;
+}
+
+.dropZone[data-over="1"] .stage,
+.dropZone[data-over="1"] .stageEmpty {
+  outline: 2px dashed var(--c-ac);
+  outline-offset: -4px;
+}
+
+.slotMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.slotMeta span {
+  color: var(--c-tx-soft);
+}
+
+.cropWrap {
+  display: grid;
+  gap: 10px;
+}
+
+.stage,
+.stageEmpty {
+  position: relative;
+  height: 340px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--c-tx) 18%, var(--c-sf));
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-tx) 8%, transparent) 0 1px, transparent 1px 8px);
+}
+
+.stage {
+  cursor: grab;
+  touch-action: none; /* 손가락으로 끌 때 화면이 같이 밀리지 않게 */
+  user-select: none;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.stage[data-fixed="1"] {
+  cursor: default;
+  touch-action: auto;
+}
+
+.stageEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--c-tx-soft);
+}
+
+.stageImg {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* 칸 바깥을 어둡게 — 시안의 crop-mask */
+.frame {
+  position: absolute;
+  outline: var(--border) solid #fff;
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--c-shade) 55%, transparent);
+  pointer-events: none;
+}
+
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slider {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.slider input {
+  width: 100%;
+  margin: 0;
+  min-height: 28px;
+  accent-color: var(--c-tx);
+}
+
+.narrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.narrow svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ── 여러 장 넣기 창 · 고른 사진 줄(2026-12-16) ───────── */
+
+.multi {
+  display: grid;
+  gap: 12px;
+}
+
+.multi[data-over="1"] {
+  outline: 2px dashed var(--c-ac);
+  outline-offset: 4px;
+}
+
+.multi .stageEmpty {
+  height: 200px;
+}
+
+.chips {
+  display: grid;
+  gap: 8px;
+}
+
+.chipGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.chip {
+  position: relative;
+  padding: 0;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.chip[aria-pressed="true"] {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 1px;
+}
+
+.chipNo {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #000 62%, transparent);
+  color: #fff;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.chipActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chipBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chipBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.howBtn {
+  flex: 1 1 180px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.howBtn[aria-checked="true"] {
+  background: var(--c-tx);
+  color: var(--c-sf);
+  font-weight: 700;
+}
+
+/* ── 앨범에서 고르기 ─────────────────────────────────── */
+
+.album {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.albumHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.albumGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 6px;
+}
+
+.albumItem {
+  aspect-ratio: 1;
+  min-height: var(--touch);
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf) center / cover no-repeat;
+  cursor: pointer;
+  padding: 0;
+}
+
+.albumItem[aria-pressed="true"] {
+  outline: 3px solid var(--c-ac);
+  outline-offset: 1px;
+}
+
+.albumPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border: var(--border) solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.iconBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ── 올리기 줄 ───────────────────────────────────────── */
+
+.upList {
+  display: grid;
+  gap: 6px;
+}
+
+.upHead {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.upRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.upRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line-soft);
+  font-size: 13px;
+}
+
+.upRow[data-status="error"] {
+  border-color: var(--c-warn);
+}
+
+.upRow[data-status="error"] .upState {
+  grid-column: 1 / -1;
+  text-align: left;
+  color: var(--c-warn);
+}
+
+.upName {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.upName span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upState {
+  color: var(--c-tx-soft);
+  text-align: right;
+}
+
+.upBar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: var(--c-line-soft);
+}
+
+.upBar span {
+  display: block;
+  height: 100%;
+  background: var(--c-tx);
+  transition: width 0.1s linear;
+}
+
+/* ── 원본 보기 ───────────────────────────────────────── */
+
+/* dialog.… = 공통 창의 모양(같은 무게의 CSS라 불러온 차례에 따라 덮였어요)보다 늘 앞서게 · 2026-12-16 */
+dialog.viewer {
+  width: min(900px, calc(100vw - 32px));
+  background: #111;
+  color: #f2f2f2;
+  border-color: #111;
+  box-shadow: none;
+}
+
+dialog.viewer::backdrop {
+  background: color-mix(in srgb, #000 88%, transparent);
+}
+
+.viewer h2 {
+  font-size: 15px;
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+
+.viewerStage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  height: min(64dvh, 640px);
+  background: #1d1d1d;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.viewerImg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.viewerEmpty {
+  font-size: 14px;
+  color: #bbb;
+}
+
+.viewerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.viewerBar button:not(.iconBtn) {
+  border-color: #f2f2f2;
+  background: transparent;
+  color: #f2f2f2;
+}
+
+/* 눌렀을 때 · 올렸을 때도 글자가 바탕에 묻히지 않게 */
+.viewer .viewerBar button:not(.iconBtn):hover {
+  background: #333;
+  color: #f2f2f2;
+}
+
+.viewerNo {
+  min-width: 64px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.viewerGet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: var(--border) solid #f2f2f2;
+  color: #f2f2f2;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .stage,
+  .stageEmpty {
+    height: 240px;
+  }
+
+  .sliders {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  dialog.viewer {
+    width: 100%;
+  }
+
+  .viewerStage {
+    height: 52dvh;
+  }
+}
+
+/* 원본 보기를 화면 가득(포스팅 본문 사진 · 2026-12-16) */
+dialog.viewerBig {
+  width: calc(100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+}
+
+.viewerBig .viewerStage {
+  height: calc(100dvh - 210px);
+}
+
+.viewerStage[data-zoom="1"] {
+  cursor: zoom-in;
+}
+
+.viewerStage[data-actual="1"] {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+  cursor: zoom-out;
+}
+
+.viewerStage[data-actual="1"] .viewerImg {
+  display: block;
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+}
+
+.viewerBar button svg {
+  margin-right: 4px;
+}
+
+.viewerBar .iconBtn svg {
+  margin-right: 0;
+}
+
+@media (max-width: 640px) {
+  dialog.viewerBig {
+    width: 100%;
+  }
+
+  .viewerBig .viewerStage {
+    height: calc(100dvh - 260px);
+  }
+}
+
+/* 영상 파일 틀기 칸(메신저 · 포스팅 본문 — 확정 2026-12-03) */
+.videoPlayer {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 6px;
+}
+
+.videoNone {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.7;
+  border: 1.5px dashed currentColor;
+  border-radius: 6px;
+}

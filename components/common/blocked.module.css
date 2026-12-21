@@ -1,0 +1,19 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: 100%;
+}
+
+.below {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.reason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-tx-soft);
+  min-width: 0;
+}

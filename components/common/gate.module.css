@@ -1,0 +1,59 @@
+/* 못 들어가는 화면 — 시안 13-1 "권한 없는 경우"의 카드 */
+
+.gate {
+  display: flex;
+  justify-content: center;
+  padding: clamp(32px, 10vh, 96px) 16px 48px;
+}
+
+.card {
+  width: 440px;
+  max-width: 100%;
+  padding: 24px 22px;
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+}
+
+.mark {
+  display: inline-flex;
+  margin-bottom: 10px;
+  color: var(--c-tx-soft);
+}
+
+.title {
+  margin: 0 0 6px;
+  font-family: var(--font-title);
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--c-tx-soft);
+}
+
+/* 승인 대기 안내 네모(로그인 쪽 .okbox와 같은 모양) */
+.box {
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-bg);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .acts > * {
+    flex: 1;
+  }
+}

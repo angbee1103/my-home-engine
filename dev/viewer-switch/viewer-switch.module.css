@@ -1,0 +1,152 @@
+/* 보는 사람 바꾸기 — 화면 왼쪽 아래. 테마 색 4개만 써요 */
+
+.root {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(var(--bottom-bar, 0px) + max(12px, env(safe-area-inset-bottom)));
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+}
+
+/* 글쓰기 · 고치기 · 로그 가져오기 화면(아래에 [취소] · [다음] 줄이 붙어 있음)에서는 그 줄 위로 올라가요 — 가리지 않게(F14) */
+:global(html[data-focus="1"]) .root {
+  bottom: calc(72px + max(12px, env(safe-area-inset-bottom)));
+}
+
+/* 폰에서 글을 쓰는 동안(도구 줄이 자판 위에 붙어 있을 때) · 아래에서 올라온 세션 정보창이 열려 있는 동안(F13)은 잠깐 숨어요 — 가리지 않게 */
+:global(html[data-kbd="1"]) .root,
+:global(html[data-sheet="1"]) .root {
+  display: none;
+}
+
+.bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 14px;
+  background: var(--c-tx);
+  color: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.panel {
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(80dvh, 640px);
+  overflow-y: auto;
+  background: var(--c-sf);
+  color: var(--c-tx);
+  border: var(--border) solid var(--c-tx);
+  box-shadow: var(--shadow-step) var(--shadow-step) 0 var(--c-tx);
+  padding: 12px 14px 14px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.iconBtn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  background: none;
+  border: var(--border) solid transparent;
+  cursor: pointer;
+}
+
+.note {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.group {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: var(--touch);
+  padding: 6px 10px;
+  text-align: left;
+  background: var(--c-sf);
+  border: var(--border) solid color-mix(in srgb, var(--c-tx) 18%, var(--c-sf));
+  cursor: pointer;
+}
+
+.person[aria-pressed="true"] {
+  border-color: var(--c-tx);
+  background: color-mix(in srgb, var(--c-ac) 16%, var(--c-sf));
+}
+
+.personName {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.personNote {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--c-tx) 62%, var(--c-sf));
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--c-ac);
+}
+
+.toggle[data-locked] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reason {
+  font-size: 12px;
+}
+
+.reset {
+  width: 100%;
+  min-height: var(--touch);
+  background: var(--c-sf);
+  border: var(--border) solid var(--c-tx);
+  cursor: pointer;
+}

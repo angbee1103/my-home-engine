@@ -1,0 +1,444 @@
+/* 슬라이드 배너 위젯의 안(F17 · 시안 8-1 Banner-Widget의 CSS를 위젯 색 변수 그대로 옮김) */
+
+.wb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--tx);
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--tx) 7%, var(--sf));
+  flex: none;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.picWrap {
+  position: absolute;
+  inset: 0;
+}
+
+.slide.a,
+.slide.b {
+  animation: banSlide 0.45s ease-out;
+}
+
+.fade.a,
+.fade.b {
+  animation: banFade 0.6s ease;
+}
+
+@keyframes banSlide {
+  from {
+    transform: translateX(18%);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes banFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide.a,
+  .slide.b,
+  .fade.a,
+  .fade.b {
+    animation: none;
+  }
+}
+
+:global(html[data-motion="off"]) .picWrap {
+  animation: none;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  text-align: center;
+  color: var(--mu);
+  font-size: 12px;
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--tx) 9%, transparent) 0 1px, transparent 1px 9px);
+}
+
+.empty small {
+  font-size: 11px;
+}
+
+.half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.half.l {
+  left: 0;
+  cursor: w-resize;
+}
+
+.half.r {
+  right: 0;
+  cursor: e-resize;
+}
+
+.mnu {
+  display: flex;
+  gap: 14px;
+  padding: 0 10px;
+  min-height: 24px;
+  align-items: center;
+  font-size: 12px;
+  border-bottom: 1px solid var(--ln);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.stb {
+  display: flex;
+  align-items: stretch;
+  border-top: 1.5px solid var(--wl);
+  font-size: 11.5px;
+  min-height: 24px;
+}
+
+.stb > span {
+  display: block;
+  line-height: 24px;
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.nb {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+}
+
+/* 1 브라우저 창 */
+.tbr {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--ln);
+  overflow: hidden;
+}
+
+.tb {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.tb:hover {
+  background: color-mix(in srgb, var(--tx) 8%, transparent);
+}
+
+.tb:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 6px 4px;
+  background: var(--ln);
+}
+
+.adr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1.5px solid var(--wl);
+  font-size: 12px;
+}
+
+.ab {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--wl);
+  background: var(--sf);
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.go {
+  min-height: 28px;
+  border: 1.5px solid var(--wl);
+  background: var(--sf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ovl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  padding: 0 16px;
+}
+
+/* 2 문서 편집기 */
+.ln {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1.5px solid var(--wl);
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  font-size: 13px;
+}
+
+.cur {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cur::after {
+  content: "";
+  display: inline-block;
+  width: 1.5px;
+  height: 14px;
+  background: currentColor;
+  margin-left: 2px;
+  vertical-align: -2px;
+  animation: banBlink 1s steps(1) infinite;
+}
+
+@keyframes banBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cur::after {
+    animation: none;
+  }
+}
+
+.cnt {
+  font-size: 11.5px;
+  color: var(--mu);
+  white-space: nowrap;
+}
+
+.capLink {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* 3 세로 탐색기 */
+.info {
+  display: flex;
+  font-size: 11.5px;
+  border-bottom: 1.5px solid var(--wl);
+  min-height: 24px;
+}
+
+.info > span {
+  display: block;
+  line-height: 24px;
+  padding: 0 8px;
+  flex: 1;
+}
+
+.info > span + span {
+  border-left: 1px solid var(--ln);
+}
+
+/* 4 꽉 찬 사진 */
+.side {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--wl);
+  background: var(--sf);
+  color: var(--tx);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 2;
+}
+
+.stage:hover .side,
+.side:focus-visible {
+  opacity: 1;
+}
+
+.sl {
+  left: 10px;
+}
+
+.sr {
+  right: 10px;
+}
+
+.capl {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  background: var(--sf);
+  color: var(--tx);
+  font-size: 12px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--wl);
+  max-width: 70%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  z-index: 2;
+}
+
+/* 모바일(쌓인 위젯) · 손가락 기기 — 누르는 자리 44px */
+.wb[data-mob="1"] .nb,
+.wb[data-mob="1"] .tb,
+.wb[data-mob="1"] .go {
+  min-width: var(--touch);
+  min-height: var(--touch);
+}
+
+.wb[data-mob="1"] .side {
+  width: var(--touch);
+  height: var(--touch);
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .nb,
+  .tb,
+  .go {
+    min-width: var(--touch);
+    min-height: var(--touch);
+  }
+
+  .side {
+    width: var(--touch);
+    height: var(--touch);
+    opacity: 1;
+  }
+}
+
+/* 사진에 연결한 주소(확인 23-F17b 6장) — 넘기기 절반이 없으면 사진 전체 · 있으면 오른쪽 위 [열기] */
+.picLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+.picLink:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -3px;
+}
+.openChip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--tx);
+  background: var(--sf);
+  border: 1.5px solid var(--wl);
+  text-decoration: none;
+}
+.openChip:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.wb[data-mob="1"] .openChip {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+}
+@media (pointer: coarse) {
+  .openChip {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+}

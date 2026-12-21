@@ -1,0 +1,299 @@
+/*
+ * 페어틀 공통(F12) — 그림 칸 · 편집 묶음(시안 5-3 ~ 5-8의 .ectl · .etx · .ef · .eadd · .erm2) · 메뉴 · 아래 창.
+ * 페어틀은 그 틀만의 색(시안 그대로)을 써요 — 테마 색 넷과 따로(00 문서 9장 "보이는 모양만 바뀌고 글·그림은 공유").
+ * 눌러서 채우는 칸의 표시 색은 시안의 편집 색(#8a93f2).
+ */
+
+.root {
+  --edit: #8a93f2;
+  --edit-soft: rgb(138 147 242 / 0.14);
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  /* 틀이 화면보다 짧아도 아래에 홈 바탕(흰 띠)이 안 보이게 화면 끝까지 채워요(고침 2026-12-03) */
+  min-height: calc(100dvh - var(--menubar-h, 0px));
+}
+
+@media (max-width: 640px) {
+  .root {
+    min-height: calc(100dvh - 52px - var(--bottom-bar, 0px));
+  }
+}
+
+/* 이 화면의 [모션 끄기] · 홈의 모션 끄기 · 기기의 동작 줄이기 */
+.root[data-motion="off"] *,
+:global(html[data-motion="off"]) .root * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root * {
+    animation: none !important;
+  }
+}
+
+/* ── 그림 칸 ── */
+
+.pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  box-sizing: border-box;
+}
+
+button.pic {
+  cursor: zoom-in;
+}
+
+button.pic[data-edit="1"] {
+  cursor: pointer;
+  outline: 2px dashed var(--edit);
+  outline-offset: -2px;
+}
+
+.picImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.picEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+  background-color: var(--phb, rgb(255 255 255 / 0.08));
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--phb, rgb(255 255 255 / 0.08)) 0 1px,
+    transparent 1px 8px
+  );
+  color: var(--pht, rgb(255 255 255 / 0.6));
+}
+
+button.pic[data-edit="1"][data-empty="1"] .picEmpty {
+  background-color: var(--edit-soft);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.fill > * {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100cqw, calc(100cqh * var(--r)));
+  height: auto;
+}
+
+.picChip {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ── 편집 묶음(위 줄) ── */
+
+.ctl {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.etx {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+  cursor: pointer;
+  opacity: 0.8;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.etx:hover,
+.etx:focus-visible {
+  opacity: 1;
+}
+
+.st {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.b {
+  opacity: 1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wide {
+  display: inline-flex;
+}
+
+.narrow {
+  display: none;
+}
+
+/* ── 편집 중에만: 더하기 · 빼기 ── */
+
+.eadd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  border: 2px dashed var(--edit);
+  background: rgb(138 147 242 / 0.1);
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 10px;
+  box-sizing: border-box;
+}
+
+.erm {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #111;
+  border: 1px solid #111;
+  cursor: pointer;
+  padding: 0;
+  z-index: 3;
+}
+
+/* 보이는 네모는 작게, 누르는 자리는 44px(TOUCH_MIN) */
+.erm::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.erow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.erow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.swatch {
+  width: var(--touch);
+  height: 28px;
+  padding: 0;
+  border: 1px solid currentColor;
+  background: none;
+  cursor: pointer;
+}
+
+/* ── 메뉴 · 아래 창 ── */
+
+.menu {
+  position: absolute;
+  z-index: 8;
+  min-width: 220px;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 0 16px;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.menuItem[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.soon {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+@media (max-width: 640px) {
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: inline-flex;
+  }
+}
+
+/* 손가락으로 누르는 기기: 빼기 · 색 칸도 TOUCH_MIN(--touch) 이상(CLAUDE.md 6장) */
+@media (pointer: coarse) {
+  .erm,
+  .swatch {
+    width: var(--touch);
+    height: var(--touch);
+  }
+}

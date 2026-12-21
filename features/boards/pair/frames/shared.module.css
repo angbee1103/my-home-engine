@@ -1,0 +1,135 @@
+/* 페어틀이 같이 그리는 조각(키 막대 · 관계) — 색은 틀의 --fg · --ln · --phb를 따라가요 */
+
+.tb {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tb th {
+  width: 64px;
+  text-align: left;
+  font-weight: 500;
+  opacity: 0.65;
+  font-size: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  vertical-align: top;
+}
+
+.tb td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  overflow-wrap: anywhere;
+}
+
+/* 키 막대 */
+.heights {
+  border: 1px solid var(--ln);
+  padding: 16px 16px 10px;
+}
+
+.hplot {
+  position: relative;
+  height: 160px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(6px, 4vw, 48px);
+  padding-left: 30px;
+}
+
+.htick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--ln);
+  pointer-events: none;
+}
+
+.htick > span {
+  position: absolute;
+  left: 0;
+  top: -8px;
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+.hcol {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 56px;
+  min-width: 0;
+}
+
+.hval {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hbar {
+  display: block;
+  width: min(56px, 100%);
+}
+
+.hnames {
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 4vw, 48px);
+  padding-left: 30px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.hnames > span {
+  flex: 0 1 56px;
+  min-width: 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 관계 */
+.rels {
+  display: flex;
+  flex-direction: column;
+}
+
+.rrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  font-size: 14px;
+  min-height: 24px;
+}
+
+.rl {
+  flex: none;
+  min-width: 64px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.rv {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rt {
+  opacity: 0.75;
+  font-size: 13px;
+}

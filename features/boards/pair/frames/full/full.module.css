@@ -1,0 +1,661 @@
+/*
+ * 기본형(시안 5-3 · 5-4) — 시안의 어둡게 / 밝게 두 벌 색 그대로(페어틀 모양 — 테마 색과 따로).
+ * 첫 화면은 그림 위라 늘 흰 글씨.
+ */
+
+.root {
+  --pg: #0f0f12;
+  --fg: #f2f2f2;
+  --ln: rgb(255 255 255 / 0.16);
+  --phb: rgb(255 255 255 / 0.08);
+  --pht: rgb(255 255 255 / 0.6);
+  --pan: rgb(15 15 18 / 0.95);
+  min-height: 100vh;
+  color: var(--fg);
+  background: var(--pg);
+}
+
+.root[data-dark="0"] {
+  --pg: #f6f5f1;
+  --fg: #161616;
+  --ln: rgb(0 0 0 / 0.14);
+  --phb: rgb(0 0 0 / 0.06);
+  --pht: rgb(0 0 0 / 0.5);
+  --pan: rgb(255 255 255 / 0.97);
+}
+
+/* ── 첫 화면 ── */
+
+.hero {
+  position: relative;
+  height: 900px;
+  overflow: hidden;
+  color: #fff;
+  background: #2a2c36;
+  --phb: rgb(255 255 255 / 0.08);
+  --pht: rgb(255 255 255 / 0.6);
+}
+
+.art {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 15px;
+}
+
+.art > span:first-child {
+  animation: kb 24s ease-in-out infinite alternate;
+}
+
+@keyframes kb {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.06;
+  }
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.45) 0,
+    transparent 18%,
+    transparent 52%,
+    rgb(0 0 0 / 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+.top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 28px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topRight {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ctl {
+  display: inline-flex;
+  color: #fff;
+}
+
+.gb {
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background: rgb(15 15 18 / 0.45);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  box-sizing: border-box;
+  backdrop-filter: blur(6px);
+}
+
+.gb:hover,
+.gb:focus-visible {
+  background: rgb(255 255 255 / 0.9);
+  color: #111;
+}
+
+.gb[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+.heroBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 0 28px 34px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+  min-width: 0;
+}
+
+.band {
+  width: 56px;
+  height: 4px;
+  background: var(--pc);
+}
+
+.lab {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  opacity: 0.65;
+}
+
+.hero .lab {
+  opacity: 0.8;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--fn);
+  font-weight: 900;
+  font-size: 72px;
+  line-height: 1.05;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  opacity: 0.8;
+}
+
+.intro {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.7;
+  opacity: 0.92;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardWrap {
+  position: relative;
+}
+
+.card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  background: rgb(15 15 18 / 0.5);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  padding: 8px 14px 8px 8px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  min-width: 210px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.card:hover,
+.card[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.92);
+  color: #111;
+}
+
+.cardBust {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-left: 4px solid transparent;
+  --phb: rgb(255 255 255 / 0.12);
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardText strong {
+  font-family: var(--fn);
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardText span {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.cardGo {
+  margin-left: auto;
+  font-size: 18px;
+}
+
+.cardPic {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: var(--touch);
+  height: var(--touch);
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: #111;
+  cursor: pointer;
+}
+
+.cardPic > svg {
+  background: #fff;
+  border: 1px solid #111;
+  padding: 2px;
+}
+
+.cardRm {
+  position: absolute !important;
+  right: 6px;
+  top: 6px;
+}
+
+.addOnArt {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.7) !important;
+  background: rgb(15 15 18 / 0.45) !important;
+}
+
+.scroll {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  opacity: 0.7;
+  z-index: 2;
+}
+
+/* ── 캐릭터 프로필 칸(카드를 누르면) ── */
+
+.panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 420px;
+  max-width: 100%;
+  height: 100%;
+  background: var(--pan);
+  color: var(--fg);
+  border-left: 4px solid;
+  box-sizing: border-box;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  z-index: 4;
+}
+
+.root[data-dark="0"] .panel {
+  --ln: rgb(0 0 0 / 0.14);
+  --phb: rgb(0 0 0 / 0.06);
+  --pht: rgb(0 0 0 / 0.5);
+}
+
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.panelHead .gb {
+  background: var(--fg);
+  color: var(--pg);
+  border-color: var(--fg);
+}
+
+.panelPics {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.panelWho {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.panelBust {
+  width: 84px;
+  height: 84px;
+}
+
+.panelName {
+  font-family: var(--fn);
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.soft {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+/* ── 아래: 자세히 ── */
+
+.body {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 56px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.chars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  gap: 28px;
+}
+
+.char {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 18px;
+  border-top: 4px solid;
+  padding-top: 18px;
+  align-items: start;
+}
+
+.charRm {
+  position: absolute !important;
+  right: 0;
+  top: 8px;
+}
+
+.full {
+  width: 100%;
+  aspect-ratio: 3 / 5;
+}
+
+.bustM {
+  width: 76px;
+  height: 76px;
+}
+
+.charText {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.charName {
+  font-family: var(--fn);
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.tb {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tb th {
+  width: 60px;
+  text-align: left;
+  font-weight: 500;
+  opacity: 0.65;
+  font-size: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  vertical-align: top;
+}
+
+.tb td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ln);
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.chip i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--fg);
+  display: inline-block;
+}
+
+.colorIn {
+  width: var(--touch);
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--fg);
+  background: none;
+  cursor: pointer;
+}
+
+.bub {
+  position: relative;
+  border: 1px solid var(--fg);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  font-size: 13px;
+  line-height: 1.7;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
+.addWide {
+  grid-column: 1 / -1;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 28px;
+}
+
+.extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.extra {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.extra > :first-child {
+  width: 100%;
+  height: 100%;
+}
+
+.extraRm {
+  position: absolute !important;
+  left: 4px;
+  top: 4px;
+}
+
+.extraAdd {
+  aspect-ratio: 1;
+}
+
+/* ── 폰(시안 5-4) ── */
+
+@media (max-width: 640px) {
+  .hero {
+    height: calc(100svh - var(--bottom-bar, 0px) - 52px);
+    min-height: 560px;
+  }
+  .top {
+    padding: 12px;
+    flex-wrap: nowrap;
+  }
+  .topRight {
+    flex-wrap: nowrap;
+  }
+  .heroBottom {
+    padding: 0 16px 34px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .band {
+    width: 44px;
+  }
+  .name {
+    font-size: 42px;
+    line-height: 1.1;
+  }
+  .sub {
+    font-size: 12px;
+    letter-spacing: 0.22em;
+  }
+  .intro {
+    font-size: 14px;
+    margin: 0 0 6px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card {
+    min-width: 0;
+  }
+  .cardBust {
+    width: 44px;
+    height: 44px;
+    border-left-width: 3px;
+  }
+  .cardText strong {
+    font-size: 14px;
+  }
+  .cardText span {
+    font-size: 11px;
+  }
+  .cardGo {
+    display: none;
+  }
+  .scroll {
+    bottom: 10px;
+    font-size: 10px;
+  }
+  .panel {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    max-height: 78%;
+    border-left: 0;
+    border-top: 4px solid;
+    padding: 14px 16px calc(22px + var(--bottom-bar, 0px));
+    z-index: 30;
+    box-shadow: 0 -20px 0 100vmax rgb(0 0 0 / 0.5);
+  }
+  .panelPics {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .panelBust {
+    width: 72px;
+    height: 72px;
+  }
+  .panelName {
+    font-size: 20px;
+  }
+  .body {
+    padding: 32px 16px 40px;
+    gap: 30px;
+  }
+  .chars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+  .char {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+    padding-top: 14px;
+  }
+  .charText {
+    display: contents;
+  }
+  .full {
+    grid-row: 1 / span 4;
+  }
+  .charText > .lab,
+  .charText > .bustM,
+  .charText > .charName {
+    grid-column: 2;
+  }
+  .charText > :not(.lab):not(.bustM):not(.charName) {
+    grid-column: 1 / -1;
+  }
+  .charName {
+    font-size: 20px;
+  }
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+  .extras {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+@media (pointer: coarse) {
+  .colorIn {
+    height: var(--touch);
+  }
+}

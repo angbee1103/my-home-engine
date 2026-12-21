@@ -1,0 +1,335 @@
+/* 스티커 보관함(F19 · 시안 8-15 · 8-16 — 보관함 모양 셋 · 붙인 스티커 · 손잡이는 시안 CSS 그대로) */
+
+/* ── 붙인 스티커(바탕화면 판 위 · 늘 위젯보다 위) ── */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 200000;
+  pointer-events: none !important;
+}
+
+/* 누구나 잡아요(위젯처럼 — 내 화면에서만 · 서랍을 연 꾸미는 사람은 저장) */
+.ps {
+  position: absolute;
+  transform-origin: 50% 50%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+.ps[data-sel="1"] {
+  outline: 1.5px dashed #8a93f2;
+  outline-offset: 4px;
+}
+
+.ps:focus-visible {
+  outline: 2px solid var(--c-ac);
+  outline-offset: 4px;
+}
+
+.wrap {
+  width: 100%;
+  height: 100%;
+}
+
+.wrap[data-flip="1"] {
+  transform: scaleX(-1);
+}
+
+.pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  pointer-events: none;
+}
+
+.h {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border: 1.5px solid #8a93f2;
+  border-radius: 50%;
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+.rot {
+  left: 50%;
+  top: -28px;
+  margin-left: -8px;
+  cursor: grab;
+}
+
+.rot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  width: 1.5px;
+  height: 12px;
+  background: #8a93f2;
+  margin-left: -0.75px;
+}
+
+.rs {
+  right: -12px;
+  bottom: -12px;
+  border-radius: 2px;
+  cursor: nwse-resize;
+}
+
+.tb {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  background: #111;
+  border-radius: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.tb button {
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.tb button + button {
+  border-left: 1px solid #444;
+}
+
+.tb button:hover,
+.tb button:focus-visible {
+  background: #333;
+}
+
+.ghost {
+  position: fixed;
+  z-index: 300;
+  pointer-events: none;
+  opacity: 0.85;
+  transform: translate(-50%, -50%);
+}
+
+.ghost i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* ── 보관함 창 안(위젯 색 변수 --tx · --sf · --wl · --mu · --ln) ── */
+.box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gr {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* 세 줄까지만 자라고, 넘치면 이 안에서 굴려요(2026-12-16 · STICKER_BOX). 굴리는 막대는 안 보여요.
+   --cell = 칸 한 변(폭에서 사이 · 안쪽 여백을 뺀 4분의 1) · --edge = 세 줄의 사이 · 테두리 · 안쪽 여백 */
+.grWrap {
+  container-type: inline-size;
+}
+
+.gr[data-scroll="1"] {
+  max-height: calc(3 * max(var(--cell-min, 0px), var(--cell)) + var(--edge));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.gr[data-scroll="1"]::-webkit-scrollbar {
+  display: none;
+}
+
+.gr[data-scroll="1"] .cell {
+  touch-action: pan-y;
+}
+
+.gr[data-more="1"] {
+  mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+
+.box[data-ly="sheet"] .gr {
+  --cell: calc((100cqw - 18px) / 4);
+  --edge: 12px;
+}
+
+.box[data-ly="tin"] .gr {
+  --cell: calc((100cqw - 3px) / 4);
+  --edge: 3px;
+}
+
+.box[data-ly="tabs"] .gr {
+  --cell: calc((100cqw - 32px) / 4);
+  --edge: 18px;
+}
+
+.box[data-mobile="1"] .gr {
+  --cell-min: 44px;
+}
+
+.cell {
+  border: 0;
+  background: none;
+  padding: 6px;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  touch-action: none;
+  color: var(--tx);
+  font: inherit;
+  min-width: 0;
+}
+
+.cell .in {
+  width: 78%;
+  height: 78%;
+  display: block;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  pointer-events: none;
+}
+
+.cell[data-w="2"] .in {
+  width: 94%;
+  height: 60%;
+}
+
+.cell[data-w="3"] .in {
+  width: 96%;
+  height: 46%;
+}
+
+.cell[data-add="1"] {
+  cursor: pointer;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.cell:hover {
+  background: color-mix(in srgb, var(--tx) 6%, transparent);
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+
+.box[data-ly="sheet"] {
+  background: color-mix(in srgb, var(--sf) 88%, #e9e4d8);
+  padding: 12px;
+}
+
+.box[data-ly="sheet"] .gr {
+  gap: 6px;
+}
+
+.box[data-ly="sheet"] .cell {
+  border: 1px dashed color-mix(in srgb, var(--tx) 22%, transparent);
+  border-radius: 10px;
+}
+
+.box[data-ly="sheet"] .cell .in {
+  filter: drop-shadow(1.5px 0 #fff) drop-shadow(-1.5px 0 #fff) drop-shadow(0 1.5px #fff) drop-shadow(0 -1.5px #fff);
+}
+
+.box[data-ly="tin"] {
+  padding: 10px;
+  background: color-mix(in srgb, var(--tx) 6%, var(--sf));
+}
+
+.box[data-ly="tin"] .gr {
+  border: 1.5px solid var(--wl, var(--tx));
+  background: var(--sf);
+}
+
+.box[data-ly="tin"] .cell {
+  border-right: 1px solid var(--ln);
+  border-bottom: 1px solid var(--ln);
+}
+
+.box[data-ly="tin"] .cell:nth-child(4n) {
+  border-right: 0;
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--mu);
+  margin-top: 8px;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1.5px solid var(--wl, var(--tx));
+  font-size: 12px;
+}
+
+.tabs button {
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  min-height: 32px;
+  padding: 0 12px;
+  cursor: pointer;
+  border-right: 1px solid var(--ln);
+}
+
+.tabs button[aria-pressed="true"] {
+  background: var(--tx);
+  color: var(--sf);
+}
+
+.box[data-ly="tabs"] .gr {
+  gap: 4px;
+  padding: 10px;
+}
+
+.none {
+  padding: 18px 12px;
+  font-size: 12px;
+  color: var(--mu);
+  text-align: center;
+  margin: 0;
+  word-break: keep-all;
+}
+
+/* 폰(쌓아서 그림): 누르는 자리 44px */
+.box[data-mobile="1"] .cell {
+  min-height: 44px;
+}
+
+.box[data-mobile="1"] .tabs button {
+  min-height: 44px;
+}
