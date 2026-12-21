@@ -644,11 +644,12 @@ describe("GM 비상구 · 나가는 길 점검 · 탐험(W5-① 확인 뒤)", ()
     expect(await move("member1", R.open, iso, yard)).toEqual(stop("room_busy"));
   });
 
-  it("나가는 길 점검: 연습실의 막다른 곳(벙커 내부 · 뒷골목)과 조건 걸린 길만 있는 곳(격리실)을 GM에게만 알려요", async () => {
+  it("나가는 길 점검: 연습실의 막다른 곳(뒷골목)과 조건 걸린 길만 있는 곳(격리실 · 벙커 내부)을 GM에게만 알려요", async () => {
     const g = await places("member1", R.open);
     const name = (k: "none" | "cond") => g.stuck!.filter((x) => x.kind === k).map((x) => x.name).sort();
-    expect(name("none")).toEqual(["뒷골목", "벙커 내부"]);
-    expect(name("cond")).toEqual(["격리실"]);
+    // 벙커 내부는 W6-①부터 진입 [허락받고 떠난다] · [몰래 떠난다]의 [이동]이 나가는 길이에요 — 호감도 조건이 걸린 길이라 "조건 걸린 길만"(장면 10)
+    expect(name("none")).toEqual(["뒷골목"]);
+    expect(name("cond")).toEqual(["격리실", "벙커 내부"]);
     // 연결된 곳만이 아닌 세계면 늘 보이고 열린 곳으로 지도 이동이 되니 막다른 곳이 없어요
     await sql`update app.w_world_private set rules = jsonb_set(rules, '{map,link_only}', 'false') where world_id = ${W.guest}`;
     expect((await places("member1", R.open)).stuck).toEqual([]);

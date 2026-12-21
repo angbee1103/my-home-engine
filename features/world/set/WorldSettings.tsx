@@ -28,7 +28,7 @@ import { BagSub, BarSub } from "./CharState";
 import { ClashDialog } from "./ClashDialog";
 import { DeleteWorld } from "./DeleteWorld";
 import { CritSub, DieSub, KindSub } from "./DiceSec";
-import { DaySub, MapSub, SysOnSub } from "./TimeSysSec";
+import { DaySub, MapSub, ShopSub, SysOnSub } from "./TimeSysSec";
 import { ActSub, TzSub } from "./TimeActSec";
 import { BgmSub, FontSub, ThemeSub } from "./DesignSec";
 import { GmSub, JoinSub } from "./PeopleSec";
@@ -126,6 +126,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "act" ? <ActSub dr={dr} d={d} /> : null}
             {sub === "on" ? <SysOnSub dr={dr} d={d} /> : null}
             {sub === "map" ? <MapSub dr={dr} d={d} /> : null}
+            {sub === "shop" ? <ShopSub dr={dr} d={d} /> : null}
             {sub === "theme" ? <ThemeSub dr={dr} /> : null}
             {sub === "font" ? <FontSub dr={dr} /> : null}
             {sub === "bgm" ? <BgmSub dr={dr} /> : null}

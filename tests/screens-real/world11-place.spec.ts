@@ -233,8 +233,9 @@ test("GM 비상구 · 나가는 길 점검: GM은 이어지지 않은 곳으로�
   await open(g.page);
   await mapTab(g.page);
   await expect(g.page.getByTestId("map-gm")).toContainText("GM 비상구");
-  await expect(g.page.getByTestId("map-stuck")).toContainText("나갈 길이 없는 장소: 벙커 내부 · 뒷골목");
-  await expect(g.page.getByTestId("map-stuck")).toContainText("조건이 걸린 길만 있는 장소: 격리실");
+  // 벙커 내부는 W6-①부터 호감도 조건이 걸린 [이동] 진입(떠나는 방식 — 장면 10)이 나가는 길이에요
+  await expect(g.page.getByTestId("map-stuck")).toContainText("나갈 길이 없는 장소: 뒷골목");
+  await expect(g.page.getByTestId("map-stuck")).toContainText(/조건이 걸린 길만 있는 장소: (격리실 · 벙커 내부|벙커 내부 · 격리실)/);
   // 핀 없는 곳 · 해금 전 곳도 GM에게는 이름째(플레이어에게 어떻게 보이는지 꼬리표)
   await expect(row(g.page, "뒷골목")).toBeVisible();
   const iso = await openRow(g.page, "격리실");

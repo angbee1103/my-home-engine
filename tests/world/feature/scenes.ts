@@ -19,7 +19,7 @@ export const SCENES: readonly SceneDef[] = [
   { n: 7, title: "나갔다가 다시 들어옴 → 도장 회수 · 허가 꺼짐 · 처음부터 다시 검문", bundle: "W5-1", real: "tests/db/world-place.test.ts", src: "장면 7" },
   { n: 8, title: "프롤로그(1인 진입) · 튜토리얼(끝 → 핀 등장) · 늦게 온 사람이 프롤로그를 건너뛸 수 없음", bundle: "W5-1", real: "tests/db/world-place.test.ts", src: "장면 8 · Y2" },
   { n: 9, title: "구출: 숨어든다 판정 성공 → 격리실 방에 합류 → 함께 빠져나간다 / 판정 없이 방에 바로 들어가면 막힘", bundle: "W5-1", real: "tests/db/world-place.test.ts", src: "장면 9 · Y1" },
-  { n: 10, title: "벙커를 떠나는 방식(호감도 높음 · 보통 · 낮음 = 추방) · 추방된 캐릭터는 벙커 안 다른 방에서도 내보내짐", bundle: "W6-1", src: "장면 10 · Y6" },
+  { n: 10, title: "벙커를 떠나는 방식(호감도 높음 · 보통 · 낮음 = 추방) · 추방된 캐릭터는 벙커 안 다른 방에서도 내보내짐", bundle: "W6-1", real: "tests/db/world-shop.test.ts", src: "장면 10 · Y6" },
   { n: 11, title: "연결된 곳만 지도에: 층을 옮기면 다른 층 핀이 사라짐 · 끈 지역은 다 보임", bundle: "W5-2", real: "tests/db/world-area.test.ts", src: "장면 11 · Y7" },
   { n: 12, title: "[플래그] 대상: 그 캐릭터만 + 같은 방 전원 — 그 순간 방에 있던 캐릭터만 · 새 방에서도 남음 · 끄기도 같음", bundle: "W4-2", real: "tests/db/world-happen.test.ts", src: "장면 12 · R28" },
   { n: 13, title: "추적자: 이동만 해도 나타남 · 여럿이면 하나만 · 흐름 중에는 안 끼어듦 · 쫓아오기", bundle: "W8-2", src: "장면 13 · R24" },

@@ -14,7 +14,8 @@ import { readLists } from "../../items";
 import { BT } from "../../textBag";
 import type { BagDone, CharBag, FaceNews, ItemPick } from "../../types";
 import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
-import { sysLine } from "../lines";
+import { addLine, sysLine } from "../lines";
+import { favorLines } from "../../engine/mpc";
 import { sendFaces } from "../live";
 import { myTrades } from "../trades";
 import { lockInOrder } from "../once";
@@ -86,7 +87,7 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
   return { bag: await outOf(tx, l, me, true), news };
 }
 
-type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer";
+type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift";
 /** 그 방에 든 살아 있는 내 캐릭터인가 — 아니면 그대로 돌려줄 거절(남의 캐릭터 = 없는 캐릭터) */
 export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act): Promise<{ id: string } | Fail> {
   const v = ctx.viewer;
@@ -153,6 +154,8 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         if (!got.ok) return stop(got.why);
         const name = (id: string) => got.all.get(id)!.name;
         await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n)));
+        // 호감도(W6-① — 효과 "호감도")는 그 캐릭터의 주인 · GM 쪽에게만(Y86)
+        for (const f of favorLines(got.changes, l.w.kit, name)) await addLine(ctx.tx, r.id, ctx.now, { kind: "sys", by: null, text: f.text, scope: "chars", to: [f.to] });
         const res = await settle(ctx, l, got.all, me);
         // 장소 열기 · 플래그 켜기(W5-②) — 범위대로 켜고, 새로 열린 장소는 알림 줄
         if (got.flags.length) await itemFlags(ctx, r.w.id, r.id, got.flags);

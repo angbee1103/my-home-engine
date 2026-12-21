@@ -20,6 +20,7 @@ import type { ApplyState, GmOffer, MyChar, WaitingChar, WorldCard, WorldDetail, 
 import { charStats } from "../chars";
 import { WORLD_OFF, done, iso, readWorldHome, type Raw } from "../common";
 import { keepsPrefs, noticeMark } from "./prefs";
+import { shopOf } from "../../items";
 
 /**
  * 세계 목록 · 세계 하나(시안 10-5/6 · D6a 9-1 · 10-1) — 둘 다 "그 사람으로 내려가서" 읽어요.
@@ -193,6 +194,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         sys: readSys((p?.rules as Raw | null)?.sys),
         time: readDayRules(p?.rules),
         map: mapFieldsOf(p?.rules),
+        shop: shopOf(p?.rules),
         locked: stats.any,
         held: Number(((await tx`select app.w_bag_held(${id}) as n`) as unknown as Raw[])[0]?.n ?? 0),
         waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at) })),

@@ -61,6 +61,15 @@ export type WorldReason =
   | "room_running" /** 진행 중인 흐름 · 도는 제한시간이 있는 방은 못 지워요(D11-W5-1 11장) */
   | "area_exit" /** 지역 안에서 "나갈 수 있음"이 아닌 곳에서 바깥으로(P23 · W5-②) — 화면은 나갈 수 있는 곳 이름을 붙여요 */
   | "area_inside" /** 지역 밖에서 처음 장소가 아닌 안쪽 장소의 방으로(Y3 · W5-②) */
+  /* ── 상점 · 호감도 · 선물(W6-① · D11-W6-1) ── */
+  | "mpc_gone" /** 이 방에서 열린 그 MPC의 창이 없음 · MPC가 이 장소에 없음 · 그 탭을 안 씀(Y87 — 없는 것과 같은 답의 막힘) */
+  | "shop_off" /** 상점 시스템을 끈 세계 */
+  | "no_money" /** 화폐가 모자라요 */
+  | "sold_out" /** 방금 다 나갔어요(재고 — R13) */
+  | "not_bought" /** 이 MPC가 안 사는 물건(사는 물건에 없음 · 팔 수 없음 · 중요 — Y88) */
+  | "item_worn" /** 장착 중인 물건 — 먼저 벗어요 */
+  | "bad_count" /** 개수가 틀림(0개 · 너무 많이 — Y89) */
+  | "gift_no" /** 줄 수 없는 물건(중요 아이템 — Y88) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -162,6 +171,9 @@ type WorldTargets = {
   /** 주기 · 교환 신청(W3-② · D6b 10장) — 그 방에 든 살아 있는 내 캐릭터로. GM도 자기 캐릭터로만 */
   "item.give": ItemTarget;
   "trade.offer": ItemTarget;
+  /** 상점 사고팔기 · MPC에게 선물(W6-① · D6b 10장 — 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 · 카드 · MPC가 있는지는 문이 봐요) */
+  "shop.trade": ItemTarget;
+  "mpc.gift": ItemTarget;
   /** 교환 수락 · 거절(받는 쪽) / 취소(보낸 쪽) — side = 이 사람이 그 교환의 어느 쪽 캐릭터의 주인인가(GM 쪽은 봐도 못 눌러요) */
   "trade.answer": ItemTarget & { side: "from" | "to" | null; act: "ok" | "no" | "cancel" };
   /** 〈받을 것〉 받기 · 버리기 — 그 캐릭터의 주인만 · 어느 방에 있든(다른 방 잠금에 안 걸림 — D6b 10장) */
@@ -321,7 +333,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "item.equip":
     case "item.drop":
     case "item.give":
-    case "trade.offer": {
+    case "trade.offer":
+    case "shop.trade":
+    case "mpc.gift": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

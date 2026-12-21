@@ -4,10 +4,11 @@ import type { BarKey } from "../keys";
 import { classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
+import { moveFavor } from "./mpc";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
 /** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill"];
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor"];
 export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "bond", "foes"].includes(p.kind));
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
@@ -80,6 +81,16 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
       if (cls === "one") {
         // 한 번 바뀌는 것은 쓰는 사람의 조건을 지금 봐요
         if (!condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+        if (e.k === "favor") {
+          // 호감도(W6-①) — 그 MPC를 끈 세계 · 끈 MPC · 모르는 MPC면 안 바뀜(부르는 쪽이 GM 한 줄 — Y91)
+          const m = kit.mpc?.(e.pick);
+          const got = m ? moveFavor(t, m, Math.round(amt), kit.loveW) : null;
+          if (!got) continue;
+          t = got.s;
+          changes.push(got.ch);
+          now.set(id, t);
+          continue;
+        }
         if (e.k === "act_refill") {
           // 행동 횟수 채우기(W5-③-가) — 그 종류를 가득으로. 무제한 · 이미 가득이면 바뀐 것 없음
           if (!isAct(e.pick) || actLeft(t, kit, e.pick) === null) continue;

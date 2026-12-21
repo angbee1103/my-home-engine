@@ -56,7 +56,7 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
   // 같은 상태가 여러 번 바뀌었으면 합으로(한 줄 — 9장 13번)
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : `fx:${c.k}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : `fx:${c.k}`;
     const was = merged.get(key);
     merged.set(key, was && was.t === "bar" && c.t === "bar" ? { ...c, by: was.by + c.by } : c);
   }

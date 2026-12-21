@@ -167,7 +167,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     place: r.place, places, visited: new Set((mk?.visited as string[] | undefined) ?? []), meta: { mode: r.mode, hidden: r.hidden }, roomsLeft: Math.max(0, ROOM_LIMITS.open - Number(open?.n ?? 0)),
     room: r.id, sysName: (r.w.row.sys_name as string) || "", chars, sheets,
     flags: { scope: new Map(defs.map((d) => [d.id as string, d.scope as "world" | "room" | "char"])), names: new Map(defs.map((d) => [d.id as string, d.name as string])), on },
-    coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map(), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
+    coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map((l.w.kit.mpcs ?? []).map((m) => [m.id, m.n])), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
     day, dayRules, timer, endings, seen,
   };
   if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });

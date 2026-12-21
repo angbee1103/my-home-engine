@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
-import type { EndingCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import type { EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import { MT } from "@/lib/world/textMpc";
 import { PLT } from "@/lib/world/textPlace";
 import { FLOW } from "@/lib/world/limits";
 import type { GmNote } from "@/lib/world/runCards";
@@ -293,6 +294,32 @@ export function SendCardView({ c, who, can, onAnswer }: { c: SendCard; who: Card
       ) : wait ? (
         <p className={styles.rmu}>{T.noAct}</p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * MPC 창 카드(W6-① · 시안 World-Cards sMpc) — 〈[상점] ○○의 상점〉 + [상점 열기]. 창을 닫아도 대화는 계속돼요 · 다시 누르면 다시 열려요.
+ * 이 방에 든 내 캐릭터가 있거나 GM 쪽이면 열려요(GM 모드는 보기만). 구경꾼은 글만
+ */
+export function MpcCardView({ c, who, onOpen }: { c: MpcCard; who: CardWho; onOpen: (c: MpcCard) => void }) {
+  const can = who.mine.length > 0 || who.gm;
+  return (
+    <div className={styles.rcard} data-k="rcard" data-testid="mpc-card">
+      <div className={styles.rhead}>
+        <Icon name={c.what === "shop" ? "tag" : "sparkle"} size={18} />
+        <b>{MT.card.head(c.what, c.name)}</b>
+      </div>
+      <p className={styles.rmu}>{MT.card.sub(c.tab)}</p>
+      {can ? (
+        <div className={styles.racts}>
+          <Button data-k="btn pri" tone="solid" onClick={() => onOpen(c)} data-testid="mpc-open">
+            {MT.card.open(c.what)}
+          </Button>
+        </div>
+      ) : (
+        <p className={styles.rmu}>{MT.card.watch}</p>
+      )}
     </div>
   );
 }

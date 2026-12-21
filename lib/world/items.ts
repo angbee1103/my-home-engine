@@ -11,7 +11,7 @@ import { lineText, bodyText } from "./text-clean";
 
 export type CatDef = { id: string; n: string; m: Method; /** 장착 분류의 공격 스탯(주스탯 번호 · 빈 값 = 세계 기본) */ a: string };
 export type RarDef = { id: string; n: string; c: RarColor; w: number };
-export type Lists = { cats: CatDef[]; rars: RarDef[]; coin: string };
+export type Lists = { cats: CatDef[]; rars: RarDef[]; coin: string; /** MPC 호감도 쓰기(목록 설정 › MPC 공통 — 시안 `CF.mp.loveW` · 처음 값 켬 · W6-①) */ loveW: boolean };
 
 /** 기본 세트의 분류 다섯 · 희귀도 넷 · 화폐(시안 `DATA_BASE`) — 목록 설정을 고치는 화면은 W9-② */
 export const LISTS_0: Lists = {
@@ -29,6 +29,7 @@ export const LISTS_0: Lists = {
     { id: "r4", n: "전설", c: "gold", w: 1 },
   ],
   coin: "코인",
+  loveW: true,
 };
 
 const ID = /^[a-z][a-z0-9]{0,15}$/;
@@ -59,6 +60,7 @@ export function readLists(raw: unknown): Lists {
       return w !== null && (RAR_COLORS as readonly unknown[]).includes(x.c) ? { id, n, c: x.c as RarColor, w } : null;
     }) ?? LISTS_0.rars,
     coin: lineText(r.coin, L.coin) || LISTS_0.coin,
+    loveW: r.loveW !== false,
   };
 }
 /** 분류의 쓰는 방식 — 없어진 분류는 "재료"(직접 못 씀)로 쳐요 */
@@ -141,3 +143,10 @@ export function readItem(id: string, name: string, data: unknown, lists: Lists, 
 
 /** 특성에 붙인 효과가 그 자리에 맞나(세계 설정이 같이 써요) */
 export const traitFits = (k: Parameters<typeof durationsOf>[1]): boolean => durationsOf("trait", k).length > 0;
+
+/** 세계 설정 › 시스템 › 상점(W6-① — 규칙 묶음의 lists에서 두 칸만 · 세계 설정 칸과 같은 모양) */
+export function shopOf(rules: unknown): { coin: string; loveW: boolean } {
+  const r = rules && typeof rules === "object" && !Array.isArray(rules) ? (rules as Record<string, unknown>) : {};
+  const l = readLists(r.lists);
+  return { coin: l.coin, loveW: l.loveW };
+}

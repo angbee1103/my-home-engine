@@ -34,7 +34,7 @@ export const CHAR_CONDS: readonly CondWhat[] = ["item", "coin", "stat", "bar", "
 /** 그 조건이 기대는 시스템(꺼져 있으면 안 맞음 · 고르기에도 안 나와요) */
 export const COND_SYS: Partial<Record<CondWhat, SysKey>> = { fac: "base", quest: "quest", end: "endings", pet: "pet" };
 /** 지금 엔진이 실제로 따지는 것(나머지는 그 묶음 전까지 안 맞음) */
-export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz"];
+export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz", "bond"];
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
@@ -70,7 +70,8 @@ export type CondCtx = {
   roomN: number;
   /** 켠 시스템 */
   sysOn: (k: SysKey) => boolean;
-  kit: Pick<Kit, "rules" | "battle">;
+  /** mpc · loveW = 조건 "호감도"(W6-① — 없으면 MPC를 모름 → 안 맞음) */
+  kit: Pick<Kit, "rules" | "battle" | "mpc" | "loveW">;
   /** 세계의 일차(W4-③ — 없으면 1) · 그 캐릭터가 본 엔딩인가 */
   day?: number;
   seen?: (ending: string, char: string) => boolean;
@@ -117,8 +118,14 @@ export function check1(c: Cond, x: CondCtx): boolean {
       const bar = c.name as BarKey;
       return x.kit.rules.bars[bar]?.on === true && cmpOk(s.bars[bar], c.cmp, c.val);
     }
+    case "bond": {
+      // 호감도(W6-① — 이름 = MPC 번호): 호감도를 끈 세계 · MPC면 0으로 셈(Y91). 캐릭터끼리의 유대는 W7-④까지 "안 맞음"
+      const m = x.kit.mpc?.(c.name);
+      if (!m) return false;
+      return cmpOk(x.kit.loveW !== false && m.loveOn ? (s.favor?.[m.id] ?? 0) : 0, c.cmp, c.val);
+    }
     default:
-      // 시설 · 호감도와 유대 · 퀘스트 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
+      // 시설 · 유대 · 퀘스트 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
       return false;
   }
 }

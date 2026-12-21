@@ -448,3 +448,61 @@
     transition: none;
   }
 }
+
+/* ── MPC 창(W6-① · 시안 World-Play NPC 창의 npl · aff · mrow · bqr) ── */
+.mpc {
+  display: grid;
+  gap: 8px;
+}
+
+.npl {
+  padding: 8px 10px;
+  border: 1.5px solid var(--ln);
+  border-radius: var(--w-rd);
+  background: var(--w-sf);
+}
+
+.npl > p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.aff {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.abar {
+  position: relative;
+  height: 8px;
+  border: 1px solid var(--ln);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.abar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--w-ac);
+}
+
+.pr {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bq {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .abar > i {
+    transition: width 0.3s ease;
+  }
+}

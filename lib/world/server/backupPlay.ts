@@ -116,7 +116,7 @@ export function cleanRunCard(kind: unknown, card: unknown): unknown {
     const c = readFlow(kind, card);
     return c && c.t === "send" ? { ...c, st: c.st === "wait" ? "void" : c.st } : null;
   }
-  if (kind === "ending" || kind === "day" || kind === "pause") return readFlow(kind, card);
+  if (kind === "ending" || kind === "day" || kind === "pause" || kind === "mpc") return readFlow(kind, card); // MPC 창 카드(W6-①)는 겉만 — 다시 읽은 모양으로
   if (kind === "acct") {
     const c = readRichCard(card);
     return c ? { v: 1, rich: c.rich, ...(c.notice ? { notice: true } : {}) } : null;

@@ -141,7 +141,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await addFlag("f-w", "CANARY-FLAG", "world");
     await addEntry("e-f", "스위치", [
       { id: "f1", t: "flag", v: { name: "f-w", on: true } },
-      { id: "s1", t: "shop", v: { shop: "s-1" } },
+      { id: "s1", t: "board", v: { board: "b-1" } },
       { id: "q1", t: "quest", v: { mode: "start", quest: "q-1" } },
     ]);
     await good<RunDone>("co", "w_press", R.open, "e-f", P.one, key());
@@ -153,7 +153,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(JSON.stringify(await inner(who, "select body from app.w_messages")).includes("CANARY-FLAG"), `${who} 표 직접`).toBe(false);
     }
     const g = (await texts("member1")).slice(-3);
-    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(shop)", "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(quest)"]);
+    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(board)", "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(quest)"]);
     expect((await texts("member2")).slice(-3)).toEqual(g);
     if (live) for (const s of await sentAll(sql)) if (!s.topic.endsWith(":g")) expect(JSON.stringify(s.payload).includes("CANARY-FLAG"), s.topic).toBe(false);
   },

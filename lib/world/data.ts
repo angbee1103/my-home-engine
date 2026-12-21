@@ -7,7 +7,7 @@
 import { remote } from "@/lib/data/server/remote";
 import type { Result } from "@/lib/data/types";
 import type { ImageRef } from "@/lib/media/refs";
-import type { BagDone, CharBag, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
+import type { BagDone, CharBag, MpcDone, MpcView, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
@@ -134,6 +134,11 @@ export const w_room_restore = write<[string], { done: true }>("w_room_restore");
 /** (GM 쪽) 행동 횟수 채우기(W5-③-가 · D11-W5-3 2장 ④ · 14장) — 세계 · 누구를 · 얼마나 / 채우기 창 */
 export const w_act_fill = write<[string, ActFillPick], { n: number }>("w_act_fill");
 export const w_act_view = remote<(room: string) => Promise<Result<ActFillView>>>("w_act_view");
+/** MPC 창 · 상점 · 선물(W6-①) — 방 · MPC · 내 캐릭터. 사기 = 아이템 번호 · 개수 / 팔기 · 선물 = 가방 줄 번호 */
+export const w_mpc = remote<(room: string, mpc: string, char: string | null) => Promise<Result<MpcView>>>("w_mpc");
+export const w_shop_buy = write<[string, string, string, string, number], MpcDone>("w_shop_buy");
+export const w_shop_sell = write<[string, string, string, string], MpcDone>("w_shop_sell");
+export const w_gift = write<[string, string, string, string], MpcDone>("w_gift");
 
 /* ── 실시간(W2-②) ── */
 /** 방의 출입증(5분) — 들을 채널과 서명한 표시 */

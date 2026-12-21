@@ -91,6 +91,8 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_endings", readers: "아무도(본 엔딩 — 서버만 · 조건 '본 엔딩'이 서버에서 봐요 · 모아 보는 화면은 W10-① · W4-③)", direct: false, inner: false, since: "W4-3" },
   { name: "app.w_places", readers: "아무도(장소 — 서버만 · 겉은 장소 문이 보이는 장소만 · 해금 전은 이름 없는 '?' · Y65 · Y66 · W5-①)", direct: false, inner: false, since: "W5-1" },
   { name: "app.w_place_links", readers: "아무도(장소 연결 — 서버만 · 겉은 장소 문이 '갈 수 있나'만 · W5-①)", direct: false, inner: false, since: "W5-1" },
+  { name: "app.w_favor", readers: "그 캐릭터의 주인 · GM 쪽(호감도 — 문으로만 · MPC 창의 내 몫 · W6-①)", direct: false, inner: false, since: "W6-1" },
+  { name: "app.w_shop_stock", readers: "아무도(상점 재고의 판 수 — 서버만 · 겉은 MPC 창이 남은 수만 · W6-①)", direct: false, inner: false, since: "W6-1" },
 ];
 
 /**

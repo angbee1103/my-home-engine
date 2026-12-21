@@ -7,11 +7,12 @@
  */
 
 type Raw = Record<string, unknown>;
-export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret" | "hall" | "ruin" | "f1" | "f2" | "b1" | "store" | "herb" | "swamp" | "rad" | "rest";
+export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret" | "hall" | "ruin" | "f1" | "f2" | "b1" | "store" | "herb" | "swamp" | "rad" | "rest" | "market";
 /** 놓는 차례(지역 줄이 안쪽 장소보다 먼저 — 바깥 열쇠) */
-export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest"];
-export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin";
-export type LabItemKey = "permit" | "stamp" | "pill" | "bar";
+export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest", "market"];
+export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin" | "exiled";
+export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger";
+export type LabMpcKey = "gran" | "guard" | "night" | "keeper";
 /** 플래그 — 통행 허가(그 대화방만) · 수배 중(그 캐릭터만) · 연구실 해금(세계) · 튜토리얼 끝(그 캐릭터만) */
 export const LAB_PLACE_FLAGS: readonly { key: LabFlagKey; name: string; scope: "world" | "room" | "char" }[] = [
   { key: "pass", name: "통행 허가", scope: "room" },
@@ -19,15 +20,64 @@ export const LAB_PLACE_FLAGS: readonly { key: LabFlagKey; name: string; scope: "
   { key: "lab", name: "연구실 해금", scope: "world" },
   { key: "tut", name: "튜토리얼 끝", scope: "char" },
   { key: "ruin", name: "폐건물 해금", scope: "world" },
+  // 장면 10(W6-①): 벙커에서 추방(그 캐릭터만 — 벙커의 들어가는 조건이 "꺼져 있음"을 봐요 · 켜지면 벙커 안 모든 방에서 내보내져요)
+  { key: "exiled", name: "벙커 추방", scope: "char" },
 ];
 /** 아이템 — 거주증 · 입김 확인 도장(주고받을 수 없음) */
 export const LAB_PLACE_ITEMS: readonly { key: LabItemKey; name: string; data: Raw }[] = [
   { key: "permit", name: "거주증", data: { cat: "c1", rar: "r1", d: "검문을 쉽게 지나는 증명서", say: "", eff: [], when: "any", stack: 10 } },
   { key: "stamp", name: "입김 확인 도장", data: { cat: "c1", rar: "r1", d: "감염 검사를 마친 표시", say: "", eff: [], when: "any", stack: 10, give: false } },
   // 시간 연습(W5-③-가) — 효과 "행동 횟수 채우기" · "행동 횟수 +1(오늘 하루)"
-  { key: "pill", name: "각성제", data: { cat: "c1", rar: "r1", d: "탐색 횟수를 가득 채운다", say: "", eff: [{ k: "act_refill", pick: "explore", tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], when: "any", stack: 10 } },
-  { key: "bar", name: "에너지 바", data: { cat: "c1", rar: "r1", d: "오늘 하루 탐색을 한 번 더 할 수 있다", say: "", eff: [{ k: "act_max", pick: "explore", tg: "me", parts: [{ sign: 1, kind: "num", v: 1 }], min: null, max: null, unit: "n", dur: "day", cond: "none" }], when: "any", stack: 10 } },
+  { key: "pill", name: "각성제", data: { cat: "c1", rar: "r1", d: "탐색 횟수를 가득 채운다", say: "", eff: [{ k: "act_refill", pick: "explore", tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], when: "any", stack: 10, buy: 20, sell: 8 } },
+  { key: "bar", name: "에너지 바", data: { cat: "c1", rar: "r1", d: "오늘 하루 탐색을 한 번 더 할 수 있다", say: "", eff: [{ k: "act_max", pick: "explore", tg: "me", parts: [{ sign: 1, kind: "num", v: 1 }], min: null, max: null, unit: "n", dur: "day", cond: "none" }], when: "any", stack: 10, buy: 12, sell: 4 } },
+  // 상점 · 선물 연습(W6-①): 좋아하는 · 싫어하는 선물 · 파는 물건 · 중요 아이템(못 팔고 못 줌 — Y88)
+  { key: "candy", name: "사탕", data: { cat: "c1", rar: "r1", d: "알록달록한 사탕", say: "", eff: [], when: "any", stack: 20, buy: 2, sell: 1 } },
+  { key: "rot", name: "썩은 통조림", data: { cat: "c1", rar: "r1", d: "뚜껑이 부풀어 있다", say: "", eff: [], when: "any", stack: 10, sell: 1 } },
+  { key: "band", name: "깨끗한 붕대", data: { cat: "c1", rar: "r1", d: "체력 +10", say: "", eff: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 10 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], when: "any", stack: 10, buy: 15, sell: 5 } },
+  { key: "ledger", name: "낡은 장부", data: { cat: "c4", rar: "r1", d: "누군가의 거래 기록", say: "", eff: [], when: "any", stack: 1 } },
 ];
+
+/**
+ * 연습 MPC(W6-① · D11-W6-1 7장) — 상인 할머니(상점 · 선물 · 단계 셋 · 단계 가격) · 경비원(선물만 · 밤에만) · 밤 손님(상점만 · 밤에만) · 벙커 관리인(장면 10 — 호감도로 떠나는 방식이 갈림).
+ * 칸은 시안 KD.mp 그대로(lib/world/mpcs.ts). 단계 번호는 MPC 안에서만 쓰는 열쇠예요
+ */
+export const LAB_MPC_KEYS: readonly LabMpcKey[] = ["gran", "guard", "night", "keeper"];
+/** 장면 10의 기준 — 보통(거절 · 몰래 떠나기)부터 · 높음(허락 · 보급품)부터 */
+export const LAB_KEEP = { mid: 10, high: 30 } as const;
+export function labMpcs(x: LabIds): { key: LabMpcKey; name: string; data: Raw }[] {
+  const I = x.item;
+  const night = [{ what: "tz", name: "1", st: "", cmp: "eq", val: 0 }];
+  return [
+    {
+      key: "gran", name: "상인 할머니",
+      data: {
+        d: "장터 모퉁이에서 물건을 파는 할머니.", place: x.place("market"), cShop: true, cGift: true, loveOn: true,
+        stages: [{ id: "s1", n: "낯섦", a: 0 }, { id: "s2", n: "단골", a: 20 }, { id: "s3", n: "손주 같음", a: 60 }],
+        adj: [{ s: "s2", v: -10 }, { s: "s3", v: -20 }],
+        likes: [{ i: I("candy"), v: 10 }], hates: [{ i: I("rot"), v: 5 }], other: 1,
+        lines: [{ w: "always", t: "어서 와. 필요한 거 있으면 골라 봐." }, { w: "always", t: "요즘은 붕대가 잘 팔려." }, { w: "st:s2", t: "단골 왔네! 오늘은 뭘 줄까?" }, { w: "st:s3", t: "우리 손주 왔구나." }, { w: "tz:1", t: "밤엔 위험하니 일찍 들어가." }],
+        sell: [{ i: I("band"), p: "", k: "inf", n: 1 }, { i: I("candy"), p: "3", k: "n", n: 3 }, { i: I("pill"), p: "", k: "day", n: 2 }, { i: "cat:c1", p: "", k: "inf", n: 1 }],
+        buy: [{ i: I("band"), p: "" }, { i: I("candy"), p: "" }, { i: I("rot"), p: "" }, { i: I("ledger"), p: "5" }],
+      },
+    },
+    {
+      key: "guard", name: "경비원",
+      data: { d: "밤에만 장터를 지키는 사람.", place: x.place("market"), conds: night, cGift: true, loveOn: true, stages: [{ id: "a", n: "낯섦", a: 0 }, { id: "b", n: "말동무", a: 40 }], other: 2, lines: [{ w: "always", t: "…늦었어. 조심해." }] },
+    },
+    {
+      key: "night", name: "밤 손님",
+      data: { d: "밤에만 보따리를 푸는 떠돌이 상인.", place: x.place("market"), conds: night, cShop: true, lines: [{ w: "always", t: "밤에만 문을 열지." }], sell: [{ i: I("bar"), p: "8", k: "inf", n: 1 }], buy: [{ i: I("candy"), p: "2" }] },
+    },
+    {
+      key: "keeper", name: "벙커 관리인",
+      data: {
+        d: "벙커의 출입을 맡은 사람.", place: x.place("bunker"), cGift: true, loveOn: true,
+        stages: [{ id: "k1", n: "의심", a: 0 }, { id: "k2", n: "보통", a: LAB_KEEP.mid }, { id: "k3", n: "신뢰", a: LAB_KEEP.high }],
+        likes: [{ i: I("candy"), v: 5 }], other: 1, lines: [{ w: "always", t: "규칙은 규칙이야." }, { w: "st:k3", t: "자네라면 믿을 수 있지." }],
+      },
+    },
+  ];
+}
 /** 시간 연습(W5-③-가) — 시간대 둘 · 탐색 하루 2번(연습실을 열면 세계 설정에 놓여요 — 세계 설정에서 바꿀 수 있어요) */
 export const LAB_TZ = ["낮", "밤"] as const;
 export const LAB_EXPLORE = 2;
@@ -39,14 +89,18 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
 export const LAB_RUIN_POL = 50;
-export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore"; data: Raw };
+export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore" | "mpc" | "shop"; data: Raw };
 
 const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body: [{ t: body }], ...v } });
+/** MPC가 말하는 글(W6-①) · 효과 "호감도" · 조건 "호감도" */
+const say = (id: string, mpc: string, body: string, v: Raw = {}) => T(id, body, { who: "mpc", mpc, ...v });
+const favor = (mpc: string, v: number) => ({ k: "favor", pick: mpc, tg: "me", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur: "now", cond: "none" });
+const bond = (mpc: string, cmp: "ge" | "le", val: number) => ({ what: "bond", name: mpc, st: "", cmp, val });
 const on = (flag: string, st: "on" | "off" = "on") => ({ what: "flag", name: flag, st, cmp: "eq", val: 0 });
 /** 지도 핀 자리(W5-③-나 — 장소 · 지도 편집(W9-③) 전이라 연습실 장소에 미리 적어 둬요 · 그림 안의 %) */
 const at = (x: number, y: number) => ({ m: "always", x, y });
@@ -63,7 +117,7 @@ export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; 
         key: "bunker", name: "벙커 내부", kind: "camp",
         // 장소 조건이 문이에요(통행 허가 켜짐 + 도장 보유 · 방 전원) — 진입의 보이는 조건은 누른 사람만 보기 때문
         // 내보내기(W5-② · D11 9-3): 도장을 잃으면 검문소로
-        data: { text: "두꺼운 문이 닫히고 공기가 따뜻해진다.", when: "every", conds: [on(x.flag("pass")), { what: "item", name: x.item("stamp"), st: "", cmp: "ge", val: 1 }], who: "all", lock: "검문을 마친 사람만 들어갈 수 있다.", kick: true, kick_to: P("gate"), pin: { ...at(11, 20), z: 130 } },
+        data: { text: "두꺼운 문이 닫히고 공기가 따뜻해진다.", when: "every", conds: [on(x.flag("pass")), { what: "item", name: x.item("stamp"), st: "", cmp: "ge", val: 1 }, on(x.flag("exiled"), "off")], who: "all", lock: "검문을 마친 사람만 들어갈 수 있다.", kick: true, kick_to: P("gate"), pin: { ...at(11, 20), z: 130 } },
       },
       { key: "iso", name: "격리실", kind: "normal", data: { text: "하얀 방. 문은 밖에서 잠긴다.", when: "first", pin: at(14, 72) } },
       { key: "alley", name: "뒷골목", kind: "danger", data: { text: "젖은 골목에 발소리가 울린다.", pin: { m: "none" } } },
@@ -85,6 +139,8 @@ export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; 
       { key: "swamp", name: "유독 늪", kind: "danger", data: { text: "발밑에서 거품이 올라온다.", eff: { on: true, list: [fx("hp", -3, "pturn")] }, pin: at(88, 80) } },
       { key: "rad", name: "방사능 구역", kind: "danger", data: { text: "계측기 바늘이 끝까지 넘어가 있다.", eff: { on: true, list: [fx("hp", -1, "phour", { durN: 1 })] }, pin: { ...at(90, 46), z: 70 } } },
       { key: "rest", name: "쉼터", kind: "camp", data: { text: "낡은 소파와 꺼진 난로가 있다.", eff: { on: true, list: [fx("stat", 1, "always", { pick: x.stat ?? "s1" })] }, pin: { ...at(68, 30), c: "#d0569a", s: "heart" } } },
+      // ── 상점 · 호감도 · 선물 연습(W6-①) ──
+      { key: "market", name: "장터", kind: "camp", data: { text: "천막 사이로 흥정하는 소리가 들린다.", pin: { ...at(36, 26), s: "diamond" } } },
     ],
     links: [
       { a: P("gate"), b: P("bunker"), dir: "one" },
@@ -99,6 +155,7 @@ export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; 
       { a: P("yard"), b: P("swamp"), dir: "both" },
       { a: P("yard"), b: P("rad"), dir: "both" },
       { a: P("yard"), b: P("rest"), dir: "both" },
+      { a: P("yard"), b: P("market"), dir: "both" },
     ],
   };
 }
@@ -109,6 +166,7 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
   const F = x.flag;
   const I = x.item;
   const P = x.place;
+  const M = (k: LabMpcKey) => x.mpc?.(k) ?? "";
   return [
     // ── 입김 검문(검문소) ──
     {
@@ -198,5 +256,53 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     { key: "breathe", place: "swamp", name: "숨을 고른다", kind: "act", data: { blocks: [T(b("tb"), "늪의 냄새가 코를 찌른다.", { to: "presser" })] } },
     { key: "gauge", place: "rad", name: "계측기를 본다", kind: "act", data: { blocks: [T(b("tg"), "바늘이 떨리고 있다.", { to: "presser" })] } },
     { key: "dig", place: "yard", name: "잔해 뒤지기", kind: "explore", data: { act: "explore", actN: 1, blocks: [T(b("td"), "잔해 밑에서 찌그러진 깡통을 찾았다.", { to: "presser" })] } },
+    // ── 상점 · 호감도 · 선물(W6-① · D11-W6-1 7장): MPC 진입(이름이 MPC 이름) · 진입 종류 "상점" · [상점 열기] 사기 / 팔기 · [선물 받기] · 효과 · 조건 "호감도" ──
+    { key: "gran", place: "market", name: "상인 할머니", kind: "mpc", data: { blocks: [say(b("ga"), M("gran"), "어서 와. 필요한 거 있으면 골라 봐."), { id: b("gb"), t: "shop", v: { shop: M("gran"), tab: "buy" } }] } },
+    { key: "gran-sell", place: "market", name: "할머니께 물건 팔기", kind: "act", data: { blocks: [{ id: b("gs"), t: "shop", v: { shop: M("gran"), tab: "sell" } }] } },
+    { key: "gran-gift", place: "market", name: "할머니께 선물하기", kind: "act", data: { blocks: [{ id: b("gg"), t: "gift", v: { mpc: M("gran") } }] } },
+    { key: "errand", place: "market", name: "할머니 심부름", kind: "act", data: { blocks: [{ id: b("ge"), t: "effect", v: { list: [favor(M("gran"), 15)], who: "presser" } }, T(b("ge-t"), "할머니가 고맙다며 웃었다.", { to: "presser" })] } },
+    {
+      key: "regular", place: "market", name: "할머니와 이야기한다", kind: "act",
+      data: { blocks: [{ id: b("gr"), t: "cond", v: bond(M("gran"), "ge", 20), br: [{ k: "yes", ch: [say(b("gr-y"), M("gran"), "단골 왔네! 오늘은 뭘 줄까?")] }, { k: "no", ch: [say(b("gr-n"), M("gran"), "처음 보는 얼굴이구먼.")] }] }] },
+    },
+    { key: "ledger", place: "market", name: "낡은 장부를 줍는다", kind: "act", data: { blocks: [{ id: b("gl"), t: "gain", v: { kind: "item", name: I("ledger"), cnt: 1, to: "presser" } }] } },
+    { key: "guard", place: "market", name: "경비원", kind: "mpc", data: { blocks: [say(b("wa"), M("guard"), "…늦었어. 조심해."), { id: b("wb"), t: "gift", v: { mpc: M("guard") } }] } },
+    { key: "night", place: "market", name: "보따리 상인", kind: "shop", data: { open: M("night"), blocks: [say(b("na"), M("night"), "밤에만 문을 열지.")] } },
+    // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
+    { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },
+    { key: "keeper-fight", place: "bunker", name: "관리인과 다툰다", kind: "act", data: { blocks: [{ id: b("kf"), t: "effect", v: { list: [favor(M("keeper"), -10)], who: "presser" } }, say(b("kf-t"), M("keeper"), "말조심해.", { to: "presser" })] } },
+    {
+      key: "leave-ask", place: "bunker", name: "허락받고 떠난다", kind: "act",
+      data: {
+        blocks: [{
+          id: b("ka"), t: "cond", v: bond(M("keeper"), "ge", LAB_KEEP.high),
+          br: [
+            { k: "yes", ch: [say(b("ka-y"), M("keeper"), "몸 조심해. 이거 가져가."), { id: b("ka-g"), t: "gain", v: { kind: "item", name: I("pill"), cnt: 2, to: "presser" } }, { id: b("ka-m"), t: "move", v: { place: P("gate"), who: "presser" } }] },
+            {
+              k: "no", ch: [{
+                id: b("kb"), t: "cond", v: bond(M("keeper"), "ge", LAB_KEEP.mid),
+                br: [
+                  { k: "yes", ch: [say(b("kb-y"), M("keeper"), "아직은 안 돼.", { to: "presser" })] },
+                  { k: "no", ch: [say(b("kb-n"), M("keeper"), "다시는 돌아오지 마."), { id: b("kb-f"), t: "flag", v: { name: F("exiled"), on: true, to: "presser" } }] },
+                ],
+              }],
+            },
+          ],
+        }],
+      },
+    },
+    {
+      key: "leave-sneak", place: "bunker", name: "몰래 떠난다", kind: "act",
+      data: {
+        blocks: [{
+          id: b("ks"), t: "cond", v: bond(M("keeper"), "ge", LAB_KEEP.mid),
+          br: [
+            { k: "yes", ch: [{ id: b("ks-l"), t: "lose", v: { kind: "item", name: I("permit"), cnt: 9, who: "presser" } }, T(b("ks-t"), "거주증을 두고 몰래 빠져나왔다.", { to: "presser" }), { id: b("ks-m"), t: "move", v: { place: P("gate"), who: "presser" } }] },
+            { k: "no", ch: [T(b("ks-n"), "들켰다. 관리인이 문을 가리켰다."), { id: b("ks-f"), t: "flag", v: { name: F("exiled"), on: true, to: "presser" } }] },
+          ],
+        }],
+      },
+    },
+    { key: "pardon", place: "yard", name: "추방 풀기", kind: "act", data: { blocks: [{ id: b("kp"), t: "flag", v: { name: F("exiled"), on: false, to: "presser" } }, T(b("kp-t"), "벙커 추방이 풀렸다.", { to: "presser" })] } },
   ];
 }

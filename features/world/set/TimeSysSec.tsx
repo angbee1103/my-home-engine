@@ -9,7 +9,8 @@
 import { useState } from "react";
 import { Toggle } from "@/features/admin/home/parts";
 import { DAY_FMTS, dayLabel, dayOwnOk, type DayFmt } from "@/lib/world/day";
-import { FLOW } from "@/lib/world/limits";
+import { FLOW, ITEM_LIMITS } from "@/lib/world/limits";
+import { MT } from "@/lib/world/textMpc";
 import { FT, SYS_GROUPS, SYS_NAME } from "@/lib/world/textFlow";
 import type { SysKey } from "@/lib/world/keys";
 import type { WorldDetail } from "@/lib/world/types";
@@ -155,5 +156,22 @@ function PinKinds({ dr }: { dr: WorldDraft }) {
       <Guide>{T.pinsSub}</Guide>
       {same ? null : <Button onClick={() => put({ map: { ...f.map, pins: { ...PIN_KIND_0 } } })}>{T.pinBack}</Button>}
     </div>
+  );
+}
+
+/**
+ * 세계 설정 › 시스템 › 상점(W6-① · 시안 World-Mgr "MPC 공통" · D11-W6-1 2장 ①) — 화폐 이름 · MPC 호감도 쓰기.
+ * MPC 목록 · 파는 물건은 목록 관리(W9-②)에서 정해요. 저장을 눌러야 돼요(다른 칸과 같은 저장 줄)
+ */
+export function ShopSub({ dr }: P) {
+  const { now: f, set: put, errors } = dr;
+  const T = MT.set;
+  return (
+    <>
+      {!f.sys.shop ? <p className={styles.small}>{T.shopOff}</p> : null}
+      <CountField label={T.coin} value={f.shop.coin} max={ITEM_LIMITS.coin} placeholder={T.coinPh} hint={T.coinSub} onChange={(coin) => put({ shop: { ...f.shop, coin } })} err={errors.shop ? T.coinErr : undefined} testId="set-shop-coin" />
+      <Toggle on={f.shop.loveW} label={T.love} sub={T.loveSub} onChange={(loveW) => put({ shop: { ...f.shop, loveW } })} testId="set-shop-love" />
+      <p className={styles.small}>{T.later}</p>
+    </>
   );
 }

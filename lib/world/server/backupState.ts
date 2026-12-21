@@ -2,7 +2,7 @@ import "server-only";
 import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
 import { LIST_KINDS } from "../keys";
-import { BAG, BAR, EFFECT } from "../limits";
+import { BAG, BAR, EFFECT, FAVOR } from "../limits";
 import { lineText } from "../text-clean";
 import type { Raw } from "./common";
 
@@ -15,10 +15,14 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock"] as const;
 export type StateTable = (typeof STATE_TABLES)[number];
 export type StateRows = Record<StateTable, Raw[]>;
 
+const uniqBy = (list: readonly Raw[], key: (r: Raw) => string): Raw[] => {
+  const seen = new Set<string>();
+  return list.filter((r) => !seen.has(key(r)) && !!seen.add(key(r)));
+};
 const okId = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 120;
 const int = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const orNull = (v: unknown, ok: (x: unknown) => boolean) => v === null || v === undefined || ok(v);
@@ -43,6 +47,9 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     ["turn", "time", "next", "bat", "move", "story", "perm", "worn"].includes(r.ends as string) && (r.ends === "turn") === int(r.left_n, 1, EFFECT.dur.max) && (r.ends === "time") === isTime(r.until_at) &&
     (r.ends !== "worn" || okId(r.ref_id)) && lineText(r.from_name ?? "", 60) !== null,
   w_claims: (r) => okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && typeof r.src === "string" && /^[a-z]{1,12}$/.test(r.src),
+  // 호감도 · 상점 재고(W6-① · 0035의 검사와 같은 끝)
+  w_favor: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.mpc_id) && int(r.n, FAVOR.min, FAVOR.max),
+  w_shop_stock: (r) => okId(r.world_id) && okId(r.mpc_id) && okId(r.item_id) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && int(r.sold, 0, 1_000_000),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -59,6 +66,7 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     return [{ ...r, name_key }];
   });
   const item = new Map(list.map((r) => [r.id as string, r.world_id as string]));
+  const kindOf = new Map(list.map((r) => [r.id as string, `${r.world_id}\u0000${r.kind}`]));
   const slots = new Set<string>();
   const bag = rows.w_inventory.filter((r) => {
     if (!mine(r) || item.get(r.item_id as string) !== r.world_id) return false;
@@ -73,5 +81,11 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_effects: rows.w_effects.filter((r) => mine(r) && (r.ends !== "worn" || worn.get(r.ref_id as string) === r.character_id)),
     // 받을 것은 주인이 이어진 캐릭터의 것 · 같은 세계의 아이템만(가방과 같은 규칙)
     w_claims: rows.w_claims.filter((r) => mine(r) && item.get(r.item_id as string) === r.world_id),
+    // 호감도는 주인이 이어진 캐릭터 · 같은 세계의 MPC만 · 캐릭터 × MPC마다 하나 / 재고는 같은 세계의 MPC × 아이템마다 하나(W6-①)
+    w_favor: uniqBy(rows.w_favor.filter((r) => mine(r) && kindOf.get(r.mpc_id as string) === `${r.world_id}\u0000mpc`), (r) => `${r.character_id}\u0000${r.mpc_id}`),
+    w_shop_stock: uniqBy(
+      rows.w_shop_stock.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.mpc_id as string) === `${r.world_id}\u0000mpc` && item.get(r.item_id as string) === r.world_id),
+      (r) => `${r.mpc_id}\u0000${r.item_id}`,
+    ),
   };
 }

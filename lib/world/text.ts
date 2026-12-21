@@ -83,6 +83,14 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   item_nogive: "주고받을 수 없는 물건이에요",
   to_full: "상대의 가방에 다 안 들어가요",
   no_room: "가방에 자리가 모자라요",
+  mpc_gone: "지금 이 방에서는 그 MPC와 할 수 없어요",
+  shop_off: "이 세계는 지금 상점을 쓰지 않아요",
+  no_money: "화폐가 모자라요",
+  sold_out: "방금 다 나갔어요",
+  not_bought: "이 MPC가 사지 않는 물건이에요",
+  item_worn: "장착 중인 물건이에요 · 먼저 벗어 주세요",
+  bad_count: "개수를 다시 골라 주세요",
+  gift_no: "줄 수 없는 물건이에요(중요 아이템)",
 };
 export const whyText = (reason: string | undefined, fallback: string): string => (reason && reason in WORLD_WHY ? WORLD_WHY[reason as WorldReason] : fallback);
 
@@ -232,10 +240,10 @@ export const WT = {
       dieN: "주사위 개수", dieM: "주사위 면", succ: "기본 성공수치", show: "결과 보여 주기", anim: "주사위 연출", perKind: "판정 종류별 주사위",
       critOn: "대성공 · 대실패", critHi: "대성공", fumLo: "대실패", coop: "협동 판정",
       bgmOn: "세계 브금 깔기", bgmYt: "브금 영상", bgmList: "브금 플레이리스트", bgmT: "브금 보일 이름", bgmVol: "브금 소리 크기",
-      dayOn: "일차 표시", dayFmt: "일차 표기", dayOwn: "직접 쓴 일차 표기", tzOn: "시간대", tzN: "시간대 이름", sys: "켠 시스템", map: "지도",
+      dayOn: "일차 표시", dayFmt: "일차 표기", dayOwn: "직접 쓴 일차 표기", tzOn: "시간대", tzN: "시간대 이름", sys: "켠 시스템", map: "지도", shop: "상점 · 호감도",
     } satisfies Record<WorldFieldKey, string>,
     cards: { intro: "소개", pics: "그림", entry: "입장 · 상태", share: "만든 사람 · 복제", gm: "GM", join: "참여 · 인원", sys: "시스템 계정", look: "테마 · 색", font: "글꼴", del: "세계 지우기" },
-    subs: { intro: "소개", entry: "입장 · 상태", gm: "GM", join: "참여 · 구경", theme: "테마 · 색", font: "글꼴", bgm: "브금", stat: "주스탯", trait: "특성", make: "만들기", pf: "프로필 · 시작", bar: "상태", bag: "소지", act: "행동 횟수", die: "주사위", kind: "종류별", crit: "대성공 · 협동", day: "일차", tz: "시간대", on: "켜기", map: "지도" },
+    subs: { intro: "소개", entry: "입장 · 상태", gm: "GM", join: "참여 · 구경", theme: "테마 · 색", font: "글꼴", bgm: "브금", stat: "주스탯", trait: "특성", make: "만들기", pf: "프로필 · 시작", bar: "상태", bag: "소지", act: "행동 횟수", die: "주사위", kind: "종류별", crit: "대성공 · 협동", day: "일차", tz: "시간대", on: "켜기", map: "지도", shop: "상점" },
     namePh: "예: 폐병원 생존기",
     nameErr: "세계 이름을 써 주세요. 같은 홈 안에서 겹칠 수 없어요.",
     oneLab: "한 줄 소개 (세계 목록 카드)",

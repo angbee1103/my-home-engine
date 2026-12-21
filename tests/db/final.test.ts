@@ -172,6 +172,9 @@ async function readCalls(s: Sql): Promise<Call[]> {
   for (const c of [...((await s`select id from app.w_characters`).map((r) => r.id as string)), "no-such"]) calls.push(["w_char_get", [c]], ["w_bag", [c]]);
   for (const w of [...worlds, "no-such"]) calls.push(["w_play", [w]], ["w_places", [w, null]], ["w_room_trash", [w]]);
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) calls.push(["w_msgs", [r, null]], ["w_msgs", [r, { after: "2000-01-01T00:00:00Z" }]], ["w_rt_token", [r]], ["w_entries", [r]], ["w_act_view", [r]]);
+  // MPC 창(W6-①) — 시험 자료의 방 × MPC 번호(없는 번호까지)
+  const mpcs = [...(await s`select id from app.w_list_items where kind = 'mpc'`).map((x) => x.id as string), "no-such"];
+  for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const m of mpcs) calls.push(["w_mpc", [r, m, null]]);
   for (const r of await s`select id, world_id from app.w_rooms`) calls.push(["w_places", [r.world_id as string, r.id as string]]);
   for (const t of ["A".repeat(32), "no-such"]) calls.push(["w_link_look", [t]]);
   for (const p of posts) calls.push(["get_post", [p]], ["list_comments", [p]], ["list_memo_entries", [p]], ["get_log", [p]], ["get_log_parts", [p, 1, ["m0", "c0"]]]);

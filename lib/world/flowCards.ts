@@ -5,7 +5,7 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
 
@@ -55,7 +55,13 @@ export type PauseCard = { v: 1; t: "pause"; sec: number; dots: boolean };
  * sent = 떠난 사람(정해진 뒤) · st: 기다림 / 보냄 / 결과 없이 끝남
  */
 export type SendCard = { v: 1; t: "send"; run: string; block: string; place: string; cands: Who[]; sent: Who[]; st: "wait" | "done" | "void" };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard;
+/**
+ * MPC 창을 여는 카드([상점 열기] · [선물 받기] · 진입 종류 "상점" — W6-① · 시안 World-Cards "MPC 창 · 상점 · 선물") — mpc = MPC 번호 · name = 그 MPC 이름 ·
+ * what = 상점 / 선물 · tab = 처음 보일 탭 · by = 블록을 누른 캐릭터(그 사람 화면에서 창이 바로 열려요 — 없으면 GM이 누름).
+ * 카드에는 겉만(가격 · 재고 · 호감도는 창을 여는 문이 그 사람 몫만 — Y86 · Y90). 누가 · 언제까지 쓰나는 서버가 사고팔 때마다 봐요(D11-W6-1 2장 ③)
+ */
+export type MpcCard = { v: 1; t: "mpc"; mpc: string; name: string; what: "shop" | "gift"; tab: "buy" | "sell" | "gift"; by: string | null };
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -101,6 +107,8 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
       return { v: 1, t: "pause", sec: Math.min(60, Math.max(0, num(c.sec))), dots: c.dots !== false };
     case "send":
       return { v: 1, t: "send", run: str(c.run, 80), block: str(c.block, 80), place: str(c.place, 40), cands: whos(c.cands), sent: whos(c.sent), st: one(c.st, ["wait", "done", "void"] as const, "void") };
+    case "mpc":
+      return { v: 1, t: "mpc", mpc: str(c.mpc, 80), name: str(c.name, 40), what: c.what === "gift" ? "gift" : "shop", tab: one(c.tab, ["buy", "sell", "gift"] as const, "buy"), by: typeof c.by === "string" ? str(c.by, 80) : null };
     default:
       return null;
   }

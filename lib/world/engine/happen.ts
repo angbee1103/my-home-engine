@@ -11,6 +11,8 @@ import { withJosa } from "@/lib/text/josa";
 import { BAR, BAG, DAY_EDGE } from "../limits";
 import type { BarKey } from "../keys";
 import { applyEffects, effectLater } from "./apply";
+import { favorOn, favorSay } from "./mpc";
+import { MT } from "../textMpc";
 import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LoseV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
 import { validEffect } from "./valid";
@@ -260,10 +262,19 @@ function effectBlock(h: Hand, kit: Kit, v: EffectBV, who: readonly string[], car
       h.note(`아직 이 세계에서 걸 수 없는 효과라 건너뛰었어요(${effectNameOf(raw.k, kit)})`);
       continue;
     }
+    // 호감도(W6-①) — 목록에 없는 MPC · 호감도를 끈 세계 · MPC면 안 바뀜(GM 한 줄 — Y91)
+    if (got.value.k === "favor") {
+      const m = kit.mpc?.(got.value.pick);
+      if (!m || !favorOn(m, kit.loveW)) {
+        h.note(m ? MT.gm.favorOff(m.n) : MT.gm.favorGone);
+        continue;
+      }
+    }
     list.push(got.value);
   }
   const rows: GiveCard["rows"] = [];
   const lines: string[] = [];
+  let fav = false;
   if (list.length) {
     const all = new Map<string, Sheet>();
     for (const id of who) {
@@ -282,16 +293,23 @@ function effectBlock(h: Hand, kit: Kit, v: EffectBV, who: readonly string[], car
         rows.push({ id, n: s.name, t });
         lines.push(`${s.name} ${t}`);
       }
+      // 호감도는 그 캐릭터의 주인 · GM 쪽에게만 한 줄씩(Y86 — 방 전체 줄 · 카드에는 안 실어요)
+      for (const c of mine)
+        if (c.t === "favor") {
+          fav = true;
+          h.say(favorSay(c, kit.mpc?.(c.mpc)?.n ?? "", s.name), [id]);
+        }
     }
   }
   if (card) h.card({ ...card, st: "done", cands: [], rows }, card.head);
-  if (!lines.length) return list.length ? h.note("바뀐 것이 없었어요(효과)") : undefined;
+  if (!lines.length) return list.length && !fav ? h.note("바뀐 것이 없었어요(효과)") : undefined;
   h.say(lines.join(" · "));
 }
 /** 바뀐 것을 한 줄로(효과 블록 · 장소 효과 — W5-③-가가 내보냄) */
 export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
   return cs
     .map((c) => {
+      if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
       if (c.t === "bar") return `${kit.rules.bars[c.k].n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "act") return `${effectNameOf("act_refill", kit)} (${ACT_NAME[c.k as ActKind] ?? c.k} ${c.to} / ${c.max})`;
       if (c.t === "score") {
@@ -301,6 +319,7 @@ export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
       const f = [...s.fx].reverse().find((x) => x.k === c.k);
       return f ? fxLine(f, kit) : effectNameOf(c.k, kit);
     })
+    .filter((t) => t)
     .join(" · ");
 }
 

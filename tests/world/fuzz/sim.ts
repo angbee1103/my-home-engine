@@ -3,7 +3,8 @@ import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
 import { actors, alive, answer, blockOf, boardBase, newOut, press, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
 import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf } from "@/lib/world/items";
-import { BAG, BAR, FLOW } from "@/lib/world/limits";
+import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
+import { readMpc } from "@/lib/world/mpcs";
 import { ROLL_0, readSys } from "@/lib/world/rollRules";
 import { RULES_0 } from "@/lib/world/rules";
 import { CANARY, PALETTE_MEM, rngOf, type Palette, type RawBlock, type Rng } from "./gen";
@@ -35,6 +36,8 @@ export type SimWorld = {
   chars: SimChar[]; sys: Record<string, boolean>; critOn: boolean; show: "calc" | "res"; coop: "a" | "b"; flagsOn: string[];
   /** W5-③-가(메모리 판만): 시간대를 켰나 · 탐색 행동 횟수(0 = 무제한) */
   tz: boolean; acts: number;
+  /** W6-①(메모리 판만): 상점 시스템을 켰나 */
+  shop: boolean;
 };
 
 /** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
@@ -48,7 +51,7 @@ export function makeWorld(seed: number): SimWorld {
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
-    tz: on(0.6), acts: r.pick([0, 1, 2]),
+    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7),
   };
 }
 
@@ -122,7 +125,17 @@ export class Sim {
     };
     walk(this.entry.blocks, null);
     // 메모리 판(W5-③-가): 탐색 행동 횟수 · 채운 기준(실제 하루)
-    this.kitBase = kit ?? { rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19" };
+    // MPC(W6-①): 켠 MPC(호감도 · 상점 · 선물 · 단계 둘 · 어디서나) · 끈 MPC(호감도 끔 · 어디서나)
+    const mpcs = p.mpc
+      ? [
+          readMpc(p.mpc.on, "상인", { cShop: true, cGift: true, loveOn: true, stages: [{ id: "a", n: "처음", a: 0 }, { id: "b", n: "단골", a: 20 }], lines: [{ w: "always", t: "어서 와." }] }),
+          readMpc(p.mpc.off, "길손", { cShop: true, cGift: true, loveOn: false }),
+        ]
+      : [];
+    this.kitBase = kit ?? {
+      rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
+      mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
+    };
     this.board = board ?? {
       room: "r-fuzz", sysName: "시스템",
       chars: world.chars.map((c): BChar => ({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: c.busy ? "r-other" : null })),
@@ -132,8 +145,8 @@ export class Sim {
         names: new Map([[p.flags.world, `${CANARY.flag}-w`], [p.flags.room, `${CANARY.flag}-r`], [p.flags.char, `${CANARY.flag}-c`], [p.flags.never, `${CANARY.flag}-z`]]),
         on: new Set(world.flagsOn),
       },
-      coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys(world.sys), out: newOut(),
+      coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -221,6 +234,7 @@ export class Sim {
       this.lines.set(e.id, { kind: e.kind, scope: e.scope, open: st !== null && OPEN.has(st), room: e.room });
       this.log.push({ id: e.id, kind: e.kind, scope: e.scope, to: [...e.to].sort(), text: e.text, st, room: e.room });
       if (st) this.seen.add(`${e.kind}:${st}`);
+      if (e.kind === "mpc") this.seen.add("mpc:card");
     }
     for (const f of b.out.fixes) {
       const l = this.lines.get(f.id);
@@ -327,6 +341,8 @@ export class Sim {
   private checkCard(card: Card | undefined): void {
     if (!card) return;
     const c = card as unknown as Record<string, unknown>;
+    // MPC 카드(W6-①)에는 겉만 — 호감도 · 가격 · 단계가 실리면 안 돼요(Y86 · Y90)
+    if (c.t === "mpc" && Object.keys(c).some((k) => !["v", "t", "mpc", "name", "what", "tab", "by"].includes(k))) bad("3-비밀", `MPC 카드에 겉 말고 다른 칸이 실렸어요(${Object.keys(c).join(",")})`);
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
     if ("hidden" in c && c.hidden === true) {
       const rolls = c.rolls as { dice: unknown; total: unknown; res: unknown }[];
@@ -337,6 +353,13 @@ export class Sim {
   /** 요청이 끝난 뒤 판의 모양(늘) */
   private check(): void {
     const b = this.board;
+    // 호감도는 늘 0 ~ 999(W6-①) · 끈 MPC · 없는 MPC의 호감도는 생기지 않아요(Y91)
+    for (const s of b.sheets.values())
+      for (const [m, n] of Object.entries(s.favor ?? {})) {
+        if (!Number.isInteger(n) || n < FAVOR.min || n > FAVOR.max) bad("3-모양", `호감도가 범위 밖이에요(${s.id} · ${m} · ${n})`);
+        if (m !== this.p.mpc?.on) bad("3-모양", `호감도를 안 쓰는 MPC의 호감도가 생겼어요(${m})`);
+        this.seen.add("favor");
+      }
     const run = b.run;
     if (run) {
       const w = run.wait;

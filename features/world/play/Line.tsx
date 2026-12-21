@@ -14,7 +14,8 @@ import { Face, FaceButton } from "../char/parts";
 import { DiceCardView } from "./DiceLine";
 import { TradeCardView, type TradeSide } from "./TradeCard";
 import { ChoiceCardView, GiveCardView, JudgeCardView, RichText, type CardWho } from "./RunCards";
-import { EndingCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
+import { EndingCardView, MpcCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
+import type { MpcCard } from "@/lib/world/flowCards";
 import { DAY_RULES_0, dayLabel, type DayRules } from "@/lib/world/day";
 import type { Act } from "@/lib/world/engine/run";
 import { RT } from "@/lib/world/textRun";
@@ -35,6 +36,8 @@ export type Acts = {
   answer: (block: string, act: Act, char: string | null) => Promise<void>;
   tick: () => void;
   nums: () => void;
+  /** MPC 창 카드의 [상점 열기] · [선물하기](W6-①) */
+  mpc: (c: MpcCard) => void;
 };
 type Props = {
   l: MsgLine; char?: PlayChar; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
@@ -161,6 +164,17 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
             ) : f?.t === "send" ? (
               <SendCardView c={f} who={cardWho ?? NOBODY} can={canTrade} onAnswer={acts.answer} />
             ) : null)}
+          {top}
+          {under}
+          {ask}
+        </div>
+      </div>
+    );
+  } else if (l.kind === "mpc" && (l.flow || l.gone)) {
+    body = (
+      <div className={styles.msg} data-k="msg" data-testid="run-card">
+        <div className={`${styles.b} ${lines.wide}`}>
+          {gone ?? (l.flow?.t === "mpc" ? <MpcCardView c={l.flow} who={cardWho ?? NOBODY} onOpen={acts.mpc} /> : null)}
           {top}
           {under}
           {ask}

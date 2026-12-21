@@ -54,10 +54,13 @@ export type Palette = {
    * 없으면(진짜 DB와 견주는 시험) [이동]은 늘 없는 장소를 가리켜요(그 블록은 GM에게 한 줄 남기고 지나가요 — 방을 가르는 것은 메모리 시험이 봐요)
    */
   places?: { here: string; other: string; hidden: string; ghost: string; /** 지역 줄 · 그 처음 장소(W5-② — 지역을 고르면 처음 장소로) */ area?: string; inner?: string };
+  /** MPC(W6-①) — on = 호감도 · 상점 · 선물을 켠 MPC · off = 호감도를 끈 MPC · ghost = 목록에 없는 번호. 없으면 [상점 열기] · [선물 받기]는 늘 없는 MPC */
+  mpc?: { on: string; off: string; ghost: string };
 };
 export const PALETTE_MEM: Palette = {
   flags: { world: "fw", room: "fr", char: "fc", never: "fz", ghost: "f-none" }, item: "it1", itemGhost: "it-none", ending: "en1", endingGhost: "en-none", stat: "s1", yt: "fuzzFUZZ_01",
   places: { here: "pl-here", other: "pl-other", hidden: "pl-hidden", ghost: "pl-none", area: "pl-area", inner: "pl-in" },
+  mpc: { on: "mp-on", off: "mp-off", ghost: "mp-none" },
 };
 
 /** 겉(참여자가 받는 줄 · 카드)에 절대 실리면 안 되는 표식 낱말 */
@@ -89,7 +92,10 @@ const aim = (c: Ctx): Raw => {
 };
 const anyFlag = (c: Ctx) => c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags.char, c.p.flags.world, c.p.flags.char, c.p.flags.ghost]);
 const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: c.r.pick(["on", "off"]), cmp: "eq", val: 0 });
+const anyMpc = (c: Ctx): string => (c.p.mpc ? c.r.pick([c.p.mpc.on, c.p.mpc.on, c.p.mpc.off, c.p.mpc.ghost]) : "mp1");
 function cond(c: Ctx): Raw {
+  // 조건 "호감도"(W6-① — MPC가 있는 재료만 · 옛 씨앗의 흐름은 그대로 두려고 따로 굴려요)
+  if (c.p.mpc && c.seq % 7 === 3) return { what: "bond", name: anyMpc(c), st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(0, 30) };
   switch (c.r.int(0, 7)) {
     case 0: return { what: "coin", name: "", st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(0, 40) };
     case 1: return { what: "item", name: c.p.item, st: "", cmp: "ge", val: c.r.int(1, 3) };
@@ -108,8 +114,8 @@ const fx = (c: Ctx): Raw => {
     case 2: return { ...base, k: "stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "turn", durN: c.r.int(1, 3) };
     // 행동 횟수 효과(W5-③-가 — time 흐름만 · 주사위를 더 굴리지 않게 차례로 골라요)
     case 3: return c.time && c.seq % 5 === 0 ? { ...base, k: "act_refill", pick: "explore", parts: [] } : c.time && c.seq % 5 === 1 ? { ...base, k: "act_max", pick: "explore", parts: [{ sign: 1, kind: "num", v: 1 }], dur: "day" } : { ...base, k: "dice_adv", parts: [], dur: "next" };
-    // 이 세계에 안 맞는 효과(꺼진 상태 막대) — 그 줄만 건너뛰어야 해요
-    default: return { ...base, k: "men", parts: [{ sign: -1, kind: "num", v: 5 }] };
+    // 호감도(W6-① — MPC가 있는 재료만) · 이 세계에 안 맞는 효과(꺼진 상태 막대) — 그 줄만 건너뛰어야 해요
+    default: return c.p.mpc && c.seq % 2 === 0 ? { ...base, k: "favor", pick: anyMpc(c), parts: [{ sign: c.r.pick([1, 1, -1]), kind: "num", v: c.r.pick([5, 20, 400, 999]) }] } : { ...base, k: "men", parts: [{ sign: -1, kind: "num", v: 5 }] };
   }
 };
 const amt = (c: Ctx) => c.r.pick(["1", "2", "1d3", "2d6+1", "50", "0", "999"]);
@@ -195,10 +201,11 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
     return { v: { place, who: c.r.pick(["room", "split", "presser", "presser", "branch"]) } };
   },
   quest: (c) => ({ v: { mode: c.r.pick(["give", "done"]), quest: "q1", to: c.r.pick(WHO5) } }),
-  shop: () => ({ v: { shop: "sh1", tab: "buy" } }),
+  // [상점 열기] · [선물 받기](W6-①) — 켠 MPC · 끈 MPC · 없는 MPC
+  shop: (c) => ({ v: { shop: anyMpc(c), tab: c.r.pick(["buy", "sell"]) } }),
   board: () => ({ v: { board: "bd1" } }),
   edu: () => ({ v: { mpc: "mp1" } }),
-  gift: () => ({ v: { mpc: "mp1" } }),
+  gift: (c) => ({ v: { mpc: anyMpc(c) } }),
   letter: (c) => ({ v: { from: "mp1", body: "편지", item: c.p.item, icnt: "1", wait: 0, to: c.r.pick(WHO5) } }),
   draw: (c) => ({ v: { table: "g1", n: 1, to: c.r.pick(WHO5) } }),
 };

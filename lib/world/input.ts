@@ -10,7 +10,7 @@ import { readIntroFit, readPicFit } from "./fit";
 import { RULE_KEYS, checkRule, type RuleKey } from "./rules";
 import { bodyText, lineText } from "./text-clean";
 import { SYS_PIC, WORLD_APPROVE, WORLD_BRIGHT, WORLD_FONTS, WORLD_JOIN, WORLD_MAKERS, WORLD_PALETTES, WORLD_SPEC, WORLD_STYLES } from "./keys";
-import { HAPPEN, WORLD_LIMITS as L } from "./limits";
+import { HAPPEN, ITEM_LIMITS, WORLD_LIMITS as L } from "./limits";
 import type { SysPic, WorldFieldKey, WorldFields, WorldHome } from "./types";
 import { PIN_SHAPES, PLACE_KINDS } from "./engine/places";
 
@@ -49,6 +49,14 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
   // 세계 설정 › 시간 · 시스템 › 켜기(W4-③)
   if ((DAY_KEYS as readonly string[]).includes(key)) return checkDay(key as DayKey, raw) as { value: WorldFields[K] } | null;
   if (key === "sys") return checkSys(raw) as { value: WorldFields[K] } | null;
+  // 세계 설정 › 시스템 › 상점(W6-①) — 화폐 이름(1 ~ 6자 · 한 줄) · MPC 호감도 쓰기
+  if (key === "shop") {
+    const m = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+    if (!m || Object.keys(m).length !== 2 || typeof m.loveW !== "boolean" || typeof m.coin !== "string") return null;
+    const coin = m.coin.replace(/\s+/g, " ").trim();
+    if (!coin || [...coin].length > ITEM_LIMITS.coin) return null;
+    return { value: { coin, loveW: m.loveW } as WorldFields[K] };
+  }
   // 세계 설정 › 지도(W5-①) — 켬/끔 · 장소 번호 모양(있는 장소인지는 저장하는 문이 봐요)
   if (key === "map") {
     const m = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
@@ -148,7 +156,7 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
   "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
-  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop",
 ];
 
 /** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */

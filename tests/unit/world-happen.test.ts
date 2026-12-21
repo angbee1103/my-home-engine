@@ -97,8 +97,9 @@ describe("효과", () => {
   });
   it("버프는 걸린 효과로(3턴) · 이 세계에 안 맞는 효과 · 아직 못 거는 효과는 건너뛰고 GM에게만", () => {
     const b = boardOf(["a"]);
-    press(b, kitOf(), entry([{ id: "e", t: "effect", v: { list: [eff("stat", 2, { pick: "s1", dur: "turn", durN: 3 }), eff("stat", 1, { pick: "s9", dur: "turn", durN: 1 }), { k: "favor", pick: "m1", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 이 세계에 맞지 않는 효과라 건너뛰었어요(주스탯)", "[gm] 아직 이 세계에서 걸 수 없는 효과라 건너뛰었어요(호감도)", "하나 힘 +2 · 3턴 동안"]);
+    press(b, kitOf(), entry([{ id: "e", t: "effect", v: { list: [eff("stat", 2, { pick: "s1", dur: "turn", durN: 3 }), eff("stat", 1, { pick: "s9", dur: "turn", durN: 1 }), { k: "bond", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }, { k: "favor", pick: "m1", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }]), "a");
+    // 유대(W7-④)는 아직 못 거는 효과 · 호감도(W6-①)는 목록에 없는 MPC라 건너뜀
+    expect(texts(b).slice(1)).toEqual(["[gm] 이 세계에 맞지 않는 효과라 건너뛰었어요(주스탯)", "[gm] 아직 이 세계에서 걸 수 없는 효과라 건너뛰었어요(유대)", "[gm] 목록에 없는 MPC라 호감도를 건너뛰었어요", "하나 힘 +2 · 3턴 동안"]);
     expect(b.sheets.get("a")!.fx.map((f) => [f.k, f.amt, f.left, f.ctx])).toEqual([["stat", 2, 3, "reward"]]);
   });
   it("GM이 누른 흐름의 '누른 사람'은 아무도 아니라 건너뛰어요", () => {

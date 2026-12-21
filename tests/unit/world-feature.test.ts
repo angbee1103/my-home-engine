@@ -2,7 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { W_DONE, wOrder } from "../access/worldPlan";
 import { SCENES } from "../world/feature/scenes";
-import { LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, labPlaceEntries, labPlaces, type LabPlaceKey } from "@/lib/world/labPlaces";
+import { LAB_MPC_KEYS, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, labMpcs, labPlaceEntries, labPlaces, type LabPlaceKey } from "@/lib/world/labPlaces";
+import { readMpc } from "@/lib/world/mpcs";
+
+const placeIds0 = (ids: { place: (k: LabPlaceKey) => string }) => new Set(LAB_PLACE_KEYS.map((k) => ids.place(k)));
 import { readEntry, walk } from "@/lib/world/engine/blocks";
 import { readPlace } from "@/lib/world/engine/places";
 
@@ -28,7 +31,14 @@ describe("기능 테스트 세계 — 틀", () => {
 
   it("재료(장소 연습실)가 가리키는 것이 다 있어요 — 장소 · 플래그 · 아이템 · 블록 번호 안 겹침 · 읽어도 그대로", () => {
     const keys: LabPlaceKey[] = [...LAB_PLACE_KEYS];
-    const ids = { place: (k: LabPlaceKey) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}` };
+    const ids = { place: (k: LabPlaceKey) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}` };
+    const mpcIds = new Set(LAB_MPC_KEYS.map((k) => ids.mpc(k)));
+    // 연습 MPC(W6-①)가 가리키는 장소 · 아이템도 다 있어요
+    for (const m of labMpcs(ids)) {
+      const got = readMpc(ids.mpc(m.key), m.name, m.data);
+      expect(placeIds0(ids).has(got.place), `${m.key}: 장소`).toBe(true);
+      for (const r of [...got.sell, ...got.buy, ...got.likes, ...got.hates]) if (!r.i.startsWith("cat:")) expect(LAB_PLACE_ITEMS.some((i) => ids.item(i.key) === r.i), `${m.key}: ${r.i}`).toBe(true);
+    }
     const made = labPlaces(ids);
     expect(made.places.map((p) => p.key).sort()).toEqual([...keys].sort());
     const placeIds = new Set(keys.map((k) => ids.place(k)));
@@ -54,6 +64,9 @@ describe("기능 테스트 세계 — 틀", () => {
         if ((b.t === "gain" || b.t === "lose") && b.v.kind === "item" && !items.has(b.v.name)) bad.push(`${e.key}: 아이템 ${b.v.name}`);
         if (b.t === "flag" && !flags.has(b.v.name)) bad.push(`${e.key}: 플래그 ${b.v.name}`);
         if (b.t === "cond" && b.v.what === "flag" && !flags.has(b.v.name)) bad.push(`${e.key}: 플래그 ${b.v.name}`);
+        if (b.t === "cond" && b.v.what === "bond" && !mpcIds.has(b.v.name)) bad.push(`${e.key}: MPC ${b.v.name}`);
+        if ((b.t === "shop" && !mpcIds.has(b.v.shop)) || (b.t === "gift" && !mpcIds.has(b.v.mpc))) bad.push(`${e.key}: MPC`);
+        if (b.t === "effect") for (const f of b.v.list) if (f.k === "favor" && !mpcIds.has(f.pick)) bad.push(`${e.key}: 호감도 ${f.pick}`);
       });
     }
     expect(bad).toEqual([]);

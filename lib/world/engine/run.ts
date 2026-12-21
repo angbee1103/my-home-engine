@@ -12,7 +12,9 @@ import { ENTRY_SYS, ROLL_SYS, type RollKind } from "../keys";
 export const josaOf = (pair: "이/가" | "을/를" | "으로/로", w: string) => josa(w, pair);
 import { DAY_EDGE } from "../limits";
 import { DAY_RULES_0, type DayRules } from "../day";
-import type { FlowCard, VoteCard, PuzzleCard } from "../flowCards";
+import type { FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import { MT } from "../textMpc";
+import { entryMpc, favorOn, mpcHere } from "./mpc";
 import { castVote, gmVote, guess, passTime, pause, settleTimer, showEnding, startPuzzle, startTimer, startVote, tallyVote, type Timer } from "./flow";
 import { dieOf, dieText, type RollRules, type SysRules } from "../rollRules";
 import type { ChoiceCard, GmNote, JudgeCard, JudgeGm, JudgeRoll, RollRes } from "../runCards";
@@ -123,7 +125,7 @@ export type Out = {
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -244,6 +246,8 @@ export function chipsFor(b: Board, kit: Kit, entries: readonly Entry[], char: st
     if (sys && !b.sys[sys]) continue;
     // 시간대가 안 맞는 진입은 숨겨요(잠긴 문구가 없는 칸이라 — D11-W5-3 3장 · Y78)
     if (!todOk(b, e)) continue;
+    // MPC가 안 나타나 있는 장소의 MPC · 상점 진입은 숨겨요(Y92 · GM의 진입 칩은 그대로)
+    if (!mpcEntryHere(b, kit, e)) continue;
     const ok = check(e.conds, condCtx(b, kit, char));
     if (!ok && e.hide === "hide") continue;
     const k = char ? entryKey(e, char, b.room, kit.now, b.day, kit.dayH) : null;
@@ -271,6 +275,8 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
   if (sys && !b.sys[sys]) return { ok: false, why: "entry_gone" };
   // 시간대가 안 맞는 진입 = 숨긴 진입과 같은 답(Y78 · GM도 — 그 시간대가 되면 눌러요)
   if (!todOk(b, e)) return { ok: false, why: "entry_gone" };
+  // MPC가 안 나타나 있으면 없는 진입과 같은 답(Y92 — 캐릭터로 누를 때만 · GM 모드는 그대로)
+  if (char && !mpcEntryHere(b, kit, e)) return { ok: false, why: "entry_gone" };
   let key: string | null = null;
   const act = actOf(b, e);
   if (char) {
@@ -322,7 +328,9 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     // 이 장소의 "턴마다" 효과(W5-③-가)
     turnPlace(b, kit, char);
   }
-  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap: e.blocks, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day };
+  // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
+  const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : e.blocks;
+  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day };
   b.run = run;
   b.out.runChanged = true;
   go(b, kit);
@@ -441,11 +449,37 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return pause(b, kit, run, blk);
     case "move":
       return moveStep(b, kit, run, blk);
+    case "shop":
+    case "gift":
+      openMpc(b, kit, run, blk.id, blk.t === "shop" ? blk.v.shop : blk.v.mpc, blk.t, blk.t === "shop" ? blk.v.tab : "gift");
+      return next(run);
     default:
       // 아직 이 엔진이 돌리지 않는 블록 — 아무 일도 안 하고 지나가요(흐름은 안 멈춤 · GM에게만 한 줄 — D6b 8-2)
       gmNote(b, kit, run, blk.id, BLOCKS_LATER.includes(blk.t) ? `아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(${blk.t})` : `아직 돌릴 수 없는 블록이라 지나갔어요(${blk.t})`);
       return next(run);
   }
+}
+
+/* ── MPC 창(W6-① — [상점 열기] · [선물 받기] · 진입 종류 "상점") ── */
+
+/** 그 진입과 이어진 MPC가 이 방에 나타나 있나 — 잇는 MPC가 없거나 목록에 없는 MPC면 늘 보여요(편집기 "확인할 것"이 잡아요 — W9-④) */
+export function mpcEntryHere(b: Board, kit: Kit, e: Entry): boolean {
+  if (e.kind !== "mpc" && e.kind !== "shop") return true;
+  const m = kit.mpc?.(entryMpc(e, kit.mpcs ?? []));
+  return !m || mpcHere(m, condCtx(b, kit, null));
+}
+/**
+ * 대화방에 MPC 카드를 남겨요(〈[상점] ○○의 상점〉 + [상점 열기]) — 누른 캐릭터의 화면에서는 창이 바로 열려요. 흐름은 안 멈춰요(기다리는 블록 아님).
+ * 못 여는 때(목록에 없음 · 상점 · 선물을 끔 · 그 장소에 없음)는 GM에게만 한 줄 남기고 지나가요(D6b 8-2)
+ */
+function openMpc(b: Board, kit: Kit, run: Run, block: string, id: string, what: "shop" | "gift", tab: MpcCard["tab"]): void {
+  const m = kit.mpc?.(id);
+  if (!m) return gmNote(b, kit, run, block, MT.gm.gone);
+  if (what === "shop" && (!b.sys.shop || !m.cShop)) return gmNote(b, kit, run, block, MT.gm.shopOff(m.n));
+  if (what === "gift" && (!m.cGift || !favorOn(m, kit.loveW))) return gmNote(b, kit, run, block, MT.gm.giftOff(m.n));
+  if (!mpcHere(m, condCtx(b, kit, null))) return gmNote(b, kit, run, block, MT.gm.away(m.n));
+  const card: MpcCard = { v: 1, t: "mpc", mpc: m.id, name: m.n, what, tab, by: presserOf(run) };
+  emit(b, kit, { room: b.room, kind: "mpc", scope: "room", to: [], by: null, name: "", text: MT.card.head(what, m.n), card });
 }
 
 /* ── 일어나는 일(W4-② — 블록의 일은 happen.ts) ── */

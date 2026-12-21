@@ -432,6 +432,52 @@ describe("홈 백업 — 받을 것 · 교환(W3-②)", () => {
   });
 });
 
+describe("홈 백업 — 호감도 · 상점 재고(W6-①)", () => {
+  beforeEach(async () => {
+    await seedPlay(sql);
+    await seedState(sql);
+    await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values ('m-1', ${W.guest}, 'mpc', '상인', '상인', ${sql.json({ loveOn: true, cShop: true } as never)})`;
+    await sql`insert into app.w_favor (world_id, character_id, mpc_id, n) values (${W.guest}, ${P.one}, 'm-1', 42)`;
+    await sql`insert into app.w_shop_stock (world_id, mpc_id, item_id, day_key, sold) values (${W.guest}, 'm-1', ${I.band}, 'd:3', 2)`;
+  });
+
+  it("호감도 · 재고는 들어가고 되돌아와요 · 손으로 고친 줄(범위 밖 · 남의 캐릭터 · MPC 아닌 번호)은 건너뛰어요", async () => {
+    const s = await take();
+    expect([s.data.w_favor!.length, s.data.w_shop_stock!.length]).toEqual([1, 1]);
+    const before = await Promise.all(["w_favor", "w_shop_stock"].map((t) => rolledBack(sql, (tx) => rows(tx, t))));
+    await apply(s.data, "replace", true, async (tx) => {
+      expect(await rows(tx, "w_favor")).toEqual(before[0]);
+      expect(await rows(tx, "w_shop_stock")).toEqual(before[1]);
+    }, async (tx) => {
+      await tx`update app.w_favor set n = 1`;
+      await tx`delete from app.w_shop_stock`;
+    });
+    // 범위 밖 = 건너뜀(셈에 들어가요)
+    const bad = await take();
+    bad.data.w_favor!.push({ ...bad.data.w_favor![0]!, n: 1000 });
+    bad.data.w_shop_stock!.push({ ...bad.data.w_shop_stock![0]!, sold: -1 });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(2);
+    // 모양은 맞지만 가리키는 것이 틀린 줄 = 안 들어와요(MPC 아닌 번호 · 다른 세계의 캐릭터 · 같은 캐릭터 × MPC 두 줄)
+    const t = await take();
+    const f = t.data.w_favor![0]!;
+    t.data.w_favor!.push({ ...f, mpc_id: I.band }, { ...f, character_id: P.shut }, { ...f, n: 7 });
+    t.data.w_shop_stock!.push({ ...t.data.w_shop_stock![0]!, mpc_id: I.herb });
+    await apply(t.data, "replace", true, async (tx) => {
+      expect(await rows(tx, "w_favor")).toEqual(before[0]);
+      expect(await rows(tx, "w_shop_stock")).toEqual(before[1]);
+    });
+  });
+
+  it("세계를 지우면 · 캐릭터가 사라지면 같이 지워져요", async () => {
+    await rolledBack(sql, async (tx) => {
+      await tx`delete from app.w_characters where id = ${P.one}`;
+      expect((await rows(tx, "w_favor")).length).toBe(0);
+      await tx`delete from app.w_worlds where id = ${W.guest}`;
+      expect((await rows(tx, "w_shop_stock")).length).toBe(0);
+    });
+  });
+});
+
 describe("홈 백업 — 블록 엔진(W4-①)", () => {
   const choiceCard = (st: string) => ({ v: 1, run: "run-1", block: "c1", q: "어디로?", opts: [{ n: 0, t: "왼쪽" }], who: "presser", by: { id: P.one, n: "하나" }, votes: [], voters: [], pick: null, st, ends: null, tie: false });
   beforeEach(async () => {

@@ -83,6 +83,8 @@ describe("블록 무작위 조합", () => {
       "move:area",
       // 시간대 · 행동 횟수(W5-③-가 — 세 씨앗에 하나는 진입에 시간대 칸 · 행동 횟수 소모를 붙여요)
       "tz", "act",
+      // 상점 · 호감도 · 선물(W6-①): MPC 카드 · 호감도가 바뀜
+      "mpc:card", "favor",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

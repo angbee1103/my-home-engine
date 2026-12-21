@@ -24,7 +24,7 @@ import { sendFaces, sendRoomNews } from "../live";
 import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
-import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, labPlaceEntries, labPlaces, type LabIds, type LabPlaceKey } from "../../labPlaces";
+import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, labMpcs, labPlaceEntries, labPlaces, type LabIds, type LabPlaceKey } from "../../labPlaces";
 import { placeData, readPlace } from "../../engine/places";
 import { LAB_BIG, LAB_BIG_300, LAB_BIG_300_ARG, LAB_BIG_ENTRY, LAB_BIG_FLAG, LAB_BIG_KEY, LAB_BIG_LAB, bigWorld } from "../../labBig";
 import { dropStates, loadSheets, saveSheets } from "../sheet";
@@ -277,6 +277,19 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   const ids = new Map<LabPlaceKey, string>();
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
   const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1" };
+  // 연습 MPC(W6-①) — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로 — 호감도가 이어져요) · 재고는 처음으로
+  const mpcs = new Map<string, string>();
+  for (const [i, m] of labMpcs(x).entries()) {
+    const data = { ...m.data, lab_key: m.key };
+    await tx`
+      insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
+      values (${newId()}, ${world}, 'mpc', ${m.name}, ${worldNameKey(m.name)}, ${tx.json(data as never)}, ${100 + i}, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id, kind, name_key) where owner_char is null do update set data = excluded.data, hidden = false, updated_at = excluded.updated_at`;
+    const [row] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = 'mpc' and name_key = ${worldNameKey(m.name)}`) as unknown as Raw[];
+    if (row) mpcs.set(m.key, row.id as string);
+  }
+  if (mpcs.size) await tx`delete from app.w_shop_stock where mpc_id = any(${[...mpcs.values()]})`;
+  x.mpc = (k) => mpcs.get(k) ?? "";
   const made = labPlaces(x);
   // 지역 줄 먼저(안쪽 장소가 가리키는 바깥 열쇠 — W5-②)
   const order = [...made.places.entries()].sort(([, a], [, b]) => Number(b.isArea === true) - Number(a.isArea === true));
@@ -303,7 +316,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   // 연결된 곳만 갈 수 있음(연결을 연습하려고 — 세계 설정 › 지도에서 끌 수 있어요)
   const map = { ...((raw.map as Raw | undefined) ?? {}), start: x.place(LAB_START), link_only: true };
   // 시간 연습(W5-③-가): 탐색 시스템 · 시간대 낮 · 밤 · 탐색 하루 2번(이미 정해 둔 값이 있으면 그대로)
-  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true };
+  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true };
   const bars = { ...was.bars, pol: { ...was.bars.pol, on: true } };
   const time = raw.tzOn === true ? {} : { tzOn: true, tzN: [...LAB_TZ] };
   const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE };

@@ -76,6 +76,8 @@ export type WorldGmSide = {
   sys: SysRules;
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
+  /** 세계 설정 › 시스템 › 상점(W6-①) */
+  shop: ShopFields;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -170,7 +172,10 @@ export type WorldFields = {
    * pic · pins(W5-③-나) = 지도 그림 · 종류마다 기본 핀 — 옛 화면이 안 보내면 그대로 둬요
    */
   map: MapFields;
+  /** 세계 설정 › 시스템 › 상점(W6-① — 화폐 이름 · MPC 호감도 쓰기 · 규칙 묶음의 lists에 적어요 · D11-W6-1 2장 ①) */
+  shop: ShopFields;
 } & RollRules & DayRules;
+export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
 export type WorldFieldKey = keyof WorldFields;
 /** 칸마다 "내가 본 값 → 새 값". 그사이 남이 바꿨으면 그 칸은 저장하지 않고 conflicts로 돌아와요 */
@@ -447,3 +452,38 @@ export type RoomTrashItem = { id: string; name: string; at: string; left: number
 export type ActFillPick = { chars: string[] | "all"; add: Partial<Record<ActKind, number | "full">> };
 /** 채우기 창 — 셀 종류와 하루 끝 · 이 방의 캐릭터와 남은 수 · 세계의 살아 있는 캐릭터 수(GM 쪽만) */
 export type ActFillView = { kinds: { k: ActKind; max: number }[]; room: { id: string; name: string; acts: { k: ActKind; left: number; max: number }[] }[]; world: number };
+
+/* ── MPC 창(W6-① — 시안 World-Play `NPC` · D11-W6-1 6장) ── */
+
+/**
+ * MPC 창의 겉 — 여는 사람에게 필요한 것만(Y90: 좋아하는 / 싫어하는 선물 · 단계 기준 수치 · 다른 단계 · 다른 시간대 대사 · 나타나는 조건 0).
+ * me = 고른 내 캐릭터의 몫(돈 · 가방 · 호감도 — 그 캐릭터의 주인에게만 · Y86). 내 캐릭터가 없는 GM 쪽이 열면 null(보기만)
+ */
+export type MpcView = {
+  id: string; name: string; d: string;
+  /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대 · 없으면 평소) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
+  lines: string[];
+  tabs: ("talk" | "buy" | "sell" | "gift")[];
+  coin: string;
+  /** 창을 열 수 있는 내 캐릭터(이 방에 든 살아 있는 것) */
+  chars: { id: string; name: string }[];
+  me: {
+    char: string; name: string; money: number; used: number; max: number;
+    /**
+     * 호감도(이 MPC · 세계가 호감도를 쓸 때만) — n = 내 호감도 · stage = 지금 단계 이름 · bar = 다음 단계까지 채운 정도(0 ~ 100 · 5씩 · 가장 높은 단계면 100).
+     * 다음 단계의 이름 · 기준 수치는 안 보내요(Y90)
+     */
+    favor: { n: number; stage: string; bar: number; top: boolean } | null;
+    /** 살 때 가격 보정 %(단계 + 효과) */
+    pct: number;
+  } | null;
+  /** 파는 물건 — price = 지금 내 한 개 값 · base = 원래 값 · left = 남은 재고(무제한 null) · k = 재고 종류 */
+  buy: { item: string; n: string; d: string; price: number; base: number; left: number | null; k: "inf" | "n" | "day" }[];
+  /** 내 가방에서 팔 수 있는 줄 · 줄 수 있는 줄(장착 중 · 잠긴 것 빠짐) */
+  sell: { row: string; n: string; count: number; price: number }[];
+  gift: { row: string; n: string; count: number }[];
+  /** 쓰기가 되나(구경 · GM 모드 · 완료한 방 = false) */
+  can: boolean;
+};
+/** 사고팔기 · 선물의 답 — 새 창의 겉(밀린 일만 했으면 settled) */
+export type MpcDone = { settled: true } | { settled: false; view: MpcView };

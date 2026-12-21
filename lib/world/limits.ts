@@ -249,3 +249,24 @@ export const PLACE = {
  */
 /** … fillPick = GM 채우기에서 한 번에 고르는 캐릭터 수 끝 · fillMax = 한 종류를 한 번에 채우는 수 끝(D11-W5-3 14장) */
 export const TIME = { tz: { min: 2, max: 6 }, tzName: 6, act: { min: 0, max: 20 }, refillH: { min: 0, max: 8 }, placeFx: 100, fillPick: 64, fillMax: 100 } as const;
+
+/* ── MPC · 상점 · 호감도 · 선물(W6-① · 기획서 9장 · 시안 11-3 `KD.mp` · D11-W6-1) ── */
+
+/**
+ * MPC 한 명의 칸(시안 11-3 › MPC — 칸 정의의 끝값 그대로)
+ * - name = 이름 · desc = 소개 · faces = 표정 수 · faceName = 표정 이름 · conds = 나타나는 조건 줄 · lines = 대사 줄 · line = 대사 한 줄
+ * - stages = 호감도 단계 수 · stageName = 단계 이름 · stageAt = 기준 수치 · gifts = 좋아하는 / 싫어하는 선물 줄 · giftV = 한 줄의 호감도 · other = 그 밖의 선물
+ * - edu = 여는 교육 줄 · sell · buy = 파는 / 사는 물건 줄 · price = 가격 · stock = 재고 N · adj = 단계마다 가격 %
+ */
+export const MPC = {
+  name: 20, desc: 200, faces: 8, faceName: 8, conds: 4, lines: 30, line: 80,
+  stages: 8, stageName: 8, stageAt: { min: 0, max: 999 }, gifts: 10, giftV: { min: 1, max: 50 }, other: { min: 0, max: 10 },
+  edu: 10, sell: 40, buy: 40, price: { min: 0, max: 99_999 }, stock: { min: 1, max: 999 }, adj: { min: -90, max: 90 },
+} as const;
+/** 호감도의 범위(D11-W6-1 6장 4번 — 단계 기준 수치의 끝과 같게 · 처음 0 · 0 밑으로 안 내려감) */
+export const FAVOR = { min: 0, max: 999 } as const;
+/**
+ * 상점(D11-W6-1 6장 6번)
+ * - buy = 한 번에 사는 개수(시안 1 ~ 20) · pct = 가격 보정 % 합의 끝(단계 + 효과 · 특성) · rows = 창에 보이는 줄의 끝(분류 전체를 펼친 뒤)
+ */
+export const SHOP = { buy: { min: 1, max: 20 }, pct: { min: -90, max: 900 }, rows: 120 } as const;

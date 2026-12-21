@@ -16,6 +16,8 @@ import { readDayRules, tzFit, type DayRules } from "../day";
 import { readSys, type SysRules } from "../rollRules";
 import { stayRows } from "../engine/placeFx";
 import { placesById } from "./places";
+import { readMpc } from "../mpcs";
+import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
 import { voidTrades } from "./trades";
 import { voidRuns } from "./board";
@@ -40,7 +42,12 @@ const ms = (v: unknown): number | null => (v instanceof Date ? v.getTime() : v ?
 
 /** 세계 설정 + 쓸 아이템들. need = 아이템 번호를 더 읽을 캐릭터들(가방에 든 것) · extra = 더 읽을 아이템 번호(블록이 주고 빼는 것 — W4-②) */
 export async function worldKit(tx: Tx, world: string, now: Date, need: readonly string[], extra: readonly string[] = []): Promise<WorldKit> {
-  const [pRows, wsRows] = await Promise.all([tx`select rules from app.w_world_private where world_id = ${world}`, tx`select day from app.w_world_state where world_id = ${world}`]);
+  const [pRows, wsRows, mpcRows] = await Promise.all([
+    tx`select rules from app.w_world_private where world_id = ${world}`,
+    tx`select day from app.w_world_state where world_id = ${world}`,
+    // MPC(W6-①) — 숨기지 않은 줄 전부(호감도 효과 · 조건 · 진입 잇기 · [상점 열기]가 번호로 찾아요)
+    tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'mpc' and not hidden order by ord, name, id`,
+  ]);
   const [p] = pRows as unknown as Raw[];
   const raw = (p?.rules ?? {}) as Raw;
   const rules = readRules(raw);
@@ -55,12 +62,15 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
        and (id = any(${[...rules.items.map((x) => x.item), ...extra]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
             or id in (select item_id from app.w_claims where character_id = any(${[...need]})))`) as unknown as Raw[];
   const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
+  const mpcs = (mpcRows as unknown as Raw[]).map((r) => readMpc(r.id as string, r.name as string, r.data));
+  const mpcBy = new Map(mpcs.map((m) => [m.id, m]));
   return {
     world, rules, lists, dayRules: readDayRules(raw), sys: readSys(raw.sys),
     kit: {
       rules, item: (id) => items.get(id), method: (cat) => methodOf(lists, cat), now: now.getTime(),
       roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId, battle: false,
       actAt, dayH: rules.refillH,
+      mpc: (id) => mpcBy.get(id), mpcs, loveW: lists.loveW,
     },
   };
 }
@@ -79,8 +89,10 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select id, character_id, item_id, grade, n, src, ord from app.w_claims where character_id = any(${list}) order by ord, id`,
     // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
     tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`,
+    // 호감도(W6-① — 캐릭터 × MPC)
+    tx`select character_id, mpc_id, n from app.w_favor where character_id = any(${list})`,
   ]);
-  const [chars, states, bags, fxs, claims, held] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, held, favors] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -100,6 +112,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       held: Object.fromEntries(held.filter((h) => h.from_char === id).map((h) => [h.row_id as string, Number(h.n)])),
       acts: { used: usedOf(s?.acts), at: typeof s?.acts_at === "string" ? s.acts_at : "" },
       pat: patOf(s?.place_at),
+      favor: Object.fromEntries(favors.filter((f) => f.character_id === id).map((f) => [f.mpc_id as string, clampFavor(Number(f.n))])),
     });
   }
   const at = now.getTime();
@@ -207,6 +220,14 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
                   ${f.left}, ${at(f.until)}, ${f.ord}, ${now}::timestamptz)`;
     }
 
+    // 호감도(W6-①) — 바뀐 MPC만(0이 돼도 줄은 남겨요 — 처음 값과 같아서 셈은 그대로)
+    for (const [mpc, n] of Object.entries(s.favor ?? {})) {
+      if ((was?.favor ?? {})[mpc] === n) continue;
+      await tx`
+        insert into app.w_favor (world_id, character_id, mpc_id, n, updated_at) values (${world}, ${id}, ${mpc}, ${n}, ${now}::timestamptz)
+        on conflict (character_id, mpc_id) do update set n = excluded.n, updated_at = excluded.updated_at`;
+    }
+
     // 받을 것(W3-②) — 줄마다 새로 생기거나 · 빠지거나(받기 · 버리기)
     const oldCl = new Map((was?.claims ?? []).map((c) => [c.id, c]));
     const keepCl = new Set(s.claims.map((c) => c.id));
@@ -249,6 +270,8 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`delete from app.w_effects where character_id = any(${[...ids]})`;
   await tx`delete from app.w_inventory where character_id = any(${[...ids]})`;
   await tx`delete from app.w_char_state where character_id = any(${[...ids]})`;
+  // 호감도(W6-①)도 같은 길 — 이름만 남는 캐릭터에게 남지 않게
+  await tx`delete from app.w_favor where character_id = any(${[...ids]})`;
   // 본 엔딩(W4-③)도 같은 길
   await tx`delete from app.w_endings where character_id = any(${[...ids]})`;
 }

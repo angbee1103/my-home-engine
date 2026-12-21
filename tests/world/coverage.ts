@@ -11,9 +11,10 @@ import type { LabOp } from "@/lib/world/types";
 export const BLOCK_BUNDLE: Record<BlockKind, string> = {
   text: "W4-1", choice: "W4-1", rand: "W4-1", roll: "W4-1", prob: "W4-1", cond: "W4-1", end: "W4-1",
   vote: "W4-3", puzzle: "W4-3", timer: "W4-3", time: "W4-3", ending: "W4-3", pause: "W4-3",
+  // 교육 열기는 W6-②(확정 2026-12-21 · D11-W6-1 2장 ② — 교육 · 훈련 목록과 같이)
   // 일어나는 일 — W4-②가 도는 것은 효과 · 얻기 · 잃기 · 플래그 · 브금. 나머지는 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요(D11-W4-2 2장 ①)
   effect: "W4-2", gain: "W4-2", lose: "W4-2", flag: "W4-2", bgm: "W4-2",
-  battle: "W8-1", move: "W5-1", quest: "W6-2", shop: "W6-1", board: "W6-2", edu: "W6-1", gift: "W6-1", letter: "W7-3", draw: "W7-4",
+  battle: "W8-1", move: "W5-1", quest: "W6-2", shop: "W6-1", board: "W6-2", edu: "W6-2", gift: "W6-1", letter: "W7-3", draw: "W7-4",
 };
 
 export const SYS_BUNDLE: Record<SysKey, string> = {
@@ -53,4 +54,25 @@ export const TIME_PARTS: readonly { part: string; bundle: string; key: "tzNext" 
   { part: "장소 효과 — 턴마다", bundle: "W5-3", key: "pturn" },
   { part: "장소 효과 — 실제 N시간마다", bundle: "W5-3", key: "phour" },
   { part: "장소 효과 — 머무는 동안", bundle: "W5-3", key: "always" },
+];
+
+/**
+ * W6-①(상점 · 호감도 · 선물 — D11-W6-1 7장)의 연습실 몫 — 장소 연습실(lib/world/labPlaces.ts)의 MPC · 진입에 하나씩 있어야 해요.
+ * 블록 [상점 열기] · [선물 받기]와 시스템 "상점"은 위의 목록이 봐요. 여기는 칸 · 효과 · 조건이에요
+ */
+export const MPC_PARTS: readonly { part: string; bundle: string; key: "mpcEntry" | "shopEntry" | "favorFx" | "bondCond" | "stages" | "likes" | "hates" | "stockN" | "stockDay" | "catRow" | "adj" | "tzMpc" | "keyItem" | "sell" }[] = [
+  { part: "진입 종류 MPC(이름이 MPC 이름)", bundle: "W6-1", key: "mpcEntry" },
+  { part: "진입 종류 상점(열 상점)", bundle: "W6-1", key: "shopEntry" },
+  { part: "효과 — 호감도 ±N", bundle: "W6-1", key: "favorFx" },
+  { part: "조건 — 호감도(MPC)", bundle: "W6-1", key: "bondCond" },
+  { part: "호감도 단계 · 단계 대사", bundle: "W6-1", key: "stages" },
+  { part: "좋아하는 선물", bundle: "W6-1", key: "likes" },
+  { part: "싫어하는 선물", bundle: "W6-1", key: "hates" },
+  { part: "재고 — N개", bundle: "W6-1", key: "stockN" },
+  { part: "재고 — 하루마다 N개", bundle: "W6-1", key: "stockDay" },
+  { part: "분류 전체 줄", bundle: "W6-1", key: "catRow" },
+  { part: "호감도 단계마다 가격", bundle: "W6-1", key: "adj" },
+  { part: "나타나는 조건(시간대)", bundle: "W6-1", key: "tzMpc" },
+  { part: "중요 아이템(못 팔고 못 줌)", bundle: "W6-1", key: "keyItem" },
+  { part: "사는 물건(팔기)", bundle: "W6-1", key: "sell" },
 ];

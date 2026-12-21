@@ -7,14 +7,16 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BLOCK_BUNDLE, BLOCK_SYS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
-import { LAB_PLACE_ITEMS } from "@/lib/world/labPlaces";
+import { BLOCK_BUNDLE, BLOCK_SYS, MPC_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { LAB_PLACE_ITEMS, labMpcs } from "@/lib/world/labPlaces";
+import { readMpc } from "@/lib/world/mpcs";
+import { entryMpc } from "@/lib/world/engine/mpc";
 
 /**
  * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
  * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
  */
-const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}` };
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}` };
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
 const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
@@ -82,6 +84,28 @@ describe("빠짐 검사", () => {
       enter: effs.some((e) => e.dur === "enter"), pturn: effs.some((e) => e.dur === "pturn"), phour: effs.some((e) => e.dur === "phour"), always: effs.some((e) => e.dur === "always"),
     };
     for (const p of TIME_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W6-①의 칸(MPC · 상점 · 호감도 · 선물)은 장소 연습실에 하나씩 있어요", () => {
+    const mpcs = labMpcs(ids).map((m) => readMpc(ids.mpc(m.key), m.name, m.data));
+    const fxs: string[] = [];
+    const conds: string[] = [];
+    for (const e of read) walk(e.blocks, (b) => {
+      if (b.t === "effect") for (const f of b.v.list) fxs.push(f.k);
+      if (b.t === "cond") conds.push(b.v.what);
+    });
+    const items = LAB_PLACE_ITEMS.map((i) => i.data);
+    const has: Record<(typeof MPC_PARTS)[number]["key"], boolean> = {
+      mpcEntry: read.some((e) => e.kind === "mpc" && mpcs.some((m) => m.n === e.name) && entryMpc(e, mpcs) !== ""),
+      shopEntry: read.some((e) => e.kind === "shop" && mpcs.some((m) => m.id === e.open)),
+      favorFx: fxs.includes("favor"), bondCond: conds.includes("bond"),
+      stages: mpcs.some((m) => m.stages.length >= 3 && m.lines.some((l) => l.w.startsWith("st:"))),
+      likes: mpcs.some((m) => m.likes.length > 0), hates: mpcs.some((m) => m.hates.length > 0),
+      stockN: mpcs.some((m) => m.sell.some((r) => r.k === "n")), stockDay: mpcs.some((m) => m.sell.some((r) => r.k === "day")),
+      catRow: mpcs.some((m) => m.sell.some((r) => r.i.startsWith("cat:"))), adj: mpcs.some((m) => m.adj.length > 0),
+      tzMpc: mpcs.some((m) => m.conds.some((c) => c.what === "tz")), keyItem: items.some((d) => d.cat === "c4"), sell: mpcs.some((m) => m.buy.length > 0),
+    };
+    for (const p of MPC_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

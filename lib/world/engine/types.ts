@@ -1,5 +1,6 @@
 /** 규칙 엔진이 주고받는 모양(W3-①) — DB의 줄과 화면 사이의 가운데. 시험 플레이(W9-⑤)도 같은 모양을 메모리에 둬요 */
 import type { BarKey, ItemUnit, ItemWhen, Method } from "../keys";
+import type { MpcDef } from "../mpcs";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -98,6 +99,8 @@ export type Sheet = {
    * c = 효과마다 지금까지 건 횟수. 다른 장소에 오면 그때부터 다시 세요
    */
   pat?: { p: string; t: number; l: number; c: number[] } | null;
+  /** 호감도(W6-① — MPC 번호 → 0 ~ 999 · 없으면 0 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5 · Y86) */
+  favor?: Readonly<Record<string, number>>;
 };
 
 /** 엔진에 넘기는 바깥 — 시계 · 주사위 · 번호 만들기는 부르는 쪽 것이에요 */
@@ -122,6 +125,10 @@ export type Kit = {
   where?: ReadonlyMap<string, { tz: number | null; place: string | null }>;
   /** 장소 효과 "머무는 동안"(W5-③-가) — 캐릭터마다 지금 걸려 있는 줄(저장하지 않고 셀 때만 더해요 · D11-W5-3 9장 14번) */
   stay?: ReadonlyMap<string, readonly FxRow[]>;
+  /** MPC(W6-① — 숨기지 않은 목록 줄 · 모르는 번호는 undefined) · 이 세계가 호감도를 쓰나(목록 설정 `loveW` · 없으면 켬) */
+  mpc?: (id: string) => MpcDef | undefined;
+  mpcs?: readonly MpcDef[];
+  loveW?: boolean;
 };
 /** 엔진이 보는 세계 설정(CharRules의 일부) */
 export type EngineRules = {
@@ -142,7 +149,9 @@ export type Change =
   /** 행동 횟수 채우기(W5-③-가) — to = 채운 뒤 남은 수 · max = 가득 */
   | { t: "act"; who: string; k: string; to: number; max: number }
   | { t: "score"; who: string; k: "stat" | "trait"; id: string; by: number; to: number }
-  | { t: "fx"; who: string; k: EffectKey };
+  | { t: "fx"; who: string; k: EffectKey }
+  /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */
+  | { t: "favor"; who: string; mpc: string; by: number; to: number; stage: { from: string; to: string; up: boolean } | null };
 /** 못 하는 까닭 */
 export type BagWhy =
   | "item_gone" /** 그사이 없어진 물건 */

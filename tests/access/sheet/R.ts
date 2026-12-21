@@ -49,4 +49,5 @@ export const R: Line[] = [
   { id: "R25", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "world:두 방이 동시에 일차 +1 · 세계 일차 기준 행동 횟수", via: ["api"], expect: "ok", say: "두 방이 거의 동시에 일차 +1 → 세계 일차 기준 행동 횟수는 한 번만 채워짐 · GM이 일차를 낮췄다 다시 올려도 같은 일차에서는 또 안 채워짐(게이지 · 펫 배고픔은 W7-4)", since: "W5-3" },
   { id: "R12-act", who: "co", seat: "in_room", action: "w_move", target: "place:이동 비용 '행동 횟수'가 한 명 모자람", via: ["api"], expect: "blocked", say: "이동 비용에 행동 횟수가 있고 한 명이 모자라면 전부 안 됨 — 누구의 행동 횟수 · 화폐도 안 깎이고 방 · 턴 그대로(R12의 W5 꼬리표)", since: "W5-3" },
   { id: "R27", who: "co", seat: "in_room", action: "w_press", target: "run:내보내기와 진입 누름 · 방 들어가기가 겹침", via: ["api"], expect: "ok", say: "내보내기와 그 방의 진입 누름 · 방 들어가기가 동시에 — 차례대로(내보내기 장소의 방을 같이 잠금) · 결과가 한 가지(내보내진 캐릭터는 그 장소의 방에 없음)", since: "W5-2" },
+  { id: "R13", who: ["co", "co2"], seat: "in_room", action: "w_shop_buy", target: "item:재고 1개 남은 물건", via: ["api"], expect: "ok", say: "재고 1개 남은 물건을 두 사람이 동시에 삼 / 같은 번호표로 두 번 — 한 사람만 · 늦은 쪽은 '방금 다 나갔어요' · 화폐 · 가방 · 재고가 한 번만 바뀜", since: "W6-1" },
 ];

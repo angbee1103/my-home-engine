@@ -38,7 +38,10 @@ export async function kickRoomsFor(tx: Tx, world: string, chars: readonly string
   return rows.map((r) => r.id as string);
 }
 
-/** 이 요청에서 플래그(그 캐릭터만)가 꺼졌거나 아이템이 줄어든 캐릭터 — 내보내기를 볼 사람(D11 9-3 "언제") */
+/**
+ * 이 요청에서 플래그(그 캐릭터만)가 바뀌었거나 아이템이 줄어든 캐릭터 — 내보내기를 볼 사람(D11 9-3 "언제").
+ * 플래그가 **켜진** 것도 봐요(W6-① 장면 10 — 들어가는 조건이 "추방 플래그 꺼져 있음"이면 켜질 때 안 맞게 돼요)
+ */
 export function changedChars(before: ReadonlyMap<string, Sheet>, after: ReadonlyMap<string, Sheet>, flags: ReadonlyMap<string, boolean>): string[] {
   const out = new Set<string>();
   const total = (s: Sheet) => {
@@ -53,8 +56,7 @@ export function changedChars(before: ReadonlyMap<string, Sheet>, after: Readonly
     const t1 = total(s);
     for (const [item, n] of t0) if ((t1.get(item) ?? 0) < n) out.add(id);
   }
-  for (const [k, on] of flags) {
-    if (on) continue;
+  for (const k of flags.keys()) {
     const at = k.split("@")[1];
     if (at && at !== "r" && !at.startsWith("r:")) out.add(at);
   }
