@@ -3,11 +3,12 @@
  *
  * - 보이는지는 권한 함수 can() 하나로만 물어요(화면에서 역할을 견주지 않아요 — 23 문서 2장 3번).
  * - 멤버 · 세계 전용 멤버는 [내 정보]만 · 손님 · 승인 대기는 제어판 자체가 막혀요(AdminGate).
- * - 세계형 탭(V2)은 V1에서 늘 안 보여요.
+ * - 세계형 탭(V2 W1-①)은 진짜 서버로 도는 빌드에서 home.world_config가 되는 사람에게만.
  */
 
 import { isOk, type Action } from "@/lib/auth/can";
 import type { Answer } from "@/lib/auth/types";
+import { WORLD_UI } from "@/lib/world/built";
 
 export const SECTIONS = ["home", "boards", "members", "trash", "me"] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -34,16 +35,17 @@ export function sectionsFor(ask: Ask): Section[] {
   return out;
 }
 
-export const MEMBER_TABS = ["list", "pending", "join", "delegate"] as const;
+export const MEMBER_TABS = ["list", "pending", "join", "delegate", "world"] as const;
 export type MemberTabKey = (typeof MEMBER_TABS)[number];
 
-/** 멤버 구역의 탭(F21 ① · D2 4-5): 멤버 = member.list · 가입 승인 = join.approve · 가입 방식 = join.config · 맡기기 = 주인만(세계형 탭은 V2) */
+/** 멤버 구역의 탭(F21 ① · D2 4-5): 멤버 = member.list · 가입 승인 = join.approve · 가입 방식 = join.config · 맡기기 = 주인만 · 세계형 = home.world_config */
 export function memberTabsFor(ask: Ask): MemberTabKey[] {
   const on: Record<MemberTabKey, boolean> = {
     list: isOk(ask("member.list")),
     pending: isOk(ask("join.approve", {})),
     join: isOk(ask("join.config")),
     delegate: isOk(ask("delegate.manage")),
+    world: WORLD_UI && isOk(ask("home.world_config")),
   };
   return MEMBER_TABS.filter((t) => on[t]);
 }

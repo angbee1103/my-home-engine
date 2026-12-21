@@ -17,6 +17,7 @@ import { hasListFont, hasPaging, listThemesOf, perDefault } from "@/lib/data/boa
 import type { CardFont } from "@/lib/data/card";
 import { ADMIN } from "@/lib/text/admin";
 import { ADMIN_BOARDS as T } from "@/lib/text/adminBoards";
+import { WT } from "@/lib/world/text";
 import { useBoardDraft, type BoardRow } from "./boardDraft";
 import home from "@/features/admin/home/home.module.css";
 import styles from "./boards.module.css";
@@ -26,6 +27,7 @@ type FontKey = BaseFont | "theme";
 export function ListTab({ board: b }: { board: BoardRow }) {
   const d = useBoardDraft();
   if (b.t === "link") return <p className={home.hint}>{T.noList}</p>;
+  if (b.kind === "world") return <p className={home.hint}>{WT.admin.boardListNote}</p>;
   const kind = b.kind;
   const themes = listThemesOf(kind);
   const names = (kind && T.themes[kind]) || {};

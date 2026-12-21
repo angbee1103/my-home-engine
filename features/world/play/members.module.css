@@ -1,0 +1,125 @@
+/* 상태 칸 아래의 멤버 목록(시안 10-9 "같이 노는 캐릭터") — 현대 테마가 기본 · 나머지 셋은 look-*.module.css의 data-k="mem" 줄 */
+
+.box {
+  margin-top: 18px;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.find {
+  margin-top: 8px;
+}
+
+.list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px;
+  border-bottom: 1px solid var(--ln);
+}
+
+.row[data-on] {
+  background-color: color-mix(in srgb, var(--w-ac) 10%, var(--w-sf));
+}
+
+.row span[data-small] {
+  width: 44px;
+  height: 44px;
+}
+
+.row span[data-small] > b {
+  font-size: 17px;
+}
+
+.go {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.go:hover .nm > b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.nm small,
+.st {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.bar > span:first-child {
+  overflow: hidden;
+  color: var(--mu);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar > em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bar > .bt {
+  display: block;
+  height: 8px;
+}
+
+.st {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.st > span {
+  overflow-wrap: anywhere;
+}
+
+.st b {
+  color: var(--w-tx);
+  font-variant-numeric: tabular-nums;
+}

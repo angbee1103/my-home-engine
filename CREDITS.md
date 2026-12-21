@@ -23,7 +23,9 @@
 | pako 1.0.11 · tslib 2.9.1 | pdf-lib가 안에서 씀 | MIT AND Zlib · 0BSD | 2026-12-04 |
 | @fontsource/noto-serif-kr 5.3.1 — Noto Serif KR | 리플레이북 본문 글꼴 "본명조"(F15) — 책 화면을 열 때만 | 글꼴 OFL-1.1 · 묶음 MIT | 2026-12-04 |
 | @fontsource/nanum-myeongjo 5.3.0 — Nanum Myeongjo | 리플레이북 본문 글꼴 "나눔명조"(F15) — 책 화면을 열 때만 | 글꼴 OFL-1.1 · 묶음 MIT | 2026-12-04 |
-| @fontsource/gowun-dodum 5.3.0 — Gowun Dodum | 리플레이북 본문 글꼴 "고운돋움"(F15) — 책 화면을 열 때만 | 글꼴 OFL-1.1 · 묶음 MIT | 2026-12-04 |
+| @fontsource/gowun-dodum 5.3.0 — Gowun Dodum | 리플레이북 본문 글꼴 "고운돋움"(F15) · 세계형 글꼴 "고운돋움"(W1-①) — 책 화면 · 세계 화면을 열 때만 | 글꼴 OFL-1.1 · 묶음 MIT | 2026-12-04 |
+| @fontsource/ibm-plex-sans-kr 5.3.1 — IBM Plex Sans KR(Copyright 2018 IBM Corp.) | 세계형 글꼴 "IBM 플렉스"(W1-①) — 세계 화면을 열 때만 | 글꼴 OFL-1.1 · 묶음 MIT | 2026-12-15 |
+| @supabase/realtime-js 2.120.1 · @supabase/phoenix 0.4.5 | 세계형 대화방의 실시간(W2-②) — 실시간 값을 넣은 홈의 플레이 화면과 [실시간 확인]에서만 불러와요 | MIT | 2026-12-17 |
 
 ## 서버에서만 쓰는 것 (배포본에 들어가지만 브라우저로는 안 내려감)
 
@@ -37,6 +39,7 @@
 
 | 이름 | 쓰는 곳 | 라이선스 | 확인한 날 |
 |---|---|---|---|
+| ws 8.23.3 | 화면 시험의 흉내 실시간 서버(W2-②) | MIT | 2026-12-17 |
 | TypeScript | 형 검사 | Apache-2.0 | 2026-12-01 |
 | ESLint · eslint-config-next | 코드 규칙 | MIT | 2026-12-01 |
 | Vitest | 단위 시험 | MIT | 2026-12-01 |

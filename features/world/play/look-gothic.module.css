@@ -1,0 +1,476 @@
+/* 고딕 — 대화 = 게임 대사창(이름은 칸 위 한 줄 · 인장은 원). 겉 선 + 안쪽 가는 선 · 마름모 장식 · 이중 선(시안 themes.css .th-gothic — 12차까지) */
+.look {
+  --k-gl: color-mix(in srgb, var(--w-ac) 62%, var(--w-bg));
+  --k-gl2: color-mix(in srgb, var(--w-ac) 34%, var(--w-bg));
+  background-image: radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, color-mix(in srgb, #000 22%, transparent));
+}
+
+.look[data-style] [data-k="head"] {
+  border-bottom: 3px double var(--k-gl);
+}
+
+.look[data-style] [data-k="head"] h1 {
+  letter-spacing: 0.04em;
+}
+
+/* 칸: 안쪽 가는 선 + 네 모서리 리벳 */
+@media (min-width: 641px) {
+  /* 안쪽 선과 리벳에 버튼이 안 걸치게 */
+  .look[data-style] [data-k~="loc"],
+  .look[data-style] [data-k~="comp"] {
+    padding: 10px 14px;
+  }
+
+  .look[data-style] [data-k~="fr"] {
+    border: 1px solid var(--k-gl);
+    background:
+      radial-gradient(circle, var(--k-gl) 2.2px, transparent 2.8px) left 1px top 1px / 12px 12px no-repeat,
+      radial-gradient(circle, var(--k-gl) 2.2px, transparent 2.8px) right 1px top 1px / 12px 12px no-repeat,
+      radial-gradient(circle, var(--k-gl) 2.2px, transparent 2.8px) left 1px bottom 1px / 12px 12px no-repeat,
+      radial-gradient(circle, var(--k-gl) 2.2px, transparent 2.8px) right 1px bottom 1px / 12px 12px no-repeat,
+      var(--w-sf);
+    box-shadow: inset 0 0 0 3px var(--w-sf), inset 0 0 0 4px var(--k-gl2);
+  }
+}
+
+.look[data-style] [data-k="ph"] {
+  justify-content: center;
+  padding-top: 14px;
+  color: var(--w-tx);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.look[data-style] [data-k="ph"] > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  order: 2;
+}
+
+.look[data-style] [data-k="ph"] > span:first-child::before,
+.look[data-style] [data-k="ph"] > span:first-child::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background-color: var(--w-ac);
+  transform: rotate(45deg);
+}
+
+.look[data-style] [data-k="ph"]::before,
+.look[data-style] [data-k="ph"]::after {
+  content: "";
+  flex: 1;
+  order: 1;
+  min-width: 8px;
+  height: 3px;
+  border-top: 1px solid var(--k-gl2);
+  border-bottom: 1px solid var(--k-gl2);
+  box-sizing: border-box;
+}
+
+.look[data-style] [data-k="ph"]::after {
+  order: 3;
+}
+
+.look[data-style] [data-k="ph"] > button {
+  order: 4;
+}
+
+.look[data-style] [data-k="sub"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--w-tx);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.look[data-style] [data-k="sub"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background-color: var(--w-ac);
+  transform: rotate(45deg);
+}
+
+.look[data-style] [data-k="sub"]::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  border-top: 1px solid var(--k-gl2);
+  border-bottom: 1px solid var(--k-gl2);
+  box-sizing: border-box;
+}
+
+/* 버튼: 네모 + 안쪽 가는 선 */
+.look[data-style] [data-k~="btn"] {
+  --k-in: var(--k-gl2);
+  --k-face: var(--w-sf);
+  border: 1px solid var(--k-gl);
+  background: var(--k-face);
+  box-shadow: inset 0 0 0 3px var(--k-face), inset 0 0 0 4px var(--k-in);
+  letter-spacing: 0.03em;
+}
+
+.look[data-style] [data-k~="btn"][data-k]:not(:disabled):hover {
+  --k-face: color-mix(in srgb, var(--w-ac) 12%, var(--w-sf));
+  background: var(--k-face);
+}
+
+.look[data-style] [data-k~="pri"],
+.look[data-style] [data-k~="pri"][data-k]:not(:disabled):hover {
+  --k-in: color-mix(in srgb, var(--w-on) 45%, var(--w-ac));
+  --k-face: var(--w-ac);
+  border-color: var(--w-ac);
+  background: var(--k-face);
+  color: var(--w-on);
+}
+
+/* 탭: 책갈피 밑줄 */
+.look[data-style] [data-k="seg"] > button {
+  border: 0;
+  border-bottom: 1px solid var(--k-gl2);
+  background: none;
+  letter-spacing: 0.04em;
+}
+
+.look[data-style] [data-k="seg"] > button[aria-pressed="true"] {
+  border-bottom: 4px double var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 14%, transparent);
+  color: var(--w-tx);
+}
+
+.look[data-style] [data-k="rm"][aria-pressed="true"] {
+  border-color: var(--k-gl);
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--k-gl2);
+}
+
+.look[data-style] [data-k~="comp"] textarea {
+  border: 1px solid var(--k-gl);
+  box-shadow: inset 0 0 0 2px var(--w-bg), inset 0 0 0 3px var(--k-gl2);
+}
+
+.look[data-style] [data-k~="comp"] span[data-small] {
+  border-color: var(--k-gl);
+  border-radius: 50%;
+}
+
+/* ── 대화 = 게임 대사창 ── */
+.look[data-style] [role="log"] > div {
+  gap: 18px;
+}
+
+.look[data-style] [data-k="msg"] > span[data-small],
+.look[data-style] [data-k="msg"] > button > span[data-small] {
+  width: 44px;
+  height: 44px;
+  margin-top: 2px;
+  border: 1px solid var(--k-gl);
+  border-radius: 50%;
+}
+
+.look[data-style] [data-k="msg"] [data-k="nm"] {
+  margin: 0 2px 5px;
+}
+
+.look[data-style] [data-k="nm"] > b {
+  font-family: var(--font-title);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.look[data-style] [data-k="msg"] [data-k="tx"] {
+  --k-face: var(--w-sf);
+  --k-in: var(--k-gl2);
+  padding: 14px 18px 13px;
+  border: 1px solid var(--k-gl);
+  border-radius: 0;
+  background: var(--k-face);
+  box-shadow: inset 0 0 0 3px var(--k-face), inset 0 0 0 4px var(--k-in);
+  line-height: 1.75;
+}
+
+.look[data-style] [data-k="msg"][data-me] [data-k="tx"] {
+  --k-face: color-mix(in srgb, var(--w-ac) 9%, var(--w-sf));
+  --k-in: var(--k-gl);
+  border-color: var(--w-ac);
+}
+
+.look[data-style] [data-k="msg"] [data-k="tx"][data-called] {
+  --k-in: var(--w-wn);
+  border-color: var(--w-wn);
+}
+
+.look[data-style] [data-k="day"] {
+  padding: 6px 0;
+  color: var(--w-tx);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+}
+
+.look[data-style] [data-k="day"]::before,
+.look[data-style] [data-k="day"]::after {
+  height: 3px;
+  border-top: 1px solid var(--k-gl2);
+  border-bottom: 1px solid var(--k-gl2);
+  box-sizing: border-box;
+}
+
+.look[data-style] [data-k="sys"] {
+  border: 1px solid var(--k-gl2);
+  border-inline: 0;
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="acct"] {
+  padding: 14px 22px;
+  border: 0;
+  border-block: 3px double var(--k-gl);
+  border-radius: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--w-ac) 8%, transparent), transparent 75%);
+  text-align: center;
+}
+
+.look[data-style] [data-k="acct"][data-only] {
+  border-block: 1px dashed var(--w-ac);
+}
+
+.look[data-style] [data-k="by"] {
+  justify-content: center;
+  letter-spacing: 0.06em;
+}
+
+.look[data-style] [data-k="acct"] > [data-k="media"] {
+  margin-inline: auto;
+}
+
+.look[data-style] [data-k="dice"] {
+  border: 1px solid var(--k-gl);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--w-sf), inset 0 0 0 4px var(--k-gl2);
+}
+
+.look[data-style] [data-k="dice"][data-secret] {
+  border-style: dashed;
+}
+
+/* ── 상태 ── */
+.look[data-style] [data-k="who"] > button > span {
+  border: 1px solid var(--k-gl);
+  border-radius: 50%;
+}
+
+.look[data-style] [data-k="stg"] {
+  gap: 10px 6px;
+  padding-top: 4px;
+}
+
+.look[data-style] [data-k="stg"] > li {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 10px 6px 6px;
+  border-color: var(--k-gl2);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px color-mix(in srgb, var(--w-ac) 20%, var(--w-bg));
+  text-align: center;
+}
+
+.look[data-style] [data-k="stg"] > li::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 3.5px);
+  width: 7px;
+  height: 7px;
+  background-color: var(--w-ac);
+  transform: rotate(45deg);
+}
+
+.look[data-style] [data-k="stg"] b {
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.look[data-style] [data-k="chips"] > li {
+  border-color: var(--k-gl2);
+  border-radius: 0;
+}
+
+/* 걸린 효과 — 나쁜 쪽은 경고 색(글의 −와 같이) */
+.look[data-style] [data-k="chips"] > li[data-up="0"] {
+  border-color: var(--w-wn);
+}
+
+.look[data-style] [data-k="pop"] {
+  border: 1px solid var(--k-gl);
+}
+
+@media (max-width: 640px) {
+  .look[data-style] [data-k="tabbar"] {
+    border-top: 3px double var(--k-gl);
+  }
+
+  .look[data-style] [data-k="tabbar"] button:nth-child(n) {
+    position: relative;
+  }
+
+  .look[data-style] [data-k="tabbar"] button[aria-pressed="true"]:nth-child(n) {
+    box-shadow: none;
+  }
+
+  .look[data-style] [data-k="tabbar"] button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: calc(50% - 3px);
+    width: 6px;
+    height: 6px;
+    background-color: var(--w-ac);
+    transform: rotate(45deg);
+  }
+
+  .look[data-style] [data-k="acct"] {
+    padding-inline: 12px;
+  }
+}
+
+/* 상태 막대 · 장비칸 · 가방(W3-①) — 양끝이 뾰족한 막대 · 이중 선 · 액자 칸 */
+.look[data-style] [data-k="bar"] > em {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.look[data-style] [data-k="bt"] {
+  height: 10px;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--k-gl2);
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%);
+}
+
+.look[data-style] [data-k="bt"]::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  background-color: var(--w-bg);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+}
+
+.look[data-style] [data-k="bt"] > i {
+  top: 2px;
+  bottom: 2px;
+  left: 3px;
+  max-width: calc(100% - 6px);
+  border-radius: 0;
+  background-image: linear-gradient(180deg, color-mix(in srgb, #fff 42%, transparent), transparent 55%);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 0 100%);
+}
+
+.look[data-style] [data-k="eqt"] {
+  border-bottom: 3px double var(--k-gl2);
+}
+
+.look[data-style] [data-k="eqt"] > span:first-child {
+  color: var(--w-ac);
+  font-weight: 700;
+}
+
+.look[data-style] [data-k="eq"] {
+  padding-top: 14px;
+  border-color: var(--k-gl2);
+  border-radius: 28px 28px 0 0;
+  text-align: center;
+}
+
+.look[data-style] [data-k="is"] {
+  border-color: var(--k-gl);
+  border-radius: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--w-ac) 7%, transparent), transparent 70%);
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px color-mix(in srgb, var(--w-ac) 16%, var(--w-bg));
+}
+
+.look[data-style] [data-k="is"][data-empty] {
+  border-color: var(--k-gl2);
+}
+
+.look[data-style] [data-k="is"][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--w-ac) 18%, var(--w-sf));
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--w-ac);
+}
+
+.look[data-style] [data-k="pick"] {
+  padding: 12px;
+  border-color: var(--k-gl);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--w-sf), inset 0 0 0 4px var(--k-gl2);
+}
+
+/* 멤버 목록 — 둥근 초상 · 두 줄 금 */
+.look[data-style] [data-k="mem"] {
+  border-bottom: 3px double var(--k-gl2);
+}
+
+.look[data-style] [data-k="mem"] span[data-small] {
+  border: 1px solid var(--k-gl);
+  border-radius: 50%;
+}
+
+.look[data-style] [data-k="mem"][data-on] {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--w-ac) 14%, transparent), transparent 75%);
+}
+
+/* 교환 카드 · 주고받는 목록 · 받을 것(W3-②) — 주사위 카드와 같은 겹선 */
+.look[data-style] [data-k="trade"] {
+  border: 1px solid var(--k-gl);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--w-sf), inset 0 0 0 4px var(--k-gl2);
+}
+
+.look[data-style] [data-k="trade"]:not([data-st="wait"]) {
+  border-color: var(--k-gl2);
+  box-shadow: none;
+}
+
+.look[data-style] [data-k="gl"] > li {
+  border-color: var(--k-gl2);
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="gl"] > li:has([aria-checked="true"]) {
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--w-ac);
+}
+
+.look[data-style] [data-k="claims"] {
+  border: 1px solid var(--k-gl);
+  border-radius: 0;
+}
+
+/* 진입의 카드 · 진입 버튼(W4-①) — 교환 카드와 같은 겹선 */
+.look[data-style] [data-k="rcard"] {
+  border: 1px solid var(--k-gl);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--w-sf), inset 0 0 0 4px var(--k-gl2);
+}
+
+.look[data-style] [data-k="rcard"]:not([data-st="wait"]) {
+  border-color: var(--k-gl2);
+  box-shadow: none;
+}
+
+.look[data-style] [data-k="rcard"] [data-k="btn"],
+.look[data-style] [data-k="chip"] {
+  border-color: var(--k-gl);
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="erun"] {
+  border-color: var(--k-gl);
+  border-radius: 0;
+}

@@ -26,6 +26,7 @@ import { backupFileName, buildBackupFile, downloadBlob, openBackupFile, type Bac
 import { ADMIN_TRASH, sizeText } from "@/lib/text/adminTrash";
 import { daysAgo, listDate, stampText } from "@/lib/text/date";
 import { useBackupDraft } from "./backupDraft";
+import { useHasWorldBoard } from "@/features/world/useWorldHome";
 import { AuditCard } from "./AuditCard";
 import home from "@/features/admin/home/home.module.css";
 import styles from "./trash.module.css";
@@ -43,6 +44,7 @@ export function BackupTab() {
   const homeInfo = hq.data?.ok ? hq.data.data : null;
   const canImport = isOk(ask("backup.import"));
   const canAudit = isOk(ask("audit.view"));
+  const hasWorld = useHasWorldBoard();
   const [photos, setPhotos] = useState(false);
   const [videos, setVideos] = useState(true);
   const [dlg, setDlg] = useState<AskSpec | null>(null);
@@ -65,6 +67,7 @@ export function BackupTab() {
       body: (
         <>
           <p>{T.makeBody(isCo)}</p>
+          {hasWorld ? <p data-testid="backup-make-world">{T.makeWorld}</p> : null}
           <p>{T.makeTrash}</p>
         </>
       ),

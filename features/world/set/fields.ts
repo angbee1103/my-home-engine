@@ -1,0 +1,186 @@
+/** 세계 설정의 칸 표(11-1) — 칸이 어느 구역 · 어느 작은 탭에 있는지 · 저장된 값을 화면 모양으로 · 값을 사람이 읽는 글로 · 틀린 칸 찾기 */
+import { checkField } from "@/lib/world/input";
+import { readIntroFit, readPicFit } from "@/lib/world/fit";
+import { BARS, type SysPicKind } from "@/lib/world/keys";
+import { BRIGHT_NAME, FONT_NAME, JOIN_NAME, PALETTE_NAME, SHAPE_NAME, SPEC_NAME, STYLE_NAME, SYS_PIC_NAME, WT } from "@/lib/world/text";
+import { RULES_0, rulesFit } from "@/lib/world/rules";
+import { ROLL_0, dieText, readSys, rollFit } from "@/lib/world/rollRules";
+import { DAY_RULES_0 } from "@/lib/world/day";
+import { FT, SYS_NAME } from "@/lib/world/textFlow";
+import { SYSTEMS } from "@/lib/world/keys";
+import { ROLL_KINDS } from "@/lib/world/keys";
+import { ROLL_KIND_NAME, RT } from "@/lib/world/textRun";
+import { BT } from "@/lib/world/textBag";
+import { HT } from "@/lib/world/textHappen";
+import { CT, TRAIT_MODE_NAME } from "@/lib/world/textChar";
+import type { WorldDetail, WorldFieldKey, WorldFields } from "@/lib/world/types";
+import { PLT } from "@/lib/world/textPlace";
+import { ACTS } from "@/lib/world/engine/effects";
+import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
+
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map"], design: ["theme", "font", "bgm"] } as const;
+export type Sec = keyof typeof SECS;
+export type Sub = (typeof SECS)[Sec][number];
+export const SEC_KEYS = Object.keys(SECS) as Sec[];
+
+export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
+  name: ["basic", "intro"], one: ["basic", "intro"], intro: ["basic", "intro"], intro_pic: ["basic", "intro"], intro_fit: ["basic", "intro"], pic: ["basic", "intro"], pic_fit: ["basic", "intro"], bright: ["basic", "intro"],
+  notice_on: ["basic", "entry"], notice: ["basic", "entry"], credit: ["basic", "entry"], allow_copy: ["basic", "entry"], allow_reexport: ["basic", "entry"],
+  join: ["people", "join"], max: ["people", "join"], per_char: ["people", "join"], spec: ["people", "join"], sys_name: ["people", "join"], sys_pic: ["people", "join"],
+  style: ["design", "theme"], pal: ["design", "theme"], cust: ["design", "theme"], font: ["design", "font"], tfont: ["design", "font"],
+  bgmOn: ["design", "bgm"], bgmYt: ["design", "bgm"], bgmList: ["design", "bgm"], bgmT: ["design", "bgm"], bgmVol: ["design", "bgm"],
+  stats: ["chr", "stat"], traits: ["chr", "trait"], total: ["chr", "make"], trMode: ["chr", "make"], trN: ["chr", "make"], approve: ["chr", "make"], skill: ["chr", "make"], pf: ["chr", "pf"],
+  bars: ["chr", "bar"], items: ["chr", "pf"], money: ["chr", "pf"], bag: ["chr", "bag"], eq: ["chr", "bag"],
+  acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"],
+  dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
+  critOn: ["dice", "crit"], critHi: ["dice", "crit"], fumLo: ["dice", "crit"], coop: ["dice", "crit"],
+  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"],
+};
+
+/** w_get이 준 세계 → 설정 칸 값(서버의 fieldsNow와 같은 모양 — "내가 본 값"으로 다시 보내요) */
+export function fieldsOf(d: WorldDetail): WorldFields {
+  const g = d.gm_side;
+  return {
+    name: d.name, one: d.one, intro: d.intro, intro_pic: d.intro_pic, intro_fit: d.intro_fit, pic: d.pic, pic_fit: d.pic_fit, bright: d.bright, notice_on: d.notice_on, notice: d.notice, credit: d.credit,
+    allow_copy: g?.allow_copy ?? false, allow_reexport: g?.allow_reexport ?? false, join: d.join, max: d.max, per_char: d.per_char, spec: d.spec, sys_name: d.sys_name, sys_pic: d.sys_pic,
+    style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
+    bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
+    ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? { linkOnly: false, start: "", nearOnly: false },
+  };
+}
+
+const CUT = 60;
+const short = (s: string) => {
+  const one = s.replace(/\s+/g, " ").trim();
+  return [...one].length > CUT ? `${[...one].slice(0, CUT).join("")}…` : one || WT.set.empty;
+};
+/** 값 하나를 글로("바뀐 것" 줄 · 다른 창에서 바뀐 값 견주기) */
+export function say(key: WorldFieldKey, v: unknown): string {
+  const named = (m: Record<string, string>) => m[v as string] ?? WT.set.none;
+  switch (key) {
+    case "notice_on":
+    case "allow_copy":
+    case "allow_reexport":
+    case "skill":
+      return v ? WT.set.on : WT.set.off;
+    case "pic":
+    case "intro_pic":
+      return v ? WT.set.picOn : WT.set.none;
+    case "bright":
+      return named(BRIGHT_NAME);
+    case "join":
+      return named(JOIN_NAME);
+    case "spec":
+      return named(SPEC_NAME);
+    case "style":
+      return named(STYLE_NAME);
+    case "pal":
+      return named(PALETTE_NAME);
+    case "font":
+      return named(FONT_NAME);
+    case "tfont":
+      return v === null ? WT.set.tfontSame : named(FONT_NAME);
+    case "pic_fit": {
+      const f = readPicFit(v);
+      return `${WT.set.slotCard} ${f.card.zoom}% · ${WT.set.slotHero} ${f.hero.zoom}%`;
+    }
+    case "intro_fit": {
+      const f = readIntroFit(v);
+      return f.shape === "orig" ? SHAPE_NAME.orig : `${SHAPE_NAME[f.shape]} · ${f.crop.zoom}%`;
+    }
+    case "approve":
+      return named(CT.set.make.approveName);
+    case "trMode":
+      return named(TRAIT_MODE_NAME);
+    case "total":
+    case "trN":
+      return `${Number(v)}${CT.set.point}`;
+    case "bars":
+      return short(BARS.map((k) => (v as WorldFields["bars"])[k]).filter((b) => b.on).map((b) => `${b.n} ${b.start}`).join(" · "));
+    case "items":
+      return (v as WorldFields["items"]).length ? BT.count((v as WorldFields["items"]).reduce((n, x) => n + x.n, 0)) : WT.set.none;
+    case "eq":
+      return short((v as WorldFields["eq"]).map((e) => `${e.n}${e.c > 1 ? ` ×${e.c}` : ""}`).join(" · ")) || WT.set.none;
+    case "money":
+      return String(v);
+    case "bag":
+      return v === 0 ? BT.set.bag.free : `${Number(v)}${BT.set.bag.unit}`;
+    case "stats":
+    case "traits":
+    case "pf":
+      return short((Array.isArray(v) ? v : []).map((x) => (x as { n?: string }).n || WT.set.empty).join(" · ")) || WT.set.none;
+    case "max":
+      return WT.set.nPeople(Number(v));
+    case "per_char":
+      return WT.perLine(Number(v));
+    case "cust":
+      return v && typeof v === "object" ? Object.values(v).join(" · ") : WT.set.none;
+    case "sys_pic":
+      return SYS_PIC_NAME[(v as { t?: SysPicKind } | null)?.t ?? "mark"];
+    case "anim":
+    case "critOn":
+    case "bgmOn":
+    case "dayOn":
+    case "tzOn":
+      return v ? WT.set.on : WT.set.off;
+    case "tzN":
+      return short((v as string[]).join(" · "));
+    case "acts":
+      return short(ACTS.filter((k) => (v as WorldFields["acts"])[k] > 0).map((k) => `${ACT_NAME[k]} ${(v as WorldFields["acts"])[k]}`).join(" · ")) || TT.set.actRow(0);
+    case "refill":
+      return named(REFILL_NAME);
+    case "refillH":
+      return hourName(Number(v));
+    case "refillBase":
+      return named(REFILL_BASE_NAME);
+    case "dayFmt":
+      return named(FT.time.fmtName);
+    case "map": {
+      const m = v as WorldFields["map"];
+      return `${m.linkOnly ? PLT.set.linkOn : PLT.set.linkOff}${m.nearOnly ? ` · ${PLT.set.nearOn}` : ""} · ${m.start ? PLT.set.startSet : PLT.set.startFirst}`;
+    }
+    case "sys":
+      return short(SYSTEMS.filter((k) => (v as WorldFields["sys"])[k]).map((k) => SYS_NAME[k][0]).join(" · ")) || WT.set.none;
+    case "bgmYt":
+    case "bgmList":
+      return v ? String(v) : WT.set.none;
+    case "bgmVol":
+      return `${Number(v)}`;
+    case "show":
+      return named(RT.set.showName);
+    case "coop":
+      return named(RT.set.coopName);
+    case "dieM":
+      return `D${Number(v)}`;
+    case "perKind":
+      return short(ROLL_KINDS.flatMap((k) => ((v as WorldFields["perKind"])[k] ? [`${ROLL_KIND_NAME[k]} ${dieText((v as WorldFields["perKind"])[k]!)}`] : [])).join(" · ")) || WT.set.none;
+    default:
+      return short(String(v ?? ""));
+  }
+}
+
+export type Edits = { [K in WorldFieldKey]?: { from: WorldFields[K]; to: WorldFields[K] } };
+
+/** 저장을 막는 칸(빈 이름 · 빈 한 줄 소개 · 켰는데 빈 주의사항 · 빈 시스템 이름 · 겹친 이름) */
+export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Partial<Record<WorldFieldKey, string>> {
+  const out: Partial<Record<WorldFieldKey, string>> = {};
+  const S = WT.set;
+  for (const k of Object.keys(edits) as WorldFieldKey[]) {
+    if (checkField(k, f[k])) continue;
+    out[k] = k === "name" ? S.nameErr : k === "one" ? S.oneErr : k === "sys_name" ? S.sysErr : S.field[k];
+  }
+  if (out.traits && f.traits.every((t) => t.n.trim()) && f.traits.some((t) => t.e && !(t.v > 0))) out.traits = BT.set.trait.err;
+  else if (out.traits) out.traits = CT.set.trait.err;
+  if (out.bars) out.bars = BT.set.bar.err;
+  if (out.eq) out.eq = BT.set.bag.err;
+  if (out.items) out.items = BT.set.start.err;
+  if (out.tzN) out.tzN = TT.set.tzErr;
+  if (out.acts) out.acts = TT.set.actErr;
+  for (const k of ["stats", "pf"] as const) if (out[k]) out[k] = k === "stats" ? CT.set.stat.err : CT.set.pf.err;
+  if ((edits.stats || edits.total) && !out.stats && !rulesFit(f)) out.total = CT.set.make.totalErr;
+  if (taken !== null && f.name.trim() === taken) out.name = WT.nameDup;
+  if ((edits.critHi || edits.fumLo || edits.dieN || edits.dieM || edits.critOn) && !rollFit(f)) out.critHi = RT.set.critErr;
+  if ((edits.notice_on || edits.notice) && f.notice_on && !f.notice.trim()) out.notice = S.noticeErr;
+  if ((edits.bgmOn || edits.bgmYt || edits.bgmList) && f.bgmOn && !f.bgmYt && !f.bgmList) out.bgmYt = HT.set.urlErr;
+  return out;
+}

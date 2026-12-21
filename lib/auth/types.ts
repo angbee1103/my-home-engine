@@ -54,6 +54,8 @@ export type BoardTarget = {
   show_pw: "lock" | "hide";
   show_member: "lock" | "hide";
   deleted: boolean;
+  /** 세계형 게시판만: 세계형 쓰기가 켜져 있나(안 적으면 꺼진 것 — 좁은 쪽) */
+  world_on?: boolean;
 };
 
 /** 글 한 편 — can()이 보는 칸만 */
@@ -97,11 +99,13 @@ export type MemberTarget = {
   role: Role;
   /** 역할 바꾸기의 바꿀 값 */
   to?: Role;
+  /** 세계형을 쓰는 홈인가 — 세계 전용 멤버로 바꾸기는 그때만(안 적으면 아닌 것으로) */
+  world_on?: boolean;
 };
 
 /** 휴지통의 한 줄 */
 export type TrashTarget = {
-  kind: "post" | "comment" | "memo_entry" | "board" | "widget";
+  kind: "post" | "comment" | "memo_entry" | "board" | "widget" | "world";
   deleted_by: string | null;
   author_id: string | null;
   author_is_owner: boolean;
@@ -109,6 +113,8 @@ export type TrashTarget = {
   vis?: Visibility;
   /** 글이 든 게시판이 휴지통에 있나 */
   board_deleted?: boolean;
+  /** 세계 줄: 준비 중인 채로 지웠나(지운 사람 · 주인 말고는 없는 것처럼 — D7 M13) */
+  prep?: boolean;
 };
 
 export type LinkTarget = {

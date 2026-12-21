@@ -1,0 +1,57 @@
+/* 제어판 › 세계형 › 〈이 홈의 세계〉 줄 */
+.list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.list li > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.list b,
+.list small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.list b {
+  font-size: 14px;
+}
+
+.list small {
+  font-size: 12px;
+  color: var(--c-tx-soft);
+}
+
+/* 〈실시간〉 확인의 줄 */
+.sum {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.list li > .mark {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.list li > .mark[data-ok="true"] {
+  font-weight: 400;
+  color: var(--c-tx-soft);
+}
+
+.run {
+  margin-top: 10px;
+}

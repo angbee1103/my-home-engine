@@ -217,9 +217,12 @@ function MyTrash({ items, canGo, setDlg }: { items: TrashItem[]; canGo: boolean;
                       <Button className={home.btnSm} onClick={() => void restore(t)} disabled={blocked} aria-label={TM.me.restoreOf(title)}>
                         {TM.me.restore}
                       </Button>
-                      <Button className={home.btnSm} tone="danger" onClick={() => purge(t)} aria-label={TM.me.purgeOf(title)}>
-                        {TM.me.purge}
-                      </Button>
+                      {/* 지운 세계의 영구 삭제는 주인만(세계형 · trash.purge) */}
+                      {t.kind === "world" && !isOk(ask("trash.purge", targetOf(t))) ? null : (
+                        <Button className={home.btnSm} tone="danger" onClick={() => purge(t)} aria-label={TM.me.purgeOf(title)}>
+                          {TM.me.purge}
+                        </Button>
+                      )}
                     </span>
                     <small className={home.hint} style={{ gridColumn: "2 / -1" }}>
                       {shortDate(t.deleted_at)} · {TM.me.left(t.days_left)}

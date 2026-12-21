@@ -9,6 +9,7 @@
  */
 
 import type * as Door from "./fake";
+import { dropLink } from "@/lib/world/linkCarry";
 import { notifySessionChanged } from "./session";
 import { deviceEndpoint } from "@/lib/notify/device";
 
@@ -189,12 +190,14 @@ export async function setup_create(...a: Parameters<Impl["setup_create"]>) {
 /** 로그아웃 — 문에 알린 뒤(이 기기의 기기 알림 줄도 지워요 — D8 4-5) 이 기기에 저장해 둔 화면 · 자료를 지워요(X1-80) */
 export async function sign_out(): Promise<void> {
   await call("sign_out")(deviceEndpoint());
+  dropLink();
   notifySessionChanged(true);
 }
 
 /** 가입 신청 취소(승인 대기) — 계정이 지워지고 로그아웃돼요. 이 기기에 저장해 둔 것도 지워요(X1-80) */
 export async function join_cancel() {
   const res = await call("join_cancel")();
+  if (res.ok) dropLink();
   if (res.ok) notifySessionChanged(true);
   return res;
 }
@@ -260,6 +263,7 @@ export const account_password = call("account_password");
 /** 탈퇴 — 계정이 지워지고 로그아웃돼요. 이 기기에 저장해 둔 것도 지워요(X1-80) */
 export async function account_leave(...a: Parameters<Impl["account_leave"]>) {
   const res = await call("account_leave")(...a);
+  if (res.ok) dropLink();
   if (res.ok) notifySessionChanged(true);
   return res;
 }

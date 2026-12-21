@@ -5,7 +5,7 @@
  *
  * - 게시판: 문(list_boards)이 **내가 볼 수 있는 게시판만** 줘요(D4 5-1). 메뉴에는 "메뉴에 보이기" · 바탕화면에는 "홈 바탕화면에 폴더로"를 켠 것만.
  * - 계정 칸(로고 ▾ · 모바일 메뉴 탭): 한 사람에게 맞는 것만(R7 5장 · D4 5-1).
- *   손님 = 로그인 / 승인 대기 = 안내 한 줄 + 로그아웃 / 멤버 · 세계 전용 멤버 = 내 정보 + 로그아웃 / 공동 작성자 · 주인 = 제어판 + 로그아웃.
+ *   손님 = 로그인 / 승인 대기 = 안내 한 줄 + 로그아웃 / 멤버 = 내 정보 + 로그아웃 / 세계 전용 멤버 = 내 세계 + 내 정보 + 로그아웃 / 공동 작성자 · 주인 = 제어판 + 로그아웃.
  * 버튼마다 권한 함수(can)를 거쳐요 — 역할 이름을 여기서 견주지 않아요.
  */
 
@@ -17,6 +17,7 @@ import type { BoardItem } from "@/lib/data/types";
 import { useCan, useDoor, useViewer } from "@/lib/data/useDoor";
 import { ROUTES } from "@/lib/routes";
 import { KIND_LABEL, SHELL } from "@/lib/text/shell";
+import { WORLD_UI } from "@/lib/world/built";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { toastAfterNav } from "./navToast";
 
@@ -72,6 +73,7 @@ export function useAccountEntries(): Entry[] {
     }
     // 승인 대기 · 거절됨: 결과 화면으로 가는 한 줄(F6 — 시안 13-1의 그 화면)
     if (isOk(ask("account.cancel"))) out.push({ key: "pending", kind: "link", label: rejected ? SHELL.rejectedLine : SHELL.pendingLine, href: ROUTES.joinWait });
+    if (WORLD_UI && isOk(ask("world.menu"))) out.push({ key: "worlds", kind: "link", label: SHELL.myWorlds, href: ROUTES.myWorlds });
     if (isOk(ask("admin.misc"))) out.push({ key: "admin", kind: "link", label: SHELL.controlPanel, href: ROUTES.admin() });
     else if (isOk(ask("account.self"))) out.push({ key: "me", kind: "link", label: SHELL.myInfo, href: ROUTES.me });
     out.push({

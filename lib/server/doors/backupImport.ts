@@ -148,7 +148,13 @@ async function runImport(ctx: Parameters<Parameters<typeof defineDoor>[0]["run"]
   } catch (e) {
     // 값이 DB의 규칙(길이 · 모양 · 겹침)에 안 맞으면 통째로 없던 일 · "자료가 틀림"(DB가 낸 글은 안 실어요 — S12)
     const code = (e as { code?: unknown })?.code;
-    if (typeof code === "string" && (code.startsWith("22") || code.startsWith("23"))) return invalid("data");
+    if (typeof code === "string" && (code.startsWith("22") || code.startsWith("23"))) {
+      // 어느 표 · 어느 규칙에 걸렸는지만 서버 기록에(값은 안 남겨요 — 표 · 규칙 · 칸 이름뿐) · 고침 2026-12-19(시험용 홈에서 이유를 못 찾음)
+      const x = e as { table_name?: unknown; constraint_name?: unknown; column_name?: unknown };
+      const name = (v: unknown) => (typeof v === "string" && /^[a-z0-9_]{1,63}$/.test(v) ? v : "-");
+      console.error(`[backup] ${what} refused code=${code} table=${name(x.table_name)} constraint=${name(x.constraint_name)} column=${name(x.column_name)}`);
+      return invalid("data");
+    }
     throw e;
   }
   await ctx.tx`insert into app.backup_log (id, at, by_id, what) values (${newId()}, ${ctx.now}::timestamptz, ${v.id}, ${what === "restore" ? "restore" : mode === "replace" ? "import_replace" : "import_merge"})`;

@@ -25,6 +25,7 @@ export const SHELL = {
   noticeEmpty: "새 알림이 없어요.",
   controlPanel: "제어판",
   myInfo: "내 정보",
+  myWorlds: "내 세계",
   login: "로그인",
   logout: "로그아웃",
   loggedOut: "로그아웃했어요",
@@ -83,7 +84,7 @@ export const SOUND = {
 } as const;
 
 /** 메뉴줄 ♪ 글 — "♪ [곡] 재생 중 · 소리 끔" (♪는 아이콘으로 그려요) */
-export function soundLabel(o: { status: string; title: string | null; muted: boolean; source: "home" | "post" | null; short?: boolean }): string {
+export function soundLabel(o: { status: string; title: string | null; muted: boolean; source: "home" | "post" | "world" | null; short?: boolean }): string {
   const state =
     o.status === "none" ? SOUND.none : o.status === "playing" ? SOUND.playing : o.status === "loading" ? SOUND.loading : o.status === "error" ? SOUND.paused : SOUND.paused;
   const what = o.source === "post" ? `[${SOUND.postBgm}] ` : !o.short && o.title && o.status === "playing" ? `${o.title} ` : "";

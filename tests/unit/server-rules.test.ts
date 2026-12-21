@@ -30,14 +30,23 @@ describe("서버 코드의 약속", () => {
     expect(files.filter((f) => !read(f).startsWith('import "server-only";'))).toEqual([]);
   });
 
+  it("세계형의 서버 코드는 lib/world/server에만 두고, 같은 표시가 맨 위에 있어요(D11-W0-3 2장 — 엔진의 규칙 코드는 lib/world의 다른 곳 · DB를 모름)", () => {
+    const files = code(["lib/world/server"]);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => !read(f).startsWith('import "server-only";'))).toEqual([]);
+    // lib/world의 다른 곳(규칙 엔진 · 숫자 · 검증)은 서버 것을 가져오지 않아요 — 시험 플레이(브라우저)와 서버가 같은 함수를 쓰려고
+    const rest = code(["lib/world"]).filter((f) => !f.startsWith("lib/world/server/"));
+    expect(rest.filter((f) => /from\s+["']@\/lib\/(server|world\/server)\/|from\s+["']postgres["']|server-only/.test(read(f)))).toEqual([]);
+  });
+
   it("화면 코드(components · features · lib의 다른 곳 · app의 화면)는 서버 코드를 가져오지 않아요", () => {
-    const files = code(["components", "features", "lib", "app"]).filter((f) => !f.startsWith("lib/server/") && !f.startsWith("app/api/"));
-    const bad = files.filter((f) => /from\s+["']@\/lib\/server\/|from\s+["'](\.\.\/)+server\/(db|door|env|handle|origin)|from\s+["']postgres["']/.test(read(f)));
+    const files = code(["components", "features", "lib", "app"]).filter((f) => !f.startsWith("lib/server/") && !f.startsWith("lib/world/server/") && !f.startsWith("app/api/"));
+    const bad = files.filter((f) => /from\s+["']@\/lib\/server\/|from\s+["']@\/lib\/world\/server\/|from\s+["'](\.\.\/)+server\/(db|door|env|handle|origin)|from\s+["']postgres["']/.test(read(f)));
     expect(bad).toEqual([]);
   });
 
   it("서버 환경 값은 lib/server/env.ts와 변경 실행기에서만 읽어요", () => {
-    const names = /process\.env\.(POSTGRES_[A-Z_]+|SUPABASE_[A-Z_]+|SETUP_SECRET|CRON_SECRET|R2_[A-Z_]+)/;
+    const names = /process\.env\.(POSTGRES_[A-Z_]+|SUPABASE_[A-Z_]+|SETUP_SECRET|CRON_SECRET|REALTIME_[A-Z_]+|R2_[A-Z_]+)/;
     const files = code(["app", "components", "features", "lib"]).filter((f) => names.test(read(f)));
     expect(files).toEqual(["lib/server/env.ts"]);
   });
@@ -81,6 +90,53 @@ describe("DB 변경 파일의 약속", () => {
       // "비우기를 막는 방아쇠"(before truncate on …)는 지우는 말이 아니라 막는 말이라 빼고 봐요(0002의 관리 기록)
       const body = sql.replace(/\bbefore\s+truncate\s+on\b/gi, "");
       expect(/\bdrop\s+(table|schema|column)\b|\btruncate\b|\bdrop\s+database\b/i.test(body), m.file).toBe(false);
+    }
+  });
+
+  it("거래 안에서 못 도는 말 · 거래를 끊는 말이 없어요 — 변경 하나 = 거래 하나라 중간에 틀리면 통째로 없던 일(28 문서 5-1)", () => {
+    // 색인을 "잠그지 않고 만들기"(concurrently) · 청소(vacuum) 같은 말은 거래 안에서 못 돌고, commit · rollback은 거래를 끊어요.
+    // 하나라도 있으면 "반쯤 적용된 변경"이 남을 수 있어서 막아요. (do $$ begin … end $$ 의 begin · end는 거래가 아니라 묶음이에요)
+    const BAD = /\bconcurrently\b|\bvacuum\b|\breindex\b|\bcluster\b|\bcreate\s+database\b|\bcreate\s+tablespace\b|\balter\s+system\b|\b(commit|rollback|abort)\b\s*;|\b(begin|start\s+transaction)\s*;|\bset\s+session\b|\bcheckpoint\b/i;
+    for (const m of migs) {
+      const sql = m.text.replace(/--.*$/gm, "");
+      expect(BAD.exec(sql)?.[0] ?? null, m.file).toBeNull();
+    }
+    // 이 검사가 실제로 잡는지(검사 자체의 시험)
+    for (const bad of ["create index concurrently i on app.t (a);", "vacuum app.t;", "commit;", "begin;\ncreate table app.x ();"]) expect(BAD.test(bad), bad).toBe(true);
+    for (const ok of ["do $$\nbegin\n  perform 1;\nend\n$$;", "create index if not exists i on app.t (a);"]) expect(BAD.test(ok), ok).toBe(false);
+  });
+
+  it("세계형 변경(이름이 w_로 시작)은 세계 표(app.w_…)만 만들고, 홈의 표는 적어 둔 곳만 건드려요(D11 4장 · 5장)", () => {
+    /**
+     * 세계형 변경이 홈(코어)의 표를 고칠 수 있는 곳 — 변경 파일마다. 줄을 더할 때는 D11-W○에 까닭을 먼저 적고,
+     * 기준점 시험(tests/db/baseline.test.ts의 ALLOWED)에도 같이 적어요. "있는 칸 · 줄 · 읽기 규칙의 뜻을 바꾸지 않아요".
+     */
+    const CORE_TOUCH: Record<string, string[]> = {
+      "0018_w_base.sql": ["app.files"],
+      // 읽기 규칙을 하나씩 더하기만(세계형 게시판의 줄 · 세계의 파일 — D11 4장 2 · 4번 · D11-W1-1)
+      "0019_w_world_people.sql": ["app.boards", "app.files"],
+      // 읽기 규칙 둘 더하기만(캐릭터 사진 · 세계 전용 멤버가 올린 자기 그림 — D11-W1-3)
+      "0022_w_characters.sql": ["app.files"],
+      // 읽기 규칙 하나 더하기만(메시지의 사진 · 영상 — D11-W2-3)
+      "0025_w_lines.sql": ["app.files"],
+      // 읽기 규칙 하나 더하기만(가진 아이템의 그림 — D11-W3-1)
+      "0026_w_state.sql": ["app.files"],
+      // 빠진 파일의 자리가 받는 값만 넓히기(세계형 파일 종류 — 되돌리기가 멈추던 고침 · D11-W4-1 · 기준점 시험의 widenedChecks)
+      "0028_w_entries.sql": ["app.files_gone"],
+    };
+    const FIRST_WORLD = 18;
+    for (const m of migs) {
+      const sql = m.text.replace(/--.*$/gm, "");
+      const made = [...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z_."]+)/gi)].map((x) => x[1]!);
+      const touched = [...sql.matchAll(/(?:alter\s+table|create\s+policy\s+[a-z_"]+\s+on|create\s+(?:unique\s+)?index\s+(?:if\s+not\s+exists\s+)?[a-z_"]+\s+on|create\s+trigger\s+[a-z_"]+[^;]*?\son)\s+(?:only\s+)?(app\.[a-z_"]+)/gi)].map((x) => x[1]!);
+      if (m.name.startsWith("w_")) {
+        expect(m.id, `${m.file}: 세계형 변경은 ${FIRST_WORLD}번부터`).toBeGreaterThanOrEqual(FIRST_WORLD);
+        expect(made.filter((t) => !t.startsWith("app.w_")), `${m.file}: 세계형 변경이 만드는 표는 app.w_로 시작`).toEqual([]);
+        const core = [...new Set(touched.filter((t) => !t.startsWith("app.w_")))].sort();
+        expect(core, `${m.file}: 홈의 표를 건드리는 곳`).toEqual([...(CORE_TOUCH[m.file] ?? [])].sort());
+      } else {
+        expect(made.filter((t) => t.startsWith("app.w_")), `${m.file}: w_ 표는 세계형 변경(이름이 w_로 시작하는 파일)에서만`).toEqual([]);
+      }
     }
   });
 

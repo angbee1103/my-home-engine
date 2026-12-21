@@ -1,0 +1,260 @@
+import { BLOCKS_LATER, BLOCKS_ON, type BlockKind } from "@/lib/world/engine/blocks";
+
+/**
+ * 블록 무작위 조합 시험의 **만드는 쪽**(28 문서 8-3 · D11-review-4 2장) — 씨앗 하나 = 블록 흐름 하나.
+ *
+ * - 같은 씨앗이면 늘 같은 흐름이에요(주사위를 `Math.random`으로 굴리지 않아요). 떨어진 씨앗을 그대로 다시 돌려 볼 수 있어요.
+ * - 만드는 블록은 엔진이 지금 돌리는 것(`BLOCKS_ON` — W5-①부터 [이동]도) 전부 + 아직 안 도는 것(`BLOCKS_LATER` — 그냥 지나가는 자리로 섞여요).
+ *   새 블록이 `BLOCKS_ON`에 들어오면 `MAKERS`에 한 줄을 더해야 해요(시험 `world-fuzz`가 빠진 것을 잡아요 — 28 문서 8-3 "넓혀 가기").
+ * - 장면에 없는 이어 붙이기를 일부러 만들어요: 갈래 안 갈래 · 기다리는 블록 뒤 블록 · 갈래 안 [끝] · 한 번만 실행 · 제한시간의 "끝나면" 갈래 안의 기다리는 블록.
+ * - 나오는 것은 **저장되는 모양 그대로의 날것**이에요(읽는 문 `readEntry`를 지나 엔진에 들어가요 — 읽는 문도 같이 시험돼요).
+ */
+
+/* ── 씨앗으로 굴리는 주사위 ── */
+
+export type Rng = {
+  /** lo ~ hi(둘 다 포함) */
+  int: (lo: number, hi: number) => number;
+  pick: <T>(list: readonly T[]) => T;
+  chance: (p: number) => boolean;
+};
+export function rngOf(seed: number): Rng {
+  let a = (seed >>> 0) + 0x9e3779b9;
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(next() * (hi - lo + 1));
+  return { int, pick: (list) => list[int(0, list.length - 1)]!, chance: (p) => next() < p };
+}
+/** 엔진에 넘기는 주사위(n개의 m면 합) — 씨앗에서 */
+export const diceOf = (r: Rng) => (n: number, m: number): number => Array.from({ length: n }, () => r.int(1, Math.max(1, m))).reduce((x, y) => x + y, 0);
+
+/* ── 재료(그 세계에 있는 것의 번호) ── */
+
+/** 흐름이 가리킬 수 있는 것 — 메모리 판과 진짜 DB가 같은 번호를 써요 */
+export type Palette = {
+  /** 플래그: 세계 전체 · 이 대화방 · 그 캐릭터만 · never = 정의는 있지만 아무 블록도 안 켜는 것(늘 숨는 선택지에) · ghost = 목록에 없는 번호 */
+  flags: { world: string; room: string; char: string; never: string; ghost: string };
+  /** 있는 아이템 · 없는 아이템 */
+  item: string;
+  itemGhost: string;
+  /** 있는 엔딩 · 없는 엔딩 */
+  ending: string;
+  endingGhost: string;
+  /** 첫 주스탯 */
+  stat: string;
+  /** 유튜브 영상 번호(모양만 맞는 지어낸 글자) */
+  yt: string;
+  /**
+   * 장소(W5-①) — here = 판의 방이 있는 장소 · other = 다른 장소 · hidden = 핀 없는 장소 · ghost = 목록에 없는 번호.
+   * 없으면(진짜 DB와 견주는 시험) [이동]은 늘 없는 장소를 가리켜요(그 블록은 GM에게 한 줄 남기고 지나가요 — 방을 가르는 것은 메모리 시험이 봐요)
+   */
+  places?: { here: string; other: string; hidden: string; ghost: string; /** 지역 줄 · 그 처음 장소(W5-② — 지역을 고르면 처음 장소로) */ area?: string; inner?: string };
+};
+export const PALETTE_MEM: Palette = {
+  flags: { world: "fw", room: "fr", char: "fc", never: "fz", ghost: "f-none" }, item: "it1", itemGhost: "it-none", ending: "en1", endingGhost: "en-none", stat: "s1", yt: "fuzzFUZZ_01",
+  places: { here: "pl-here", other: "pl-other", hidden: "pl-hidden", ghost: "pl-none", area: "pl-area", inner: "pl-in" },
+};
+
+/** 겉(참여자가 받는 줄 · 카드)에 절대 실리면 안 되는 표식 낱말 */
+export const CANARY = { ans: "CANARY-ANS", hide: "CANARY-HIDE", memo: "CANARY-MEMO", flag: "CANARY-FLAG" } as const;
+
+type Raw = Record<string, unknown>;
+export type RawBlock = { id: string; t: BlockKind; v: Raw; br?: { k: string; ch: RawBlock[] }[] };
+export type Flow = {
+  seed: number;
+  /** 진입의 칸 묶음(w_entries.data) */
+  data: Raw & { blocks: RawBlock[] };
+  /** 블록 수 */
+  n: number;
+};
+
+type Ctx = { r: Rng; p: Palette; left: number; seq: number; noDay: boolean; minSecs: number; time?: boolean };
+/** 초 · 분 칸 — 끝나는 때가 minSecs보다 가깝지 않게 */
+const span = (c: Ctx, lo: number, hi: number): { n: number; u: "s" | "m" } => {
+  const u = c.r.pick(["s", "m"] as const);
+  const n = c.r.int(lo, hi);
+  return { n: u === "s" ? Math.max(n, c.minSecs) : n, u };
+};
+const WHO5 = ["presser", "room", "picked", "branch", "cond"] as const;
+const SEES = ["all", "presser", "roller", "branch", "cond"] as const;
+
+const aim = (c: Ctx): Raw => {
+  const tw = c.r.pick(["flag", "item", "trait"] as const);
+  return { tw, twn: tw === "flag" ? c.p.flags.char : tw === "item" ? c.p.item : c.p.stat };
+};
+const anyFlag = (c: Ctx) => c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags.char, c.p.flags.world, c.p.flags.char, c.p.flags.ghost]);
+const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: c.r.pick(["on", "off"]), cmp: "eq", val: 0 });
+function cond(c: Ctx): Raw {
+  switch (c.r.int(0, 7)) {
+    case 0: return { what: "coin", name: "", st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(0, 40) };
+    case 1: return { what: "item", name: c.p.item, st: "", cmp: "ge", val: c.r.int(1, 3) };
+    case 2: return { what: "day", name: "", st: "", cmp: c.r.pick(["ge", "eq"]), val: c.r.int(1, 3) };
+    case 3: return { what: "room", name: "", st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(1, 3) };
+    case 4: return { what: "end", name: c.p.ending, st: "", cmp: "eq", val: 0 };
+    case 5: return { what: "bar", name: "hp", st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(20, 100) };
+    default: return flagCond(c);
+  }
+}
+const fx = (c: Ctx): Raw => {
+  const base = { pick: "", tg: "me", min: null, max: null, unit: "n", dur: "now", cond: "none" };
+  switch (c.r.int(0, 4)) {
+    case 0: return { ...base, k: "hp", parts: [{ sign: -1, kind: "num", v: c.r.int(1, 30) }] };
+    case 1: return { ...base, k: "hp", parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] };
+    case 2: return { ...base, k: "stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "turn", durN: c.r.int(1, 3) };
+    // 행동 횟수 효과(W5-③-가 — time 흐름만 · 주사위를 더 굴리지 않게 차례로 골라요)
+    case 3: return c.time && c.seq % 5 === 0 ? { ...base, k: "act_refill", pick: "explore", parts: [] } : c.time && c.seq % 5 === 1 ? { ...base, k: "act_max", pick: "explore", parts: [{ sign: 1, kind: "num", v: 1 }], dur: "day" } : { ...base, k: "dice_adv", parts: [], dur: "next" };
+    // 이 세계에 안 맞는 효과(꺼진 상태 막대) — 그 줄만 건너뛰어야 해요
+    default: return { ...base, k: "men", parts: [{ sign: -1, kind: "num", v: 5 }] };
+  }
+};
+const amt = (c: Ctx) => c.r.pick(["1", "2", "1d3", "2d6+1", "50", "0", "999"]);
+const once = (c: Ctx): Raw => (c.r.chance(0.15) ? { once: c.r.pick(["char", "room", "world"]) } : {});
+
+/** 갈래 하나의 아래 블록들 */
+function kids(c: Ctx, depth: number, max = 3): RawBlock[] {
+  if (depth >= 5 || c.left <= 0) return [];
+  const n = c.r.pick([0, 1, 1, 2, 2, max]);
+  const out: RawBlock[] = [];
+  for (let i = 0; i < n && c.left > 0; i++) out.push(block(c, depth, i === n - 1));
+  return out;
+}
+const br = (c: Ctx, depth: number, keys: readonly string[], p = 0.7) => keys.filter(() => c.r.chance(p)).map((k) => ({ k, ch: kids(c, depth + 1) }));
+
+/** 블록 종류마다 만드는 법 — 열쇠는 저장되는 모양(★ lib/world/engine/blocks.ts) */
+export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Omit<RawBlock, "id" | "t">> = {
+  text: (c) => ({ v: { body: [{ t: `글 ${c.seq}` }, ...(c.r.chance(0.3) ? [{ t: " 굵게", b: true, c: "point" }] : [])], who: c.r.pick(["acct", "name", "mpc"]), wname: "낯선 이", to: c.r.pick(SEES), ...aim(c), dest: !c.noDay && c.r.chance(0.08) ? "all" : "room" } }),
+  rand: (c) => ({ v: { who: "name", wname: "고양이", to: c.r.pick(SEES), ...aim(c), list: Array.from({ length: c.r.int(1, 3) }, (_, i) => ({ t: `대사 ${c.seq}-${i}`, w: c.r.int(1, 5) })) } }),
+  choice: (c, id, d) => {
+    const n = c.r.int(2, 4);
+    const hideMode = c.r.pick(["hide", "lock"]);
+    const opts = Array.from({ length: n }, (_, i): Raw => {
+      if (c.r.chance(0.15)) return hideMode === "hide" ? { t: `${CANARY.hide}-${id}-${i}`, c: { what: "flag", name: c.p.flags.never, st: "on", cmp: "eq", val: 0 } } : { t: `잠긴 ${i}`, c: { what: "flag", name: c.p.flags.never, st: "on", cmp: "eq", val: 0 } };
+      return c.r.chance(0.2) ? { t: `고르기 ${i}`, c: flagCond(c, c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags.char])) } : { t: `고르기 ${i}` };
+    });
+    const lim = span(c, 5, 60);
+    return {
+      v: { q: `물음 ${c.seq}`, opts, who: c.r.pick(["presser", "major"]), hideMode, lockMsg: "아직 못 골라요", lim: c.r.chance(0.4) ? lim.n : 0, limU: lim.u, tdef: c.r.int(0, n - 1) },
+      br: br(c, d, opts.map((_, i) => String(i))),
+    };
+  },
+  roll: (c, _id, d) => ({
+    v: {
+      kind: c.r.pick(["search", "search", "search", "explore", "heal", "battle"]), stat: c.r.pick([c.p.stat, c.p.stat, ""]), dc: c.r.pick([0, 5, 8, 12, 999]), dice: c.r.pick([null, "2d6", "1d20"]),
+      who: c.r.pick(["presser", "presser", "picked", "each", "coop"]), coop: c.r.int(2, 3), rule: c.r.pick(["any", "half", "all"]), hide: c.r.chance(0.25), hmsg: "어딘가 이상한 기분이 들어요.", crit: c.r.chance(0.3),
+    },
+    br: br(c, d, ["ok", "fail", "great", "fumble"], 0.6),
+  }),
+  prob: (c, _id, d) => {
+    const rows = Array.from({ length: c.r.int(1, 3) }, () => ({ p: c.r.pick([0, 10, 30, 50, 100]) }));
+    return { v: { rows }, br: br(c, d, [...rows.map((_, i) => String(i)), "rest"]) };
+  },
+  cond: (c, _id, d) => ({ v: cond(c), br: br(c, d, ["yes", "no"], 0.8) }),
+  end: () => ({ v: {} }),
+  effect: (c) => ({ v: { list: Array.from({ length: c.r.int(1, 2) }, () => fx(c)), who: c.r.pick(WHO5), ...aim(c) } }),
+  gain: (c) => {
+    const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet"]);
+    return { v: { kind, name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
+  },
+  lose: (c) => ({ v: { kind: c.r.pick(["item", "coin"]), name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, cnt: amt(c), who: c.r.pick(WHO5), ...aim(c) } }),
+  flag: (c) => ({ v: { name: anyFlag(c), on: c.r.chance(0.7), to: c.r.pick(["presser", "room", "branch", "cond"]), ...aim(c) } }),
+  bgm: (c) => ({ v: { mode: c.r.pick(["set", "world", "off"]), yt: c.r.chance(0.8) ? c.p.yt : "", title: "무작위 브금", scope: c.r.pick(["room", "world"]), fade: c.r.pick(["now", "slow"]) } }),
+  vote: (c, _id, d) => {
+    const cand = c.r.pick(["list", "list", "chars"]);
+    const n = c.r.int(2, 4);
+    return {
+      v: {
+        q: `투표 ${c.seq}`, cand, opts: Array.from({ length: n }, (_, i) => `후보 ${i}`), tie: c.r.pick(["rand", "again", "gm"]), open: c.r.chance(0.5), abst: c.r.chance(0.5),
+        closeBy: c.r.pick(["time", "all", "first"]), close: c.r.int(1, 30),
+      },
+      br: cand === "chars" ? br(c, d, ["picked"], 0.85) : br(c, d, Array.from({ length: n }, (_, i) => String(i))),
+    };
+  },
+  puzzle: (c, id, d) => ({
+    v: { q: `퍼즐 ${c.seq}`, ans: [`${CANARY.ans}-${id}`, ...(c.r.chance(0.3) ? [`${CANARY.ans}-${id}-b`] : [])], tries: c.r.pick([0, 1, 2, 3]), hint: c.r.chance(0.5) ? "힌트예요" : "", hintWhen: c.r.pick(["start", "after"]), hintN: c.r.int(1, 2) },
+    br: br(c, d, ["ok", "fail"], 0.8),
+  }),
+  timer: (c, _id, d) => ({
+    v: { label: c.r.chance(0.7) ? `시계 ${c.seq}` : "", ...((t) => ({ min: t.n, minU: t.u }))(span(c, 1, 90)), show: c.r.chance(0.5), lock: c.r.chance(0.5), ...(c.r.chance(0.4) ? { stop: "flag", stopFlag: c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags.char, c.p.flags.ghost]) } : { stop: "run" }) },
+    br: br(c, d, ["after"], 0.75),
+  }),
+  // 시간대 번호(W5-③-가): 있는 것 · 없는 것(5)
+  time: (c) => ({ v: c.noDay || c.r.chance(0.3) ? { mode: c.r.pick(["next", "set"]), tod: c.r.pick(["0", "1", "1", "5"]), sleep: c.r.chance(0.5), msg: c.r.chance(0.3) ? "{시간대}이 되었다." : "" } : { mode: "day", msg: c.r.chance(0.5) ? "{일차}의 아침" : "" } }),
+  ending: (c) => ({ v: { name: c.r.chance(0.85) ? c.p.ending : c.p.endingGhost, body: "덧붙이는 글", to: c.r.pick(c.noDay ? ["room", "presser"] : ["room", "presser", "world"]) } }),
+  pause: (c) => ({ v: { sec: c.r.int(1, 5), dots: c.r.chance(0.7) } }),
+  // 아직 안 도는 블록 — 칸은 모양만(흐름에서는 GM에게 한 줄 남기고 지나가야 해요)
+  battle: (c, _id, d) => ({ v: { foes: [{ n: "foe1", c: "1d3" }], fstat: c.p.stat, fdc: 7, intro: "적이 나타났어요" }, br: br(c, d, ["win", "lose", "flee"], 0.5) }),
+  // [이동](W5-①) — 대상 넷 · 장소: 같은 장소 · 다른 장소 · 핀 없는 장소 · 없는 장소
+  move: (c) => {
+    const pl = c.p.places;
+    const place = pl ? c.r.pick([pl.here, pl.other, pl.other, pl.hidden, pl.ghost, ...(pl.area ? [pl.area, pl.inner ?? pl.area] : [])]) : "pl-none";
+    return { v: { place, who: c.r.pick(["room", "split", "presser", "presser", "branch"]) } };
+  },
+  quest: (c) => ({ v: { mode: c.r.pick(["give", "done"]), quest: "q1", to: c.r.pick(WHO5) } }),
+  shop: () => ({ v: { shop: "sh1", tab: "buy" } }),
+  board: () => ({ v: { board: "bd1" } }),
+  edu: () => ({ v: { mpc: "mp1" } }),
+  gift: () => ({ v: { mpc: "mp1" } }),
+  letter: (c) => ({ v: { from: "mp1", body: "편지", item: c.p.item, icnt: "1", wait: 0, to: c.r.pick(WHO5) } }),
+  draw: (c) => ({ v: { table: "g1", n: 1, to: c.r.pick(WHO5) } }),
+};
+
+/** 종류를 고르는 무게 — 기다리는 블록 · 갈림길을 넉넉히(이어 붙이기에서만 나오는 버그를 찾으려고) */
+const WEIGHT: Partial<Record<BlockKind, number>> = {
+  text: 7, rand: 2, choice: 6, roll: 6, prob: 3, cond: 4, end: 2, effect: 4, gain: 4, lose: 3, flag: 5, bgm: 1, vote: 5, puzzle: 4, timer: 5, time: 2, ending: 2, pause: 1, move: 4,
+};
+const POOL: BlockKind[] = [...BLOCKS_ON.flatMap((k) => Array.from({ length: WEIGHT[k] ?? 2 }, () => k)), ...BLOCKS_LATER];
+
+function block(c: Ctx, depth: number, last: boolean): RawBlock {
+  let t = c.r.pick(POOL);
+  // [끝]은 갈래 안의 마지막이나 맨 끝에만(편집기가 그렇게 놓아요) — 그 밖의 자리에서 나오면 글로
+  if (t === "end" && !(last && (depth > 0 || c.r.chance(0.3)))) t = "text";
+  c.left--;
+  const id = `b${++c.seq}`;
+  const made = MAKERS[t](c, id, depth);
+  return { id, t, ...made, v: { ...made.v, ...once(c), ...(c.r.chance(0.1) ? { memo: `${CANARY.memo}-${id}` } : {}) } };
+}
+
+export type FlowOpt = {
+  palette?: Palette;
+  /** 블록 수의 끝 */
+  max?: number;
+  /** 세계의 열린 방 모두에 닿는 블록(공지 · 일차 +1 · 세계 전체 엔딩)을 안 만들어요 */
+  noDay?: boolean;
+  /** 진입의 시간대 칸 · 행동 횟수 소모를 가끔 붙여요(W5-③-가 — 메모리 판만. 진짜 DB와 견주는 시험은 그 세계에 행동 횟수가 없어서 안 붙여요) */
+  time?: boolean;
+  /** 초 단위 제한시간 · 선택지 시간의 가장 짧은 값 — 진짜 DB와 견줄 때(진짜 시계가 도는 동안 저절로 끝나 버리지 않게) */
+  minSecs?: number;
+};
+export function makeFlow(seed: number, o: FlowOpt = {}): Flow {
+  const r = rngOf(seed);
+  const c: Ctx = { r, p: o.palette ?? PALETTE_MEM, left: r.int(2, o.max ?? 28), seq: 0, noDay: o.noDay === true, minSecs: o.minSecs ?? 1, time: o.time === true };
+  const blocks: RawBlock[] = [];
+  while (c.left > 0) blocks.push(block(c, 0, c.left === 1));
+  // 진입의 횟수 · 보이는 조건(가끔)
+  const cnt = r.chance(0.2) ? { cnt: r.pick(["n", "daily"]), cntN: r.int(1, 2), cntBy: r.pick(["char", "room", "world"]), dayBase: "day" } : {};
+  const conds = r.chance(0.12) ? { conds: [flagCond(c, c.p.flags.world)], hide: r.pick(["hide", "lock"]), lock: "잠긴 진입이에요" } : {};
+  // 맨 뒤에서 굴려요(time을 끈 흐름은 옛 결과 그대로)
+  const time = o.time ? { ...(r.chance(0.1) ? { tod: r.pick(["0", "0", "1", "5"]) } : {}), ...(r.chance(0.2) ? { act: "explore", actN: r.int(1, 2) } : {}) } : {};
+  return { seed, data: { ...cnt, ...conds, ...time, blocks }, n: c.seq };
+}
+
+/* ── 줄이기(떨어진 흐름을 가장 짧게) ── */
+
+/** 블록을 하나 뺀 흐름들(위에서부터 · 갈래 안도) — 갈래를 통째로 뺀 것도 */
+export function smaller(blocks: readonly RawBlock[]): RawBlock[][] {
+  const out: RawBlock[][] = [];
+  blocks.forEach((b, i) => {
+    out.push([...blocks.slice(0, i), ...blocks.slice(i + 1)]);
+    (b.br ?? []).forEach((x, j) => {
+      if (x.ch.length) out.push(blocks.map((y, k) => (k === i ? { ...b, br: b.br!.map((z, m) => (m === j ? { ...z, ch: [] } : z)) } : y)));
+      for (const ch of smaller(x.ch)) out.push(blocks.map((y, k) => (k === i ? { ...b, br: b.br!.map((z, m) => (m === j ? { ...z, ch } : z)) } : y)));
+    });
+  });
+  return out;
+}
+export const countBlocks = (blocks: readonly RawBlock[]): number => blocks.reduce((a, b) => a + 1 + (b.br ?? []).reduce((x, y) => x + countBlocks(y.ch), 0), 0);

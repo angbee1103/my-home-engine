@@ -11,6 +11,14 @@ export type Person = (typeof PEOPLE)[number];
 export type Who = Person | "everyone" | "outside";
 
 /**
+ * 세계 안의 자리(D7 13장 A · D11 15장) — 세계형(V2) 줄에서 "누가"에 덧붙여요(홈의 역할은 문 앞에서만 보니까 — D6a 2장 3번).
+ * gm = GM · cogm = 공동 GM · in_room = 그 방에 든 참여자 · out_room = 그 방에 없는 참여자 · dead = 사망 관전 ·
+ * invited = 초대만 받음(승인 기다림 · 거절됨 포함) · watcher = 구경꾼
+ */
+export const WORLD_SEATS = ["gm", "cogm", "in_room", "out_room", "dead", "invited", "watcher"] as const;
+export type WorldSeat = (typeof WORLD_SEATS)[number];
+
+/**
  * 어느 길로 해 보나(D7 2장 2번 "세 군데가 같은 답" + 25 문서 2장 2번 "가짜 문과 서버 문도 같은 답")
  * - rls  = 바깥 열쇠의 역할로 표를 직접(자료 길이 하는 것과 같은 일을 DB 안에서) — V1의 정답은 누구든 0(D10 2장 ④)
  * - inner = 서버가 "그 사람으로 내려가서"(안쪽 읽기 역할) 표를 읽을 때 — 잠금 규칙이 그 사람 몫만 내주는지(D10 B1)
@@ -44,9 +52,14 @@ export type Line = {
   leak?: string[];
   /** 공동 작성자의 맡기기 스위치(D7 13장 A): all · none · only:<열쇠> · except:<열쇠> */
   delegates?: "all" | "none" | `only:${string}` | `except:${string}`;
+  /** (세계형 줄만) 세계 안의 자리 — 한 자리 · 여럿(같은 답이어야 하는 자리들). 홈의 역할(who)과 같이 적어요 */
+  seat?: WorldSeat | readonly WorldSeat[];
   /** 쉬운 말 한 줄 — 실패했을 때 보고에 그대로 실어요 */
   say: string;
-  /** 어느 묶음에서 켰나(B0 ~ B16) · SEC1 = V1 보안 점검 1차에서 찾아 고친 것(27 문서 2장 — 해 보는 일은 tests/db/sec1.test.ts) */
+  /**
+   * 어느 묶음에서 켰나(B0 ~ B16) · SEC1 = V1 보안 점검 1차에서 찾아 고친 것(27 문서 2장 — 해 보는 일은 tests/db/sec1.test.ts)
+   * 세계형은 W큰단계-차례(W0-3 · W1-1 …) — 계획은 worldPlan.ts
+   */
   since: string;
 };
 
@@ -73,7 +86,7 @@ export type TableEntry = {
 export type TablePlan = {
   /** 표 이름(방 이름 없이) — 코드의 형(lib/data/types.ts) · D3 16장 A · D9 4장의 이름 그대로 */
   name: string;
-  /** 어느 묶음이 만드나 */
+  /** 어느 묶음이 만드나(홈 = B0 ~ B16 · 세계형 = W큰단계-차례) */
   bundle: string;
   /** 누가 읽나(쉬운 말) */
   readers: string;

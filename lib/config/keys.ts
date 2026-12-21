@@ -90,6 +90,14 @@ export const AUDIT_ACTIONS = [
   // B15 ② — 홈 백업 가져오기(meta { mode: merge · replace }) · 자동 백업으로 되돌리기(meta { kind }) — 백업 기록과 같은 때 한 줄(D10-B3 6장)
   "backup.import",
   "backup.restore",
+  // 세계형 W1-① — 세계형 쓰기를 켜고 끔(meta { on }) · 세계 만들기 · 지우기(주인이 닫기 포함) · 되살리기 · GM이 없어진 세계의 새 GM(D6a 7장)
+  "world.use",
+  "world.create",
+  "world.delete",
+  "world.restore",
+  "world.gm",
+  // 세계형 W1-② — GM이 나가거나 내려가서 세계에 GM이 없어짐(홈이 스스로 · 주인이 새 GM을 정해요 — X1-21)
+  "world.nogm",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -292,6 +300,17 @@ export const LOCAL_KEYS = {
    */
   memoSeen: { name: "v2.memoSeen", personal: true },
   /**
+   * 세계 초대 링크의 값(sessionStorage · 세계형 W1-② · lib/world/linkCarry.ts) — 링크 화면 → 로그인 · 가입 신청까지 들고 가는 것.
+   * 로그인하면서 지워지면 안 돼서 personal이 아니에요. 로그아웃 · 신청 취소 · 탈퇴 때는 lib/data/index.ts가 따로 지워요.
+   */
+  worldLink: { name: "v2.worldLink", personal: false },
+  /** 세계 대화방에 쓰던 글 · 말할 캐릭터(방마다 · sessionStorage · 세계형 W2-①) — 방을 옮기거나 새로 열어도 남게. 로그아웃하면 지워요 */
+  playDraft: { name: "v2.play.draft", personal: true },
+  /** 플레이 화면의 멤버 목록을 접어 뒀나(localStorage · 세계형 W3-①) — 이 기기의 화면 모양일 뿐이라 로그아웃해도 남아요 */
+  membersFold: { name: "v2.play.fold", personal: false },
+  /** 입장 주의사항을 다 읽은 세계(localStorage · 구경하기 · 세계형 W2-①) — 이 기기에서 세계마다 한 번만 묻게. 로그아웃하면 지워요 */
+  worldRead: { name: "v2.world.read", personal: true },
+  /**
    * 편집을 시작할 때(= 마지막 [완료]) 모습 — [되돌리기]의 기준(고침 2026-12-03 · sessionStorage · 글 번호마다).
    * 페어틀 편집 ↔ 바로 편집(?back=frame)을 오가도 같은 기준을 쓰려고 기기에 잠깐 들고 있어요. 남의 글 내용이라 로그아웃 때 지워요.
    */
@@ -319,13 +338,15 @@ export const LOCAL_KEYS = {
  * backup_due = 백업할 때가 됨 · storage = 사진 저장 공간이 거의 참 · usage_check = 달마다 "이번 달 사용량을 확인해 주세요"(주인 · 24 문서 8장 ① · B14).
  * V2(세계) 종류는 더하기만 해요(D1 2-3).
  */
-export const NOTIFY_KINDS = ["memo", "comment", "calendar", "join", "co_backup", "co_reset", "backup_due", "storage", "usage_check"] as const;
+export const NOTIFY_KINDS = ["memo", "comment", "calendar", "join", "co_backup", "co_reset", "backup_due", "storage", "usage_check", "w_invite", "w_join", "w_char_wait", "w_msg", "w_call", "w_vote", "w_story"] as const;
 /** 알림 설정 › 알림 종류에서 켜고 끄는 것(D8 4-2 "끌 수 있나 ○") — 나머지는 늘 와요(backup_due는 백업 탭의 스위치) */
 export const NOTIFY_KINDS_OPTIONAL = ["memo", "comment", "calendar", "join"] as const;
 /** 받는 방법(D8 4-4) — site = 사이트 안(종 모양) · push = 기기 알림(이 기기에서만). 디스코드는 뺐어요(실험 24에서 기기 알림이 제때 와서 — D10-B13 211) */
 export const NOTIFY_HOW = ["site", "push"] as const;
 /** 공동 작성자의 백업 알림이 무슨 일이었나 */
 export const CO_BACKUP_WHAT = ["make", "import", "restore"] as const;
+/** (세계형 · w_join) 참여 신청의 결과 — 알림 줄의 what 칸에 */
+export const W_JOIN_WHAT = ["approved", "rejected"] as const;
 
 /* ── 서식 글 (D5 7-1 · 15장 E) ──────────────────────────── */
 
@@ -390,6 +411,7 @@ export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export type NotifyKindOptional = (typeof NOTIFY_KINDS_OPTIONAL)[number];
 export type NotifyHow = (typeof NOTIFY_HOW)[number];
 export type CoBackupWhat = (typeof CO_BACKUP_WHAT)[number];
+export type WorldJoinWhat = (typeof W_JOIN_WHAT)[number];
 
 /* ── 리플레이북 설정 묶음(F15 — book_presets.settings 안의 고른 값 · 배포 뒤 못 바꾸는 열쇠 이름 · F23에서 D5 15장 C에 적기) ── */
 

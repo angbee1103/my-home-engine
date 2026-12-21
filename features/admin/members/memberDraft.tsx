@@ -13,7 +13,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { isOk } from "@/lib/auth/can";
-import { DELEGATE_KEYS_V1, type DelegateKey } from "@/lib/config/keys";
+import { DELEGATE_KEYS, type DelegateKey } from "@/lib/config/keys";
 import { delegate_get, delegate_set, join_config_get, join_config_set } from "@/lib/data";
 import type { JoinConfig, JoinMode } from "@/lib/data/types";
 import { useCan, useDoor, useRefreshDoors } from "@/lib/data/useDoor";
@@ -89,7 +89,7 @@ export function MemberDraftProvider({ children }: { children: ReactNode }) {
   const delDiff = useMemo(() => {
     if (!delEdit || !delServer) return null;
     const out: Partial<Delegates> = {};
-    for (const k of DELEGATE_KEYS_V1) if (delEdit[k] !== delServer[k]) out[k] = delEdit[k];
+    for (const k of DELEGATE_KEYS) if (delEdit[k] !== delServer[k]) out[k] = delEdit[k];
     return Object.keys(out).length ? out : null;
   }, [delEdit, delServer]);
 

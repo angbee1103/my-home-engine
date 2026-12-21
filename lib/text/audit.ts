@@ -82,6 +82,18 @@ export const AUDIT_TEXT = {
         return meta.mode === "replace" ? "백업 가져오기 · 지금 홈을 바꾸기" : "백업 가져오기 · 지금 홈에 더하기";
       case "backup.restore":
         return "자동 백업으로 되돌리기";
+      case "world.use":
+        return meta.on === true ? "세계형 쓰기 켜기" : "세계형 쓰기 끄기";
+      case "world.create":
+        return withTarget("세계 만들기", target);
+      case "world.delete":
+        return withTarget("세계 지우기", target);
+      case "world.restore":
+        return withTarget("세계 되살리기", target);
+      case "world.gm":
+        return typeof meta.to === "string" ? `${withTarget("세계의 새 GM 정하기", target)} → ${meta.to}` : withTarget("세계의 새 GM 정하기", target);
+      case "world.nogm":
+        return withTarget("GM이 없어진 세계 · 새 GM을 정해 주세요", target);
       default:
         return "그 밖의 일";
     }

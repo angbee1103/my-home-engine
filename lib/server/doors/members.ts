@@ -8,6 +8,8 @@ import { AGE_TEXT_MAX, AUDIT_SHOW, INVITE_CODE, INVITE_FORM, JOIN_Q_MAX, RESET_T
 import { delegateChanged, joinConfigChanged } from "@/lib/data/changes";
 import type { AdminMember, AuditItem, Fail, InviteItem, JoinConfig, JoinMode, PendingApplicant } from "@/lib/data/types";
 import { cleanName } from "@/lib/text/names";
+import { demoteInWorlds, leaveWorlds } from "@/lib/world/server/leave";
+import { acceptClaims, claimNotes, lockClaims, releaseClaims, worldIsOn } from "@/lib/world/server/link";
 import { writeAudit } from "../audit";
 import { resetCodeHash } from "../codes";
 import type { Tx } from "../db";
@@ -89,7 +91,8 @@ export const member_list = defineDoor<null, AdminMember[]>({
 
 type RoleIn = { id: unknown; to: unknown };
 
-/** 역할 바꾸기(확인 창 뒤 바로 — D4 8장). 바꿀 값: 멤버 · 공동 작성자(주인만) — V1에 세계 전용 멤버를 주는 길은 없어요(A14) */
+/** 역할 바꾸기(확인 창 뒤 바로 — D4 8장). 바꿀 값: 멤버 · 공동 작성자(주인만) · 세계 전용 멤버(세계형을 쓰는 홈에서만 — A14 · Y30).
+ * 세계 전용 멤버로 내려가면 세계의 GM · 공동 GM 자리에서도 빠져요(O14). 제어판 › 세계형의 [홈 멤버로 올리기]도 이 문이에요(버튼은 world.promote) */
 export const member_role = defineDoor<RoleIn, AdminMember>({
   name: "member_role",
   mode: "write",
@@ -101,9 +104,11 @@ export const member_role = defineDoor<RoleIn, AdminMember>({
     if (!m) return isOk(can(v, "member.list")) ? NOT_FOUND : FORBIDDEN;
     const to = input.to;
     if (to !== "member" && to !== "co" && to !== "world_only") return invalid("to");
-    const a = can(v, "member.role", { id: m.id, role: m.role, to: to as Role });
+    const world_on = to === "world_only" && (await worldIsOn(ctx.tx));
+    const a = can(v, "member.role", { id: m.id, role: m.role, to: to as Role, world_on });
     if (!isOk(a)) return refuse(a);
     if (m.role === to) return done(adminMember(m));
+    if (to === "world_only") await demoteInWorlds(ctx, m.id); // 세계 줄을 먼저(잠그는 차례 — 세계 → 사람)
     const [row] = await ctx.tx`
       update app.members set role = ${to} where id = ${m.id} and role = ${m.role}
       returning id, nickname, login_id, role, approved_at, applied_at, last_seen_at`;
@@ -130,6 +135,7 @@ export const member_kick = defineDoor<{ id: unknown }, { done: true }>({
     if (!isOk(a)) return refuse(a);
     await writeAudit(ctx.tx, ctx.now, v.id, "member.kick", { kind: "member", label: m.nickname }, { role: m.role });
     await ctx.session.endAll(m.id);
+    await leaveWorlds(ctx, m.id, "removed"); // 세계형: GM 자리는 저절로 안 넘기고 주인이 정해요(D6a 10-7 · X1-21)
     await dropOpenUploads(ctx, m.id); // 올리다 만 사진이 있어도 내보낼 수 있게
     const gone = await ctx.tx`delete from app.members where id = ${m.id} and role = ${m.role} returning id`;
     if (!gone.length) return NOT_FOUND;
@@ -178,15 +184,17 @@ export const join_pending_list = defineDoor<null, PendingApplicant[]>({
     if (!isOk(a)) return refuse(a);
     const rows = await ctx.tx`
       select id, nickname, login_id, applied_at, answer, age_ok from app.members where role = 'pending' order by applied_at, id`;
-    return done(rows.map((m) => ({ id: m.id as string, nickname: m.nickname as string, login_id: m.login_id as string, applied_at: iso(m.applied_at)!, answer: (m.answer as string | null) ?? null, age_ok: (m.age_ok as boolean | null) ?? null })));
+    const via = await claimNotes(ctx.tx);
+    return done(rows.map((m) => ({ id: m.id as string, nickname: m.nickname as string, login_id: m.login_id as string, applied_at: iso(m.applied_at)!, answer: (m.answer as string | null) ?? null, age_ok: (m.age_ok as boolean | null) ?? null, ...(via.has(m.id as string) ? { via: via.get(m.id as string) } : {}) })));
   },
 });
 
 /**
- * 승인 · 거절(D2 2-3). 승인 = 고른 역할로(주인: 멤버 · 공동 작성자 / 공동 작성자: 멤버만) · 거절 = "거절됨".
+ * 승인 · 거절(D2 2-3). 승인 = 고른 역할로(주인: 멤버 · 공동 작성자 / 공동 작성자: 멤버만 · 세계형을 쓰는 홈이면 둘 다 세계 전용 멤버도) · 거절 = "거절됨".
+ * 세계 초대 링크로 온 신청이면: 승인 = 그 세계에 "초대받음"(어느 역할로 받았든) · 거절 = 쓴 횟수를 링크에 돌려줘요(D6a 4-4).
  * 둘 다 가입 질문 답 · 연령 확인 표시를 지워요(D7 B10). 승인 대기일 때만 — 승인 · 거절 · 신청 취소가 겹치면 먼저 닿은 쪽만(R19).
  */
-export const join_decide = defineDoor<{ id: unknown; input: unknown }, { role: "member" | "co" | "rejected" }>({
+export const join_decide = defineDoor<{ id: unknown; input: unknown }, { role: "member" | "co" | "world_only" | "rejected" }>({
   name: "join_decide",
   mode: "write",
   open: "signed_in",
@@ -197,10 +205,11 @@ export const join_decide = defineDoor<{ id: unknown; input: unknown }, { role: "
     const approve = r.approve === true;
     const to = approve ? (r.to === undefined ? "member" : r.to) : undefined;
     if (approve && to !== "member" && to !== "co" && to !== "world_only") return invalid("to");
-    const a = can(v, "join.approve", approve ? { to: to as Role } : {});
+    const a = can(v, "join.approve", approve ? { to: to as Role, world_on: to === "world_only" && (await worldIsOn(tx)) } : {});
     if (!isOk(a)) return refuse(a);
     if (!isIdLike(raw.id)) return NOT_FOUND;
-    const role = approve ? (to as "member" | "co") : "rejected";
+    const role = approve ? (to as "member" | "co" | "world_only") : "rejected";
+    await lockClaims(tx, raw.id);
     const [row] = await tx`
       update app.members
          set role = ${role}, answer = null, age_ok = null,
@@ -209,6 +218,8 @@ export const join_decide = defineDoor<{ id: unknown; input: unknown }, { role: "
        where id = ${raw.id} and role = 'pending'
        returning nickname`;
     if (!row) return NOT_FOUND;
+    if (approve) await acceptClaims(tx, raw.id, now);
+    else await releaseClaims(tx, raw.id);
     await recount(tx, "join", now); // 처리한 신청은 안 읽은 가입 알림의 수에서 빠져요(모두 처리했으면 읽음)
     await writeAudit(tx, now, v.id, approve ? "join.approve" : "join.reject", { kind: "member", label: row.nickname as string }, approve ? { to: role } : {});
     return done({ role });
@@ -364,7 +375,9 @@ export const delegate_set = defineDoor<{ raw: unknown }, Record<DelegateKey, boo
     const a = can(v, "delegate.manage");
     if (!isOk(a)) return refuse(a);
     const r = objectArg(input.raw);
-    const bad = Object.entries(r).filter(([k, val]) => !(DELEGATE_KEYS_V1 as readonly string[]).includes(k) || typeof val !== "boolean");
+    // "세계형 홈 설정" 스위치는 세계형을 쓰는 홈에서만(끈 홈에서는 V1과 같은 열쇠만 받아요)
+    const worldOn = "world" in r && (await ctx.tx`select 1 from app.w_home where use_world`).length > 0;
+    const bad = Object.entries(r).filter(([k, val]) => !((DELEGATE_KEYS_V1 as readonly string[]).includes(k) || (k === "world" && worldOn)) || typeof val !== "boolean");
     if (bad.length) return invalid(...bad.map(([k]) => k));
     const [h] = await tx`select delegates from app.home_private limit 1 for update`;
     const before = delegatesOf(h?.delegates);

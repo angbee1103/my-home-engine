@@ -648,16 +648,20 @@ PROBES["G21-rows"] = async () => {
   for (const who of ["guest", "left"] as const) expect(zero(await read(who, all("app.link_banners"))), `${who} 배너 목록`).toBe(false);
 };
 
+/** 세계형 줄(since W…)의 안쪽 읽기는 세계 시험이 맡아요(tests/db/world.test.ts — 세계를 넣은 홈에서) */
+const home = (l: Line) => l.via.includes("inner") && !l.since.startsWith("W");
+
 describe("정답지 — 그 사람으로 내려가서 읽기(inner)", () => {
   it("inner 줄마다 해 보는 일이 있고, 남는 것도 없어요", () => {
-    const want = SHEET.filter((l) => l.via.includes("inner")).map((l) => l.id).sort();
+    const want = SHEET.filter(home).map((l) => l.id).sort();
     expect(Object.keys(PROBES).sort()).toEqual(want);
   });
 
   it("안쪽 읽기 표의 목록이 DB의 권한 · 정답지와 같아요(안쪽 읽기 표 = 읽기 규칙이 있는 표)", async () => {
     const rows = await sql`
       select n.nspname || '.' || c.relname as name, exists (select 1 from pg_policy p where p.polrelid = c.oid) as has_policy,
-        has_table_privilege('app_reader', c.oid, 'SELECT') as can_read
+        -- 칸마다 준 권한도 세요(대화방 · 메시지는 안 여는 칸이 있어서 칸마다 열어요 — 0023)
+        (has_table_privilege('app_reader', c.oid, 'SELECT') or has_any_column_privilege('app_reader', c.oid, 'SELECT')) as can_read
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = any(${OUR_SCHEMAS}) and c.relkind in ('r', 'p')
       order by 1`;
@@ -668,7 +672,7 @@ describe("정답지 — 그 사람으로 내려가서 읽기(inner)", () => {
     }
   });
 
-  it.each(SHEET.filter((l) => l.via.includes("inner")))("$id: $say", async (l) => {
+  it.each(SHEET.filter(home))("$id: $say", async (l) => {
     await PROBES[l.id]!();
   });
 });

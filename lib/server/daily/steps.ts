@@ -1,5 +1,6 @@
 import "server-only";
 import { can, isOk } from "@/lib/auth/can";
+import { purgeRoomTrash } from "@/lib/world/server/doors/roomTrash";
 import { AUDIT_KEEP, AUTO_BACKUP_EVERY, BACKUP_REMIND, DAILY_RUN, LINK_GC, NOTI_KEEP, NOTI_REPEAT, REJECT_KEEP, STORAGE_FREE, TEMP_KEEP, TRASH_DAYS, USAGE_WARN } from "@/lib/config/limits";
 import type { Db, Tx } from "../db";
 import { purgeOne, trashEntries } from "../doors/trash";
@@ -9,6 +10,7 @@ import { dailyCalendarNotes } from "../notify/daily";
 import { addNotes } from "../notify/make";
 import { viewersOf } from "../notify/viewers";
 import { sendPushes } from "../push/send";
+import { pruneRequests } from "@/lib/world/server/once";
 import type { BucketRole, Store } from "../storage";
 import { makeAutoBackup, orphanAutoKeys, pruneAutoBackups } from "../backup/auto";
 
@@ -47,7 +49,9 @@ export async function stepTrash(d: StepDeps): Promise<{ purged: number }> {
     const due = all.filter((x) => Date.parse(x.deleted_at) < cut).slice(0, DAILY_RUN.trashPer);
     // 게시판 줄이 먼저라(trashEntries의 차례) 그 안의 글은 게시판과 같이 지워지고, 뒤의 같은 글 줄은 그냥 지나가요
     for (const x of due) await purgeOne(ctx, x);
-    return { purged: due.length };
+    // 세계형: 지운 대화방(세계 안의 휴지통 — D11-W5-1 11장)
+    const rooms = await purgeRoomTrash(ctx, new Date(cut), DAILY_RUN.trashPer);
+    return { purged: due.length + rooms };
   });
 }
 
@@ -73,6 +77,13 @@ export async function stepExpired(d: StepDeps): Promise<Record<string, number>> 
       select code from app.invite_codes
       where (expires_at is not null and expires_at < ${gc}::timestamptz) or (uses_left = 0 and made_at < ${gc}::timestamptz) limit ${n})
     returning code`);
+  // 세계형: 끝난 세계 초대 링크(초대 코드와 같은 셈 · 그 링크로 온 신청이 아직 기다리면 남겨요 — 거절되면 횟수를 돌려줘야 해서)
+  out.w_invites = count(await d.db`
+    delete from app.w_invites where id in (
+      select i.id from app.w_invites i
+      where ((i.expires_at is not null and i.expires_at < ${gc}::timestamptz) or (i.uses_left = 0 and i.made_at < ${gc}::timestamptz))
+        and not exists (select 1 from app.w_invite_claims c where c.invite_id = i.id) limit ${n})
+    returning id`);
   // 끝난 로그인 — 그 로그인에 매인 기기 알림 줄도 DB가 같이 지워요(X1-14 · S9)
   out.sessions = count(await d.db`delete from app.sessions where token_hash in (select token_hash from app.sessions where expires_at < ${now}::timestamptz limit ${n}) returning token_hash`);
   // 비밀번호 글의 지난 통과표(D10-B4 6장 B14 줄)
@@ -80,6 +91,8 @@ export async function stepExpired(d: StepDeps): Promise<Record<string, number>> 
     delete from app.post_passes where (key_hash, post_id) in (select key_hash, post_id from app.post_passes where until < ${now}::timestamptz limit ${n}) returning post_id`);
   // 로그 가져오기를 하다 만 자리(끝나는 때가 지남 — 나눠 보낸 줄도 같이)
   out.log_imports = count(await d.db`delete from app.log_imports where key_hash in (select key_hash from app.log_imports where expires_at < ${now}::timestamptz limit ${n}) returning key_hash`);
+  // 세계형: 오래된 요청 번호표(REQ_TICKET.keepHours — 같은 요청이 다시 올 일이 없을 만큼 지난 것)
+  out.w_requests = await d.db.begin((tx) => pruneRequests(tx, now));
   return out;
 }
 

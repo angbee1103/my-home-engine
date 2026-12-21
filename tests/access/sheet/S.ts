@@ -49,4 +49,8 @@ export const S: Line[] = [
     say: "문 전부에 틀린 값 · 이상한 값을 보내도 답은 정해진 모양(Result · 정해진 오류 낱말 · 칸 이름)뿐 — DB가 낸 글 · 표 이름 · 아이디 · 홈 주소 · 글 번호 · 보낸 값 · 열쇠가 답과 서버 기록에 0",
     since: "B16",
   },
+  // ── 세계형(W2-③) — 해 보는 일은 tests/db/world-lines.test.ts ──
+  { id: "S5-w", who: ["guest", "pending", "co2", "owner"], seat: ["watcher", "out_room"], action: "file_original", target: "file:참여자만 방의 사진 · 영상", via: ["api"], expect: "notfound", say: "못 읽는 사람이 세계의 사진 · 영상에 잠깐 쓰는 주소를 받는 길 · 원본 내려받기 · 묶어 받기 — 거절(없는 것과 같은 답)", since: "W2-3" },
+  { id: "S7-w", who: "world_only", seat: "in_room", action: "upload_finish", target: "file:이름표만 바꾼 · 위치 정보가 든", via: ["api"], expect: "denied", say: "세계에 이름표만 바꾼 파일 — 거절 / 위치 정보가 든 사진 · 영상(mp4)은 원본에서도 떼어 내요", since: "W2-3" },
+  { id: "S10-w", who: ["co2", "world_only"], seat: ["in_room", "dead"], action: "push", target: "room:새 메시지 · 불림", via: ["api"], expect: "absent", leak: ["CANARY-RS", "CANARY-P1", "하나", "두울"], say: "세계 기기 알림 글 = 세계 이름 · 무슨 일만(방 이름 · 대화 내용 · 캐릭터 이름 0) / 방에서 빠진 뒤의 알림 0", since: "W2-3" },
 ];

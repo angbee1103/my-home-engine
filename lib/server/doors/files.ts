@@ -1,4 +1,5 @@
 import "server-only";
+import { mayWorldUpload } from "@/lib/world/server/charPics";
 import { can, isOk } from "@/lib/auth/can";
 import { ALBUM_PICK_PER, BACKUP_UPLOAD, FILE_READ_LIMITS, FILE_URL_BATCH, SIGNED_URL_TTL, UPLOAD_IP_LOCK, UPLOAD_QUOTA } from "@/lib/config/limits";
 import type { BoardView, Visibility } from "@/lib/config/keys";
@@ -58,7 +59,8 @@ export const upload_begin = defineDoor<BeginIn, UploadTicket>({
   },
   run: async (ctx, input) => {
     const v = ctx.viewer;
-    if (!isOk(can(v, "file.upload"))) return FORBIDDEN;
+    // 세계형: 이어진 세계가 있는 세계 전용 멤버는 그림(캐릭터 사진 — Y33) · 참여 중이면 영상도(대화 — Y45)
+    if (!isOk(can(v, "file.upload")) && !((input.kind === "image" || input.kind === "video") && !input.backup && (await mayWorldUpload(ctx.tx, v, input.kind)))) return FORBIDDEN;
     if (input.backup && !isOk(can(v, "backup.import"))) return FORBIDDEN;
     if (typeof input.type !== "string" || kindOfType(input.type) !== input.kind) return invalid("type");
     if (typeof input.bytes !== "number" || !Number.isInteger(input.bytes) || input.bytes <= 0) return invalid("bytes");

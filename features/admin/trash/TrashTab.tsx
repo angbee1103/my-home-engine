@@ -46,7 +46,7 @@ export function trashKindLabel(t: TrashItem): string {
   return T.kind[t.kind];
 }
 
-export const targetOf = (t: TrashItem): TrashTarget => ({ kind: t.kind, deleted_by: t.deleted_by, author_id: t.author_id, author_is_owner: t.author_is_owner, vis: t.vis, board_deleted: t.board_deleted });
+export const targetOf = (t: TrashItem): TrashTarget => ({ kind: t.kind, deleted_by: t.deleted_by, author_id: t.author_id, author_is_owner: t.author_is_owner, vis: t.vis, board_deleted: t.board_deleted, prep: t.prep });
 
 export function trashTitle(t: TrashItem): string {
   const base = t.kind === "board" ? T.boardTitle(t.label, t.post_count ?? 0) : t.label;
@@ -74,7 +74,7 @@ export function TrashTab() {
   const rows = list.slice((cur - 1) * per, cur * per);
   const picked = list.filter((t) => sel[t.id]);
   const purgeable = picked.filter((t) => isOk(ask("trash.purge", targetOf(t))));
-  const coBoardPicked = picked.some((t) => t.kind === "board" && !isOk(ask("trash.purge", targetOf(t))));
+  const coCant = (kind: string) => picked.some((t) => t.kind === kind && !isOk(ask("trash.purge", targetOf(t))));
   const allOn = rows.length > 0 && rows.every((t) => sel[t.id]);
   const canEmpty = isOk(ask("trash.empty"));
 
@@ -252,7 +252,8 @@ export function TrashTab() {
               {T.total(mineOnly, list.length)}
             </span>
           </div>
-          {coBoardPicked ? <p className={home.hint}>{T.coNoPurgeBoard}</p> : null}
+          {coCant("board") ? <p className={home.hint}>{T.coNoPurgeBoard}</p> : null}
+          {coCant("world") ? <p className={home.hint}>{T.coNoPurgeWorld}</p> : null}
         </>
       )}
       <AskDialog spec={dlg} onClose={() => setDlg(null)} />

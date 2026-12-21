@@ -42,6 +42,7 @@ export function toBoard(r: Raw): BoardRow {
   if (r.list_font != null) b.list_font = r.list_font as BoardRow["list_font"];
   if (r.look != null) b.look = r.look as BoardRow["look"];
   if (r.icon != null) b.icon = r.icon as BoardRow["icon"];
+  if (b.kind === "world") b.world_on = r.world_on === true; // 물음이 app.w_on()을 같이 받아 와요(안 받아 왔으면 꺼진 것)
   return b;
 }
 

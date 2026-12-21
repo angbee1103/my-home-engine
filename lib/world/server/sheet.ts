@@ -1,0 +1,252 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import type { Tx } from "@/lib/server/db";
+import { newId } from "@/lib/server/ids";
+import { statsOf, traitsOf } from "../char";
+import { begin } from "../engine/bag";
+import { bars0, tidy } from "../engine/sheet";
+import { refillActs, refillKey } from "../engine/acts";
+import { ACTS } from "../engine/effects";
+import type { BagRow, ClaimRow, FxRow, ItemDef, Kit, Sheet } from "../engine/types";
+import type { EffectWorld } from "../engine/valid";
+import { methodOf, readItem, readLists, type Lists } from "../items";
+import type { CharBody } from "../keys";
+import { readRules, type CharRules } from "../rules";
+import { readDayRules, tzFit, type DayRules } from "../day";
+import { readSys, type SysRules } from "../rollRules";
+import { stayRows } from "../engine/placeFx";
+import { placesById } from "./places";
+import type { Raw } from "./common";
+import { voidTrades } from "./trades";
+import { voidRuns } from "./board";
+
+/**
+ * 캐릭터의 놀이 상태를 DB에서 한 벌로 읽고 · 바뀐 것만 적는 곳(W3-①). 규칙은 lib/world/engine이 알고, 여기는 표만 알아요.
+ * 부르기 전에 그 캐릭터 줄을 잠가 둬요(lockInOrder의 chars) — 두 기기에서 같이 눌러도 하나씩.
+ */
+export type WorldKit = { world: string; rules: CharRules; lists: Lists; kit: Kit; /** 일차 · 시간대 규칙 · 켠 시스템(W5-③-가 — 행동 횟수를 셀 시스템) */ dayRules: DayRules; sys: SysRules };
+
+/**
+ * 시험만: 서버의 주사위를 바꿔 끼워요(n개의 m면 합) — 무작위 조합 시험이 같은 씨앗의 주사위로 메모리 판과 진짜 문의 답을 견줘요(28 문서 8-3 ④ · tests/db/world-fuzz.test.ts).
+ * null이면 원래대로(node:crypto의 randomInt). 요청에서는 닿을 길이 없어요(다른 `_set…ForTests`와 같은 방식)
+ */
+let testRoll: ((n: number, m: number) => number) | null = null;
+export function _setRollForTests(roll: ((n: number, m: number) => number) | null): void {
+  testRoll = roll;
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+const ms = (v: unknown): number | null => (v instanceof Date ? v.getTime() : v ? new Date(String(v)).getTime() : null);
+
+/** 세계 설정 + 쓸 아이템들. need = 아이템 번호를 더 읽을 캐릭터들(가방에 든 것) · extra = 더 읽을 아이템 번호(블록이 주고 빼는 것 — W4-②) */
+export async function worldKit(tx: Tx, world: string, now: Date, need: readonly string[], extra: readonly string[] = []): Promise<WorldKit> {
+  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  const raw = (p?.rules ?? {}) as Raw;
+  const rules = readRules(raw);
+  const lists = readLists(raw.lists);
+  // 행동 횟수를 채우는 열쇠(W5-③-가 · D11-W5-3 4장) — 실제 하루(채우는 시각) 또는 세계 일차 · GM만 채우면 없음
+  const [ws] = (await tx`select day from app.w_world_state where world_id = ${world}`) as unknown as Raw[];
+  const actAt = ACTS.some((k) => rules.acts[k] > 0) ? refillKey(rules, now.getTime(), Number(ws?.day ?? 1)) : null;
+  const seen: EffectWorld = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
+  const rows = (await tx`
+    select id, name, data from app.w_list_items
+     where world_id = ${world} and kind = 'item'
+       and (id = any(${[...rules.items.map((x) => x.item), ...extra]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
+            or id in (select item_id from app.w_claims where character_id = any(${[...need]})))`) as unknown as Raw[];
+  const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
+  return {
+    world, rules, lists, dayRules: readDayRules(raw), sys: readSys(raw.sys),
+    kit: {
+      rules, item: (id) => items.get(id), method: (cat) => methodOf(lists, cat), now: now.getTime(),
+      roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId, battle: false,
+      actAt, dayH: rules.refillH,
+    },
+  };
+}
+
+/** 캐릭터들의 한 벌(시간이 지난 것은 이미 치운 모습) — before = DB에 적힌 그대로(바뀐 것만 적으려고) */
+export type Loaded = { w: WorldKit; before: Map<string, Sheet>; now: Map<string, Sheet>; owner: Map<string, string | null> };
+export async function loadSheets(tx: Tx, world: string, ids: readonly string[], now: Date, extra: readonly string[] = [], opt: { room?: string } = {}): Promise<Loaded> {
+  const list = [...ids];
+  const w = await worldKit(tx, world, now, list, extra);
+  const [chars, states, bags, fxs, claims, held] = [
+    (await tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`) as unknown as Raw[],
+    (await tx`select character_id, hp, pol, men, money, acts, acts_at, place_at from app.w_char_state where character_id = any(${list})`) as unknown as Raw[],
+    (await tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
+    (await tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord from app.w_effects where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
+    (await tx`select id, character_id, item_id, grade, n, src, ord from app.w_claims where character_id = any(${list}) order by ord, id`) as unknown as Raw[],
+    // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
+    (await tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`) as unknown as Raw[],
+  ];
+  const before = new Map<string, Sheet>();
+  for (const c of chars) {
+    const id = c.id as string;
+    const s = states.find((x) => x.character_id === id);
+    before.set(id, {
+      id, name: c.name as string, alive: c.owner_id !== null && (c.body as CharBody) !== "dead", stats: statsOf(c.stats, w.rules), traits: traitsOf(c.traits, w.rules),
+      bars: s ? { hp: Number(s.hp), pol: Number(s.pol), men: Number(s.men) } : bars0(w.rules), money: Number(s?.money ?? 0),
+      bag: bags.filter((b) => b.character_id === id).map((b): BagRow => ({
+        id: b.id as string, item: b.item_id as string, grade: num(b.grade), n: Number(b.n), left: num(b.left_n), until: ms(b.until_at), slot: (b.slot as string | null) ?? null, at: Number(b.slot_at), ord: Number(b.ord),
+      })),
+      fx: fxs.filter((f) => f.character_id === id).map((f): FxRow => ({
+        id: f.id as string, k: f.k as FxRow["k"], pick: f.pick as string, amt: Number(f.amt), unit: f.unit as "n" | "p", cond: f.cond as FxRow["cond"], condP: (f.cond_p as FxRow["condP"]) ?? null,
+        condV: (f.cond_v as number | string | null) ?? null, ctx: f.ctx as FxRow["ctx"], from: f.from_name as string, ref: (f.ref_id as string | null) ?? null, ends: f.ends as FxRow["ends"],
+        left: num(f.left_n), until: ms(f.until_at), ord: Number(f.ord),
+      })),
+      claims: claims.filter((c) => c.character_id === id).map((c): ClaimRow => ({ id: c.id as string, item: c.item_id as string, grade: num(c.grade), n: Number(c.n), src: c.src as string, ord: Number(c.ord) })),
+      held: Object.fromEntries(held.filter((h) => h.from_char === id).map((h) => [h.row_id as string, Number(h.n)])),
+      acts: { used: usedOf(s?.acts), at: typeof s?.acts_at === "string" ? s.acts_at : "" },
+      pat: patOf(s?.place_at),
+    });
+  }
+  const at = now.getTime();
+  // 볼 때 채우기(W5-③-가 · R25) — 열쇠가 바뀌었을 때만 한 번. 그사이 몇 번이 지났어도 한 번(가득으로)
+  const key = w.kit.actAt ?? null;
+  const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at), key) : tidy(s, at));
+  const after = new Map([...before].map(([id, s]) => [id, fresh(s)]));
+  await placeTime(tx, w, after, opt.room ?? null);
+  return { w, before, now: after, owner: new Map(chars.map((c) => [c.id as string, (c.owner_id as string | null) ?? null])) };
+}
+
+/**
+ * 캐릭터마다 지금 있는 방의 시간대 · 장소와 장소 효과 "머무는 동안"을 kit에 달아요(W5-③-가 · D11-W5-3 3장 · 6장).
+ * 지금 있는 방을 모르면 room(판을 싣는 방)으로 봐요 — 둘 다 없으면 그 캐릭터는 "모름"(조건 안 맞음 · 머무는 동안 없음)
+ */
+async function placeTime(tx: Tx, w: WorldKit, sheets: ReadonlyMap<string, Sheet>, room: string | null): Promise<void> {
+  const ids = [...sheets.keys()];
+  if (!ids.length) return;
+  const at = new Map(((await tx`select character_id, at_room from app.w_char_state where character_id = any(${ids})`) as unknown as Raw[]).map((x) => [x.character_id as string, (x.at_room as string | null) ?? null]));
+  const roomOf = new Map(ids.flatMap((id): [string, string][] => { const r = at.get(id) ?? room; return r ? [[id, r]] : []; }));
+  const roomIds = [...new Set(roomOf.values())];
+  if (!roomIds.length) return;
+  const rooms = new Map(((await tx`select id, place_id, tz from app.w_rooms where id = any(${roomIds}) and world_id = ${w.world}`) as unknown as Raw[]).map((r) => [r.id as string, { place: (r.place_id as string | null) ?? null, tz: Number(r.tz ?? 0) }]));
+  const places = await placesById(tx, w.world, [...new Set([...rooms.values()].flatMap((r) => (r.place ? [r.place] : [])))]);
+  const where = new Map<string, { tz: number | null; place: string | null }>();
+  const stay = new Map<string, FxRow[]>();
+  for (const [id, rid] of roomOf) {
+    const r = rooms.get(rid);
+    if (!r) continue;
+    where.set(id, { tz: w.dayRules.tzOn ? tzFit(w.dayRules, r.tz) : null, place: r.place });
+  }
+  Object.assign(w.kit, { where });
+  // 머무는 동안 — 값은 그 캐릭터로 셈해요(조건 · 비율에 그 캐릭터의 지금 있는 방이 들어가서 where를 단 뒤에)
+  for (const [id, rid] of roomOf) {
+    const p = rooms.get(rid)?.place;
+    const s = sheets.get(id);
+    if (!p || !s) continue;
+    const rows = stayRows(places.get(p), s, w.kit);
+    if (rows.length) stay.set(id, rows);
+  }
+  Object.assign(w.kit, { stay });
+}
+
+/** DB의 쓴 수(종류 → 0 이상의 정수 · 모르는 값은 버려요) */
+function usedOf(v: unknown): Partial<Record<string, number>> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Partial<Record<string, number>> = {};
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (/^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) > 0) out[k] = Math.min(n as number, 1000);
+  return out;
+}
+/** DB의 "실제 N시간마다" 자리 */
+function patOf(v: unknown): Sheet["pat"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.p !== "string" || typeof o.t !== "number" || typeof o.l !== "number" || !Array.isArray(o.c)) return null;
+  return { p: o.p, t: o.t, l: o.l, c: o.c.slice(0, 50).map((x) => (Number.isInteger(x) && (x as number) >= 0 ? (x as number) : 0)) };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const at = (v: number | null) => (v === null ? null : new Date(v));
+
+/** 바뀐 것만 적어요. 장비칸은 "한 칸에 하나"가 DB에 잠겨 있어서 지우기 → 벗기기 → 넣기의 차례로 */
+export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<string, Sheet>, after: ReadonlyMap<string, Sheet>, now: Date): Promise<string[]> {
+  const moved: string[] = [];
+  for (const [id, s] of [...after].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const was = before.get(id);
+    if (was === s) continue;
+    moved.push(id);
+    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null)) {
+      const acts = s.acts?.used ?? {};
+      const actsAt = s.acts?.at || null;
+      const pat = s.pat ?? null;
+      await tx`
+        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, updated_at)
+        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${now}::timestamptz)
+        on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
+          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, updated_at = excluded.updated_at`;
+    }
+    if (was && (!same(was.stats, s.stats) || !same(was.traits, s.traits)))
+      await tx`update app.w_characters set stats = ${tx.json(s.stats)}, traits = ${tx.json(s.traits)}, updated_at = ${now}::timestamptz where id = ${id}`;
+
+    const oldBag = new Map((was?.bag ?? []).map((b) => [b.id, b]));
+    const keep = new Set(s.bag.map((b) => b.id));
+    const goneBag = [...oldBag.keys()].filter((x) => !keep.has(x));
+    if (goneBag.length) await tx`delete from app.w_inventory where id = any(${goneBag})`;
+    const turned = s.bag.filter((b) => oldBag.has(b.id) && !same(oldBag.get(b.id), b));
+    for (const b of [...turned].sort((x, y) => Number(x.slot !== null) - Number(y.slot !== null)))
+      await tx`update app.w_inventory set n = ${b.n}, left_n = ${b.left}, until_at = ${at(b.until)}, slot = ${b.slot}, slot_at = ${b.at}, ord = ${b.ord} where id = ${b.id}`;
+    for (const b of s.bag.filter((x) => !oldBag.has(x.id)))
+      await tx`
+        insert into app.w_inventory (id, world_id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord)
+        values (${b.id}, ${world}, ${id}, ${b.item}, ${b.grade}, ${b.n}, ${b.left}, ${at(b.until)}, ${b.slot}, ${b.at}, ${b.ord})`;
+
+    const oldFx = new Map((was?.fx ?? []).map((f) => [f.id, f]));
+    const keepFx = new Set(s.fx.map((f) => f.id));
+    const goneFx = [...oldFx.keys()].filter((x) => !keepFx.has(x));
+    if (goneFx.length) await tx`delete from app.w_effects where id = any(${goneFx})`;
+    for (const f of s.fx) {
+      const o = oldFx.get(f.id);
+      if (o && o.left === f.left && o.until === f.until) continue;
+      if (o) await tx`update app.w_effects set left_n = ${f.left}, until_at = ${at(f.until)} where id = ${f.id}`;
+      else
+        await tx`
+          insert into app.w_effects (id, world_id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord, created_at)
+          values (${f.id}, ${world}, ${id}, ${f.k}, ${f.pick}, ${f.amt}, ${f.unit}, ${f.cond}, ${f.condP}, ${f.condV === null ? null : tx.json(f.condV)}, ${f.ctx}, ${f.from}, ${f.ref}, ${f.ends},
+                  ${f.left}, ${at(f.until)}, ${f.ord}, ${now}::timestamptz)`;
+    }
+
+    // 받을 것(W3-②) — 줄마다 새로 생기거나 · 빠지거나(받기 · 버리기)
+    const oldCl = new Map((was?.claims ?? []).map((c) => [c.id, c]));
+    const keepCl = new Set(s.claims.map((c) => c.id));
+    const goneCl = [...oldCl.keys()].filter((x) => !keepCl.has(x));
+    if (goneCl.length) await tx`delete from app.w_claims where id = any(${goneCl})`;
+    for (const c of s.claims) {
+      const o = oldCl.get(c.id);
+      if (o && o.n === c.n) continue;
+      if (o) await tx`update app.w_claims set n = ${c.n} where id = ${c.id}`;
+      else
+        await tx`
+          insert into app.w_claims (id, world_id, character_id, item_id, grade, n, src, ord, created_at)
+          values (${c.id}, ${world}, ${id}, ${c.item}, ${c.grade}, ${c.n}, ${c.src}, ${c.ord}, ${now}::timestamptz)`;
+    }
+  }
+  return moved;
+}
+
+/** 승인되는 순간(바로 참여 · GM 승인) — 시작값 · 시작 화폐 · 시작 아이템을 **한 번만**. 이미 상태 줄이 있으면 아무것도 안 해요 */
+export async function beginState(tx: Tx, world: string, id: string, now: Date): Promise<void> {
+  if ((await tx`select 1 from app.w_char_state where character_id = ${id}`).length) return;
+  const got = await loadSheets(tx, world, [id], now);
+  const s = got.before.get(id);
+  if (!s) return;
+  await saveSheets(tx, world, new Map(), new Map([[id, begin(s, got.w.kit)]]), now);
+}
+
+/**
+ * 놀이 상태를 지워요(세계에서 나감 · 연습실의 [처음 상태로]) — 이름만 남는 캐릭터에게 가방 · 화폐 · 받을 것이 남지 않게.
+ * 걸어 둔 · 받은 교환은 먼저 저절로 취소해요(카드에 "취소됨" — 잠긴 물건이 영영 안 풀리는 일이 없게 · W3-②)
+ */
+export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Promise<void> {
+  if (!ids.length) return;
+  await voidTrades(tx, { chars: ids }, now);
+  await voidRuns(tx, { chars: ids }, now);
+  // 그 캐릭터의 플래그 · 횟수 기록(W4-①) — 이름만 남는 캐릭터에게 남지 않게
+  await tx`delete from app.w_flag_values where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_counters where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_claims where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_effects where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_inventory where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_char_state where character_id = any(${[...ids]})`;
+  // 본 엔딩(W4-③)도 같은 길
+  await tx`delete from app.w_endings where character_id = any(${[...ids]})`;
+}

@@ -1,0 +1,75 @@
+/** 한 벌(Sheet)을 화면으로 나가는 모양으로(W3-①) — 겉(모두) · 안(주인과 GM 쪽). 여기에 없는 칸은 어디로도 안 나가요 */
+import { actsView, type ActKind } from "./engine/acts";
+import { effectsOf, fullLeft, needsTarget, usedSlots } from "./engine/bag";
+import { condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
+import type { BagRow, Kit, Sheet } from "./engine/types";
+import { BARS, type BarKey } from "./keys";
+import type { Lists } from "./items";
+import type { CharRules } from "./rules";
+import type { BagItem, CharBag, CharFace, ClaimItem, FxView, MyTrade, WornFace } from "./types";
+
+export const NO_FACE: CharFace = { bars: {}, stats: {}, traits: {}, worn: [], fx: [], end: null };
+
+/** 줄이 없으면(아직 아무 일도 없던 캐릭터) 시작값 */
+export const barsOr0 = (raw: Partial<Record<BarKey, number | null>>, rules: CharRules): Sheet["bars"] =>
+  Object.fromEntries(BARS.map((k) => [k, raw[k] ?? rules.bars[k].start])) as Sheet["bars"];
+
+/**
+ * 모두가 보는 겉(올라간 스탯 · 걸린 효과의 수치까지 — 확정 2026-12-18). 끈 상태의 막대는 빼요.
+ * 화면을 열 때(DB의 app.w_char_faces)와 바뀐 순간(한 벌 Sheet)이 같은 함수로 만들어요 — 시험이 두 답을 견줘요.
+ */
+export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: CharRules, battle: boolean): CharFace {
+  const kit = { rules, battle };
+  return {
+    bars: Object.fromEntries(BARS.filter((k) => rules.bars[k].on).map((k) => [k, s.bars[k]])),
+    stats: Object.fromEntries(rules.stats.map((x) => [x.id, scoreOf(s, kit, "stat", x.id)])),
+    traits: Object.fromEntries(rules.traits.map((x) => [x.id, scoreOf(s, kit, "trait", x.id)])),
+    worn,
+    fx: s.fx.map((f): FxView => ({
+      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
+    })),
+    end: end === null ? null : new Date(end).toISOString(),
+  };
+}
+export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
+  const worn = s.bag.flatMap((b) => {
+    const it = b.slot === null ? undefined : kit.item(b.item);
+    return it ? [{ slot: b.slot!, at: b.at, n: it.n, pic: it.pic }] : [];
+  }).sort((a, b) => (a.slot === b.slot ? a.at - b.at : a.slot < b.slot ? -1 : 1));
+  const ends = [...s.bag, ...s.fx].flatMap((x) => (x.until === null ? [] : [x.until]));
+  // 장소 효과 "머무는 동안"(W5-③-가)도 걸린 효과로 보여요(그 장소를 떠나면 없어져요)
+  const stay = kit.stay?.get(s.id) ?? [];
+  return outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle);
+}
+
+function itemView(b: BagRow, kit: Kit, lists: Lists, held: number): BagItem | null {
+  const it = kit.item(b.item);
+  if (!it) return null;
+  const cat = lists.cats.find((c) => c.id === it.cat);
+  const rar = lists.rars.find((r) => r.id === it.rar);
+  return {
+    id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, when: it.when,
+    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, slot: b.slot ?? it.slot, at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
+    held, give: it.give,
+  };
+}
+
+/** 캐릭터의 안 — 주인 · GM 쪽에게만(부르는 쪽이 먼저 봐요). trades = 이 캐릭터가 걸어 둔 교환(서버가 교환 표에서 읽어 줘요) */
+export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: boolean, trades: readonly MyTrade[] = [], actOn: (k: ActKind) => boolean = () => false): CharBag {
+  const view = (rows: BagRow[]) => rows.flatMap((b) => itemView(b, kit, lists, s.held[b.id] ?? 0) ?? []);
+  const claims = [...s.claims].sort((a, b) => a.ord - b.ord).flatMap((c): ClaimItem[] => {
+    const it = kit.item(c.item);
+    if (!it) return [];
+    const cat = lists.cats.find((x) => x.id === it.cat);
+    const rar = lists.rars.find((r) => r.id === it.rar);
+    return [{ id: c.id, item: it.id, n: it.n, c: c.n, cat: cat?.n ?? "", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d }];
+  });
+  return {
+    char: s.id, mine,
+    money: s.money, coin: lists.coin, used: usedSlots(s), max: rules.bag,
+    bag: view(s.bag.filter((b) => b.slot === null).sort((a, b) => a.ord - b.ord)),
+    worn: view(s.bag.filter((b) => b.slot !== null)),
+    claims, trades: [...trades],
+    acts: actsView(s, kit, actOn),
+  };
+}

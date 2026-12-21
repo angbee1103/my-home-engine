@@ -7,6 +7,9 @@ import { boardTarget, postTargetOf, trashChildLabel } from "@/lib/data/readCore"
 import type { BoardRow, Fail, TrashItem, WidgetRow } from "@/lib/data/types";
 import { widgetFilesAfterPurge } from "@/lib/data/widgetInput";
 import { plainText, type Blocks } from "@/lib/richtext/blocks";
+import { dropWorldFiles } from "@/lib/world/server/pics";
+import { WORLD_LIMITS } from "@/lib/world/limits";
+import { worldNameKey } from "@/lib/world/input";
 import { writeAudit } from "../audit";
 import { toBoard, toPost } from "../boardRows";
 import type { Tx } from "../db";
@@ -31,6 +34,8 @@ import { nicknames, refreshMemoSearch } from "../posts";
  *   하나라도 안 되면 통째로 안 해요(R18).
  * - 영구 삭제는 줄을 지우고(딸린 댓글 · 낱장 · 연결 · 글 비밀 · 통과표 · 쓰던 글 · 사진 줄은 DB가 같이 지움),
  *   저장소의 사진 파일은 저장이 끝난 뒤에 지워요. 놓친 파일은 날마다 도는 \"떠도는 파일\" 정리(B14)가 찾아요.
+ * - 세계형: 지운 세계도 한 줄(이름만). 지운 사람 · 주인 · 휴지통을 맡은 공동 작성자가 보고 되살려요 — 준비 중인 채로 지운 세계는 맡은 공동 작성자에게도
+ *   없는 것처럼(D6a 15장 ④ · D7 M12 · M13). 영구 삭제는 주인만. 세계형 게시판을 영구 삭제하면 그 안의 세계 · 세계 파일도 같이 지워져요.
  * - 관리 기록: 게시판 되살리기 · 영구 삭제 · 휴지통 비우기(D3 4장).
  */
 
@@ -165,6 +170,21 @@ export async function trashEntries(tx: Tx): Promise<Entry[]> {
       post_kind: c.kind as string,
       post_id: c.post_id as string,
     });
+  // 지운 세계(D6a 15장 ④) — 이름 한 줄만(소개 · 상태 · GM은 안 실어요)
+  const worlds = (await tx`
+    select w.id, w.name, w.board_id, w.status, w.deleted_at, w.deleted_by, b.deleted_at is not null as board_deleted
+    from app.w_worlds w join app.boards b on b.id = w.board_id where w.deleted_at is not null order by w.deleted_at, w.id`) as unknown as Raw[];
+  for (const w of worlds)
+    out.push({
+      id: w.id as string,
+      kind: "world",
+      label: w.name as string,
+      deleted_at: iso(w.deleted_at),
+      t: { kind: "world", deleted_by: (w.deleted_by as string | null) ?? null, author_id: null, author_is_owner: false, board_deleted: w.board_deleted === true, prep: w.status === "prep" },
+      board_id: w.board_id as string,
+      post_kind: "world",
+      post_id: null,
+    });
   return out;
 }
 
@@ -187,7 +207,7 @@ export const trash_list = defineDoor<null, TrashItem[]>({
     // 지운 때가 최근인 것부터(같은 때면 게시판 → 글 → 낱장 → 댓글 차례 그대로)
     const sorted = seen.map((x, i) => [x, i] as const).sort((a, b) => b[0].deleted_at.localeCompare(a[0].deleted_at) || a[1] - b[1]).map(([x]) => x);
     const boardIds = [...new Set(sorted.map((x) => x.board_id).filter(Boolean))];
-    const boards = new Map(((boardIds.length ? await tx`select * from app.boards where id = any(${boardIds})` : []) as unknown as Raw[]).map((b) => [b.id as string, toBoard(b)]));
+    const boards = new Map(((boardIds.length ? await tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b where b.id = any(${boardIds})` : []) as unknown as Raw[]).map((b) => [b.id as string, toBoard(b)]));
     const counts = await boardCounts(
       tx,
       v,
@@ -211,6 +231,7 @@ export const trash_list = defineDoor<null, TrashItem[]>({
       author_is_owner: x.t.author_is_owner,
       ...(x.t.vis !== undefined ? { vis: x.t.vis } : {}),
       ...(x.t.board_deleted !== undefined ? { board_deleted: x.t.board_deleted } : {}),
+      ...(x.t.prep !== undefined ? { prep: x.t.prep } : {}),
       ...(v.role === "owner" && x.t.vis === "private" ? { private_mark: true } : {}),
       ...placeOf(v, x, boards.get(x.board_id), counts),
     }));
@@ -269,6 +290,7 @@ async function lockPicked(tx: Tx, ids: string[]): Promise<void> {
   await tx`select id from app.memo_entries where id = any(${want}) order by id for update`;
   await tx`select id from app.widgets where id = any(${want}) order by id for update`;
   await tx`select id from app.comments where id = any(${want}) order by id for update`;
+  await tx`select id from app.w_worlds where id = any(${want}) order by id for update`;
 }
 
 /** 이 조건에 걸리는 파일 줄을 지우고 저장소의 파일은 저장이 끝난 뒤에(DB가 같이 지울 줄도 먼저 읽어 둬요) */
@@ -288,6 +310,8 @@ export async function purgeOne(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit"
          or post_id in (select id from app.posts where board_id = ${x.id})
          or draft_id in (select id from app.drafts where board_id = ${x.id})`) as unknown as Raw[];
     await dropFilesOf(ctx, files);
+    // 세계형 게시판이면 그 안의 세계(휴지통에 있는 것도)의 파일까지 — 세계 줄과 딸린 줄은 DB가 같이 지워요
+    await dropWorldFiles(ctx, ((await tx`select id from app.w_worlds where board_id = ${x.id}`) as unknown as Raw[]).map((w) => w.id as string));
     await tx`delete from app.boards where id = ${x.id}`; // 글 · 댓글 · 낱장 · 연결 · 글 비밀 · 통과표 · 쓰던 글은 DB가 같이 지워요
   } else if (x.kind === "post") {
     const files = (await tx`
@@ -313,6 +337,10 @@ export async function purgeOne(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit"
     }
   } else if (x.kind === "comment") {
     await tx`delete from app.comments where id = ${x.id} or parent_id = ${x.id}`;
+  } else if (x.kind === "world") {
+    // 세계를 진짜 지울 때: 파일 줄(저장소의 파일은 저장이 끝난 뒤) → 세계 줄(세계 표끼리는 잠금 줄이라 딸린 줄은 DB가 같이)
+    await dropWorldFiles(ctx, [x.id]);
+    await tx`delete from app.w_worlds where id = ${x.id}`;
   }
 }
 
@@ -337,6 +365,13 @@ async function restoreOne(ctx: DoorCtx, x: Entry): Promise<void> {
     await tx`update app.widgets set deleted_at = null, deleted_by = null, updated_at = ${ctx.now}::timestamptz where id = ${x.id}`;
   } else if (x.kind === "comment") {
     await tx`update app.comments set deleted_at = null, deleted_by = null where id = ${x.id} or parent_id = ${x.id}`;
+  } else if (x.kind === "world") {
+    // 그사이 같은 이름의 세계가 생겼으면 뒤에 2(게시판과 같음 · 이름 길이는 안 넘게)
+    const taken = ((await tx`select name_key from app.w_worlds where deleted_at is null and id <> ${x.id}`) as unknown as Raw[]).map((r) => r.name_key as string);
+    let name = x.label;
+    for (let i = 2; taken.includes(worldNameKey(name)); i++) name = `${[...x.label].slice(0, WORLD_LIMITS.name - 1 - String(i).length).join("").trim()} ${i}`;
+    await tx`update app.w_worlds set name = ${name}, name_key = ${worldNameKey(name)}, deleted_at = null, deleted_by = null, updated_at = ${ctx.now}::timestamptz where id = ${x.id}`;
+    await writeAudit(tx, ctx.now, v.id, "world.restore", { kind: "world", label: name });
   }
 }
 

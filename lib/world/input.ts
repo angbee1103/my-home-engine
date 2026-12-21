@@ -1,0 +1,159 @@
+/**
+ * 세계 쪽 값 검사(화면과 서버가 같은 함수) — 화면의 칸 길이만 믿지 않아요(D7 L7).
+ * 통과하면 다듬은 값, 아니면 null. 글 칸은 글자로만 다뤄요(서식 · 링크 없음).
+ */
+import { ROLL_KEYS, checkRoll, checkSys, type RollKey } from "./rollRules";
+import { DAY_KEYS, checkDay, type DayKey } from "./day";
+import { toImageRef, type ImageRef } from "@/lib/media/refs";
+import { LIST_ID, YT_ID, contrast, readCust } from "./design";
+import { readIntroFit, readPicFit } from "./fit";
+import { RULE_KEYS, checkRule, type RuleKey } from "./rules";
+import { bodyText, lineText } from "./text-clean";
+import { SYS_PIC, WORLD_APPROVE, WORLD_BRIGHT, WORLD_FONTS, WORLD_JOIN, WORLD_MAKERS, WORLD_PALETTES, WORLD_SPEC, WORLD_STYLES } from "./keys";
+import { HAPPEN, WORLD_LIMITS as L } from "./limits";
+import type { SysPic, WorldFieldKey, WorldFields, WorldHome } from "./types";
+
+export { bodyText, lineText } from "./text-clean";
+
+export const worldName = (raw: unknown): string | null => lineText(raw, L.name) || null;
+export const worldOne = (raw: unknown): string | null => lineText(raw, L.one);
+/** 같은 이름인지 견주는 글자(앞뒤 빈칸 · 큰 작은 영어 글자는 같은 것으로) */
+export const worldNameKey = (name: string): string => name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+
+const pick =
+  <T extends string>(list: readonly T[]) =>
+  (raw: unknown): T | null =>
+    list.includes(raw as T) ? (raw as T) : null;
+const bool = (raw: unknown): boolean | null => (typeof raw === "boolean" ? raw : null);
+const int = (min: number, max: number) => (raw: unknown) => (typeof raw === "number" && Number.isInteger(raw) && raw >= min && raw <= max ? raw : null);
+
+/** 올린 그림 한 장(앨범 글 가리키기는 안 받아요 — 세계의 그림은 세계에 딸린 파일이에요) · 없음은 null */
+function pic(raw: unknown): { v: ImageRef | null } | null {
+  if (raw === null) return { v: null };
+  const r = toImageRef(raw);
+  return r && "file" in r ? { v: { file: r.file } } : null;
+}
+export function readSysPic(raw: unknown): SysPic | null {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (!(SYS_PIC as readonly unknown[]).includes(r.t)) return null;
+  if (r.t !== "file") return { t: r.t as "mark" | "pic" };
+  return typeof r.file === "string" && r.file.length > 0 && r.file.length <= 120 ? { t: "file", file: r.file } : null;
+}
+
+/** 칸 하나의 값 검사 — 됨이면 { value } · 틀리면 null */
+export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { value: WorldFields[K] } | null {
+  const wrap = (v: unknown) => (v === null ? null : { value: v as WorldFields[K] });
+  if ((RULE_KEYS as readonly string[]).includes(key)) return checkRule(key as RuleKey, raw) as { value: WorldFields[K] } | null;
+  if ((ROLL_KEYS as readonly string[]).includes(key)) return checkRoll(key as RollKey, raw) as { value: WorldFields[K] } | null;
+  // 세계 설정 › 시간 · 시스템 › 켜기(W4-③)
+  if ((DAY_KEYS as readonly string[]).includes(key)) return checkDay(key as DayKey, raw) as { value: WorldFields[K] } | null;
+  if (key === "sys") return checkSys(raw) as { value: WorldFields[K] } | null;
+  // 세계 설정 › 지도(W5-①) — 켬/끔 · 장소 번호 모양(있는 장소인지는 저장하는 문이 봐요)
+  if (key === "map") {
+    const m = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+    // 연결된 곳만 지도에(W5-②)는 옛 화면이 안 보낼 수 있어서 없으면 끔
+    if (!m || typeof m.linkOnly !== "boolean" || typeof m.start !== "string" || !(m.start === "" || /^[A-Za-z0-9_-]{1,64}$/.test(m.start))) return null;
+    if (m.nearOnly !== undefined && typeof m.nearOnly !== "boolean") return null;
+    if (Object.keys(m).some((k) => k !== "linkOnly" && k !== "start" && k !== "nearOnly")) return null;
+    return { value: { linkOnly: m.linkOnly, start: m.start, nearOnly: m.nearOnly === true } as WorldFields[K] };
+  }
+  switch (key as WorldFieldKey) {
+    case "name":
+      return wrap(worldName(raw));
+    case "one":
+      // 세계 설정에서는 한 줄 소개를 비워 둘 수 없어요(09-3 "고칠 것: 빈 한 줄 소개") — 새 세계 만들기에서만 비워도 돼요
+      return wrap(worldOne(raw) || null);
+    case "intro":
+      return wrap(bodyText(raw, L.intro));
+    case "notice":
+      return wrap(bodyText(raw, L.notice));
+    case "credit":
+      return wrap(lineText(raw, L.credit));
+    case "sys_name":
+      return wrap(lineText(raw, L.sysName) || null);
+    case "intro_pic":
+    case "pic": {
+      const p = pic(raw);
+      return p ? { value: p.v as WorldFields[K] } : null;
+    }
+    case "sys_pic":
+      return wrap(readSysPic(raw));
+    case "bright":
+      return wrap(pick(WORLD_BRIGHT)(raw));
+    case "notice_on":
+    case "allow_copy":
+    case "allow_reexport":
+      return wrap(bool(raw));
+    case "join":
+      return wrap(pick(WORLD_JOIN)(raw));
+    case "approve":
+      return wrap(pick(WORLD_APPROVE)(raw));
+    case "spec":
+      return wrap(pick(WORLD_SPEC)(raw));
+    case "max":
+      return wrap(int(L.people.min, L.people.max)(raw));
+    case "per_char":
+      return wrap(int(L.perChar.min, L.perChar.max)(raw));
+    case "style":
+      return wrap(pick(WORLD_STYLES)(raw));
+    case "pal":
+      return wrap(pick(WORLD_PALETTES)(raw));
+    case "font":
+      return wrap(pick(WORLD_FONTS)(raw));
+    case "tfont":
+      if (raw === null) return { value: null as WorldFields[K] };
+      return wrap(pick(WORLD_FONTS)(raw));
+    case "bgmOn":
+      return wrap(bool(raw));
+    case "bgmYt":
+      return typeof raw === "string" && (raw === "" || YT_ID.test(raw)) ? { value: raw as WorldFields[K] } : null;
+    case "bgmList":
+      return typeof raw === "string" && (raw === "" || LIST_ID.test(raw)) ? { value: raw as WorldFields[K] } : null;
+    case "bgmT":
+      return typeof raw === "string" && raw.length <= HAPPEN.bgmTitle ? { value: (lineText(raw, HAPPEN.bgmTitle) ?? "") as WorldFields[K] } : null;
+    case "bgmVol":
+      return wrap(int(HAPPEN.vol.min, HAPPEN.vol.max)(raw));
+    case "pic_fit":
+      return raw && typeof raw === "object" && !Array.isArray(raw) ? { value: readPicFit(raw) as WorldFields[K] } : null;
+    case "intro_fit":
+      return raw && typeof raw === "object" && !Array.isArray(raw) ? { value: readIntroFit(raw) as WorldFields[K] } : null;
+    case "cust": {
+      if (raw === null) return { value: null as WorldFields[K] };
+      return wrap(readCust(raw));
+    }
+    default:
+      return null;
+  }
+}
+
+export const FIELD_KEYS: readonly WorldFieldKey[] = [
+  "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
+  "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map",
+];
+
+/** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */
+export const sameValue = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+};
+
+/** 직접 고른 색에서 글자가 안 읽히나(본문 4.5 — D1 CONTRAST). 막지는 않고 알려 줘요 */
+export const hardToRead = (c: { sf: string; tx: string }): boolean => contrast(c.sf, c.tx) < 4.5;
+
+/** 홈의 세계형 설정 — 보낸 칸만. 모르는 칸 · 틀린 값이면 그 칸 이름 */
+export function checkWorldHome(raw: unknown): { ok: true; value: Partial<WorldHome> } | { ok: false; field: string } {
+  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (!r || !Object.keys(r).length) return { ok: false, field: "patch" };
+  const out: Partial<WorldHome> = {};
+  for (const [k, v] of Object.entries(r)) {
+    if (k === "on" && typeof v === "boolean") out.on = v;
+    else if (k === "makers" && (WORLD_MAKERS as readonly unknown[]).includes(v)) out.makers = v as WorldHome["makers"];
+    else if (k === "font" && (WORLD_FONTS as readonly unknown[]).includes(v)) out.font = v as WorldHome["font"];
+    else return { ok: false, field: k };
+  }
+  return { ok: true, value: out };
+}

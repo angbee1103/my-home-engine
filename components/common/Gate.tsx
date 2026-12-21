@@ -39,6 +39,7 @@ export function Gate({ kind, role, joinOpen, next }: GateProps) {
     const label = GATE_ACTION_LABEL[a];
     if (a === "login") return <ButtonLink key={a} href={ROUTES.login(next ?? pathname ?? "/")} tone={tone}>{label}</ButtonLink>;
     if (a === "join") return <ButtonLink key={a} href={ROUTES.join} tone={tone}>{label}</ButtonLink>;
+    if (a === "worlds") return <ButtonLink key={a} href={ROUTES.myWorlds} tone={tone}>{label}</ButtonLink>;
     if (a === "home") return <ButtonLink key={a} href={ROUTES.home} tone={tone}>{label}</ButtonLink>;
     return (
       <Button

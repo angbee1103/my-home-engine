@@ -1,0 +1,56 @@
+import type { BlockKind } from "@/lib/world/engine/blocks";
+import type { SysKey } from "@/lib/world/keys";
+import type { LabOp } from "@/lib/world/types";
+
+/**
+ * 빠짐 검사(28 문서 8-2 · W4-①에서 켬) — 블록 27종 · 시스템 29가지마다 "켜는 묶음".
+ * 끝낸 묶음(`W_DONE`)의 블록이 블록 연습실(lib/world/labBlocks.ts) · 장소 연습실(lib/world/labPlaces.ts — W5-①)에 안 쓰였거나, 시스템이 연습실(진입 · 판정의 종류 · 연습 단추)에 없으면
+ * tests/unit/world-coverage.test.ts가 떨어져요 — 묶음을 끝낼 때 그 묶음의 것을 연습실에 더해요(SCENES · 정답지 계획과 같은 방식).
+ * 묶음은 28 문서 8장(4 블록 엔진 ① 이야기와 판단 ② 일어나는 일 ③ 흐름 · 5 장소 · 6 MPC · 7 시스템 모듈 · 8 회복 · 전투 · 10 기록)의 나눔이에요.
+ */
+export const BLOCK_BUNDLE: Record<BlockKind, string> = {
+  text: "W4-1", choice: "W4-1", rand: "W4-1", roll: "W4-1", prob: "W4-1", cond: "W4-1", end: "W4-1",
+  vote: "W4-3", puzzle: "W4-3", timer: "W4-3", time: "W4-3", ending: "W4-3", pause: "W4-3",
+  // 일어나는 일 — W4-②가 도는 것은 효과 · 얻기 · 잃기 · 플래그 · 브금. 나머지는 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요(D11-W4-2 2장 ①)
+  effect: "W4-2", gain: "W4-2", lose: "W4-2", flag: "W4-2", bgm: "W4-2",
+  battle: "W8-1", move: "W5-1", quest: "W6-2", shop: "W6-1", board: "W6-2", edu: "W6-1", gift: "W6-1", letter: "W7-3", draw: "W7-4",
+};
+
+export const SYS_BUNDLE: Record<SysKey, string> = {
+  search: "W4-1", explore: "W5-1", battle: "W8-1", spar: "W8-3", heal: "W8-1", map: "W5-1",
+  craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-4",
+  pair: "W8-3", bond: "W7-4", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
+  dex: "W10-1", journal: "W10-1", endings: "W10-1",
+  pet: "W7-4", growth: "W7-3", madness: "W8-2", ailment: "W8-1", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
+};
+
+/** 시스템 29가지 말고 W3에서 시작한 시스템 연습실의 몫(28 문서 8-2 W3 줄) — 어느 연습 단추가 채우나 */
+export const W3_PARTS: readonly { part: string; bundle: string; op: LabOp }[] = [
+  { part: "수치(상태 막대 · 스탯)", bundle: "W3-1", op: "give" },
+  { part: "가방", bundle: "W3-1", op: "give" },
+  { part: "장비", bundle: "W3-1", op: "give" },
+  { part: "화폐", bundle: "W3-1", op: "give" },
+  { part: "교환(주고받을 물건)", bundle: "W3-2", op: "give" },
+  { part: "받을 것", bundle: "W3-2", op: "claim" },
+];
+
+/** 블록 자체가 그 시스템인 것(W4-③) — 시스템을 끈 세계에서는 그 블록이 GM에게만 한 줄 남기고 지나가요(lib/world/engine/flow.ts) */
+export const BLOCK_SYS: Partial<Record<BlockKind, SysKey>> = { vote: "vote", timer: "timer", puzzle: "puzzle" };
+
+/**
+ * W5-③-가(시간대 · 행동 횟수 · 장소 효과 — D11-W5-3 10장)의 연습실 몫 — 장소 연습실(lib/world/labPlaces.ts)에 하나씩 있어야 해요.
+ * 새 블록 · 시스템이 아니라 칸이라서 위의 목록 대신 여기에 적어요(빠지면 빠짐 검사가 떨어져요)
+ */
+export const TIME_PARTS: readonly { part: string; bundle: string; key: "tzNext" | "tzSet" | "tod" | "act" | "costAct" | "enter" | "pturn" | "phour" | "always" | "refill" | "plus" }[] = [
+  { part: "시간대 — [시간 넘기기] 다음 시간대", bundle: "W5-3", key: "tzNext" },
+  { part: "시간대 — [시간 넘기기] 정한 시간대로", bundle: "W5-3", key: "tzSet" },
+  { part: "시간대 — 진입의 시간대 칸", bundle: "W5-3", key: "tod" },
+  { part: "행동 횟수 — 진입의 소모", bundle: "W5-3", key: "act" },
+  { part: "행동 횟수 — 이동 비용", bundle: "W5-3", key: "costAct" },
+  { part: "행동 횟수 — 효과 채우기", bundle: "W5-3", key: "refill" },
+  { part: "행동 횟수 — 효과 +N", bundle: "W5-3", key: "plus" },
+  { part: "장소 효과 — 들어올 때 한 번", bundle: "W5-3", key: "enter" },
+  { part: "장소 효과 — 턴마다", bundle: "W5-3", key: "pturn" },
+  { part: "장소 효과 — 실제 N시간마다", bundle: "W5-3", key: "phour" },
+  { part: "장소 효과 — 머무는 동안", bundle: "W5-3", key: "always" },
+];

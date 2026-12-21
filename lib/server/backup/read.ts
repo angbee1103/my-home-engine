@@ -1,9 +1,11 @@
 import "server-only";
-import { BOARD_KINDS_V1, BOARD_VIEW, BOARD_WRITE, VISIBILITY } from "@/lib/config/keys";
+import { BOARD_KINDS, BOARD_KINDS_V1, BOARD_VIEW, BOARD_WRITE, VISIBILITY } from "@/lib/config/keys";
 import { APP_NAME_MAX, COMMENT_MAX, FILE_READ_LIMITS, HOME_INTRO_MAX, TITLE_MAX, UPLOAD_MAX } from "@/lib/config/limits";
 import { checkHomeName } from "@/lib/data/validate";
 import { capThemeWidgets, readPackData, readBackupWidget, type PackFileKind } from "@/lib/pack/themePack";
 import { EMPTY_BLOCKS, normalizeBlocks } from "@/lib/richtext/blocks";
+import { cleanEntryRow, cleanGmRow } from "@/lib/world/server/backupPlay";
+import { WORLD_BACKUP_TABLES, WORLD_DROP_COLS, WORLD_ROW_OK, cleanCharRow, cleanLogRow, cleanMsgRow, cleanRoomRow, cleanWorldRow, voidWaiting } from "@/lib/world/server/backup";
 import { SNAPSHOT_FILE_STATES, SNAPSHOT_HOME_DECOR } from "../../../db/snapshot.mjs";
 import type { Db, Tx } from "../db";
 import { extOf, keyableId } from "../files/keys";
@@ -47,6 +49,7 @@ export const BACKUP_TABLES_SERVER = [
   "link_banners",
   "stickers",
   "color_sets",
+  ...WORLD_BACKUP_TABLES,
   "files",
 ] as const;
 export type Table = (typeof BACKUP_TABLES_SERVER)[number];
@@ -84,8 +87,13 @@ export async function tableCols(db: Db | Tx): Promise<Map<string, Col[]>> {
 }
 
 /** 백업에서 받지 않는 칸 — 지움 표시 · 파일의 올린 사람 · 쓰던 글(D10-B15 232) */
-const DROP_COLS: Record<string, readonly string[]> = { files: ["owner_id", "draft_id"] };
+const DROP_COLS: Record<string, readonly string[]> = { files: ["owner_id", "draft_id"], ...WORLD_DROP_COLS };
 const STRIP = new Set(["deleted_at", "deleted_by"]);
+/**
+ * 지움 표시가 "휴지통"이 아니라 그 줄의 모양인 표 — 세계 대화의 지운 메시지(〈삭제된 메시지예요〉 · deleted_kind와 짝)는 그대로 받아요.
+ * 지우면 짝 규칙(w_messages의 "둘 다 있거나 둘 다 없음")에 걸려 가져오기 전체가 멈췄어요(고침 2026-12-19 · D11-W4-3 10-6-3).
+ */
+const KEEP_DELETED = new Set(["w_messages"]);
 
 /** 칸 하나의 값을 그 형에 맞나 봐요 — 맞으면 그 값, 아니면 undefined(그 칸을 버려요) */
 function fitValue(c: Col, v: unknown): unknown {
@@ -119,7 +127,7 @@ function fitRow(table: string, cols: Col[], r: Raw): Raw | null {
   const out: Raw = {};
   for (const c of cols) {
     if (drop.includes(c.name)) continue;
-    if (STRIP.has(c.name)) {
+    if (STRIP.has(c.name) && !KEEP_DELETED.has(table)) {
       out[c.name] = null;
       continue;
     }
@@ -145,7 +153,7 @@ const ROW_OK: Record<Table, (r: Raw) => boolean> = {
     str(r.name) &&
     len(r.name) <= FILE_READ_LIMITS.name &&
     (r.t === "board"
-      ? (BOARD_KINDS_V1 as readonly unknown[]).includes(r.kind) && (r.view === undefined || (BOARD_VIEW as readonly unknown[]).includes(r.view)) && (r.write === undefined || (BOARD_WRITE as readonly unknown[]).includes(r.write))
+      ? (BOARD_KINDS as readonly unknown[]).includes(r.kind) && (r.view === undefined || (BOARD_VIEW as readonly unknown[]).includes(r.view)) && (r.write === undefined || (BOARD_WRITE as readonly unknown[]).includes(r.write))
       : r.t === "link" && httpsOrEmpty(r.url)),
   posts: (r) => okId(r.id) && okId(r.board_id) && (BOARD_KINDS_V1 as readonly unknown[]).includes(r.kind) && (VISIBILITY as readonly unknown[]).includes(r.vis) && (r.title === undefined || (str(r.title) && len(r.title) <= TITLE_MAX)) && (r.data === undefined || isObj(r.data)),
   post_secrets: (r) => okId(r.post_id) && str(r.pw_hash),
@@ -166,6 +174,7 @@ const ROW_OK: Record<Table, (r: Raw) => boolean> = {
   link_banners: (r) => okId(r.id) && httpsOrEmpty(r.url),
   stickers: (r) => okId(r.id) && isObj(r.img),
   color_sets: (r) => okId(r.id) && str(r.name) && isObj(r.colors),
+  ...WORLD_ROW_OK,
   files: (r) =>
     okId(r.id) &&
     keyableId(r.id as string) &&
@@ -175,7 +184,9 @@ const ROW_OK: Record<Table, (r: Raw) => boolean> = {
     typeof r.bytes === "number" &&
     r.bytes >= 0 &&
     r.bytes <= UPLOAD_MAX.videoBytes &&
-    (r.state !== "post" || okId(r.post_id)),
+    (r.state !== "post" || okId(r.post_id)) &&
+    // 세계의 파일에는 세계 번호가 꼭 · 홈의 파일에는 없어야 해요(0018의 검사와 같은 뜻)
+    (String(r.state).startsWith("w_") ? okId(r.world_id) : r.world_id === undefined || r.world_id === null),
 };
 
 /* ── 안 믿는 묶음만: 화면과 같은 다듬는 함수 ─────────────── */
@@ -269,6 +280,16 @@ export function pickBackup(raw: unknown, cols: Map<string, Col[]>, trusted: bool
     }
     for (const e of rows.memo_entries) if (e.body !== undefined) e.body = cleanRich(e.body);
     for (const b of rows.boards) if (b.t === "link") b.kind = null;
+    rows.w_worlds = rows.w_worlds.map(cleanWorldRow);
+    rows.w_characters = rows.w_characters.map(cleanCharRow);
+    rows.w_rooms = rows.w_rooms.map(cleanRoomRow);
+    rows.w_messages = rows.w_messages.map(cleanMsgRow);
+    rows.w_gm_log = rows.w_gm_log.map(cleanLogRow);
+    rows.w_entries = rows.w_entries.map(cleanEntryRow);
+    rows.w_message_gm = rows.w_message_gm.map(cleanGmRow);
+  } else {
+    // 이 홈의 백업도 기다리던 교환 카드는 "저절로 취소됨"으로(잠금 표는 백업에 없어요 — W3-②)
+    rows.w_messages = rows.w_messages.map(voidWaiting);
   }
 
   // 홈 꾸밈 칸만(사람 쪽 · 문 여닫는 칸은 안 읽어요 — K4)

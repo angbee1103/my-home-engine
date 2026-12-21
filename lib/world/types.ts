@@ -1,0 +1,432 @@
+/** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
+import type { WorldReason } from "./can";
+import type { ActKind } from "./engine/acts";
+import type { RollRules, SysRules } from "./rollRules";
+import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
+import type { FlowCard } from "./flowCards";
+import type { DayRules } from "./day";
+import type { TimerFace } from "./engine/flow";
+import type { Chip, GmChip, RunFace } from "./engine/run";
+import type { Rich } from "./engine/blocks";
+import type { BoardView } from "@/lib/config/keys";
+import type { ImageRef } from "@/lib/media/refs";
+import type { CharPic } from "./char";
+import type { WorldDesign } from "./design";
+import type { IntroFit, PicFit } from "./fit";
+import type { DiceCard } from "./dice";
+import type { TradeCard } from "./trade";
+import type { EffectKey } from "./engine/effects";
+import type { FxEnd } from "./engine/types";
+import type { CharRules } from "./rules";
+import type { BarKey, CharBody, ItemUnit, ItemWhen, Method, RarColor, CharState, MediaKind, Seat, MsgScope, WorldNotify, RoomMode, SpeakerKind, SysPicKind, WorldApprove, WorldBright, WorldFont, WorldJoin, WorldMakers, WorldSpec, WorldStatus } from "./keys";
+
+/** 홈의 세계형 설정(누구나 읽어요) */
+export type WorldHome = { on: boolean; makers: WorldMakers; font: WorldFont };
+
+/** 세계 목록의 카드 한 장 — 볼 수 있는 세계만 와요. 못 정한 것(새 글 · 일차)은 그 표가 생기는 묶음에서 칸을 더해요 */
+export type WorldCard = {
+  id: string;
+  name: string;
+  one: string;
+  status: WorldStatus;
+  /** 내 자리(GM · 공동 GM · 참여 · 초대받음 · 없음) */
+  seat: Seat;
+  join: WorldJoin;
+  spec: WorldSpec;
+  max: number;
+  /** 참여 인원(숫자만) */
+  n: number;
+  /** GM 닉네임(GM이 없어진 세계면 null) */
+  gm: string | null;
+  pic: ImageRef | null;
+  pic_fit: PicFit;
+  bright: WorldBright;
+  design: WorldDesign;
+  created_at: string;
+  /** 내 참여 신청(참여 중이 아닐 때만) — 승인 기다림 · 거절됨 · 만드는 중. 남의 것은 안 와요 */
+  apply: ApplyState | null;
+};
+export type ApplyState = "wait" | "rejected" | "draft";
+
+/** 나에게 온 "GM을 맡아 줘요" 요청 */
+export type GmOffer = { world_id: string; name: string; gm: string | null };
+/** board.view — 태그 · 안내에 쓰는 "누가 볼 수 있나"(초대로만 들어온 사람에게는 좁은 쪽 "co"로 줘요) */
+export type WorldList = { board: { id: string; name: string; view: BoardView }; cards: WorldCard[]; can_create: boolean; offers: GmOffer[] };
+
+/** 참여한 사람 한 줄 — 닉네임 · 자리 · 캐릭터 수(사람 번호 · 초대만 받은 사람은 안 와요). names = 캐릭터 이름(세계 안을 읽는 사람에게만 · 아니면 null) */
+export type WorldFace = { nickname: string; seat: "gm" | "cogm" | "in"; me: boolean; chars: number; names: string[] | null };
+
+export type SysPic = { t: Exclude<SysPicKind, "file"> } | { t: "file"; file: string };
+
+/** GM 쪽에게만 오는 것(세계 안쪽 설정 · 공동 GM을 고르는 데 쓰는 번호) */
+export type WorldGmSide = {
+  allow_copy: boolean;
+  allow_reexport: boolean;
+  no_export: boolean;
+  offer: { nickname: string } | null;
+  cogms: { id: string; nickname: string }[];
+  /** 지금 참여 인원 · 가장 많이 가진 캐릭터 수(이 밑으로는 못 줄여요) */
+  people: number;
+  most: number;
+  /** 캐릭터 규칙(세계 설정) · 캐릭터가 있어서 잠긴 칸이 있나(Y34) */
+  rules: CharRules;
+  /** 판정 · 주사위(W4-① · 세계 설정 › 판정 · 주사위) */
+  roll: RollRules;
+  /** 켠 시스템(세계 설정 › 시스템 › 켜기 — W4-③) */
+  sys: SysRules;
+  /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
+  time: DayRules;
+  /** 세계 설정 › 지도(W5-①) */
+  map: { linkOnly: boolean; start: string; nearOnly: boolean };
+  locked: boolean;
+  /** 지금 가장 많이 든 가방 칸 수(이 밑으로는 못 줄여요) */
+  held: number;
+  /** 승인을 기다리는 캐릭터(오래된 것부터) */
+  waiting: WaitingChar[];
+};
+/** GM 탭의 승인 목록 한 줄. asked = 이 신청을 낸 때(승인 · 거절에 같이 보내요 — 그사이 다시 낸 신청을 옛 화면으로 정하지 않게) */
+export type WaitingChar = { id: string; name: string; by: string; pic: CharPic | null; asked: string };
+/** 소개 칸의 "내 캐릭터" 한 줄 */
+export type MyChar = { id: string; name: string; state: CharState; why: string | null; pic: CharPic | null };
+
+export type WorldDetail = WorldCard & {
+  board_id: string;
+  intro: string;
+  intro_pic: ImageRef | null;
+  intro_fit: IntroFit;
+  notice_on: boolean;
+  notice: string;
+  credit: string;
+  origin_credit: string;
+  per_char: number;
+  approve: WorldApprove;
+  sys_name: string;
+  sys_pic: SysPic;
+  faces: WorldFace[];
+  /** 내 캐릭터(모든 상태) · 만들던 캐릭터(이름뿐) · 이미 참여 중인가(GM이어도) */
+  mine: MyChar[];
+  draft: { name: string } | null;
+  joined: boolean;
+  /** 입장 주의사항을 읽었나(서버에 남은 것) — 로그인하지 않은 사람은 null(이 기기에만 남아요) */
+  notice_read: boolean | null;
+  /** 복제해도 되나(참여한 멤버에게만 답을 알려 줘요 — 허용 값 자체는 GM 쪽만) */
+  gm_side: WorldGmSide | null;
+};
+
+/** 세계 설정의 칸 하나하나(저장의 단위 = 칸 하나 — D6b 13장) */
+export type WorldFields = {
+  name: string;
+  one: string;
+  intro: string;
+  intro_pic: ImageRef | null;
+  intro_fit: IntroFit;
+  pic: ImageRef | null;
+  pic_fit: PicFit;
+  bright: WorldBright;
+  notice_on: boolean;
+  notice: string;
+  credit: string;
+  allow_copy: boolean;
+  allow_reexport: boolean;
+  join: WorldJoin;
+  max: number;
+  per_char: number;
+  spec: WorldSpec;
+  sys_name: string;
+  sys_pic: SysPic;
+  style: WorldDesign["style"];
+  pal: WorldDesign["pal"];
+  cust: WorldDesign["cust"];
+  font: WorldDesign["font"];
+  tfont: WorldDesign["tfont"];
+  /** 세계 브금(W4-② — 세계 설정 › 디자인 › 브금) */
+  bgmOn: boolean;
+  bgmYt: string;
+  bgmList: string;
+  bgmT: string;
+  bgmVol: number;
+  approve: WorldApprove;
+  stats: CharRules["stats"];
+  traits: CharRules["traits"];
+  total: number;
+  trMode: CharRules["trMode"];
+  trN: number;
+  skill: boolean;
+  pf: CharRules["pf"];
+  bars: CharRules["bars"];
+  items: CharRules["items"];
+  money: number;
+  bag: number;
+  eq: CharRules["eq"];
+  /** 행동 횟수(W5-③-가 — 세계 설정 › 캐릭터 규칙 › 행동 횟수) */
+  acts: CharRules["acts"];
+  refill: CharRules["refill"];
+  refillH: number;
+  refillBase: CharRules["refillBase"];
+  /** 세계 설정 › 시스템 › 켜기(W4-③ — 29가지 켬/끔) */
+  sys: SysRules;
+  /** 세계 설정 › 지도(W5-① — 지도를 켠 세계에서도 연결된 곳만 갈 수 있음 · 처음 장소의 번호 · 빈 글 = 첫 장소) */
+  map: { linkOnly: boolean; start: string; nearOnly: boolean };
+} & RollRules & DayRules;
+export type WorldFieldKey = keyof WorldFields;
+/** 칸마다 "내가 본 값 → 새 값". 그사이 남이 바꿨으면 그 칸은 저장하지 않고 conflicts로 돌아와요 */
+export type WorldPatch = { [K in WorldFieldKey]?: { from: WorldFields[K]; to: WorldFields[K] } };
+export type WorldSaved = { saved: true } | { saved: false; conflicts: { key: WorldFieldKey; now: unknown }[] };
+
+/** 주인이 보는 〈이 홈의 세계〉 한 줄 — 이름 · GM · 상태 · 만든 날뿐 */
+export type OwnerWorld = { id: string; name: string; gm: string | null; status: WorldStatus; created_at: string };
+/** 초대할 사람 한 줄(GM 쪽만) — 닉네임 · 세계 전용 멤버인가 · 이 세계와의 사이뿐(아이디 · 가입한 날 · 승인 대기는 안 와요 — O12) */
+export type InvitePerson = { id: string; nickname: string; world_only: boolean; seat: Seat; /** 참여를 신청해 둠(승인 기다림 · 거절됨) */ applied: boolean };
+/** 세계 초대 링크 한 줄(GM 쪽만) */
+export type WorldLink = { id: string; token: string; by: string | null; made_at: string; expires_at: string | null; uses_left: number | null };
+/** 초대 링크를 연 사람에게 보이는 것 — 세계 이름뿐. in = 이미 이어진 세계(바로 갈 수 있게 주소도) · waiting = 이 링크로 신청해 둠 */
+export type LinkLook = { name: string; state: "new" | "waiting" } | { name: string; state: "in"; board: string; world: string };
+export type LinkUsed = { state: "waiting" } | { state: "in"; board: string; world: string };
+/** [내 세계] 한 줄 — 나와 이어진 세계만(게시판을 못 봐도) */
+export type MyWorld = { id: string; board: string; name: string; status: WorldStatus; seat: Exclude<Seat, null> };
+/** 홈 멤버 고르기(공동 GM · 넘길 사람 · 새 GM) — 닉네임뿐 */
+export type PickMember = { id: string; nickname: string; cogm: boolean };
+
+/* ── 캐릭터(W1-③) ── */
+
+export type Scores = Record<string, number>;
+export type SkillReq = { n: string; d: string };
+/** 만드는 중인 캐릭터 — 화면의 칸 그대로(아직 규칙에 안 맞아도 저장돼요) */
+export type CharDraft = { name: string; pic: CharPic | null; profile: Record<string, string>; stats: Scores; traits: Scores; skill: SkillReq; step: number };
+/** 만들기 화면이 받는 것. stop = 지금 못 만드는 까닭(없으면 됨) · redo = 거절된 캐릭터를 고치는 중 */
+export type CharDesk = {
+  world: { id: string; board: string; name: string; design: WorldDesign; approve: WorldApprove; notice: string | null; instant: boolean };
+  rules: CharRules;
+  draft: CharDraft | null;
+  saved_at: string | null;
+  /** 이 세계에 내 캐릭터가 하나도 없고 만들던 것도 없음 — 주의사항을 먼저 보여 줘요 */
+  first: boolean;
+  redo: { id: string; name: string; why: string } | null;
+  stop: string | null;
+};
+export type CharSaved = { saved_at: string; /** 이 세계에 같은 이름의 캐릭터가 있어요 */ taken: boolean };
+export type CharMade = { id: string; state: CharState };
+export type CharView = {
+  id: string;
+  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus };
+  rules: CharRules;
+  name: string;
+  pic: CharPic | null;
+  /** 주인 닉네임(null = 나간 캐릭터) */
+  owner: string | null;
+  mine: boolean;
+  gm: boolean;
+  state: CharState;
+  why: string | null;
+  body: CharBody;
+  profile: Record<string, string>;
+  stats: Scores;
+  traits: Scores;
+  skill: SkillReq | null;
+  asked: string;
+  /** 승인 · 거절할 수 있나(보이되 막힘이면 까닭) · 사진과 프로필을 고칠 수 있나 */
+  can: { edit: boolean; decide: boolean; stop: string | null };
+};
+
+/* ── 플레이 화면 · 대화방(W2-①) ── */
+
+/** 세계의 승인된 캐릭터 한 명(대화의 얼굴 · 참여자 고르기 · 상태 칸). gone = 나간 캐릭터(이름만) */
+export type PlayChar = { id: string; name: string; pic: CharPic | null; mine: boolean; body: CharBody; gone: boolean; stats: Scores; traits: Scores; face: CharFace };
+/** 읽을 수 있는 대화방 한 줄. by = 만든 사람 닉네임(없으면 나간 사람) · manage = 관리해도 되나 */
+export type PlayRoom = {
+  id: string; name: string; mode: RoomMode; hidden: boolean; done_at: string | null; last_at: string; chars: string[]; by: string | null; by_gm: boolean; mine: boolean; manage: boolean; /** 안 읽은 글 수(UNREAD.max까지 · 완료한 방과 음소거한 방은 0) */ unread: number;
+  /** 방이 있는 장소(W5-① — 장소 없는 방이면 null) · move = 지도 이동을 할 수 있는 사람인가(방을 만든 사람 · GM 쪽) */
+  place: { id: string; name: string } | null; move: boolean;
+  /** 방의 지금 시간대 이름(W5-③-가 — 시간대를 끈 세계는 빈 글 · 위치 줄 "· 밤") */
+  tz: string;
+};
+/**
+ * 장소 하나의 겉(W5-① · w_places 문 — 시안 10-13 지도 탭의 장소 카드 · 11-5 KD.pl). 조건의 내용 · 플래그 이름 · 핀 없는 장소는 없어요(Y65).
+ * name = null이면 해금 전("?") · go = 이 방이 갈 수 있나("ok" · 막힌 까닭 · null = 이동할 수 없는 사람) · lock = 들어가는 조건이 안 맞을 때의 문구
+ * cost = 이동 비용 글 · lack = 모자란 사람 · rooms = 그 장소에 내가 볼 수 있는 열린 방 수 · near = 이 방의 장소와 이어졌나
+ */
+export type PlaceFace = {
+  id: string; name: string | null; kind: "normal" | "camp" | "danger" | null; here: boolean;
+  /** 들어갈 때 지문 · 나오는 때(보이는 장소만 — 해금 전이면 빈 글 · null) */
+  text: string; when: "first" | "every" | null;
+  go: "ok" | WorldReason | null; lock: string | null; cost: string; lack: { name: string; what: string; /** -1 = 남의 캐릭터의 행동 횟수(수는 안 보내요 — P5) */ have: number; need: number }[];
+  /** 장소 효과(W5-③-가 — 보이는 장소만 · 언제 · 무엇) */
+  fx?: { when: string; text: string }[];
+  rooms: number; near: boolean;
+  /** GM 쪽만: 이 방의 플레이어에게 이 장소가 어떻게 보이나(yes 보임 · q "?" · no 안 보임) — GM 비상구 화면의 꼬리표 */
+  seen?: "yes" | "q" | "no";
+  /**
+   * 지역 줄이면(W5-② · D6c 6장): inner = 안쪽 장소 수(이 사람에게 보이는 것만) · start = 처음 장소 이름 · 아니면 없음.
+   * exit = 지역 안 장소의 "바깥으로 나갈 수 있음" · exits = 이 방이 지역 안에서 막혔을 때 나갈 수 있는 곳 이름(area_exit)
+   * far = GM 쪽만: 연결된 곳만 지도에서 플레이어에게는 안 보임 · kick = GM 쪽만: 내보내기를 켠 장소
+   */
+  area?: { inner: number; start: string | null }; exit?: boolean; exits?: string; far?: boolean; kick?: boolean;
+};
+/**
+ * 지도 탭 · 새 방 창이 받는 것(w_places 문). on = 장소가 있는 세계 · room = 보고 있는 방(없으면 새 방 창)
+ * move = 이 방을 옮길 수 있나("ok" · 방 전체가 막힌 까닭 · null = 이동할 수 없는 사람 — 지도는 볼 수 있어요)
+ * open = 새 방을 열 수 있는 장소(내 캐릭터가 지금 있는 장소 — 아직 아무 방에도 없으면 처음 장소 · GM 쪽은 보이는 장소 모두) · chars = 그 장소에 있는 내 캐릭터
+ * with = 이동하면 함께 가는 캐릭터 이름 · visited = 이 방이 와 본 장소(첫 방문 지문 안내)
+ */
+export type PlacesView = {
+  on: boolean; room: { id: string; place: string | null } | null; move: "ok" | WorldReason | null; linkOnly: boolean;
+  list: PlaceFace[]; open: { id: string; name: string; chars: string[] }[]; with: string[]; visited: string[];
+  /** GM 쪽이 보는가(GM 비상구 — 검사 없이 어디로든) */
+  gm?: boolean;
+  /** GM 쪽만: 나갈 길이 없거나 조건이 걸린 길만 있는 장소(갇힘 검사 — D11-W5-1 11장) */
+  stuck?: { id: string; name: string; kind: "none" | "cond" | "area" | "kick" }[];
+  /**
+   * 지역(W5-② · D6c 4장) — layer = 지금 보여 주는 겹(바깥 = null · 지역 번호) · areaName = 그 지역 이름 · here = 이 방의 장소가 있는 겹
+   * nearOnly = 이 겹이 "연결된 곳만 지도에"(이어지지 않은 장소는 목록에 없어요 — Y7)
+   */
+  layer?: string | null; areaName?: string | null; hereLayer?: string | null; nearOnly?: boolean;
+};
+/** 플레이 화면이 처음에 받는 것. slots = 못 읽는 "참여자만" 방의 자리(번호뿐 — N1) */
+export type PlayView = {
+  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus; sys_name: string; sys_pic: SysPic };
+  gm: boolean;
+  /** 승인된 내 캐릭터가 있나(사망했어도) */
+  joined: boolean;
+  rules: CharRules;
+  chars: PlayChar[];
+  rooms: PlayRoom[];
+  slots: string[];
+  create: boolean;
+  /** 내 설정 — 로그인하지 않은 사람은 null */
+  prefs: PlayPrefs | null;
+  /** 시스템 연습실의 버튼이 보이나(시험용 홈의 GM 쪽만 — 진짜 홈에서는 늘 false) */
+  lab: boolean;
+  /** 블록이 바꾼 브금(W4-② — 세계 브금은 world.design) · world = 세계 전체 것 · rooms = 내가 읽을 수 있는 방의 것만 */
+  bgm: { world: BgmNow | null; rooms: Record<string, BgmNow> };
+  /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
+  day: { n: number; rules: DayRules };
+};
+/** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
+/** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
+export type BgmNow = { off: true; by: string; fade: "now" | "slow" } | { off?: undefined; yt: string; list: string; title: string; by: string; fade: "now" | "slow" };
+/** 내 세계 설정(나만 봐요) — 고정한 방(차례대로) · 음소거한 방 · 이 세계의 알림 켬/끔 · 새 메시지는 불렸을 때만(모든 세계에 같이) */
+export type PlayPrefs = { pins: string[]; mutes: string[]; kinds: Record<WorldNotify, boolean>; called_only: boolean };
+export type PrefPatch = { pin: { room: string; on: boolean } } | { mute: { room: string; on: boolean } } | { kind: { key: WorldNotify; on: boolean } } | { called_only: boolean };
+/** 대화 한 줄 — 쓴 계정 · 방의 차례 번호는 어디에도 안 실어요(X1-06 · N6 · N10). at = 이 방에서 하나뿐인 때(차례와 "이 뒤의 글"의 기준) */
+export type MsgLine = {
+  id: string; kind: string; by: SpeakerKind | null; char: string | null; name: string; text: string; scope: MsgScope; at: string; edited: boolean; gone: "self" | "gm" | null;
+  /** 마지막으로 바뀐 때(고침 · 지움 · 공개) — 한 번도 안 바뀌었으면 null. 둘 가운데 어느 모습이 새것인지 봐요 */
+  rev: string | null;
+  /** 받는 캐릭터(고른 사람에게만 보이는 줄) — GM 쪽에는 모두, 받은 사람에게는 자기 캐릭터만 */
+  to: string[];
+  dice: DiceCard | null;
+  /** 교환 카드(W3-② — 두 캐릭터에게만 간 줄) */
+  trade: TradeCard | null;
+  media: LineMedia[];
+  /** 진입의 카드(W4-①) — 선택지 · 판정(그 종류의 줄만) */
+  choice?: ChoiceCard | null;
+  judge?: JudgeCard | null;
+  /** 얻기 · 잃기 · 효과 카드(W4-②) */
+  give?: GiveCard | null;
+  /** 흐름 블록의 카드(W4-③ — 투표 · 퍼즐 · 제한시간 · 엔딩 · 일차 · 잠깐 멈춤) */
+  flow?: FlowCard | null;
+  /** 이야기 블록의 글(굵게 · 색 — 시스템 계정 · MPC · 이름 직접 줄) · notice = 모든 대화방 공지 */
+  rich?: Rich[] | null;
+  notice?: boolean;
+  /** GM 덧칸(판정의 숫자 · 성공 기준) — GM 쪽이 읽는 문으로만 와요(실시간에는 안 실려요 · N8) */
+  gm?: GmNote | null;
+};
+/** 대화에 올린 사진 · 영상 한 개 */
+export type LineMedia = { t: MediaKind; file: string; w: number; h: number };
+/** 오래된 것부터. more = 앞(또는 뒤)에 더 있나 · changed = 그사이 바뀐 줄(놓친 글을 받을 때만) · touch = 이 방에서 마지막으로 바뀐 때 · stale = 바뀐 줄이 너무 많아 마지막 쪽부터 다시 받아야 해요 */
+export type MsgPage = { lines: MsgLine[]; more: boolean; changed: MsgLine[]; touch: string | null; stale: boolean };
+/** 누구로 말하나: 내 캐릭터 / 시스템 계정 / 직접 쓴 이름(뒤의 둘은 GM 쪽만) */
+export type SpeakAs = { t: "char"; id: string } | { t: "acct" } | { t: "name"; name: string };
+/** 글에 덧붙이는 것 — to = 받는 캐릭터(GM 쪽만 · 없으면 모두) · media = 올린 사진 · 영상의 번호 */
+export type SendMore = { to?: string[]; media?: string[] };
+export type MsgSent = { id: string; at: string };
+/** 새 방 — place = 열 장소(W5-① · 안 적으면 내 캐릭터가 있는 장소 · GM 쪽은 처음 장소) */
+export type NewRoom = { name: string; mode: RoomMode; hidden: boolean; chars: string[]; place?: string | null };
+
+/* ── 상태 · 가방 · 장비 · 효과(W3-①) ── */
+
+/**
+ * 세계 안을 읽는 사람 모두가 보는 겉: 켠 상태의 막대 · **걸린 효과까지 더한** 지금 스탯과 특성 · 장착한 것의 이름과 그림 · 걸린 효과(수치 · 남은 길이까지).
+ * **가방 · 화폐 · 장비의 남은 횟수는 여기에 없어요**(P5). end = 시간으로 끝나는 것 가운데 가장 빠른 때(화면이 그때 한 번 새로 받아요)
+ */
+export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null };
+export type WornFace = { slot: string; at: number; n: string; pic: string | null };
+/** 실시간으로 온 바뀐 겉 하나(영구로 오른 스탯은 원래 점수라 같이 와요) */
+export type FaceNews = { id: string; face: CharFace; stats: Scores; traits: Scores };
+/** 캐릭터의 안 — 주인 · GM 쪽에게만 와요 */
+export type CharBag = {
+  char: string;
+  mine: boolean;
+  money: number;
+  coin: string;
+  /** 가방에서 쓴 칸 · 끝(0 = 제한 없음) */
+  used: number;
+  max: number;
+  bag: BagItem[];
+  worn: BagItem[];
+  /** 〈받을 것〉(W3-② — 가방이 가득 차서 맡아 둔 것) */
+  claims: ClaimItem[];
+  /** 남은 행동 횟수(W5-③-가 — 켜진 시스템의 무제한이 아닌 종류만 · 이 문은 주인 · GM 쪽만 받아요 · P5) */
+  acts: { k: ActKind; left: number; max: number }[];
+  /** 내가 걸어 둔 교환(이 캐릭터가 보낸 것 · 기다리는 중) — 잠긴 물건 옆의 [교환 신청 취소]에 써요 */
+  trades: MyTrade[];
+};
+/** 받을 것 한 줄 — 화면에 보이는 칸만 */
+export type ClaimItem = { id: string; item: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string };
+/** 걸어 둔 교환 하나 — row = 잠근 가방 줄 · c = 잠근 개수 · to = 받는 캐릭터의 이름 · line = 교환 카드의 줄 번호(취소에 써요) */
+export type MyTrade = { id: string; row: string; c: number; to: string; room: string; line: string };
+/** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
+export type BagItem = {
+  id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; d: string;
+  when: ItemWhen; aim: boolean; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
+  /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
+  held: number; give: boolean;
+};
+/** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
+export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; good: boolean; on: boolean };
+/** 쓰기 · 장착 · 해제 · 버리기의 답 — stuck = "행동 못 함"에 걸려 못 했어요(그래도 한 턴이 지나요) */
+export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간을 안 쓰는 홈에서도 내 화면이 바로 바뀌게) */ news: FaceNews[]; stuck?: true };
+/** (GM) 세계 설정에서 고르는 아이템 한 줄 */
+export type ItemPick = { id: string; n: string; cat: string };
+/** places = 장소 연습실 열기(W5-①) */
+export type LabOp = "give" | "turn" | "hour" | "reset" | "claim" | "blocks" | "flag" | "places" | "bigworld";
+
+/**
+ * 방의 진입 버튼 줄(W4-① · w_entries) — chips = 내 캐릭터마다 누를 수 있는 겉(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구뿐 — P2) ·
+ * gm = GM 쪽만(조건이 붙었나 · 안 맞으면 어떻게 하나) · run = GM 쪽만("진행 중 · ○○") · busy = 이 방에 흐름이 도는 중(이름은 그 사람에게 보이는 진입일 때만)
+ */
+export type EntryView = {
+  chars: { id: string; name: string; /** 다른 방의 진행에 묶여 있나 */ busy: boolean }[];
+  chips: Record<string, Chip[]>;
+  gm: GmChip[] | null;
+  run: RunFace | null;
+  busy: { name: string | null } | null;
+  /** W4-③: 지금 일차 · 이 방의 제한시간(겉) · 익명 투표에서 내 캐릭터가 낸 표(그 사람에게만 · 마감 전까지) */
+  day: number;
+  timer: TimerFace | null;
+  votes: { card: string; char: string; pick: number }[];
+};
+/** 누르기 · 답하기의 답 — settled = 밀린 것(시간 끝 · 빠진 사람)만 계산하고 끝났어요(화면이 새로 받아요) · stuck = 행동할 수 없어 턴만 지남 */
+export type RunDone = { settled: boolean; run: string | null; stuck?: true };
+
+/* ── 실시간(W2-②) ── */
+/** 채널로 오는 소식 — line = 새 줄 · fix = 있던 줄이 바뀜(고침 · 지움 · 공개) · new = 다른 방에 새 글(내용 없이 신호만) · room = 방의 모습이나 내 자리가 바뀜(자료와 출입증을 새로 받아요) · char = 캐릭터의 겉이 바뀜(막대 · 장착 — 방 전체 채널에 겉만 실어요) · typing = 쓰는 중(브라우저끼리 · 쓰는 중 채널에서만) */
+export type LiveEvent = "line" | "fix" | "new" | "room" | "char" | "typing";
+/** line에 실리는 것 — prev = **그 채널의** 바로 앞 줄의 때(방 전체 채널은 방 전체 줄, 귓속말 채널은 그 캐릭터가 받은 줄끼리) */
+export type LiveLine = { l: MsgLine; prev: string | null };
+/**
+ * 방의 출입증(w_rt_token). on = 이 홈이 실시간을 쓰나(값을 안 넣은 홈이면 false).
+ * hear = 들을 채널 · say = 보낼 수 있는 쓰는 중 채널 · ttl = 남은 초(이 기기의 시계를 안 믿어요) ·
+ * marks = 지금 채널마다의 마지막 줄의 때(a 방 전체 · g GM · c:캐릭터) · touch = 마지막으로 바뀐 때 · rooms = 다른 방의 신호 채널
+ */
+export type LivePass = { on: false } | { on: true; url: string; key: string; token: string; ttl: number; hear: string[]; say: string | null; marks: Record<string, string | null>; touch: string | null; rooms: { id: string; topic: string }[] };
+/** [실시간 확인]의 첫 답 — why = 값이 빠졌거나 틀림 · rule = 채널의 잠금 규칙이 달려 있나 */
+export type LiveProbe = { ok: false; why: "none" | "key" | "sign" | "url" } | { ok: true; rule: boolean; url: string; key: string; token: string; topic: string };
+
+/** 지운 대화방 한 줄(w_room_trash — D11-W5-1 11장) · left = 영구 삭제까지 남은 날 · mine = 내가 지웠나 */
+export type RoomTrashItem = { id: string; name: string; at: string; left: number; mine: boolean };
+
+/** GM 행동 횟수 채우기(D11-W5-3 14장) — 누구를(이 방에서 고른 캐릭터 · 세계 모두) · 종류마다 몇 번(가득 = "full") */
+export type ActFillPick = { chars: string[] | "all"; add: Partial<Record<ActKind, number | "full">> };
+/** 채우기 창 — 셀 종류와 하루 끝 · 이 방의 캐릭터와 남은 수 · 세계의 살아 있는 캐릭터 수(GM 쪽만) */
+export type ActFillView = { kinds: { k: ActKind; max: number }[]; room: { id: string; name: string; acts: { k: ActKind; left: number; max: number }[] }[]; world: number };

@@ -1,0 +1,1034 @@
+/* 대화 줄에 하는 일 · 주사위 · 사진과 영상 · 작은 창(W2-③) — 큰 틀은 play.module.css, 테마 모양은 look-*.module.css */
+
+/* PC: 이름 줄 끝의 버튼 — 마우스를 올리거나 초점이 가면 보여요(자리는 늘 있어서 대화가 안 흔들려요) */
+.acts {
+  display: inline-flex;
+  gap: 4px;
+  margin-block: -4px;
+  opacity: 0;
+}
+
+.acts button,
+.row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  min-height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--ln);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.acts button:hover {
+  border-color: var(--w-ac);
+}
+
+[data-k="msg"]:hover .acts,
+[data-k="acct"]:hover .acts,
+.acts:focus-within {
+  opacity: 1;
+}
+
+/* 시스템 계정 줄: 안 보이는 버튼 칸이 머리줄 가운데 맞춤을 밀지 않게 모퉁이에 띄워요(고침 2026-12-18) */
+[data-k="acct"] .acts {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+}
+
+[data-k="msg"][data-me] .acts {
+  order: -1;
+}
+
+/* 폰: 말풍선을 누르면 그 아래 */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.row button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mu);
+}
+
+/* 작은 글자의 알림 색 — 어두운 색 조합에서도 읽히게 글자색을 섞어요 */
+.only {
+  font-style: normal;
+  color: color-mix(in srgb, var(--w-wn) 62%, var(--w-tx));
+}
+
+.called {
+  color: color-mix(in srgb, var(--w-wn) 62%, var(--w-tx));
+  font-size: 11.5px;
+}
+
+/* 지운 글의 자리 — 어느 테마에서든 빈 점선(내 글의 칠한 바탕 · 테마의 안쪽 선보다 앞) */
+[data-k][data-k][data-k] .gone[data-k="tx"] {
+  border-style: dashed;
+  background: none;
+  box-shadow: none;
+  color: var(--mu);
+  font-style: italic;
+}
+
+.edit {
+  width: 100%;
+}
+
+.edit textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--w-bd) solid var(--w-ac);
+  background-color: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.edit > div,
+.ask > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ask {
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--w-wn);
+  border-radius: var(--w-rd);
+  font-size: 12.5px;
+  box-sizing: border-box;
+}
+
+.ask p {
+  word-break: keep-all;
+}
+
+.bad {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--w-wn);
+  font-size: 12.5px;
+}
+
+/* ── 주사위 카드 ── */
+.wide {
+  gap: 4px;
+}
+
+.dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  max-width: 100%;
+  padding: 10px 16px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-sizing: border-box;
+}
+
+.dice[data-secret] {
+  border-style: dashed;
+}
+
+.dice > svg {
+  flex: none;
+  color: var(--w-ac);
+}
+
+.diceWhat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.diceWhat > span {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.diceWhat small {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.diceWhat em {
+  color: color-mix(in srgb, var(--w-wn) 62%, var(--w-tx));
+  font-size: 11px;
+  font-style: normal;
+}
+
+.diceOut {
+  min-width: 0;
+  color: var(--w-ac);
+  font-family: var(--font-title);
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* ── 교환 카드(W3-②) — 두 사람과 GM에게만 보여요 · 끝난 카드는 흐리게 ── */
+.trade {
+  display: grid;
+  gap: 6px;
+  width: 300px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-sizing: border-box;
+}
+
+.trade:not([data-st="wait"]) {
+  border-color: var(--ln);
+}
+
+.trade[data-st="void"],
+.trade[data-st="cancel"],
+.trade[data-st="no"] {
+  border-style: dashed;
+}
+
+.tradeHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tradeHead > svg {
+  flex: none;
+  color: var(--w-ac);
+}
+
+.tradeHead > em {
+  margin-left: auto;
+  flex: none;
+  color: var(--mu);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.tradeMu {
+  margin: 0;
+  color: var(--mu);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tradeActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tradeActs > button {
+  flex: 1 1 auto;
+}
+
+/* ── 사진 · 영상 ── */
+.photos {
+  display: grid;
+  width: 320px;
+  max-width: 100%;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.photos:not([data-n="1"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.photo {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--ln);
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.photo > span {
+  display: block;
+  width: 100%;
+}
+
+.clip {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  margin-bottom: 4px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: #000;
+  box-sizing: border-box;
+}
+
+.poster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  background-color: color-mix(in srgb, var(--w-tx) 8%, var(--w-sf));
+  color: var(--w-tx);
+  font: inherit;
+  cursor: pointer;
+}
+
+.poster small {
+  color: var(--mu);
+  font-size: 11.5px;
+  word-break: keep-all;
+}
+
+/* ── 입력 칸 위의 작은 창(주사위 · 더 보기) ── */
+.tools {
+  display: inline-flex;
+}
+
+.pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 22;
+  width: min(440px, 100%);
+  max-height: 60vh;
+  padding: 10px 12px 12px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 35%);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.popHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.popHead > div {
+  flex: 1;
+}
+
+.popEnd {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.popMenu {
+  width: min(340px, 100%);
+  padding: 0;
+}
+
+.popMenu > button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popMenu > button:last-child {
+  border-bottom: 0;
+}
+
+.popMenu > button:hover {
+  background-color: color-mix(in srgb, var(--w-ac) 12%, var(--w-sf));
+}
+
+.popMenu b,
+.popMenu small {
+  display: block;
+}
+
+.popMenu small {
+  color: var(--mu);
+  font-size: 11.5px;
+  word-break: keep-all;
+}
+
+.stepRow,
+.sides {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.stepRow > span,
+.sides > span {
+  flex: none;
+  width: 34px;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.stepRow > b {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepRow > button,
+.wideBtn {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: 1px solid var(--ln);
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.stepRow > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wideBtn {
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 0 12px;
+}
+
+.wideBtn[aria-pressed="true"] {
+  border-color: var(--w-wn);
+  color: var(--w-wn);
+  font-weight: 700;
+}
+
+.pickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+/* ── 대화목록의 숫자 · 고정 ── */
+.rmRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.badge {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background-color: var(--w-ac);
+  color: var(--w-on);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.pin {
+  color: var(--mu);
+}
+
+.pin[aria-pressed="true"] {
+  color: var(--w-ac);
+}
+
+@media (hover: hover) {
+  .pin[aria-pressed="false"] {
+    opacity: 0.35;
+  }
+
+  .rmRow:hover .pin,
+  .pin:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* 머리줄의 종 — 안 읽은 수를 오른쪽 위에 */
+.bell {
+  position: relative;
+}
+
+/* ── 이 세계의 알림 창 ── */
+.prefs {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.pref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.pref > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.pref b,
+.pref small {
+  display: block;
+}
+
+.pref b {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.pref small {
+  color: var(--c-tx-soft);
+  font-size: 12px;
+  word-break: keep-all;
+}
+
+@media (max-width: 640px) {
+  .edit textarea {
+    font-size: 16px; /* 16px보다 작으면 아이폰이 글 칸을 누를 때 화면을 키워요 */
+  }
+
+  .pop {
+    left: 8px;
+    width: calc(100% - 16px);
+  }
+}
+
+/* ── 진입의 카드(W4-①) — 선택지 · 판정. 교환 카드와 같은 틀 · 끝난 카드는 테두리를 흐리게 ── */
+.rcard {
+  display: grid;
+  gap: 8px;
+  width: 340px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-sizing: border-box;
+}
+
+.rcard:not([data-st="wait"]) {
+  border-color: var(--ln);
+}
+
+.rcard[data-st="void"] {
+  border-style: dashed;
+}
+
+.rhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.rhead > svg {
+  flex: none;
+  color: var(--w-ac);
+}
+
+.rhead > em {
+  color: var(--mu);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.rhead > em:first-of-type {
+  margin-left: auto;
+}
+
+.ropts {
+  display: grid;
+  gap: 6px;
+}
+
+.ropts > button {
+  display: grid;
+  gap: 2px;
+  min-height: var(--touch, 44px);
+  padding: 6px 12px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ropts > button[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  box-shadow: inset 0 0 0 1px var(--w-ac);
+}
+
+.ropts > button:disabled {
+  cursor: default;
+}
+
+.ropts > button[data-lock] {
+  opacity: 0.6;
+}
+
+.ropts > button small {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.rmu {
+  margin: 0;
+  color: var(--mu);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rrolls {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.rrolls > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.rrolls em,
+.rres {
+  color: var(--w-ac);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.rrolls em[data-res="fail"],
+.rrolls em[data-res="fumble"],
+.rres[data-res="fail"],
+.rres[data-res="fumble"] {
+  color: color-mix(in srgb, var(--w-wn) 70%, var(--w-tx));
+}
+
+.rres {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.racts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rgm {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px dashed var(--ln);
+  border-radius: var(--w-rd);
+  font-size: 12px;
+}
+
+.rgm > small {
+  color: var(--mu);
+}
+
+/* 이야기 블록의 글 조각 — 굵게 · 테마 색 넷 */
+.rich[data-b] {
+  font-weight: 700;
+}
+
+.rich[data-c="point"] {
+  color: var(--w-ac);
+}
+
+.rich[data-c="ink"] {
+  color: var(--w-tx);
+}
+
+.rich[data-c="face"] {
+  padding: 0 3px;
+  background: var(--w-sf);
+}
+
+.rich[data-c="bg"] {
+  padding: 0 3px;
+  background: var(--w-tx);
+  color: var(--w-bg);
+}
+
+/* ── 진입 버튼 줄(W4-① · 고침 2026-12-18) — 입력 칸 바로 위 한 줄 · 버튼은 옆으로 밀어서(스크롤바 안 보임) · 오른쪽 끝에 [≡] [접기] 고정 ── */
+.ebar {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-top: 1px solid var(--ln);
+}
+
+/* 접으면 줄이 아예 없어지고 대화 칸 오른쪽 아래 모퉁이에 [펼치기]만 떠요 */
+.ebar[data-fold] {
+  padding: 0;
+  border-top: 0;
+}
+
+.ebar[data-fold]:has(> .erun) {
+  padding: 4px 8px 4px 12px;
+  border-top: 1px solid var(--ln);
+}
+
+.erow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.escroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.escroll::-webkit-scrollbar {
+  display: none;
+}
+
+.escroll > .chip {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.escroll > .rmu {
+  white-space: nowrap;
+}
+
+.eside {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--touch, 44px);
+  height: var(--touch, 44px);
+  border: 0;
+  background: transparent;
+  color: var(--w-tx);
+  cursor: pointer;
+}
+
+.eopen {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch, 44px);
+  height: var(--touch, 44px);
+  border: 1px solid var(--ln);
+  border-radius: 999px;
+  background: var(--w-sf);
+  color: var(--w-tx);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+  cursor: pointer;
+}
+
+.erun {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border: 1px dashed var(--w-ac);
+  border-radius: var(--w-rd);
+  font-size: 12.5px;
+}
+
+.erun > span {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.erun small {
+  color: var(--mu);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chipList {
+  display: grid;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: var(--touch, 44px);
+  max-width: 100%;
+  padding: 4px 12px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background: var(--w-sf);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.chip > span {
+  overflow-wrap: anywhere;
+}
+
+.chip small {
+  color: var(--mu);
+  font-size: 11px;
+}
+
+.chip[data-lock],
+.chip[data-out],
+.chip[aria-disabled="true"] {
+  border-color: var(--ln);
+  opacity: 0.6;
+}
+
+.chip[data-wide] {
+  display: flex;
+  width: 100%;
+}
+
+/* ── 흐름 블록 카드(W4-③ · 시안 World-Cards sVote · sPuzzle · sTimer · 엔딩) ── */
+.vbar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ln);
+  overflow: hidden;
+}
+
+.vbar > i {
+  display: block;
+  height: 100%;
+  background: var(--w-ac);
+}
+
+.pin {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pin > input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch, 44px);
+  padding: 0 10px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 14px;
+}
+
+.tbar {
+  position: relative;
+  height: 18px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background: var(--w-bg);
+  overflow: hidden;
+}
+
+.tbar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--w-ac);
+  opacity: 0.35;
+}
+
+.tbar > span {
+  position: relative;
+  display: block;
+  padding: 0 8px;
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--w-tx);
+}
+
+.ecard {
+  border-width: calc(var(--w-bd) * 2);
+}
+
+.etx {
+  margin: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pdots {
+  align-self: center;
+  display: flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.pdots > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mu);
+  animation: pdot 1.2s infinite ease-in-out;
+}
+
+.pdots > i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.pdots > i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes pdot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdots > i {
+    animation: none;
+  }
+}
+
+/* 방의 제한시간(머리줄 칩 · 막대 · 2분 전 줄) */
+.thead {
+  display: grid;
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.trow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: calc(var(--w-rd) * 2);
+  color: var(--w-tx);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tchip[data-warn] {
+  background: var(--w-ac);
+  color: var(--w-bg);
+}
+
+.tlab {
+  flex: 1;
+  min-width: 0;
+  color: var(--mu);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.thead > .tbar {
+  height: 6px;
+}

@@ -1,0 +1,163 @@
+/**
+ * 상태 · 가방 · 장비의 글(W3-①) — 시안 10-9 오른쪽 칸 · 11-1 캐릭터 규칙의 글 그대로. 시안에 없어 이 묶음이 정한 글은 D11-W3-1에 적었어요.
+ * 조사는 lib/text/josa.ts 하나로만. 숫자는 limits에서.
+ */
+import { josa, withJosa } from "@/lib/text/josa";
+import type { EqKind, ItemUnit } from "./keys";
+import { BAG, BAR } from "./limits";
+import { signed } from "./textEffect";
+
+const num = (n: number) => n.toLocaleString("ko-KR");
+const left = (unit: ItemUnit, n: number): string => {
+  if (unit === "turn") return `${n}턴`;
+  const min = Math.max(1, Math.ceil(n / 60));
+  return min >= 60 ? `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ""}` : `${min}분`;
+};
+
+export const BT = {
+  /* 대화방의 줄(모두가 봐요) */
+  line: {
+    use: (who: string, item: string, say: string, bars: string[]) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 사용했어요.${say ? ` ${say}` : ""}${bars.length ? ` · ${bars.join(" · ")}` : ""}`,
+    bar: (who: string | null, n: string, by: number, to: number) => `${who ? `${who}의 ` : ""}${n} ${signed(by)} (${to} / ${BAR.max})`,
+    equip: (who: string, item: string, slot: string, off: string | null) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 장착했어요. (${slot}${off ? ` · ${withJosa(off, "은/는")} 가방으로` : ""})`,
+    unequip: (who: string, item: string) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 벗었어요.`,
+  },
+
+  /* 상태 칸 */
+  barOf: (n: string, v: number) => `${n} ${v} / ${BAR.max}`,
+  barTo: ` / ${BAR.max}`,
+  fx: "버프 · 너프",
+  fxOff: "조건이 맞을 때만",
+  fxSay: (t: string, from: string, end: string) => `${t} · ${from}${end ? ` · ${end}` : ""}`,
+  end: { next: "다음 한 번", bat: "이번 전투", move: "장소 옮기기 전까지", story: "다음 스토리까지", perm: "계속", worn: "장착한 동안" } as const,
+  left,
+  gear: "장비칸",
+  empty: "비어 있음",
+  leftOf: (t: string) => `${t} 남음`,
+  off: "해제",
+  offOf: (n: string) => `${n} 해제`,
+  bag: (used: number, max: number) => `인벤토리 ${num(used)}${max ? ` / ${num(max)}` : ""}`,
+  money: (n: number, coin: string) => `돈 ${num(n)} ${coin}`,
+  noBag: "가방이 비어 있어요",
+  slotOf: (n: string, c: number) => `${n}, ${c}개`,
+  slotEmpty: "빈칸",
+  page: (i: number, n: number) => `${i} / ${n}쪽`,
+  prev: "앞쪽",
+  next: "다음 쪽",
+  loadFail: "가방을 불러오지 못했어요",
+  retry: "다시 불러오기",
+
+  /* 고른 물건 */
+  picked: "고른 아이템",
+  close: "아이템 닫기",
+  count: (n: number) => `${num(n)}개`,
+  use: "사용",
+  wear: "장착",
+  swap: (old: string) => `장착 · ${withJosa(old, "와/과")} 바꾸기`,
+  drop: "버리기",
+  dropAsk: (n: string) => `${withJosa(n, "을/를")} 버릴까요? 버린 물건은 되돌릴 수 없어요.`,
+  dropped: (n: string, c: number) => `${n} ${num(c)}개를 버렸어요`,
+  less: "하나 줄이기",
+  more: "하나 늘리기",
+  cancel: "취소",
+  who: "누구에게 쓸까요",
+  whoMe: (n: string) => `${n} (나)`,
+  hint: {
+    other: "내 캐릭터의 가방만 쓸 수 있어요.",
+    away: "이 방에 없는 캐릭터라 볼 수만 있어요.",
+    closed: "읽기만 하는 곳이라 쓸 수 없어요.",
+    dead: "사망한 캐릭터라 쓸 수 없어요.",
+    mat: "재료예요. 직접 쓰지 않고 만들거나 건넬 때 써요.",
+    key: "중요 아이템이에요. 갖고 있으면 돼요 · 버릴 수 없어요.",
+    bat: "전투 중에만 쓸 수 있어요.",
+    out: "전투 밖에서만 쓸 수 있어요.",
+  },
+  stuck: "움직일 수 없어요 · 한 턴이 지나요",
+  fail: "하지 못했어요 · 다시 해 주세요",
+
+  /* 시스템 연습실(시험용 홈의 GM에게만) */
+  lab: {
+    head: "연습 (시험용 홈에서만 보여요)",
+    give: "이 방 모두에게 연습 물건 주기",
+    turn: "한 턴 보내기",
+    hour: "한 시간 보내기",
+    reset: "처음 상태로",
+    claim: "가방 채우고 보상 주기",
+    resetAsk: (n: string) => `${n}의 막대 · 가방 · 장비 · 돈을 처음 상태로 되돌릴까요? 시작 아이템도 다시 받아요.`,
+    did: { give: "연습 물건을 줬어요", turn: "한 턴이 지났어요", hour: "한 시간이 지났어요", reset: "처음 상태로 되돌렸어요", claim: "가방을 채우고 보상을 줬어요 · 못 들어간 것은 받을 것으로", blocks: "블록 연습실을 열었어요 · 입력창 위에 연습 진입이 떠요", flag: "연습 플래그를 바꿨어요", places: "장소 연습실을 열었어요 · 지도 탭에 연습 장소가 떠요", bigworld: "큰 세계를 놓았어요" },
+    blocks: "블록 연습실 열기",
+    places: "장소 연습실 열기",
+    flag: "연습 플래그 켜기 / 끄기",
+    /** 큰 세계 재기(W5-②) — 문 이름은 표에 그대로(붙여 넣을 표) */
+    big: {
+      run: "큰 세계 재기",
+      hint: "새 빈 세계에서 눌러 주세요 · 장소 100곳 · 방 30개를 놓고 문마다 10번 불러 걸린 시간을 재요 · 다시 누르면 지워요",
+      step: (door: string, i: number) => `재는 중 · ${door} ${i}번째`,
+      did: (n: number) => `장소 ${n}곳을 놓고 쟀어요 · 표를 복사해 붙여 주세요`,
+      gone: "큰 세계를 지웠어요",
+      copy: "표 복사",
+      copied: "표를 복사했어요",
+      copyFail: "복사하지 못했어요 · 표를 길게 눌러 골라 주세요",
+      cols: ["문", "가운데(ms)", "가장 빠름", "가장 느림", "실패"],
+      doors: { play: "w_play 세계 열기", map: "w_places 바깥 지도", area: "w_places 지역 지도", entries: "w_entries 진입 줄", press: "w_press 해금 누르기" },
+    },
+  },
+
+  /* 세계 설정 › 캐릭터 규칙 */
+  set: {
+    bar: {
+      pick: "고칠 상태",
+      on: "켬",
+      off: "끔",
+      toggle: (n: string) => `${n} 켜기`,
+      sub: "상태창에 막대로 보여요",
+      last: "켠 상태가 하나는 있어야 해요",
+      name: "표시 이름",
+      start: "시작값",
+      startNote: "새로 참여하는 캐릭터부터예요.",
+      lock: "캐릭터가 있어서 상태를 켜고 끌 수 없어요. 이름 · 시작값은 바꿀 수 있어요.",
+      err: "켠 상태의 표시 이름을 써 주세요 · 이름은 서로 달라야 해요",
+    },
+    trait: {
+      effect: "효과",
+      none: "효과 없음",
+      per: "1점당 값",
+      unit: "단위",
+      n: "숫자",
+      p: "%",
+      ex: (t: string) => `예: 특성 3점이면 ${t}`,
+      err: "1점당 값을 0보다 큰 숫자로 써 주세요",
+    },
+    start: {
+      items: "시작 아이템",
+      note: `참여하는 순간 한 번만 받아요. ${BAG.items.max}가지까지.`,
+      none: "시작 아이템이 없어요.",
+      noItems: "이 세계에 아직 아이템이 없어요.",
+      add: "+ 아이템 더하기",
+      item: (i: number) => `${i}번 시작 아이템`,
+      count: "개수",
+      drop: (n: string) => `${n} 빼기`,
+      gone: "지워진 아이템",
+      money: "시작 화폐",
+      err: "시작 아이템을 다시 골라 주세요",
+    },
+    bag: {
+      free: "가방 칸 제한 없음",
+      freeSub: "켜면 아이템을 얼마든지 들어요",
+      slots: "가방 칸",
+      unit: "칸",
+      held: (n: number) => `지금 가장 많이 든 캐릭터가 ${n}칸을 써서 그보다 적게는 못 줄여요.`,
+      gear: "장비칸",
+      gearNone: "장비칸이 없어요.",
+      name: "이름",
+      count: "칸 수",
+      kind: "모양",
+      add: "+ 장비칸 더하기",
+      lock: "캐릭터가 있어서 장비칸을 더하거나 지우거나 칸 수를 바꿀 수 없어요. 이름과 모양은 고칠 수 있어요.",
+      err: "이름이 비었거나 겹친 장비칸이 있어요",
+    },
+  },
+};
+export const EQ_KIND_NAME: Record<EqKind, string> = { txt: "글형", img: "그림형" };
+/** "쇠파이프" + 조사 — 화면이 이름을 굵게 따로 그릴 때 */
+export const tail = (n: string, pair: Parameters<typeof josa>[1]): string => josa(n, pair);

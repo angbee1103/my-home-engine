@@ -40,15 +40,17 @@ function refuse(a: ReturnType<typeof can>): Fail {
   return FORBIDDEN;
 }
 
-/** 메뉴에 있는 것(지우지 않은 게시판 + 바깥 링크 · V1은 세계형 빼고) */
+/** 메뉴에 있는 것(지우지 않은 게시판 + 바깥 링크). 세계형 게시판은 세계형을 끈 동안에도 여기 있어요(제어판에 "세계형 꺼짐"으로 남아서 — 순서 · 이름 · 지우기가 돼야 해요) */
 async function liveBoards(tx: Tx): Promise<BoardRow[]> {
-  return ((await tx`select * from app.boards where deleted_at is null and kind is distinct from 'world' order by ord, id`) as unknown as Raw[]).map(toBoard);
+  return ((await tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b where b.deleted_at is null order by b.ord, b.id`) as unknown as Raw[]).map(toBoard);
 }
 async function liveBoard(tx: Tx, id: unknown): Promise<BoardRow | null> {
   if (!isIdLike(id)) return null;
-  const [r] = (await tx`select * from app.boards where id = ${id} and deleted_at is null and kind is distinct from 'world'`) as unknown as Raw[];
+  const [r] = (await tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b where b.id = ${id} and b.deleted_at is null`) as unknown as Raw[];
   return r ? toBoard(r) : null;
 }
+/** 제어판에서 이 게시판을 볼 수 있나 — 세계형을 끈 동안의 세계형 게시판도 "볼 수 있는 사람" 칸으로만 봐요 */
+const seeTarget = (b: BoardRow) => boardTarget(b.kind === "world" ? { ...b, world_on: true } : b);
 const nameTaken = async (tx: Tx, name: string, except: string | null = null) =>
   (await tx`select 1 from app.boards where deleted_at is null and lower(btrim(name)) = lower(btrim(${name})) and id is distinct from ${except} limit 1`).length > 0;
 
@@ -77,7 +79,7 @@ async function nextSlot(tx: Tx): Promise<{ ord: number; full: boolean }> {
   await tx`select 1 from app.home_public for update`;
   const [r] = await tx`
     select coalesce(max(ord), 0) + 1 as ord,
-      count(*) filter (where deleted_at is null and kind is distinct from 'world')::int as live
+      count(*) filter (where deleted_at is null)::int as live
     from app.boards`;
   return { ord: Number(r!.ord), full: (r!.live as number) >= BOARD_LIMITS.max };
 }
@@ -92,7 +94,7 @@ async function insertBoard(tx: Tx, b: BoardRow): Promise<BoardRow | "taken"> {
 
 /* ── 목록은 읽기 문(lib/server/doors/boards.ts의 board_admin_list) ── */
 
-/** 새 게시판 — 이름(같은 이름 금지) + 종류(만든 뒤 못 바꿔요 · V1에 세계형 없음) · 메뉴 맨 아래에 붙어요 */
+/** 새 게시판 — 이름(같은 이름 금지) + 종류(만든 뒤 못 바꿔요 · 세계형은 세계형을 쓰는 홈에서만) · 메뉴 맨 아래에 붙어요 */
 export const board_create = defineDoor<unknown, AdminBoardItem>({
   name: "board_create",
   mode: "write",
@@ -104,13 +106,15 @@ export const board_create = defineDoor<unknown, AdminBoardItem>({
     const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     if (Object.keys(r).some((k) => k !== "name" && k !== "kind")) return invalid("patch");
     const name = cleanBoardName(r.name);
-    const kind = (BOARD_KINDS_V1 as readonly unknown[]).includes(r.kind) ? (r.kind as BoardKind) : null;
+    const worldOn = r.kind === "world" && (await ctx.tx`select 1 from app.w_home where use_world`).length > 0;
+    const kind = (BOARD_KINDS_V1 as readonly unknown[]).includes(r.kind) || worldOn ? (r.kind as BoardKind) : null;
     if (!name || !kind) return invalid(...(!name ? ["name"] : []), ...(!kind ? ["kind"] : []));
     const slot = await nextSlot(ctx.tx);
     if (await nameTaken(ctx.tx, name)) return invalid("name_taken");
     if (slot.full) return { ok: false, error: "blocked", reason: "board_full" };
     const row = await insertBoard(ctx.tx, { ...newBoardDefaults(kind), id: newId(), name, ord: slot.ord, deleted_at: null, deleted_by: null });
     if (row === "taken") return invalid("name_taken");
+    if (worldOn) row.world_on = true;
     await writeAudit(ctx.tx, ctx.now, ctx.viewer.id, "board.create", { kind: "board", label: name }, { kind });
     return done({ ...boardItem(row), count: 0 });
   },
@@ -163,7 +167,7 @@ export const board_update = defineDoor<{ id: unknown; raw: unknown }, AdminBoard
   run: async (ctx, input) => {
     const v = ctx.viewer;
     const b = await liveBoard(ctx.tx, input.id);
-    if (!b || (b.t === "board" && !isOk(can(v, "board.view", boardTarget(b))))) return NOT_FOUND;
+    if (!b || (b.t === "board" && !isOk(can(v, "board.view", seeTarget(b))))) return NOT_FOUND;
     const a = can(v, "board.manage");
     if (!isOk(a)) return refuse(a);
     const c = checkBoardPatch(b, input.raw);
@@ -180,7 +184,7 @@ export const board_update = defineDoor<{ id: unknown; raw: unknown }, AdminBoard
     const got = await uniqueName(ctx.tx, async (sp) => (await sp`update app.boards set ${sp(patch, ...keys)} where id = ${b.id} returning *`) as unknown as Raw[]);
     if (got === "taken") return invalid("name_taken");
     if (!got[0]) return NOT_FOUND;
-    const row = toBoard(got[0]);
+    const row = toBoard({ ...got[0], world_on: b.world_on });
     const changed = boardPermChanged(b as unknown as Record<string, unknown>, c.value as Record<string, unknown>);
     if (changed.length) await writeAudit(ctx.tx, ctx.now, v.id, "board.perm", { kind: "board", label: row.name }, { fields: changed });
     return done({ ...boardItem(row), count: row.t === "link" ? 0 : await readableCount(ctx.tx, row.id) });
@@ -215,7 +219,7 @@ export const board_delete = defineDoor<{ id: unknown }, { count: number }>({
   run: async (ctx, input) => {
     const v = ctx.viewer;
     const b = await liveBoard(ctx.tx, input.id);
-    if (!b || b.t !== "board" || !isOk(can(v, "board.view", boardTarget(b)))) return NOT_FOUND;
+    if (!b || b.t !== "board" || !isOk(can(v, "board.view", seeTarget(b)))) return NOT_FOUND;
     const a = can(v, "board.delete");
     if (!isOk(a)) return refuse(a);
     const count = await readableCount(ctx.tx, b.id);
@@ -256,7 +260,7 @@ export const board_look = defineDoor<{ id: unknown; raw: unknown }, { done: true
   run: async (ctx, input) => {
     const v = ctx.viewer;
     const b = await liveBoard(ctx.tx, input.id);
-    if (!b || b.t !== "board" || !isOk(can(v, "board.view", boardTarget(b)))) return NOT_FOUND;
+    if (!b || b.t !== "board" || !isOk(can(v, "board.view", seeTarget(b)))) return NOT_FOUND;
     const a = can(v, "board.manage");
     if (!isOk(a)) return a.result === "blocked" ? { ok: false, error: "blocked", reason: a.reason } : FORBIDDEN;
     const c = checkBoardLook(input.raw);

@@ -28,7 +28,7 @@ export const ADMIN_TRASH = {
     empty: "휴지통이 비었어요",
     table: "휴지통",
     cols: { pick: "고르기", kind: "종류", title: "제목", board: "게시판", by: "지운 사람", at: "지운 날", left: "남은 날" },
-    kind: { comment: "댓글", board: "게시판", memo_entry: "메모", widget: "위젯" },
+    kind: { comment: "댓글", board: "게시판", memo_entry: "메모", widget: "위젯", world: "세계" },
     boardTitle: (name: string, n: number) => `${name} · 글 ${n}개`,
     priv: " · 비공개",
     left: (n: number) => `${n}일 남음`,
@@ -56,6 +56,7 @@ export const ADMIN_TRASH = {
     boardFirst: "게시판이 휴지통에 있어요 · 게시판부터 되살려요",
     boardSkip: (n: number) => (n ? `${n}개를 되살렸어요 · ` : "") + "지운 게시판은 게시판 권한을 맡은 사람만 되살려요",
     coNoPurgeBoard: "지운 게시판은 주인만 영구 삭제해요",
+    coNoPurgeWorld: "지운 세계는 주인만 영구 삭제해요",
     pages: "쪽",
   },
 
@@ -74,6 +75,8 @@ export const ADMIN_TRASH = {
     makeHint: "글 · 댓글 · 설정 · 테마 · 멤버 이름 · 아이디가 들어가요. 비공개 글도 들어가요(만들 때 한 번 더 알려요). 계정 비밀번호 · 키는 안 들어가고, 글 비밀번호는 되돌려 읽을 수 없는 모양(해시)으로만 들어가요. 파일은 직접 보관해요(다른 곳으로 옮길 때도 이 파일).",
     makeTitle: "백업 파일을 만들까요?",
     makeBody: (co: boolean) => `이 파일에는 비공개 글도 들어가요. 파일만 있으면 누구나 열어 볼 수 있으니 안전한 곳에 보관해 주세요. 누가 언제 만들었는지 기록에 남아요${co ? " · 주인에게 알림이 가요." : "."}`,
+    /** 세계형 게시판이 있는 홈에만 */
+    makeWorld: "세계의 대화도 모두 들어가요 — 비공개 대화방 · 귓속말 · GM만 보는 글까지요.",
     makeTrash: "휴지통에 있는 것은 들어가지 않아요.",
     makeOk: "만들기",
     made: (name: string) => `${name}${josa(name, "을/를")} 내려받아요`,

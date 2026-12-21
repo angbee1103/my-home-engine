@@ -1,4 +1,4 @@
-import { createDecipheriv, createECDH, createHmac, randomBytes } from "node:crypto";
+import { decrypt, newDevice, reg, type Device } from "./device";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PUSH_DEVICES } from "@/lib/config/limits";
 import { runDaily } from "@/lib/data/fake/notify";
@@ -101,36 +101,6 @@ async function trash(id: string, on: boolean) {
 }
 
 /* ── 기기 알림: 바깥 서비스 대신 받는 곳 · 기기 열쇠 ───────────── */
-
-type Device = { endpoint: string; p256dh: string; auth: string; ecdh: ReturnType<typeof createECDH>; authKey: Buffer };
-let seq = 0;
-function newDevice(host = "fcm.googleapis.com"): Device {
-  const ecdh = createECDH("prime256v1");
-  ecdh.generateKeys();
-  const authKey = randomBytes(16);
-  return { endpoint: `https://${host}/fcm/send/t${++seq}-${randomBytes(6).toString("hex")}`, p256dh: ecdh.getPublicKey().toString("base64url"), auth: authKey.toString("base64url"), ecdh, authKey };
-}
-const reg = (d: Device) => ({ endpoint: d.endpoint, ua: "시험 · 크롬", keys: { p256dh: d.p256dh, auth: d.auth } });
-
-const hmac = (k: Uint8Array, d: Uint8Array) => createHmac("sha256", k).update(d).digest();
-/** 기기가 하는 일 — 받은 몸을 기기의 열쇠로 풀어요(RFC 8291 · 8188) */
-function decrypt(d: Device, body: Uint8Array): Record<string, string> {
-  const b = Buffer.from(body);
-  const salt = b.subarray(0, 16);
-  const idlen = b[20]!;
-  const asPublic = b.subarray(21, 21 + idlen);
-  const ct = b.subarray(21 + idlen);
-  const ua = d.ecdh.getPublicKey();
-  const ikm = hmac(hmac(d.authKey, d.ecdh.computeSecret(asPublic)), Buffer.concat([Buffer.from("WebPush: info\0", "latin1"), ua, asPublic, Buffer.from([1])])).subarray(0, 32);
-  const prk = hmac(salt, ikm);
-  const cek = hmac(prk, Buffer.concat([Buffer.from("Content-Encoding: aes128gcm\0", "latin1"), Buffer.from([1])])).subarray(0, 16);
-  const nonce = hmac(prk, Buffer.concat([Buffer.from("Content-Encoding: nonce\0", "latin1"), Buffer.from([1])])).subarray(0, 12);
-  const dec = createDecipheriv("aes-128-gcm", cek, nonce);
-  dec.setAuthTag(ct.subarray(ct.length - 16));
-  const plain = Buffer.concat([dec.update(ct.subarray(0, ct.length - 16)), dec.final()]);
-  expect(plain[plain.length - 1], "마지막 묶음 표시").toBe(2);
-  return JSON.parse(plain.subarray(0, plain.length - 1).toString("utf8")) as Record<string, string>;
-}
 
 type Sent = { endpoint: string; headers: Record<string, string>; body: Uint8Array };
 let sent: Sent[] = [];

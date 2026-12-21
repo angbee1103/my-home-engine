@@ -4,13 +4,16 @@ name: check
 
 on:
   push:
-    branches: ["**"]
+    # 세계형 작업 가지(w/…)에서는 안 돌아요 — 올리기 전에 작업 공간에서 같은 시험을 돌리고, 시험용 홈(test-home)에 올릴 때 전부 돌아요
+    # (2026-12-17 ~ 20 Actions 시간의 약 절반이 작업 가지 시험이었어요 · 프로젝트 문서 26 문서 10장). 꼭 필요하면 Actions에서 손으로 돌려요.
+    branches-ignore: ["w/**"]
     # 문서만 바뀐 올리기는 시험할 코드가 없어서 건너뛰어요(2026-12-09 — Actions 시간 아끼기, 검토는 그대로)
     paths-ignore:
       - "**/*.md"
   pull_request:
     paths-ignore:
       - "**/*.md"
+  workflow_dispatch:
 
 permissions:
   contents: read

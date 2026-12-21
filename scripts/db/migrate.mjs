@@ -71,6 +71,9 @@ async function main() {
     }
     const res = await applyMigrations(sql, { dir, engine, log: say });
     say(res.applied.length ? `새로 적용한 변경 ${res.applied.length}개 · 지금 ${res.latest}번까지` : `새로 적용할 변경이 없어요 · 지금 ${res.latest}번까지`);
+    // 세계형 실시간의 채널 잠금 규칙 — 빌드마다 한 번 더 봐요(실시간을 나중에 켠 프로젝트도 다시 배포하면 달리게). 안 달려도 빌드는 이어가요
+    const [rt] = await sql`select app.w_rt_setup() as r`;
+    say(`세계형 실시간의 잠금 규칙: ${rt.r === "ok" ? "달려 있어요" : rt.r === "absent" ? "이 DB에는 실시간이 없어요(세계의 새 글은 [새 글 보기]로 받아요)" : `달지 못했어요(${rt.r}) — 제어판 › 멤버 › 세계형 › [실시간 확인]에서 다시 봐 주세요`}`);
     if (made) {
       const keep = Number(/beforeUpdate: (\d+)/.exec(readFileSync(join(root, "lib/config/limits.ts"), "utf8"))?.[1] ?? "3");
       try {

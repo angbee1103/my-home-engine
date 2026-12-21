@@ -68,11 +68,18 @@ export const backup_status = defineDoor<null, BackupStatus>({
       + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.link_banners x)
       + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.stickers x)
       + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.color_sets x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_worlds x where x.deleted_at is null)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_world_private x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_world_people x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_characters x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_rooms x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_messages x)
+      + (select coalesce(sum(octet_length(to_jsonb(x)::text)), 0) from app.w_gm_log x)
       )::bigint as n`) as unknown as Raw[];
     const base = Number(sz?.n ?? 0);
     const files = (await tx`
       select type, count(*)::int as n, coalesce(sum(bytes), 0)::bigint as b from app.files
-      where state in ('post', 'decor', 'face', 'dday') and draft_id is null group by type`) as unknown as Raw[];
+      where state in ('post', 'decor', 'face', 'dday', 'w_world', 'w_design', 'w_char', 'w_msg', 'w_mat') and draft_id is null and w_ref is distinct from 'draft' group by type`) as unknown as Raw[];
     const size = { base, photos: 0, videos: 0, photo_n: 0, video_n: 0 };
     for (const f of files) {
       if (isVideo(f.type as string)) {

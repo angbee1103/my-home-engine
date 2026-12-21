@@ -16,4 +16,37 @@ export const R: Line[] = [
   { id: "R18", who: "owner", action: "post_trash", target: "post:여러 개 중 하나가 도중에 사라짐", via: ["api"], expect: "notfound", say: "한꺼번에 지우기 · 되살리기 · 영구 삭제가 중간에 실패 — 통째로 취소(아무것도 안 바뀜)", since: "B6" },
   { id: "R21", who: ["owner", "co"], action: "trash_purge", target: "trash:같은 글을 영구 삭제와 되살리기가 동시에", via: ["api"], expect: "ok", say: "영구 삭제와 되살리기가 겹침 — 한쪽만 되고 늦은 쪽은 없음 · 반쯤 지워진 것 0(댓글 · 사진 줄이 남거나 글만 남는 일 없음)", since: "B6" },
   { id: "R22", who: ["owner", "member1"], action: "backup_import", target: "backup:가져오기 · 되돌리기가 도는 동안의 글쓰기", via: ["api"], expect: "ok", say: "가져오기 · 되돌리기(바꾸기)가 도는 동안 다른 사람이 글을 쓰면 — 그 글쓰기는 끝날 때까지 기다리고, 홈은 백업의 모습 + 그 뒤의 글쓰기(반만 섞인 모습 0 · 반쯤 지워진 게시판 0)", since: "B15" },
+  // ── 세계형(W1-①) — 해 보는 일은 tests/db/world.test.ts ──
+  { id: "R4-w", who: "member1", action: "w_create", target: "world:같은 이름", via: ["api"], expect: "ok", say: "같은 이름의 세계를 동시에 만들기 — 한쪽만 되고 늦은 쪽은 '이미 있는 이름'(같은 번호표로 두 번 보내면 세계는 하나 · 답은 같음)", since: "W1-1" },
+  { id: "R2-w", who: ["guest", "member2"], action: "w_link_use", target: "link:남은 횟수 1", via: ["api"], expect: "ok", say: "세계 초대 링크의 남은 횟수 1에 두 사람이 동시에(가입 신청이든 [초대 받기]든) — 한 사람만 되고 늦은 쪽은 틀린 링크와 같은 말", since: "W1-2" },
+  { id: "R23", who: ["member2", "pending"], action: "w_link_use", target: "link:같은 사람이 두 기기에서", via: ["api"], expect: "ok", say: "같은 사람이 같은 세계 초대 링크를 두 기기에서 동시에 — 횟수는 한 번만 줄어요(이미 이어진 사람 · GM이 눌러도 안 줄어요)", since: "W1-2" },
+  { id: "R5", who: "member1", action: "w_cogm_set", target: "world:공동 GM의 마지막 자리", via: ["api"], expect: "ok", say: "공동 GM의 마지막 한 자리에 두 사람을 동시에 — 한 사람만 들어가고 늦은 쪽은 '자리가 다 찼어요'(세계의 마지막 한 자리는 캐릭터가 생기는 W1-③에서 꼬리표로)", since: "W1-1" },
+  { id: "R6", who: ["member1", "member2"], action: "w_gm_answer", target: "world:GM 넘기기의 수락과 취소", via: ["api"], expect: "ok", say: "GM 넘기기의 수락과 취소가 동시에 — 먼저 닿은 쪽만(GM이 둘이거나 없는 일 0)", since: "W1-1" },
+  { id: "R6-status", who: ["member1", "member2"], action: "w_status", target: "world:진행 상태", via: ["api"], expect: "ok", say: "GM과 공동 GM이 진행 상태를 동시에 다른 값으로 — 먼저 닿은 쪽만 되고 늦은 쪽은 '방금 다른 사람이 먼저 했어요'", since: "W1-1" },
+  // ── 세계형(W1-③) — 해 보는 일은 tests/db/world-char.test.ts ──
+  { id: "R4-char", who: ["member2", "co"], action: "w_char_make", target: "char:같은 이름", via: ["api"], expect: "ok", say: "같은 이름의 캐릭터를 동시에 만들기 — 한쪽만 되고 늦은 쪽은 '이미 있는 이름'(같은 번호표로 두 번 보내면 캐릭터는 하나)", since: "W1-3" },
+  { id: "R5-char", who: ["member2", "co"], action: "w_char_make", target: "world:마지막 한 자리", via: ["api"], expect: "ok", say: "세계의 마지막 한 자리에 두 사람이 동시에 참여 · 승인 — 넘지 않고 늦은 쪽은 '자리가 다 찼어요'", since: "W1-3" },
+  { id: "R6-char", who: ["member1", "member2"], action: "w_char_decide", target: "char:같은 신청", via: ["api"], expect: "ok", say: "GM과 공동 GM이 같은 캐릭터를 동시에 승인 · 거절 / 승인과 신청 취소가 동시에 — 먼저 닿은 쪽만", since: "W1-3" },
+  // ── 세계형(W2-①) — 해 보는 일은 tests/db/world-play.test.ts ──
+  { id: "R8", who: ["member1", "co"], action: "w_msg_send", target: "room:완료와 글 보내기", via: ["api"], expect: "ok", say: "방 완료(세계 완결 · 방에서 빼기)와 글 보내기가 동시에 — 닿은 순서대로: 글이 남거나 거절되거나 둘 중 하나 · 완료 줄 뒤에 글이 붙는 일 0(고치는 중에 GM이 지움은 W2-③에서 꼬리표로)", since: "W2-1" },
+  { id: "R15", who: "co", action: "w_msg_send", target: "room:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "글 보내기 · 방 만들기를 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음", since: "W2-1" },
+  { id: "R15-order", who: ["co", "co2", "member1"], action: "w_msg_send", target: "room:여럿이 한꺼번에", via: ["api"], expect: "ok", say: "한 방에 여럿이 한꺼번에 보내도 빠지는 글 0 · 같은 때 0 · '이 뒤의 글'이 놓치는 줄 0", since: "W2-1" },
+  { id: "R8-gone", who: ["member1", "co"], action: "w_msg_edit", target: "msg:고치는 중에 GM이 지움", via: ["api"], expect: "ok", say: "고치는 중에 GM이 그 글을 지움(동시에 · 그 뒤에) — 지우기가 이겨요: 끝 모습은 늘 'GM이 지운 메시지예요' · 글 0", since: "W2-3" },
+  { id: "R15-dice", who: "co", action: "w_dice", target: "room:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "주사위를 두 번 누름(끊겨서 다시 보냄) — 한 번만 굴러요 · 답도 같음", since: "W2-3" },
+  // ── 세계형(W3-②) — 해 보는 일은 tests/db/world-trade.test.ts ──
+  { id: "R12", who: ["co", "co2"], action: "w_trade_answer", target: "trade:수락이 겹침 · 수락과 취소가 겹침", via: ["api"], expect: "ok", say: "같은 교환을 두 기기에서 수락 / 수락과 취소가 동시에 — 먼저 닿은 쪽 하나만 · 양쪽 가방은 한 번만 바뀌고 반쯤 옮겨진 물건 0", since: "W3-2" },
+  { id: "R12-give", who: "co", action: "w_give", target: "char:마지막 하나를 두 기기에서", via: ["api"], expect: "ok", say: "마지막 하나를 두 기기에서 동시에 건넴 / 같은 번호표로 두 번 — 한 번만 건네지고 늦은 쪽은 '그사이 없어진 물건'", since: "W3-2" },
+  { id: "R12-full", who: ["co", "co2"], action: "w_trade_answer", target: "trade:받는 쪽 가방이 가득", via: ["api"], expect: "blocked", say: "교환 · 주기에서 한쪽 가방에 다 안 들어가면 통째로 안 됨(보이되 막힘 · 양쪽 가방 그대로 · 교환은 기다리는 채로)", since: "W3-2" },
+  { id: "R12-claim", who: "co", action: "w_claim_take", target: "claim:[받기]를 두 번", via: ["api"], expect: "ok", say: "〈받을 것〉의 [받기]를 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만 들어오고 늦은 쪽은 '그사이 없어진 물건'", since: "W3-2" },
+  { id: "R9", who: ["co", "co2"], action: "w_press", target: "room:한 방에서 두 사람이 다른 진입을 동시에", via: ["api"], expect: "ok", say: "한 방에서 두 사람이 다른 진입을 동시에 — 하나만 돌고 늦은 쪽은 '진행 중'(늦은 쪽 횟수는 안 깎임) · 세계에 하나인 횟수를 두 방이 동시에 써도 한 번만", since: "W4-1" },
+  { id: "R9-tick", who: ["co", "co2", "member1"], action: "w_tick", target: "run:제한시간이 끝난 선택지", via: ["api"], expect: "ok", say: "제한시간이 끝난 뒤 여러 사람이 한꺼번에 [시간 끝]을 보내고 · 마지막 표와 겹쳐도 — 결과는 한 번(카드 하나 · 갈래 줄 하나)", since: "W4-1" },
+  { id: "R10", who: "co", action: "w_press", target: "char:같은 캐릭터가 두 방에서 동시에", via: ["api"], expect: "ok", say: "같은 캐릭터로 두 방의 진입을 동시에 — 하나만(늦은 쪽은 '다른 방에서 진행 중')", since: "W4-1" },
+  // ── W4-③ — 흐름 블록: 해 보는 일은 tests/db/world-flow.test.ts ──
+  { id: "R7", who: ["co", "co2"], action: "w_press", target: "world:두 방이 동시에 일차 넘기기", via: ["api"], expect: "ok", say: "두 방에서 거의 동시에 일차 +1 — 한 번만 오르고 방마다 일차 줄 하나(늦은 쪽은 GM 줄 '이미 N일차')", since: "W4-3" },
+  { id: "R14", who: ["co", "co2", "member1"], action: "w_answer", target: "run:투표 마감 · 퍼즐의 남은 기회 · 제한시간 끝", via: ["api"], expect: "ok", say: "마지막 표와 [시간 끝]이 겹침 · 동시에 낸 퍼즐 답 · 여러 사람이 한꺼번에 보낸 제한시간 끝 — 결과는 한 번(닿은 차례)", since: "W4-3" },
+  { id: "R28", who: ["co", "member1"], action: "w_press", target: "room:플래그(같은 방 전원)를 켜는 순간 사람이 드나듦", via: ["api"], expect: "ok", say: "[플래그 · 같은 방 전원]을 켜는 누르기와 방에 캐릭터 넣기 · 빼기가 겹쳐도 — 그 순간 방에 든 캐릭터로만 정해져요(반쯤 켜진 사람 0 · 나중에 든 사람은 안 켜짐)", since: "W4-2" },
+  { id: "R26", who: "co", seat: "in_room", action: "w_press", target: "run:[이동 · 누른 사람]이 중간에 실패", via: ["api"], expect: "ok", say: "[이동 · 누른 사람]이 새 방을 만들다 실패 — 통째로 없던 일(원래 방 · 캐릭터 · 줄 · 횟수 · 흐름 그대로 · 새 방 0)", since: "W5-1" },
+  { id: "R25", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "world:두 방이 동시에 일차 +1 · 세계 일차 기준 행동 횟수", via: ["api"], expect: "ok", say: "두 방이 거의 동시에 일차 +1 → 세계 일차 기준 행동 횟수는 한 번만 채워짐 · GM이 일차를 낮췄다 다시 올려도 같은 일차에서는 또 안 채워짐(게이지 · 펫 배고픔은 W7-4)", since: "W5-3" },
+  { id: "R12-act", who: "co", seat: "in_room", action: "w_move", target: "place:이동 비용 '행동 횟수'가 한 명 모자람", via: ["api"], expect: "blocked", say: "이동 비용에 행동 횟수가 있고 한 명이 모자라면 전부 안 됨 — 누구의 행동 횟수 · 화폐도 안 깎이고 방 · 턴 그대로(R12의 W5 꼬리표)", since: "W5-3" },
+  { id: "R27", who: "co", seat: "in_room", action: "w_press", target: "run:내보내기와 진입 누름 · 방 들어가기가 겹침", via: ["api"], expect: "ok", say: "내보내기와 그 방의 진입 누름 · 방 들어가기가 동시에 — 차례대로(내보내기 장소의 방을 같이 잠금) · 결과가 한 가지(내보내진 캐릭터는 그 장소의 방에 없음)", since: "W5-2" },
 ];

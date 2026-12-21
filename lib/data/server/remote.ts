@@ -7,6 +7,7 @@
  * - 응답은 어디에도 저장하지 않아요(`cache: "no-store"` — 서버도 같은 머리말을 붙여요 · X1-05).
  * - 읽기 문은 잠깐(DOOR_BATCH.waitMs) 모아 `POST /api/door/_batch` 한 번으로 보내요(B16 · 서버 호출 수 · Vercel 요청 수를 줄이려고).
  */
+import { WORLD_READ_DOORS } from "@/lib/world/doors";
 import { DOOR_BATCH } from "@/lib/config/limits";
 
 /** 아직 서버에 만들지 않은 문을 불렀을 때 — 시험용 홈에서 "준비 중" 화면을 그리려고 종류를 따로 둬요 */
@@ -33,6 +34,7 @@ export const READ_DOORS: ReadonlySet<string> = new Set([
   "book_presets_mine", "list_themes", "list_widgets", "layout_history_list", "list_other_widgets", "color_sets_list", "dday_list", "calendar_list",
   "calendar_month", "calendar_sticker_days", "sticker_list", "placed_sticker_list", "notify_list", "notify_count", "notify_prefs_get", "version_info", "notice_list", "notice_band",
   "health_check", "theme_export", "backup_status", "backup_preview", "backup_restore_preview",
+  ...WORLD_READ_DOORS,
 ]);
 
 type Waiting = { name: string; args: unknown[]; ok: (v: unknown) => void; bad: (e: unknown) => void };

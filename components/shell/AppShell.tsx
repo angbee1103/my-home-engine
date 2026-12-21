@@ -29,7 +29,7 @@ import { useNavToast } from "./navToast";
 import styles from "./shell.module.css";
 
 /** 틀 없이 그리는 주소(앞부분) */
-const CHROMELESS = ["/dev", "/login", "/join", "/reset"];
+const CHROMELESS = ["/dev", "/login", "/join", "/reset", "/invite"];
 
 export function hasChrome(pathname: string | null): boolean {
   const p = pathname ?? "/";

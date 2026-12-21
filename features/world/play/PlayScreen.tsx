@@ -1,0 +1,291 @@
+"use client";
+
+/**
+ * 플레이 화면(시안 10-9 PC 세 칸 · 10-10 폰) — 왼쪽 대화목록 · 가운데 대화 · 오른쪽 상태.
+ * 폰: 가운데만 보이고, 대화목록은 왼쪽에서 열려요 · 상태는 아래 탭. 고르는 방은 주소의 ?r=에 남아요(새로 열어도 · 주소를 보내도 그 방).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "@/components/common/Link";
+import { replaceQuery, useQueryParam } from "@/components/common/list/useListQuery";
+import { useToast } from "@/components/common/toast/ToastProvider";
+import { Icon } from "@/components/icons/Icon";
+import { nextEnd, withFaces } from "@/lib/world/bagView";
+import { LIVE, MSG_PAGE } from "@/lib/world/limits";
+import { badgeOf, pickRoom } from "@/lib/world/play";
+import { dayLabel } from "@/lib/world/day";
+import { whyText } from "@/lib/world/text";
+import { PT } from "@/lib/world/textPlay";
+import { w_pref_set } from "@/lib/world/data";
+import type { FaceNews, PlayPrefs, PlayRoom, PlayView, PrefPatch } from "@/lib/world/types";
+import { BellButton } from "@/features/notify/BellButton";
+import { useNarrow } from "@/lib/shell/useNarrow";
+import { introHref } from "../ToList";
+import { themedStyle } from "../themed";
+import world from "../world.module.css";
+import { CharPop } from "./CharPop";
+import { readDraft, saveDraft } from "./draft";
+import lineCss from "./lines.module.css";
+import { lookOf } from "./look";
+import { MakeRoom } from "./MakeRoom";
+import { MapPane } from "./MapPane";
+import styles from "./play.module.css";
+import { PrefsDialog } from "./PrefsDialog";
+import { RoomList } from "./RoomList";
+import { StatusPane } from "./StatusPane";
+import { Talk } from "./Talk";
+import { useFeed } from "./useFeed";
+import { useLive } from "./useLive";
+import { useSeen } from "./useSeen";
+import { usePhoneBox } from "./usePhoneBox";
+import { SoundButton } from "./SoundButton";
+import { useWorldBgm } from "./useWorldBgm";
+import { GmModeContext } from "./gmMode";
+
+export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () => Promise<void> }) {
+  // 실시간 · 내 행동으로 바뀐 캐릭터의 겉(막대 · 장착)을 받은 자료 위에 얹어요 — 자료를 새로 받으면 그것이 새것이에요
+  const [faces, setFaces] = useState<{ of: PlayView; m: ReadonlyMap<string, FaceNews> }>({ of: got, m: new Map() });
+  const [turns, setTurns] = useState<Record<string, number>>({});
+  /** 화면의 자료를 새로 — 보고 있는 가방 속도 같이(다른 방에 있거나 끊긴 동안에는 겉의 소식이 안 왔을 수 있어서) */
+  const [round, setRound] = useState(0);
+  // GM 모드(시스템 계정으로 말할 때만 GM 도구 — gmMode.tsx). 대화창이 정하고 상태 칸 · 지도 탭이 읽어요
+  const [gmOn, setGmOn] = useState(true);
+  const gmMode = useMemo(() => ({ on: gmOn, set: setGmOn }), [gmOn]);
+  const reload = useCallback(async () => {
+    setRound((n) => n + 1);
+    await load();
+  }, [load]);
+  const gotAt = useRef(0);
+  useEffect(() => {
+    gotAt.current = Date.now();
+  }, [got]);
+  const v = useMemo(() => (faces.of === got && faces.m.size ? { ...got, chars: withFaces(got.chars, faces.m) } : got), [got, faces]);
+  const putFaces = useCallback((news: FaceNews[]) => setFaces((f) => ({ of: got, m: new Map([...(f.of === got ? f.m : []), ...news.map((n): [string, FaceNews] => [n.id, n])]) })), [got]);
+  const hearFaces = useCallback(
+    (news: FaceNews[]) => {
+      putFaces(news);
+      setTurns((t) => ({ ...t, ...Object.fromEntries(news.map((n) => [n.id, (t[n.id] ?? 0) + 1])) }));
+    },
+    [putFaces],
+  );
+  // 시간으로 끝나는 버프 · 장비가 있으면 그때 한 번 새로(올라간 스탯이 누구에게나 보여서 화면 전체를)
+  const end = nextEnd(v.chars);
+  useEffect(() => {
+    const wait = end === null ? Infinity : Math.max(1000, end - Date.now() + 500);
+    if (wait > 86_400_000) return;
+    const t = setTimeout(() => void reload(), wait);
+    return () => clearTimeout(t);
+  }, [end, reload]);
+  const [who, setWho] = useState("");
+  const toast = useToast();
+  const box = useRef<HTMLElement>(null);
+  usePhoneBox(box);
+  const want = useQueryParam("r");
+  const room = pickRoom(v, want);
+  const id = room?.id ?? "";
+  const [tab, setTab] = useState<"talk" | "status" | "map">("talk");
+  const [list, setList] = useState(false);
+  const [making, setMaking] = useState(false);
+  // 못 보낸 글을 입력 칸에 돌려놓을 때 입력 칸을 새로 그려요
+  const [rev, setRev] = useState(0);
+  const [bumps, setBumps] = useState<{ of: PlayView | null; zero: string[]; n: Record<string, number> }>({ of: null, zero: [], n: {} });
+  // 방금 바꾼 내 설정(목록을 새로 받기 전까지)
+  const [mine, setMine] = useState<{ of: PlayView; p: PlayPrefs } | null>(null);
+  const prefs = mine?.of === got ? mine.p : v.prefs;
+  const [gear, setGear] = useState(false);
+  const narrow = useNarrow();
+  // 세계 브금 — 지금 보는 방의 값이 먼저(D6b 14장 들리는 차례)
+  const sound = useWorldBgm(v, room?.id ?? null);
+
+  const feed = useFeed((p, r) => {
+    // 사진이나 받는 사람을 고른 글은 그 창이 열린 채로 쓴 것을 들고 있어요
+    if (!p.to && !p.media && p.as.t !== "name") {
+      const now = readDraft(p.room);
+      saveDraft(p.room, { t: now.t ? `${p.text}\n${now.t}` : p.text, c: p.as.t === "char" ? p.as.id : "acct" });
+      setRev((n) => n + 1);
+    }
+    const why = r && !r.ok ? r.reason : undefined;
+    toast.show(why ? `${whyText(why, PT.sendFail)} · ${PT.sendFail}` : PT.sendFail);
+    if (r) void reload(); // 서버가 거절했으면 그사이 방이 바뀐 거예요(완료 · 빠짐 · 완결)
+  });
+  const { fresh } = feed;
+  // 지금 일차 — 연 때의 값과 받은 일차 줄 가운데 큰 것(실시간으로 일차 줄이 오면 머리줄도 바뀌어요)
+  const dayNow = useMemo(() => {
+    let n = v.day.n;
+    for (const f of Object.values(feed.feeds)) for (const l of f?.lines ?? []) if (l.kind === "day" && l.flow?.t === "day" && l.flow.day > n) n = l.flow.day;
+    return n;
+  }, [v.day.n, feed.feeds]);
+
+  // 방을 열 때 · 다른 방으로 옮길 때
+  // 주소의 방이 **새로 받은 목록**에 없을 때만(빠짐 · 지워짐 · 안 적음) 지금 여는 방으로 고쳐 적어요.
+  // 방금 만든 방은 목록보다 주소가 먼저 바뀔 수 있어서, 주소만 바뀐 때에는 손대지 않아요
+  const wanted = useRef(want);
+  useEffect(() => {
+    wanted.current = want;
+  }, [want]);
+  useEffect(() => {
+    if (!got.rooms.some((r) => r.id === wanted.current) && id) replaceQuery({ r: id });
+  }, [got, id]);
+  useEffect(() => {
+    if (id) void fresh(id);
+  }, [id, fresh]);
+
+  // 이 탭으로 돌아올 때 — 놓친 글과 방 목록을 한 번(연달아 묻지 않게 틈을 둬요)
+  const last = useRef(0);
+  const again = useCallback(async () => {
+    last.current = Date.now();
+    const [n] = await Promise.all([id ? fresh(id) : Promise.resolve(0), reload()]);
+    return n;
+  }, [id, fresh, reload]);
+  useEffect(() => {
+    last.current = Date.now();
+    const back = () => {
+      if (document.visibilityState === "visible" && Date.now() - last.current > MSG_PAGE.focusSec * 1000) void again();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [again]);
+
+  // 실시간 — 지금 연 방 하나만(완료한 방 · 완결한 세계는 새 글이 없어서 안 이어요)
+  const live = useLive(room && !room.done_at && v.world.status !== "done" ? id : "", {
+    state: feed.setLinked,
+    joined: (r) => {
+      void fresh(r);
+      if (Date.now() - gotAt.current > LIVE.oldSec * 1000) void reload();
+    },
+    last: feed.upTo,
+    line: feed.hear,
+    fix: feed.turn,
+    bump: (r) => setBumps((b) => ({ ...b, n: { ...b.n, [r]: (b.n[r] ?? 0) + 1 } })),
+    faces: hearFaces,
+    room: () => void reload(),
+    gone: (r) => {
+      void fresh(r);
+      void reload();
+    },
+  });
+
+  // 읽은 곳 — 지금 연 방에서 화면에 있는 마지막 글까지
+  const lines = feed.feeds[id]?.state === "ok" ? feed.feeds[id].lines : null;
+  useSeen(v.prefs !== null, id, lines ? (lines.at(-1)?.at ?? room?.last_at ?? null) : null);
+  // 지도가 새로 받을 때(W5-① 확인 12-19) — 방이 옮겨지거나 방이 새로 생기거나(방 목록의 장소) · 이 방에 대화 아닌 줄(진입 · [이동] · 해금 · 지문)이 오면.
+  // 대화 · 주사위 줄로는 안 불러요(한 줄마다 서버를 부르지 않게)
+  const mapTick = useMemo(() => {
+    const last = lines ? [...lines].reverse().find((l) => l.kind !== "chat" && l.kind !== "dice") : undefined;
+    return `${id}|${v.rooms.map((r) => `${r.id}:${r.place?.id ?? ""}`).join(",")}|${last?.id ?? ""}`;
+  }, [id, v.rooms, lines]);
+  // 안 읽은 수 = 서버가 센 것(목록을 받을 때) + 그 뒤로 온 신호. 이번에 연 방은 0부터 다시 세요
+  if (bumps.of !== got || !bumps.zero.includes(id) || bumps.n[id]) {
+    const keep: { zero: string[]; n: Record<string, number> } = bumps.of === got ? bumps : { zero: [], n: {} };
+    setBumps({ of: got, zero: keep.zero.includes(id) ? keep.zero : [...keep.zero, id], n: { ...keep.n, [id]: 0 } });
+  }
+  const unread = (r: PlayRoom) => (bumps.zero.includes(r.id) ? 0 : r.unread) + (bumps.n[r.id] ?? 0);
+
+  const set = async (patch: PrefPatch, done?: string) => {
+    const r = await w_pref_set(v.world.id, patch).catch(() => null);
+    if (!r?.ok) return toast.show(PT.saveFail);
+    setMine({ of: got, p: r.data });
+    if (done) toast.show(done);
+    if ("mute" in patch) void reload(); // 음소거를 풀면 안 읽은 수를 다시 세요
+  };
+
+  const go = (r: string) => {
+    replaceQuery({ r });
+    setList(false);
+    setTab("talk");
+  };
+  const peek = async () => {
+    const n = await again();
+    if (n === null) toast.show(PT.loadFail);
+    else if (n === 0) toast.show(PT.freshNone);
+  };
+
+  return (
+    <main ref={box} className={[styles.place, world.themed, lookOf(v.world.design.style)].filter(Boolean).join(" ")} style={themedStyle(v.world.design)} data-style={v.world.design.style} data-tab={tab} data-testid="play">
+      <header className={styles.head} data-k="head">
+        <Link href={introHref(v.world.board, v.world.id)} className={styles.ib} aria-label={PT.back}>
+          <Icon name="arrowLeft" size={20} />
+        </Link>
+        <h1>{v.world.name}</h1>
+        {/* 일차(W4-③ — 세계 설정 › 시간의 표시 · 표기) — 받은 일차 줄이 더 새것이면 그 일차 */}
+        {v.day.rules.dayOn ? (
+          <span className={styles.chip} data-testid="play-day">
+            {dayLabel(v.day.rules, dayNow)}
+          </span>
+        ) : null}
+        {v.world.status === "rest" ? <span className={styles.chip}>{PT.badge.rest}</span> : null}
+        <span className={styles.chip} data-on="1" data-testid="play-badge">
+          {badgeOf(v)}
+        </span>
+        <SoundButton pick={sound} />
+        {prefs ? (
+          <>
+            {narrow ? <BellButton className={`${styles.ib} ${lineCss.bell}`} iconOnly /> : null}
+            <button type="button" className={styles.ib} aria-label={PT.prefs} title={PT.prefs} onClick={() => setGear(true)} data-testid="world-gear">
+              <Icon name="gear" size={20} />
+            </button>
+          </>
+        ) : null}
+      </header>
+      <GmModeContext.Provider value={gmMode}>
+      <div className={styles.cols} data-k="cols">
+        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} />
+        {room ? (
+          <Talk
+            key={room.id}
+            rev={rev}
+            v={v}
+            room={room}
+            feed={feed}
+            live={live}
+            onList={() => setList(true)}
+            onFresh={peek}
+            onFace={setWho}
+            onNews={putFaces}
+            onChanged={async () => {
+              await again();
+            }}
+          />
+        ) : (
+          <section className={`${styles.fr} ${styles.talk} ${styles.none}`} data-k="fr">
+            <button type="button" className={`${styles.ib} ${styles.phone}`} aria-label={PT.openRooms} onClick={() => setList(true)}>
+              <Icon name="menu" size={20} />
+            </button>
+            <p>{PT.noRooms}</p>
+            <p className={world.small}>{v.create ? PT.noRoomsMake : PT.noRoomsWait}</p>
+          </section>
+        )}
+        <StatusPane key={`s-${id}`} v={v} room={room} turns={turns} round={round} onNews={putFaces} reload={reload} onFace={setWho} />
+        {/* 폰의 지도 탭(W5-①) — PC는 왼쪽 칸의 지도 탭이에요 */}
+        {narrow && tab === "map" ? (
+          <section className={`${styles.fr} ${styles.mapfr}`} data-k="fr" aria-label={PT.tabs.map} data-testid="map-tab">
+            <MapPane v={v} room={room} onPick={go} onMoved={reload} tick={mapTick} />
+          </section>
+        ) : null}
+      </div>
+      </GmModeContext.Provider>
+      <nav className={styles.tabbar} data-k="tabbar" aria-label={PT.tabList}>
+        {(["talk", "status", "map"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} data-testid={`play-tab-${t}`}>
+            {PT.tabs[t]}
+          </button>
+        ))}
+      </nav>
+      {gear && prefs ? <PrefsDialog v={v} prefs={prefs} onClose={() => setGear(false)} onSet={(p) => void set(p)} /> : null}
+      <CharPop c={who ? v.chars.find((c) => c.id === who) : undefined} onClose={() => setWho("")} />
+      {making ? (
+        <MakeRoom
+          v={v}
+          onClose={() => setMaking(false)}
+          onMade={(r) => {
+            setMaking(false);
+            go(r);
+          }}
+        />
+      ) : null}
+    </main>
+  );
+}

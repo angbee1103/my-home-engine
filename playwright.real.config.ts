@@ -1,3 +1,4 @@
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -24,6 +25,12 @@ if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.POSTGRES_URL)) {
   throw new Error("진짜 서버 화면 시험은 이 컴퓨터(또는 자동 시험 안)의 DB에만 돌려요 — 시험이 글을 쓰고 홈을 되돌려요.");
 }
 
+// 세계형 실시간(W2-②) — 진짜 Supabase 대신 흉내 서버(tests/screens-real/fakeRealtime.mjs)에 붙어요. 열쇠는 돌릴 때마다 새로 만든 시험용이에요
+const rtPort = Number(process.env.FAKE_RT_PORT ?? 54399);
+process.env.SUPABASE_URL ??= `http://127.0.0.1:${rtPort}`;
+process.env.SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_screens_test_only_000";
+process.env.REALTIME_SIGNING_KEY ??= JSON.stringify({ ...generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }), kid: randomUUID(), alg: "ES256", use: "sig" });
+
 export default defineConfig({
   testDir: "tests/screens-real",
   outputDir: "test-results-real",
@@ -40,11 +47,16 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PW_CHROME || undefined },
   },
   projects: [{ name: "pc", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
-  webServer: {
-    command: `npx next build && npx next start -p ${port}`,
-    url: `http://127.0.0.1:${port}`,
-    env: { NEXT_DIST_DIR: ".next-real" },
-    reuseExistingServer: !process.env.CI,
-    timeout: 300_000,
-  },
+  webServer: [
+    { command: "node tests/screens-real/fakeRealtime.mjs", url: `http://127.0.0.1:${rtPort}`, reuseExistingServer: false, timeout: 60_000 },
+    {
+      command: `npx next build && npx next start -p ${port}`,
+      url: `http://127.0.0.1:${port}`,
+      // WORLD_LAB = 시스템 연습실(시험용 홈에서만 열리는 칸 — lib/world/server/lab.ts)
+      env: { NEXT_DIST_DIR: ".next-real", WORLD_LAB: "1" },
+      // 실시간의 시험용 열쇠가 돌릴 때마다 새것이라 앞서 띄운 서버를 이어 쓰지 않아요
+      reuseExistingServer: false,
+      timeout: 300_000,
+    },
+  ],
 });

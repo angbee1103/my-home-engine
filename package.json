@@ -13,16 +13,19 @@
     "test:screens": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
     "check:strip": "node scripts/check-prod-strip.mjs",
-    "test:db": "node scripts/db/test-db.mjs"
+    "test:db": "node scripts/db/test-db.mjs",
+    "test:fuzz": "node scripts/world/fuzz.mjs"
   },
   "dependencies": {
     "@fontsource/gaegu": "5.3.0",
     "@fontsource/gowun-batang": "5.3.0",
     "@fontsource/gowun-dodum": "5.3.0",
+    "@fontsource/ibm-plex-sans-kr": "5.3.1",
     "@fontsource/nanum-myeongjo": "5.3.0",
     "@fontsource/noto-sans-kr": "5.3.1",
     "@fontsource/noto-serif-kr": "5.3.1",
     "@pdf-lib/fontkit": "1.1.1",
+    "@supabase/realtime-js": "2.120.1",
     "@tanstack/react-query": "^5.108.4",
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-bold": "3.35.1",
@@ -59,7 +62,8 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "8.23.3"
   },
   "engines": {
     "node": ">=20.9.0"

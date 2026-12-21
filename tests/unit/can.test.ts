@@ -52,7 +52,9 @@ describe("4-1 ① 게시판 보기", () => {
   expectRow("멤버부터", (v) => can(v, "board.view", board({ view: "member" })), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "ok" });
   expectRow("공동 작성자부터", (v) => can(v, "board.view", board({ view: "co" })), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "hidden", 멤2: "hidden", 공: "ok", 주: "ok" });
   expectRow("지워진 게시판", (v) => can(v, "board.view", board({ deleted: true })), all("notfound"));
-  expectRow("V1의 세계형 게시판", (v) => can(v, "board.view", board({ kind: "world" })), all("hidden"));
+  expectRow("세계형을 끈 홈의 세계형 게시판", (v) => can(v, "board.view", board({ kind: "world" })), all("hidden"));
+  expectRow("세계형을 켠 홈의 세계형 게시판 — 다른 게시판과 같은 '볼 수 있는 사람'", (v) => can(v, "board.view", board({ kind: "world", view: "member", world_on: true })), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "ok" });
+  expectRow("세계형 게시판에 글 쓰기 — 누구도(세계는 글이 아니에요)", (v) => can(v, "post.create", board({ kind: "world", write: "member", world_on: true })), all("hidden"));
 });
 
 describe("4-1 ② 글 열기 (게시판은 누구나)", () => {
@@ -145,7 +147,7 @@ describe("4-4 · 4-5 꾸미기와 제어판 — 스위치를 다 켠 공동 작�
   expectRow("내 정보", (v) => can(v, "account.self"), { 손: "hidden", 대: "hidden", 세: "ok", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "ok" });
   expectRow("탈퇴(주인은 없음)", (v) => can(v, "account.leave"), { 손: "hidden", 대: "hidden", 세: "ok", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "hidden" });
   expectRow("신청 취소는 승인 대기만", (v) => can(v, "account.cancel"), { 손: "hidden", 대: "ok", 세: "hidden", 멤1: "hidden", 멤2: "hidden", 공: "hidden", 주: "hidden" });
-  expectRow("V1 세계형 일은 모두 안 보임", (v) => can(v, "world.config"), all("hidden"));
+  expectRow("홈의 세계형 설정 — 다 맡은 공동 작성자 · 주인(Y17)", (v) => can(v, "home.world_config"), ownerAndCo);
   expectRow("캘린더 — 손님 스위치 끔", (v) => can(v, "calendar.view", { guest_calendar: false }), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "ok" });
   expectRow("캘린더 — 손님 스위치 켬", (v) => can(v, "calendar.view", { guest_calendar: true }), all("ok"));
   expectRow("D-day — 손님 스위치 끔", (v) => can(v, "dday.view", { guest_dday: false }), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "ok", 멤2: "ok", 공: "ok", 주: "ok" });
@@ -198,9 +200,11 @@ describe("3-3 하나만 켜서는 안 되는 일 — 한쪽만 켠 두 경우 �
       expect(show(can(coWith(x, y), a as "board.perm"))).toBe("ok");
     });
   }
-  it("세계 전용 멤버를 홈 멤버로 올리기는 V1에서 늘 안 보임", () => {
-    expect(show(can(coWith("world", "members"), "world.promote"))).toBe("hidden");
-    expect(show(can(P.주, "world.promote"))).toBe("hidden");
+  it("세계 전용 멤버를 홈 멤버로 올리기: 세계형 홈 설정만 / 멤버 관리만 / 둘 다", () => {
+    expect(show(can(coWith("world"), "world.promote"))).toBe("hidden");
+    expect(show(can(coWith("members"), "world.promote"))).toBe("hidden");
+    expect(show(can(coWith("world", "members"), "world.promote"))).toBe("ok");
+    expect(show(can(P.주, "world.promote"))).toBe("ok");
   });
 });
 
@@ -211,7 +215,7 @@ describe("2-7 누가 누구의 역할을 바꾸나", () => {
     expect(show(can(P.주, "member.role", t("c1", "co", "member")))).toBe("ok");
     expect(show(can(P.주, "member.kick", t("c1", "co")))).toBe("ok");
     expect(show(can(P.주, "member.role", t("o1", "owner", "member")))).toBe("hidden"); // 자기 자신
-    expect(show(can(P.주, "member.role", t("m1", "member", "world_only")))).toBe("hidden"); // V1
+    expect(show(can(P.주, "member.role", t("m1", "member", "world_only")))).toBe("hidden"); // 세계형을 안 쓰는 홈(쓰는 홈은 world-can.test.ts의 Y30)
   });
   it("공동 작성자(멤버 관리)", () => {
     const co = coWith("members");

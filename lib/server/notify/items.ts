@@ -4,6 +4,8 @@ import type { Viewer } from "@/lib/auth/types";
 import { isNotifyKind } from "@/lib/data/notifyRules";
 import type { NotificationRow, NotifyItem, NotifyTarget } from "@/lib/data/types";
 import type { Db, Tx } from "../db";
+import { worldsOfNotes } from "@/lib/world/server/note";
+import { roomsOfNotes } from "@/lib/world/server/roomNotes";
 import { postsWithTarget } from "../posts";
 
 /**
@@ -53,6 +55,8 @@ export async function fillItems(tx: Tx | Db, v: Viewer, rows: readonly Notificat
   );
   const [home] = (eventIds.length ? await t`select guest_calendar from app.home_public limit 1` : [{ guest_calendar: false }]) as unknown as Raw[];
   const guestCalendar = home?.guest_calendar === true;
+  const worlds = await worldsOfNotes(tx, v, rows.filter((n) => n.ref_kind === "world"));
+  const rooms = await roomsOfNotes(tx, v, rows.filter((n) => n.ref_kind === "room"));
   const people = rows.flatMap((n) => [n.actor_id, n.ref_kind === "member" ? n.ref_id : null]).filter((x): x is string => !!x);
   const nicks = new Map(
     ((people.length ? await t`select id, nickname from app.members where id = any(${[...new Set(people)]}) and role <> 'rejected'` : []) as unknown as Raw[]).map((r) => [r.id as string, r.nickname as string]),
@@ -72,6 +76,14 @@ export async function fillItems(tx: Tx | Db, v: Viewer, rows: readonly Notificat
       const e = n.ref_id ? events.get(n.ref_id) : undefined;
       if (!e || !isOk(can(v, "calendar.view", { guest_calendar: guestCalendar }))) return { ...base, gone: true };
       return { ...base, title: e.name as string, to: { t: "day", date: n.day ?? (e.start_day as string) } };
+    }
+    if (n.ref_kind === "world") {
+      const w = worlds.get(n.id);
+      return w ? { ...base, title: w.name, to: { t: "world", board: w.board, world: n.ref_id! } } : { ...base, gone: true };
+    }
+    if (n.ref_kind === "room") {
+      const r = rooms.get(n.id);
+      return r ? { ...base, title: r.world_name, where: r.room_name, to: { t: "room", board: r.board, world: r.world, room: n.ref_id! } } : { ...base, gone: true };
     }
     // 제어판을 가리키는 알림 — 지금도 그 탭을 볼 수 있을 때만 눌러서 가요(글이 아니라서 "볼 수 없는 글"은 아님)
     const to: NotifyTarget | null =

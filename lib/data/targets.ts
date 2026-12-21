@@ -16,6 +16,7 @@ export function boardTargetOf(b: BoardItem): BoardTarget {
     show_pw: b.show_pw,
     show_member: b.show_member,
     deleted: false,
+    ...(b.kind === "world" ? { world_on: b.world_on === true } : {}),
   };
 }
 

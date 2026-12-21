@@ -16,7 +16,7 @@ import { DoorGate } from "@/components/common/Gate";
 import gate from "@/components/common/gate.module.css";
 import { Icon } from "@/components/icons/Icon";
 import { BoardLookApply } from "@/components/shell/BoardLookLayer";
-import { BOARD_SCREENS } from "@/features/boards/registry";
+import { BOARD_SCREENS, WORLD_DOOR } from "@/features/boards/registry";
 import { get_board } from "@/lib/data";
 import type { BoardItem } from "@/lib/data/types";
 import { useDoor } from "@/lib/data/useDoor";
@@ -39,19 +39,25 @@ const STAGE: Record<BoardKind, string> = {
 type Where = { at: "list" } | { at: "post"; postId: string } | { at: "write"; postId: string | null } | { at: "log"; postId: string; step: "view" | "import" | "book" };
 
 /** 게시판을 받고, 볼 수 있으면 children(게시판)을 그려요 */
-function WithBoard({ boardId, titled, children }: { boardId: string; titled: boolean; children: (b: BoardItem) => ReactNode }) {
+function WithBoard({ boardId, where, children }: { boardId: string; where: Where; children: (b: BoardItem) => ReactNode }) {
   const pathname = usePathname();
   const q = useDoor<BoardItem>("get_board", [boardId], () => get_board(boardId));
   const board = q.data?.ok ? q.data.data : null;
-  useDocTitle(titled ? (board?.name ?? null) : null);
+  useDocTitle(where.at === "list" ? (board?.name ?? null) : null);
 
   if (!q.data) return null;
   if (!q.data.ok) {
     const err = q.data.error === "forbidden" ? "forbidden" : "notfound";
-    return (
+    const blocked = (
       <main>
         <DoorGate error={err} next={pathname ?? ROUTES.board(boardId)} />
       </main>
+    );
+    if (!WORLD_DOOR) return blocked;
+    return (
+      <WORLD_DOOR boardId={boardId} worldId={where.at === "post" || where.at === "write" ? where.postId : null} edit={where.at === "write"} off={q.data.reason === "world_off"}>
+        {blocked}
+      </WORLD_DOOR>
     );
   }
   return (
@@ -65,7 +71,7 @@ function WithBoard({ boardId, titled, children }: { boardId: string; titled: boo
 
 export function BoardPlace({ boardId, where = { at: "list" } }: { boardId: string; where?: Where }) {
   return (
-    <WithBoard boardId={boardId} titled={where.at === "list"}>
+    <WithBoard boardId={boardId} where={where}>
       {(b) => {
         const screens = b.kind ? BOARD_SCREENS[b.kind] : undefined;
         if (!screens) return <NotYet board={b} />;

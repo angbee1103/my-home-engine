@@ -1,4 +1,5 @@
 import "server-only";
+import { supabaseOrigin } from "@/lib/security/headers";
 
 /**
  * 서버만 읽는 환경 값 — 이름은 여기 한 곳에만 적어요(값은 Vercel 환경 변수에만 · 25 문서 2장 6번).
@@ -117,5 +118,50 @@ export function noticeTestUrl(): string | null {
     return u.protocol === "https:" && !u.username && !u.password ? u.toString() : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * 세계형 실시간(W2-② · D11-W2-2) 값 — **고르는 값이에요.** 안 넣은 홈은 전처럼 돌고, 세계의 새 글만 저절로 안 떠요([새 글 보기]로 받아요).
+ * - SUPABASE_PUBLISHABLE_KEY = 공개 열쇠(sb_publishable_…) — 브라우저에 가도 되는 값. 이 값만으로는 아무 채널에도 못 붙어요
+ * - REALTIME_SIGNING_KEY = 출입증에 서명하는 **비밀 열쇠**(ES256 JWK 한 줄 — /tools/realtime-key.html이 만들어 줘요 · Supabase에도 같은 것을 넣어요). 서버만 읽어요
+ * - SUPABASE_URL = (거의 안 넣어요) 프로젝트 주소 — 비우면 DB 주소(POSTGRES_URL)에 든 프로젝트 이름으로 알아내요
+ * why: none = 둘 다 비어 있음(안 쓰는 홈) · key = 공개 열쇠가 없거나 모양이 틀림 · sign = 서명 열쇠가 없거나 모양이 틀림 · url = 프로젝트 주소를 모름
+ */
+export type SigningJwk = { kty: "EC"; crv: "P-256"; kid: string; d: string; x: string; y: string };
+export type LiveEnv = { url: string; key: string; jwk: SigningJwk };
+export type LiveEnvAnswer = { ok: true; env: LiveEnv } | { ok: false; why: "none" | "key" | "sign" | "url" };
+
+const B64U = /^[A-Za-z0-9_-]{43}$/;
+function readJwk(raw: string): SigningJwk | null {
+  try {
+    const j = JSON.parse(raw) as Record<string, unknown>;
+    const str = (k: string) => (typeof j[k] === "string" ? (j[k] as string) : "");
+    if (j.kty !== "EC" || j.crv !== "P-256" || !/^[A-Za-z0-9_-]{1,128}$/.test(str("kid")) || ![str("d"), str("x"), str("y")].every((v) => B64U.test(v))) return null;
+    return { kty: "EC", crv: "P-256", kid: str("kid"), d: str("d"), x: str("x"), y: str("y") };
+  } catch {
+    return null;
+  }
+}
+
+export function liveEnv(): LiveEnvAnswer {
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  const sign = process.env.REALTIME_SIGNING_KEY?.trim() ?? "";
+  if (!key && !sign) return { ok: false, why: "none" };
+  // 비밀 열쇠(sb_secret_…)를 잘못 넣으면 받지 않아요 — 이 값은 브라우저로 가요
+  if (!/^[A-Za-z0-9_.-]{20,2000}$/.test(key) || key.startsWith("sb_secret_") || isServiceKey(key)) return { ok: false, why: "key" };
+  const jwk = readJwk(sign);
+  if (!jwk) return { ok: false, why: "sign" };
+  const url = supabaseOrigin({ SUPABASE_URL: process.env.SUPABASE_URL, POSTGRES_URL: process.env.POSTGRES_URL });
+  return url ? { ok: true, env: { url, key, jwk } } : { ok: false, why: "url" };
+}
+/** 옛 모양의 열쇠(JWT)인데 힘이 센 것(service_role)인가 — 브라우저로 내보내면 안 돼요 */
+function isServiceKey(key: string): boolean {
+  const body = key.split(".")[1];
+  if (!body) return false;
+  try {
+    return (JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { role?: unknown }).role !== "anon";
+  } catch {
+    return true;
   }
 }

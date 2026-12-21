@@ -1,0 +1,64 @@
+# 실험(세계형 0단계 · 28 문서 6-1) — 실시간 길을 고르려고 **진짜 Supabase 묶음(DB + 실시간 서비스)**을 띄워 해 봐요.
+# 실험 대본이나 이 파일이 바뀐 올리기에서만 돌아요(평소 올리기에는 안 돌아요). 결과는 프로젝트 문서 design/D11-W0-3.md에 적어요.
+# 진짜 홈 · 시험용 홈의 주소 · 키는 쓰지 않아요(비밀 값 0 — 여기서 띄우는 묶음의 키는 누구나 아는 연습용 값이에요).
+name: experiments
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "scripts/experiments/w0-realtime.mjs"
+      - ".github/workflows/experiments.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experiments-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  realtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 실험에만 쓰는 꾸러미 — package.json에 안 적어요(길을 고른 뒤 W3에서 정식으로 넣어요)
+      - name: 실시간 꾸러미(실험용 · 적어 두지 않음)
+        run: |
+          npm install --no-save @supabase/realtime-js ws
+          node -e "console.log('realtime-js', require('@supabase/realtime-js/package.json').version)"
+      # 도구 받기가 GitHub의 횟수 제한에 걸릴 때가 있어요(2026-12-15 "rate limit exceeded") → 그러면 npm 꾸러미로 받아요
+      - uses: supabase/setup-cli@v1
+        id: cli
+        continue-on-error: true
+        with:
+          version: latest
+      - name: Supabase 도구(위에서 못 받았으면 npm으로)
+        run: |
+          if ! command -v supabase > /dev/null; then
+            npm install --no-save supabase
+            echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          fi
+      # 자료 길(postgrest)은 빼요 — 우리 설치는 자료 길을 꺼요(D10 2장 ①). 실시간 서비스는 넣어요.
+      - name: Supabase 묶음 띄우기(실시간 넣고 · 자료 길 빼고)
+        run: |
+          supabase --version
+          supabase start --workdir tests/supabase -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,postgres-meta,postgrest,mailpit || supabase start --workdir tests/supabase -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,postgres-meta
+          supabase status --workdir tests/supabase -o env | grep -E '^[A-Z_]+=' | sed 's/^\([A-Z_]*\)="\(.*\)"$/\1=\2/' >> "$GITHUB_ENV"
+          docker ps --format '{{.Image}}' | sed 's/^/띄운 것: /'
+      - name: 변경 전부(Supabase 모양의 DB에 — 세계형의 첫 변경 0018 포함)
+        env:
+          NEXT_PUBLIC_DATA_SOURCE: server
+        run: POSTGRES_URL="$DB_URL" POSTGRES_URL_NON_POOLING="$DB_URL" node scripts/db/migrate.mjs
+      - name: 실시간 실험(길 A — 비공개 채널 + 우리 서버가 만든 짧은 표시)
+        run: node scripts/experiments/w0-realtime.mjs
+      - name: 실시간 서비스의 기록(끝 150줄)
+        if: always()
+        run: docker ps --format '{{.Names}}' | grep -i realtime | head -1 | xargs -r docker logs --tail 150 2>&1 | cut -c1-600

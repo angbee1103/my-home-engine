@@ -11,6 +11,9 @@
  * | 글쓰기 · 고치기 | `/b/<게시판>/write` · `/b/<게시판>/<글 번호>/edit` |
  * | TRPG 백업 로그 보기 · 가져오기(F13 자리 · F14) | `/b/<게시판>/<세션>/log` · `/b/<게시판>/<세션>/log/import` |
  * | 제어판 · 내 정보 | `/admin` · `/admin/<구역>` · `/admin/me` |
+ * | 세계형(V2 W1-③) | `/b/<게시판>/<세계>/char`(캐릭터 만들기) · `?redo=`(고쳐서 다시 신청) · `?c=`(캐릭터 보기) |
+ * | 세계형(V2 W2-①) | `/b/<게시판>/<세계>/play`(플레이 화면) · `?r=<방>`(그 방) |
+ * | 세계형(V2 W1-②) | `/invite#<링크 값>`(세계 초대 링크) · `/my-worlds`(나와 이어진 세계) |
  * | 로그인 쪽(F6) | `/login?next=` · `/join` · `/join/wait`(승인 대기 · 거절됨) · `/reset`(비밀번호 다시 정하기) |
  * - "같은 화면 안에서 열리는 것"(크게 보기 · 타래 · 정보창)도 글 주소를 가져요(D4 11장 14번) — 그 게시판 화면이 목록 위에 열어요.
  * - 게시판 · 글은 **번호**로 가리켜요(이름을 바꿔도 주소가 안 바뀌게). 번호는 주소에 넣을 때 늘 encodeURIComponent.
@@ -34,6 +37,16 @@ export const ROUTES = {
   board: (boardId: string) => `/b/${seg(boardId)}`,
   /** 글 하나(그 게시판 화면이 알맞게 열어요) */
   post: (boardId: string, postId: string) => `/b/${seg(boardId)}/${seg(postId)}`,
+  /** 세계의 캐릭터 — 만들기(redo = 거절된 캐릭터를 고쳐서 다시 신청) · 보기(char) */
+  worldChar: (boardId: string, worldId: string, o: { char?: string; redo?: string } = {}) =>
+    `/b/${seg(boardId)}/${seg(worldId)}/char${o.char ? `?c=${seg(o.char)}` : o.redo ? `?redo=${seg(o.redo)}` : ""}`,
+  /** 세계의 플레이 화면(대화방) — room = 그 방을 연 채로 */
+  worldPlay: (boardId: string, worldId: string, room?: string) => `/b/${seg(boardId)}/${seg(worldId)}/play${room ? `?r=${seg(room)}` : ""}`,
+  /** 세계 하나의 소개를 연 세계 목록(세계형) */
+  world: (boardId: string, worldId: string) => `/b/${seg(boardId)}?w=${seg(worldId)}`,
+  /** 세계 초대 링크를 연 화면 — 링크 값은 # 뒤에(서버 · 방문 기록에 안 남게) · [내 세계](나와 이어진 세계 모음) */
+  invite: "/invite",
+  myWorlds: "/my-worlds",
   /** 메모 낱장 하나(F9 · 링크 복사 · 알림이 가리켜요 — 낱장이 지워졌으면 타래 맨 위로) */
   entry: (boardId: string, postId: string, entryId: string) => `/b/${seg(boardId)}/${seg(postId)}?entry=${seg(entryId)}`,
   /** 새 글 쓰기(F7) */
@@ -67,7 +80,7 @@ export function toHomeTab(v: string | null | undefined): HomeTab {
   return (HOME_TABS as readonly string[]).includes(v ?? "") ? (v as HomeTab) : "home";
 }
 
-/** 글쓰기 · 고치기 화면인가 — 폰에서는 머리줄 · 아래 탭 없이 그 화면만 그려요(시안 2-6 · AppShell) */
+/** 글쓰기 · 고치기 · 세계의 플레이 화면인가 — 폰에서는 머리줄 · 아래 탭 없이 그 화면만 그려요(시안 2-6 · 10-10 · AppShell) */
 export function isWritePath(pathname: string | null | undefined): boolean {
-  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
+  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/play|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
 }

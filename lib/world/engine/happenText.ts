@@ -1,0 +1,29 @@
+/** 일어나는 일 블록이 대화에 내는 글의 조각(W4-②) — 효과 이름 · 걸린 효과 한 줄. 효과 이름의 원본은 lib/world/textEffect.ts */
+import { signed, EFFECT_NAME, BLOCK_NAME } from "../textEffect";
+import { isEffect, pickOf, unitOf, type BlockKey, type EffectKey } from "./effects";
+import type { FxRow, Kit } from "./types";
+
+/** 효과 이름 — 상태 셋의 이름은 세계 설정을 따라요 */
+export function effectNameOf(k: unknown, kit: Pick<Kit, "rules">): string {
+  if (!isEffect(k)) return "";
+  return EFFECT_NAME[k].replace(/\{(hp|pol|men)\}/, (_, b: "hp" | "pol" | "men") => kit.rules.bars[b].n).replace(" ±", "");
+}
+
+const H = 3_600_000;
+/** 걸린 효과 한 줄 — "힘 +2 · 3턴 동안" · "행동 못 함 (아이템 쓰기) · 2턴 동안" */
+export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "left" | "until">, kit: Pick<Kit, "rules" | "now">): string {
+  const k = f.k as EffectKey;
+  const kind = pickOf(k);
+  const base = effectNameOf(k, kit);
+  const of = kind === "stat" ? kit.rules.stats.find((s) => s.id === f.pick)?.n : kind === "trait" ? kit.rules.traits.find((s) => s.id === f.pick)?.n : undefined;
+  const head = kind === "block" ? `${base} (${BLOCK_NAME[f.pick as BlockKey] ?? f.pick})` : k === "stat" || k === "trait" ? (of ?? base) : of ? `${of} ${base.replace("스탯 ", "")}` : base;
+  const amt = unitOf(k) === "x" ? "" : ` ${signed(f.amt, f.unit)}`;
+  const end =
+    f.ends === "turn" && f.left !== null ? `${f.left}턴 동안`
+    : f.ends === "time" && f.until !== null ? `${Math.max(1, Math.round((f.until - kit.now) / H))}시간 동안`
+    : f.ends === "next" ? "다음 한 번"
+    : f.ends === "move" ? "장소 옮기기 전까지"
+    : f.ends === "story" ? "다음 스토리까지"
+    : "";
+  return `${head}${amt}${end ? ` · ${end}` : ""}`;
+}

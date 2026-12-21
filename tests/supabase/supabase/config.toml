@@ -5,6 +5,8 @@ project_id = "v2-b0"
 [auth]
 # 새 가입을 끈 프로젝트 — 설치 가이드가 시킬 설정과 같아요(D10 2장 ①)
 enable_signup = false
+# 실시간의 출입증에 서명하는 열쇠(세계형 W2-②) — 자동 시험이 돌릴 때마다 새로 만들어요(저장소에 없어요)
+signing_keys_path = "./signing_keys.json"
 
 [auth.email]
 enabled = true

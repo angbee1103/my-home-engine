@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { BLOCK_KINDS, readBlocks, walk, type BlockKind } from "@/lib/world/engine/blocks";
+import { readEntry } from "@/lib/world/engine/blocks";
+import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
+import { LAB_OPS } from "@/lib/world/lab";
+import { labEntries } from "@/lib/world/labBlocks";
+import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
+import { ENTRY_LIMITS } from "@/lib/world/limits";
+import { W_DONE, wOrder } from "../access/worldPlan";
+import { BLOCK_BUNDLE, BLOCK_SYS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { LAB_PLACE_ITEMS } from "@/lib/world/labPlaces";
+
+/**
+ * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
+ * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
+ */
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}` };
+// 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
+const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
+
+describe("빠짐 검사", () => {
+  it("블록 27종 · 시스템 29가지 모두 켜는 묶음이 적혀 있어요(바른 모양)", () => {
+    expect(Object.keys(BLOCK_BUNDLE).sort()).toEqual([...BLOCK_KINDS].sort());
+    expect(Object.keys(SYS_BUNDLE).sort()).toEqual([...SYSTEMS].sort());
+    expect([...Object.values(BLOCK_BUNDLE), ...Object.values(SYS_BUNDLE)].filter((b) => Number.isNaN(wOrder(b)))).toEqual([]);
+  });
+
+  it("연습 진입은 읽어도 그대로예요(떨어져 나가는 블록 · 갈래 0 · 이름은 버튼 글 끝 안)", () => {
+    for (const [i, e] of lab.entries()) {
+      let raw = 0;
+      const count = (l: unknown[]) => l.forEach((b) => { raw++; count(((b as { br?: { ch: unknown[] }[] }).br ?? []).flatMap((x) => x.ch)); });
+      count((e.data.blocks as unknown[]) ?? []);
+      let got = 0;
+      walk(read[i]!.blocks, () => void got++);
+      expect(got, e.name).toBe(raw);
+      expect(read[i]!.name, e.name).toBe(e.name);
+      expect([...e.name].length).toBeLessThanOrEqual(ENTRY_LIMITS.name);
+    }
+    // 블록 번호는 세계 안에서 하나("한 번만 실행"의 열쇠)
+    const ids: string[] = [];
+    for (const e of read) walk(e.blocks, (b) => void ids.push(b.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(readBlocks([]).length).toBe(0);
+  });
+
+  it("끝낸 묶음의 블록은 블록 연습실에 다 쓰였어요", () => {
+    const used = new Set<BlockKind>();
+    for (const e of read) walk(e.blocks, (b) => void used.add(b.t));
+    const missing = BLOCK_KINDS.filter((k) => W_DONE.includes(BLOCK_BUNDLE[k]) && !used.has(k));
+    expect(missing).toEqual([]);
+  });
+
+  it("끝낸 묶음의 시스템은 연습실에 있어요(진입 · 판정의 종류 · 블록)", () => {
+    const used = new Set<SysKey>();
+    for (const e of read) {
+      const s = ENTRY_SYS[e.kind];
+      if (s) used.add(s);
+      walk(e.blocks, (b) => {
+        if (b.t === "roll") used.add(ROLL_SYS[b.v.kind]);
+        // 블록이 부르는 시스템(W4-③ — 투표 · 제한시간 · 퍼즐은 블록 자체가 그 시스템)
+        const s2 = BLOCK_SYS[b.t];
+        if (s2) used.add(s2);
+      });
+    }
+    // 지도(W5-①): 장소 연습실의 장소 · 연결이 지도 탭에 떠요
+    if (labPlaces(ids).places.length && labPlaces(ids).links.length) used.add("map");
+    const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
+    expect(missing).toEqual([]);
+  });
+
+  it("W5-③-가의 칸(시간대 · 행동 횟수 · 장소 효과)은 장소 연습실에 하나씩 있어요", () => {
+    const places = labPlaces(ids).places;
+    const effs = places.flatMap((p) => (((p.data.eff as { list?: { dur: string }[] } | undefined)?.list) ?? []));
+    const items = LAB_PLACE_ITEMS.flatMap((i) => ((i.data.eff as { k: string }[] | undefined) ?? []));
+    const times: string[] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "time" && times.push(b.v.mode)));
+    const has: Record<(typeof TIME_PARTS)[number]["key"], boolean> = {
+      tzNext: times.includes("next"), tzSet: times.includes("set"), tod: read.some((e) => e.tod !== ""), act: read.some((e) => e.act !== ""),
+      costAct: places.some((p) => ((p.data.cost as { rows?: { k: string }[] } | undefined)?.rows ?? []).some((r) => r.k === "act")),
+      refill: items.some((e) => e.k === "act_refill"), plus: items.some((e) => e.k === "act_max"),
+      enter: effs.some((e) => e.dur === "enter"), pturn: effs.some((e) => e.dur === "pturn"), phour: effs.some((e) => e.dur === "phour"), always: effs.some((e) => e.dur === "always"),
+    };
+    for (const p of TIME_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {
+    for (const p of W3_PARTS) {
+      expect(W_DONE, p.part).toContain(p.bundle);
+      expect(LAB_OPS, p.part).toContain(p.op);
+    }
+  });
+});

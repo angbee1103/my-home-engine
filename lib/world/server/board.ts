@@ -1,0 +1,465 @@
+import "server-only";
+import type { Tx } from "@/lib/server/db";
+import type { DoorCtx } from "@/lib/server/door";
+import type { Fail } from "@/lib/data/types";
+import { faceOf } from "../bag";
+import { hasNotice, readEntry, walk, type Block, type Entry } from "../engine/blocks";
+import { readDayRules, tzFit } from "../day";
+import { hourOn } from "../engine/placeFx";
+import type { PlaceDef } from "../engine/places";
+import type { Sheet } from "../engine/types";
+import { TT } from "../textTime";
+import type { Timer } from "../engine/flow";
+import { readFlow } from "../flowCards";
+import { FLOW, ROOM_LIMITS } from "../limits";
+import { placesById } from "./places";
+import { noteFlow } from "./flowNotes";
+import type { BgmOut } from "../engine/happen";
+import { keysFor, newOut, type BChar, type Board, type Card, type Emit, type Moved, type Run } from "../engine/run";
+import { readRoll, readSys } from "../rollRules";
+import { readChoice, readGive, readJudge, type RichCard } from "../runCards";
+import type { FaceNews } from "../types";
+import { isFail, peekWorld, stop, type Raw } from "./common";
+import { addLine, changeLine } from "./lines";
+import { cut, sendFaces, sendRoomNews } from "./live";
+import { dropRoomNotes } from "./roomNotes";
+import { voidTrades } from "./trades";
+import { lockInOrder } from "./once";
+import { peekRoom, type RoomLock } from "./rooms";
+import { loadSheets, saveSheets, type Loaded } from "./sheet";
+import { applyKicks, changedChars, kickRoomsFor, noteLocked } from "./kick";
+import { opensWorldPlace, unlockLines, worldUnlocks } from "./unlock";
+
+/**
+ * 블록 엔진의 판(lib/world/engine/run.ts의 Board)을 DB에서 싣고 · 바뀐 것만 적는 곳(W4-① · D11-W0-4 4-2).
+ *
+ * 잠금의 차례: 세계(나눠 쥠) → 방(공지가 있는 흐름이면 그 세계의 열린 방 모두 · 번호 차례) → 그 방의 캐릭터(번호 차례).
+ * 판에는 **잠근 방과 그 방의 캐릭터만** 실어요. 세계 하나인 횟수(세계 전체 · 세계 하나)는 조건부로 적어서, 두 방이 같이 써도 하나만 돼요(늦은 쪽 = late).
+ */
+export type Loaded2 = {
+  r: RoomLock; l: Loaded; b: Board; entries: Entry[]; rules: Raw; /** 실을 때의 일차(일차 +1을 조건부로 적어요 — R7) */ day0: number;
+  /** 실을 때 켜져 있던 플래그 열쇠(해금 알림 줄은 새로 켜진 것만 — W5-②) */ on0: Set<string>;
+};
+
+/** 방을 잠가요 — notice = 그 흐름에 "모든 대화방 공지"가 있음(세계의 열린 방을 번호 차례로 모두 먼저) */
+export async function lockRun(ctx: DoorCtx, room: string, notice: boolean): Promise<RoomLock | Fail> {
+  const { tx } = ctx;
+  const [at] = (await tx`select world_id from app.w_rooms where id = ${room}`) as unknown as Raw[];
+  if (!at) return { ok: false, error: "notfound" };
+  const world = at.world_id as string;
+  await tx`select 1 from app.w_worlds where id = ${world} for share`;
+  const rooms = notice ? ((await tx`select id from app.w_rooms where world_id = ${world} and done_at is null`) as unknown as Raw[]).map((r) => r.id as string) : [];
+  // 내보내기(W5-② · D11-W5-2 6장 3번): 이 방에 든 캐릭터가 함께 든, 내보내기를 켠 장소의 다른 열린 방도 같이(번호 차례) — 잠그기 전에 읽고, 잠근 뒤 다시 봐요
+  const inRoom = async () => ((await tx`select character_id from app.w_room_chars where room_id = ${room}`) as unknown as Raw[]).map((r) => r.character_id as string);
+  const kick = await kickRoomsFor(tx, world, await inRoom());
+  const got = await lockInOrder(tx, { rooms: [...new Set([room, ...rooms, ...kick])] });
+  if (!got.rooms.includes(room)) return { ok: false, error: "notfound" };
+  noteLocked(ctx, got.rooms);
+  const again = await kickRoomsFor(tx, world, await inRoom());
+  if (again.some((r) => !got.rooms.includes(r))) return stop("late");
+  return peekRoom(ctx, room);
+}
+
+/** 그 방에 뜨는 진입 — 장소 없는 진입(모든 방) + 그 방의 장소에 달린 진입(W5-①). 장소 없는 방에는 장소 없는 진입만 */
+export async function entriesOf(tx: Tx, world: string, place: string | null): Promise<Entry[]> {
+  const rows = (await tx`
+    select id, place_id, name, kind, ord, rev, data from app.w_entries
+     where world_id = ${world} and (place_id is null ${place ? tx`or place_id = ${place}` : tx``}) order by ord, id`) as unknown as Raw[];
+  return rows.map((r) => readEntry({ id: r.id as string, place_id: (r.place_id as string | null) ?? null, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data }));
+}
+
+/** 블록이 보여 주는 엔딩 번호(판에 그 엔딩의 이름 · 카드 글을 같이 실으려고 — W4-③) */
+export function endingRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if (b.t === "ending" && b.v.name) out.add(b.v.name);
+  });
+  return [...out];
+}
+
+/** [이동] 블록이 가리키는 장소(판에 그 장소를 같이 실으려고 — W5-①) */
+export function placeRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if (b.t === "move" && b.v.place) out.add(b.v.place);
+    // 효과 "장소 열기"가 가리키는 곳(W5-② — 그 장소의 해금 플래그를 알아야 켜요)
+    if (b.t === "effect") for (const e of b.v.list) if ((e as { k?: unknown }).k === "place_open" && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
+  });
+  return [...out];
+}
+
+/** 블록이 주고 빼는 아이템 번호(얻기 · 잃기 — 판에 그 아이템의 정의를 같이 실으려고) */
+export function itemRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if ((b.t === "gain" || b.t === "lose") && b.v.kind === "item" && b.v.name) out.add(b.v.name);
+  });
+  return [...out];
+}
+
+/** 방에 든 캐릭터를 잠그고 판을 실어요. 방은 먼저 잠가 둬요(lockRun) */
+export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: { items?: readonly string[] } = {}): Promise<Loaded2> {
+  const { tx, now } = ctx;
+  const world = r.w.id;
+  const ids = r.chars.map((c) => c.id);
+  if (lock && ids.length) await lockInOrder(tx, { chars: ids });
+  const entries = await entriesOf(tx, world, r.place);
+  const [run] = (await tx`select data from app.w_runs where room_id = ${r.id}`) as unknown as Raw[];
+  const runNow = (run?.data as Run | undefined) ?? null;
+  if (runNow && typeof runNow.day !== "number") runNow.day = 0; // 일차를 모르던 흐름(W4-③ 앞) — 일차 +1은 안 맞음으로
+  const [tm] = (await tx`select data from app.w_timers where room_id = ${r.id}`) as unknown as Raw[];
+  const timer = (tm?.data as Timer | undefined) ?? null;
+  const [ws] = (await tx`select day from app.w_world_state where world_id = ${world}`) as unknown as Raw[];
+  const day = Number(ws?.day ?? 1);
+  const blocks = [...entries.flatMap((e) => e.blocks), ...(runNow?.snap ?? []), ...(timer?.after ?? [])];
+  const l = await loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...(extra.items ?? [])], { room: r.id });
+  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  const rules = (p?.rules ?? {}) as Raw;
+  const busy = new Map<string, string>();
+  if (ids.length) {
+    for (const x of (await tx`select room_id, bound from app.w_runs where world_id = ${world} and room_id <> ${r.id} and bound && ${ids}::text[]`) as unknown as Raw[])
+      for (const c of x.bound as string[]) busy.set(c, x.room_id as string);
+    // 제한시간이 도는 다른 방에 든 캐릭터도 이 방에서 묶여요(D6b 8-3 · Y60 — 그때그때 셈 · D11-W4-3 6장 3번)
+    for (const x of (await tx`
+      select rc.character_id, t.room_id from app.w_timers t join app.w_room_chars rc on rc.room_id = t.room_id
+       where t.world_id = ${world} and t.room_id <> ${r.id} and t.ends > ${now}::timestamptz and rc.character_id = any(${ids}::text[])`) as unknown as Raw[])
+      if (!busy.has(x.character_id as string)) busy.set(x.character_id as string, x.room_id as string);
+  }
+  const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
+  // 플래그 — 정의(번호 → 범위) · 켜진 값(세계 · 이 방 · 이 방의 캐릭터)
+  const defs = (await tx`select id, name, scope from app.w_flag_defs where world_id = ${world}`) as unknown as Raw[];
+  const vals = (await tx`
+    select flag_id, room_id, character_id from app.w_flag_values
+     where world_id = ${world} and ((room_id is null and character_id is null) or room_id = ${r.id} or character_id = any(${ids}::text[]))`) as unknown as Raw[];
+  const on = new Set(vals.map((v) => (v.room_id ? `${v.flag_id}@r` : v.character_id ? `${v.flag_id}@${v.character_id}` : (v.flag_id as string))));
+  const keys = keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH);
+  const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
+  // 장소(W5-①) — 이 방의 장소 + 블록이 가리키는 곳 · 이 방이 와 본 곳 · 더 열 수 있는 방 수
+  const places = await placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]);
+  const [mk] = (await tx`select visited from app.w_room_marks where room_id = ${r.id}`) as unknown as Raw[];
+  const [open] = (await tx`select count(*)::int as n from app.w_rooms where world_id = ${world} and done_at is null`) as unknown as Raw[];
+  // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
+  const dayRules = readDayRules(rules);
+  const tz = tzFit(dayRules, r.tz);
+  const here = await hereChars(tx, r.id, ids);
+  const sheets = new Map(l.now);
+  const hourLine = timeOn(l, sheets, { place: r.place ? (places.get(r.place) ?? null) : null, here, paused: r.w.status !== "live" });
+  const b: Board = {
+    tz,
+    place: r.place, places, visited: new Set((mk?.visited as string[] | undefined) ?? []), meta: { mode: r.mode, hidden: r.hidden }, roomsLeft: Math.max(0, ROOM_LIMITS.open - Number(open?.n ?? 0)),
+    room: r.id, sysName: (r.w.row.sys_name as string) || "", chars, sheets,
+    flags: { scope: new Map(defs.map((d) => [d.id as string, d.scope as "world" | "room" | "char"])), names: new Map(defs.map((d) => [d.id as string, d.name as string])), on },
+    coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map(), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
+    day, dayRules, timer, endings: await endingDefs(tx, world, endingRefs(blocks)), seen: await seenOf(tx, ids),
+  };
+  if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });
+  return { r, l, b, entries, rules, day0: day, on0: new Set(on) };
+}
+
+/** 이 방이 "지금 있는 방"인 캐릭터(지금 있는 방을 모르면 이 방으로 — D11 6장) */
+async function hereChars(tx: Tx, room: string, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = (await tx`select character_id, at_room from app.w_char_state where character_id = any(${[...ids]})`) as unknown as Raw[];
+  const away = new Set(rows.filter((x) => x.at_room !== null && x.at_room !== room).map((x) => x.character_id as string));
+  return new Set(ids.filter((id) => !away.has(id)));
+}
+/**
+ * 판을 실을 때의 시간 몫(W5-③-가) — 이 방이 "지금 있는 방"인 캐릭터의 장소 효과 "실제 N시간마다"를 셈해요(바뀐 한 벌은 sheets에).
+ * 시간대 · 머무는 동안 효과는 캐릭터를 실을 때 이미 달려 있어요(loadSheets). 밀린 효과의 줄(한 줄)을 돌려줘요 —
+ * 부르는 쪽이 판의 out에 넣어요(적지 않는 문이면 다음에 다시 셈해요 · 셈한 때도 안 적혀서 두 번 걸리지 않아요)
+ */
+function timeOn(l: Loaded, sheets: Map<string, Sheet>, x: { place: PlaceDef | null; here: Set<string>; paused: boolean }): string {
+  if (!x.place) return "";
+  const lines: string[] = [];
+  for (const id of x.here) {
+    const s = sheets.get(id);
+    if (!s) continue;
+    const got = hourOn(x.place, s, l.w.kit, x.paused);
+    if (got.s !== s) sheets.set(id, got.s);
+    if (got.text) lines.push(got.text);
+  }
+  return lines.length ? TT.fxLine(x.place.name, lines.join(" · ")) : "";
+}
+
+/** 엔딩 목록 항목(이름 · 카드 글) — 목록 관리 › 엔딩의 내용 묶음 `{ body, pic }`(D6b 5-5 · W4-③) */
+async function endingDefs(tx: Tx, world: string, ids: readonly string[]): Promise<Board["endings"]> {
+  if (!ids.length) return new Map();
+  const rows = (await tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'ending' and id = any(${[...ids]}) and not hidden`) as unknown as Raw[];
+  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "" }]));
+}
+/** 방에 든 캐릭터가 본 엔딩("캐릭터:엔딩") */
+async function seenOf(tx: Tx, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = (await tx`select character_id, ending_id from app.w_endings where character_id = any(${[...ids]})`) as unknown as Raw[];
+  return new Set(rows.map((r) => `${r.character_id as string}:${r.ending_id as string}`));
+}
+
+/**
+ * 그 흐름(또는 누를 진입 · 이 방 제한시간의 끝나면 갈래)에 세계의 열린 방 모두에 닿는 블록(공지 · 일차 +1 · 세계 전체 엔딩)이 있나 —
+ * 문이 방을 잠그기 전에 봐요(잠그지 않고 읽어요)
+ */
+export async function needsNotice(tx: Tx, room: string, entry: string | null): Promise<boolean> {
+  const [run] = (await tx`select data from app.w_runs where room_id = ${room}`) as unknown as Raw[];
+  if (run && hasNotice((run.data as Run).snap ?? [])) return true;
+  const [tm] = (await tx`select data from app.w_timers where room_id = ${room}`) as unknown as Raw[];
+  if (tm && hasNotice((tm.data as Timer).after ?? [])) return true;
+  const [e] = entry ? ((await tx`select data from app.w_entries where id = ${entry}`) as unknown as Raw[]) : [];
+  const blocks = e ? readEntry({ id: entry!, place_id: null, name: "x", kind: "search", ord: 0, rev: 1, data: e.data }).blocks : [];
+  if (hasNotice(blocks)) return true;
+  // 세계 범위 해금 플래그를 켤 수 있는 흐름 — 그 순간 열린 방 모두에 알림 줄(W5-② · D11-W5-2 6장 2번)
+  const all = [...blocks, ...(((run?.data as Run | undefined)?.snap) ?? []), ...(((tm?.data as Timer | undefined)?.after) ?? [])];
+  if (!all.length) return false;
+  const [w] = (await tx`select world_id from app.w_rooms where id = ${room}`) as unknown as Raw[];
+  return !!w && opensWorldPlace(all, await worldUnlocks(tx, w.world_id as string));
+}
+
+/** 횟수 열쇠에서 방 · 캐릭터 칸(그 방 · 캐릭터가 사라지면 같이 지워지게) */
+function ownerOf(k: string): { room: string | null; char: string | null } {
+  const p = k.split(":");
+  return { room: p[2] === "r" ? (p[3] ?? null) : null, char: p[2] === "c" ? (p[3] ?? null) : null };
+}
+
+/**
+ * 판에서 바뀐 것을 적어요 — 캐릭터 상태 · 횟수(조건부) · 흐름 · 새 줄 · 고친 카드 · 실시간.
+ * 세계 하나인 횟수를 그사이 다른 방이 썼으면 "late"(거래가 통째로 없던 일이 돼요).
+ */
+export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> {
+  const { tx, now } = ctx;
+  const { b, r, l } = x;
+  const world = r.w.id;
+  // 방 · 장소가 바뀐 것(W5-① — [이동]) — 새 방을 먼저 만들어야 그 방의 횟수 · 플래그 · 줄 · 흐름을 적을 수 있어요(W5-② — 새 방 횟수 열쇠)
+  if (b.out.moves.length) await saveMoves(ctx, world, b.out.moves);
+  for (const [k, seen] of [...b.bump].sort(([a], [c]) => (a < c ? -1 : 1))) {
+    const n = b.counts.get(k) ?? seen + 1;
+    const o = ownerOf(k);
+    const got = await tx`
+      insert into app.w_counters (world_id, k, n, room_id, character_id, at) values (${world}, ${k}, ${n}, ${o.room}, ${o.char}, ${now}::timestamptz)
+      on conflict (world_id, k) do update set n = ${n}, at = ${now}::timestamptz where app.w_counters.n = ${seen}
+      returning n`;
+    if (!got.length) return stop("late");
+  }
+  // 방의 시간대(W5-③-가 — [시간 넘기기] 다음 · 정한 시간대). 그 방을 보는 화면이 위치 줄을 새로 받아요
+  for (const [room, tz] of [...b.out.tzs].sort(([a], [c]) => (a < c ? -1 : 1))) {
+    await tx`update app.w_rooms set tz = ${tz} where id = ${room} and world_id = ${world}`;
+    await sendRoomNews(tx, { room });
+  }
+  // 블록이 켜고 끈 플래그(W4-②) — 방 잠금 아래에서 그 순간 방에 든 캐릭터로 정해져 있어요(R28). "방" 플래그는 흐름이 지금 있는 방(옮겨 가기 전 방은 열쇠에 적혀 있어요)
+  await saveFlags(tx, world, b.room, b.out.flags, now);
+  // 블록이 바꾼 브금(W4-②)
+  if (b.out.bgm.length) await saveBgm(tx, world, r.id, b.out.bgm, now);
+  // 일차(W4-③) — 실을 때의 일차일 때만(R7 · 그사이 다른 방이 올렸으면 late)
+  if (b.out.day !== null) {
+    const got = await tx`
+      insert into app.w_world_state (world_id, day, day_at, updated_at) values (${world}, ${b.out.day}, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id) do update set day = excluded.day, day_at = excluded.day_at, updated_at = excluded.updated_at where app.w_world_state.day = ${x.day0}
+      returning day`;
+    if (!got.length) return stop("late");
+  }
+  // 제한시간(W4-③) — 흐름이 [이동]으로 다른 방에 옮겨 갔으면 옮기기 전 방의 몫(stash)도(W5-①)
+  for (const t of [...b.out.stash, ...(b.out.timerChanged ? [{ room: b.room, timer: b.timer }] : [])]) {
+    if (!t.timer) await tx`delete from app.w_timers where room_id = ${t.room}`;
+    else
+      await tx`
+        insert into app.w_timers (room_id, world_id, data, ends, updated_at) values (${t.room}, ${world}, ${tx.json(t.timer as never)}, ${new Date(t.timer.ends)}, ${now}::timestamptz)
+        on conflict (room_id) do update set data = excluded.data, ends = excluded.ends, updated_at = excluded.updated_at`;
+  }
+  // 본 엔딩(W4-③) — 세계 전체면 그 세계의 승인된 살아 있는 캐릭터 모두
+  for (const e of b.out.endings) {
+    if (e.chars === "world")
+      await tx`
+        insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
+        select ${world}, c.id, ${e.ending}, ${r.id}, ${now}::timestamptz from app.w_characters c
+         where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead'
+        on conflict (character_id, ending_id) do nothing`;
+    else if (e.chars.length)
+      await tx`
+        insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
+        select ${world}, x, ${e.ending}, ${r.id}, ${now}::timestamptz from unnest(${e.chars}::text[]) x
+        on conflict (character_id, ending_id) do nothing`;
+  }
+  // 캐릭터 상태(턴이 지나 끝난 효과 · 판정에 쓴 "다음 한 번" · 블록이 주고 뺀 것)
+  const moved = await saveSheets(tx, world, l.now, b.sheets, now);
+  if (moved.length)
+    await sendFaces(tx, moved.map((id): FaceNews => {
+      const s = b.sheets.get(id)!;
+      return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
+    }));
+  // 새 줄(차례대로) — 공지는 그 세계의 열린 방 모두에
+  let open: string[] | null = null;
+  for (const e of b.out.lines) {
+    if (e.room === "*") {
+      open ??= ((await tx`select id from app.w_rooms where world_id = ${world} and done_at is null order by id`) as unknown as Raw[]).map((q) => q.id as string);
+      for (const room of open) await put(tx, world, room, now, { ...e, id: room === r.id ? e.id : "" });
+    } else await put(tx, world, e.room, now, e);
+  }
+  // 해금 알림 줄(W5-②) — 새로 켜진 해금 플래그 · 그 장소가 이제 보이는 잠근 방에
+  if (b.out.flags.size) await unlockLines(ctx, world, x.on0, b.out.flags, b.room, r.id);
+  for (const f of b.out.fixes) {
+    await changeLine(tx, f.room ?? r.id, f.id, now, { t: "run", card: f.card as Card, text: f.text });
+    if (f.gm) await tx`insert into app.w_message_gm (message_id, world_id, data) values (${f.id}, ${world}, ${tx.json(f.gm as never)}) on conflict (message_id) do update set data = excluded.data`;
+  }
+  // 흐름 — 끝났으면 줄을 지우고, 이어지면 지금 모습으로. [이동]으로 누른 사람을 따라 새 방에 갔으면 원래 방의 줄은 지워요(W5-①)
+  if (b.room !== r.id) await tx`delete from app.w_runs where room_id = ${r.id}`;
+  if (b.out.runChanged || b.run) {
+    if (!b.run) await tx`delete from app.w_runs where room_id = ${b.room}`;
+    else {
+      const w = b.run.wait;
+      const deadline = w && (w.t === "choice" || w.t === "vote") && w.ends ? new Date(w.ends) : null;
+      await tx`
+        insert into app.w_runs (id, world_id, room_id, entry_id, presser, bound, data, deadline, created_at, updated_at)
+        values (${b.run.id}, ${world}, ${b.room}, ${b.run.entry}, ${b.run.presser}, ${b.run.bound}, ${tx.json(b.run as never)}, ${deadline}, ${now}::timestamptz, ${now}::timestamptz)
+        on conflict (room_id) do update set bound = excluded.bound, data = excluded.data, deadline = excluded.deadline, updated_at = excluded.updated_at`;
+    }
+  }
+  // 캐릭터의 지금 있는 방(W5-① — 진입을 누른 방 · 옮겨 간 방)
+  for (const [char, room] of [...b.out.at].sort(([a], [c]) => (a < c ? -1 : 1))) await tx`update app.w_char_state set at_room = ${room} where character_id = ${char}`;
+  // 알림(투표 시작 · 스토리 진행 — W4-③)
+  // 흐름이 [이동]으로 옮겨 간 방이면 그 방 · 그 방의 캐릭터로(W5-①)
+  if (b.out.notes.length) await noteFlow(ctx, b.room === r.id ? r : { ...r, id: b.room, chars: r.chars.filter((c) => b.chars.some((x) => x.id === c.id)) }, b.out.notes);
+  // 내보내기(W5-② · D11 9-3) — 플래그(그 캐릭터만)가 꺼졌거나 아이템이 줄어든 캐릭터 · 이 방에서 미뤄 둔 캐릭터
+  await applyKicks(ctx, world, changedChars(l.now, b.sheets, b.out.flags), r.chars.map((c) => c.id));
+  return null;
+}
+
+/**
+ * 방 · 장소가 바뀐 것 적기(W5-① · D11-W5-1 4장) — 방째: 방의 장소를 바꾸고 출입증을 새로(볼 수 없게 된 사람의 옛 출입증으로 글이 안 가게 · Y4)
+ * 새 방: 원래 방의 열람 · 숨김 · 시간대(W5-③-가 — 같은 이야기의 같은 순간 · D11-W5-3 9장 1번)를 이어받아 만들고 → 옮겨진 캐릭터를 원래 방에서 빼서 새 방에 넣어요(걸어 둔 교환은 취소 · 그 방 알림은 지움 · 출입증은 새로 — w_room_chars의 빼기와 같은 차례)
+ */
+async function saveMoves(ctx: DoorCtx, world: string, moves: readonly Moved[]): Promise<void> {
+  const { tx, now } = ctx;
+  for (const m of moves) {
+    if (m.t === "room") {
+      await tx`update app.w_rooms set place_id = ${m.place} where id = ${m.room}`;
+      await markVisit(tx, world, m.room, m.place, now);
+      await cut(tx, { room: m.room });
+      continue;
+    }
+    await tx`
+      insert into app.w_rooms (id, world_id, name, made_by, by_gm, mode, hidden, place_id, tz, created_at)
+      values (${m.room}, ${world}, ${m.name}, ${m.madeBy}, false, ${m.mode}, ${m.mode === "members" && m.hidden}, ${m.place},
+              coalesce((select tz from app.w_rooms where id = ${m.from}), 0), ${now}::timestamptz)`;
+    const owners = ((await tx`select owner_id from app.w_characters where id = any(${m.chars}) and owner_id is not null`) as unknown as Raw[]).map((x) => x.owner_id as string);
+    await voidTrades(tx, { room: m.from, chars: m.chars }, now);
+    await tx`delete from app.w_room_chars where room_id = ${m.from} and character_id = any(${m.chars})`;
+    for (const [i, c] of m.chars.entries())
+      await tx`insert into app.w_room_chars (room_id, character_id, added_at) values (${m.room}, ${c}, ${new Date(now.getTime() + i)}::timestamptz) on conflict do nothing`;
+    await dropRoomNotes(tx, [m.from], owners);
+    await markVisit(tx, world, m.room, m.place, now);
+    await cut(tx, { room: m.from });
+    await sendRoomNews(tx, { room: m.room });
+  }
+}
+async function markVisit(tx: Tx, world: string, room: string, place: string, now: Date): Promise<void> {
+  await tx`
+    insert into app.w_room_marks (room_id, world_id, visited, updated_at) values (${room}, ${world}, ${[place]}, ${now}::timestamptz)
+    on conflict (room_id) do update set visited = (select coalesce(array_agg(distinct x), '{}') from unnest(app.w_room_marks.visited || excluded.visited) x), updated_at = excluded.updated_at`;
+}
+
+/**
+ * 플래그 값 적기 — 열쇠: 세계 = 플래그 / 방 = 플래그@r(흐름이 지금 있는 방) · 플래그@r:방(흐름이 [이동]으로 떠나기 전 방 — W5-①) / 캐릭터 = 플래그@캐릭터.
+ * 켜짐 = 줄 넣기(있으면 그대로) · 꺼짐 = 줄 지우기
+ */
+async function saveFlags(tx: Tx, world: string, room: string, out: ReadonlyMap<string, boolean>, now: Date): Promise<void> {
+  for (const [k, on] of [...out].sort(([a], [c]) => (a < c ? -1 : 1))) {
+    const [flag, at] = k.split("@") as [string, string | undefined];
+    const roomId = at === "r" ? room : at?.startsWith("r:") ? at.slice(2) : null;
+    const charId = at && at !== "r" && !at.startsWith("r:") ? at : null;
+    if (on)
+      await tx`
+        insert into app.w_flag_values (world_id, flag_id, room_id, character_id, at)
+        select ${world}, ${flag}, ${roomId}, ${charId}, ${now}::timestamptz where exists (select 1 from app.w_flag_defs where id = ${flag} and world_id = ${world})
+        on conflict (flag_id, coalesce(room_id, ''), coalesce(character_id, '')) do nothing`;
+    else
+      await tx`
+        delete from app.w_flag_values where flag_id = ${flag} and world_id = ${world}
+          and coalesce(room_id, '') = ${roomId ?? ""} and coalesce(character_id, '') = ${charId ?? ""}`;
+  }
+}
+
+/** 브금 적기 — 이 방 · 세계 전체. 바뀐 범위의 화면이 새로 받아요(곡 이름 · 들리는 차례 — D6b 14장) */
+async function saveBgm(tx: Tx, world: string, room: string, list: readonly BgmOut[], now: Date): Promise<void> {
+  let worldNews = false;
+  for (const x of list) {
+    const v = x.v === null ? null : tx.json({ ...x.v, fade: x.fade } as never);
+    const at = x.room ?? room;
+    if (x.scope === "world") {
+      worldNews = true;
+      await tx`insert into app.w_world_state (world_id, bgm, updated_at) values (${world}, ${v}, ${now}::timestamptz)
+               on conflict (world_id) do update set bgm = excluded.bgm, updated_at = excluded.updated_at`;
+    } else
+      await tx`insert into app.w_room_marks (room_id, world_id, bgm, updated_at) values (${at}, ${world}, ${v}, ${now}::timestamptz)
+               on conflict (room_id) do update set bgm = excluded.bgm, updated_at = excluded.updated_at`;
+  }
+  if (worldNews) await sendRoomNews(tx, { world });
+  else for (const at of new Set(list.map((x) => x.room ?? room))) await sendRoomNews(tx, { room: at });
+}
+
+/** 엔진의 줄 하나를 대화에 넣어요(id가 비었으면 새 번호) */
+async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Promise<void> {
+  const id = e.id || undefined;
+  if (e.kind === "sys") {
+    await addLine(tx, room, now, { id, kind: "sys", by: null, text: e.text, scope: e.scope, to: e.to });
+    return;
+  }
+  if (e.kind === "acct") {
+    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}) };
+    await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
+    return;
+  }
+  const card = e.kind === "choice" ? readChoice(e.card) : e.kind === "item" ? readGive(e.card) : e.kind === "judge" ? readJudge(e.card) : readFlow(e.kind, e.card);
+  const made = await addLine(tx, room, now, { id, kind: e.kind, by: null, text: e.text, scope: e.scope, to: e.to, card });
+  if (e.gm) await tx`insert into app.w_message_gm (message_id, world_id, data) values (${made.id}, ${world}, ${tx.json(e.gm as never)}) on conflict (message_id) do nothing`;
+}
+
+/**
+ * 결과 없이 끝내요(누른 사람이 그 방에서 빠짐 · 사망은 볼 때 계산이 · 방 완료 · 세계에서 나감은 여기) — 기다리던 카드는 "끝난 진행"으로.
+ * 방이 영영 잠기지 않게요. 부르는 쪽이 방(또는 세계)을 잠근 채예요.
+ */
+export async function voidRuns(tx: Tx, at: { room?: string; chars?: readonly string[]; world?: string }, now: Date): Promise<number> {
+  const chars = at.chars ? [...at.chars] : null;
+  if (chars && !chars.length) return 0;
+  const rows = (await tx`
+    select room_id, data from app.w_runs
+     where ${at.room === undefined ? tx`true` : tx`room_id = ${at.room}`}
+       and ${at.world === undefined ? tx`true` : tx`world_id = ${at.world}`}
+       and ${chars === null ? tx`true` : tx`(presser = any(${chars}) or bound && ${chars}::text[])`}
+     order by room_id`) as unknown as Raw[];
+  for (const row of rows) {
+    const run = row.data as Run;
+    if (run.wait?.card) {
+      const [m] = (await tx`select kind, card, body from app.w_messages where id = ${run.wait.card}`) as unknown as Raw[];
+      const card = m ? (m.kind === "vote" || m.kind === "puzzle" || m.kind === "send" ? readFlow(m.kind as string, m.card) : (readChoice(m.card) ?? readJudge(m.card) ?? readGive(m.card))) : null;
+      if (card) await changeLine(tx, row.room_id as string, run.wait.card, now, { t: "run", card: { ...card, st: "void" } as typeof card, text: m!.body as string });
+    }
+    await tx`delete from app.w_runs where room_id = ${row.room_id as string}`;
+  }
+  return rows.length;
+}
+
+/**
+ * 제한시간을 결과 없이 끝내요(방 완료 · 세계 완결) — 시작 카드는 "끝난 진행"으로 · "끝나면" 갈래는 안 돌아요.
+ * 완료한 방의 제한시간이 남으면 그 방 캐릭터가 다른 방에서 끝나는 때까지(길면 9999분) 계속 묶이고, 누가 그 방을 열어 두면 닫힌 방에서 "끝나면" 갈래가 돌아요(D11-review-4 3장 ⑥).
+ * 부르는 쪽이 방(또는 세계)을 잠근 채예요.
+ */
+export async function voidTimers(tx: Tx, at: { room: string } | { world: string }, now: Date): Promise<number> {
+  const rows = (await tx`select room_id, data from app.w_timers where ${"room" in at ? tx`room_id = ${at.room}` : tx`world_id = ${at.world}`} order by room_id`) as unknown as Raw[];
+  for (const row of rows) {
+    const t = row.data as Timer;
+    const [m] = t.card ? ((await tx`select kind, card, body from app.w_messages where id = ${t.card} and room_id = ${row.room_id as string}`) as unknown as Raw[]) : [];
+    const card = m?.kind === "timer" ? readFlow("timer", m.card) : null;
+    if (card && card.t === "timer" && card.st === "run") await changeLine(tx, row.room_id as string, t.card, now, { t: "run", card: { ...card, st: "void" }, text: m!.body as string });
+    await tx`delete from app.w_timers where room_id = ${row.room_id as string}`;
+  }
+  return rows.length;
+}
+
+/** 그 캐릭터가 다른 방의 흐름에 묶여 있나(P14 · R10) — 아이템 · 주기 · 교환 문이 캐릭터를 잠근 뒤에 봐요 */
+export async function boundElsewhere(tx: Tx, char: string, room: string, now?: Date): Promise<boolean> {
+  if ((await tx`select 1 from app.w_runs where room_id <> ${room} and ${char} = any(bound) limit 1`).length > 0) return true;
+  // 제한시간이 도는 다른 방에 든 캐릭터(D6b 8-3 · Y60)
+  return (await tx`
+    select 1 from app.w_timers t join app.w_room_chars rc on rc.room_id = t.room_id
+     where t.room_id <> ${room} and rc.character_id = ${char} and t.ends > ${now ?? new Date()}::timestamptz limit 1`).length > 0;
+}
+
+export { isFail, peekWorld };

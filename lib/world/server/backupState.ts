@@ -1,0 +1,77 @@
+import "server-only";
+import { isEffect } from "../engine/effects";
+import { worldNameKey } from "../input";
+import { LIST_KINDS } from "../keys";
+import { BAG, BAR, EFFECT } from "../limits";
+import { lineText } from "../text-clean";
+import type { Raw } from "./common";
+
+/**
+ * 홈 백업의 세계 몫 가운데 놀이 상태(W3-① · D6b 15-5) — 목록 항목 · 캐릭터 상태 · 가방 · 걸린 효과 · 받을 것(W3-②).
+ * 걸려 있는 교환(w_trades)은 그 순간의 상태라 안 넣어요(D6b 15-5) — 카드는 "저절로 취소됨"으로 들어와요(backup.ts의 cleanMsgRow).
+ * backup.ts가 다른 세계 표와 같이 불러요. 아이템의 내용 묶음은 **읽을 때마다** lib/world/items.ts의 readItem이 다시 검사해서, 여기서는 모양과 크기만 봐요.
+ */
+/** 쓴 행동 횟수 묶음(0034의 검사와 같은 끝) */
+const actsOk = (v: unknown): boolean =>
+  !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
+
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims"] as const;
+export type StateTable = (typeof STATE_TABLES)[number];
+export type StateRows = Record<StateTable, Raw[]>;
+
+const okId = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 120;
+const int = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+const orNull = (v: unknown, ok: (x: unknown) => boolean) => v === null || v === undefined || ok(v);
+const isTime = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v));
+const bar = (v: unknown) => int(v, BAR.min, BAR.max);
+/** 아이템 한 개의 내용 묶음이 이보다 크면 손으로 고친 것이에요(효과 열두 줄 × 조각 여섯이어도 한참 작아요) */
+const DATA_MAX = 64 * 1024;
+const LEFT_MAX = 99 * 3600;
+
+export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
+  w_list_items: (r) =>
+    okId(r.id) && okId(r.world_id) && (LIST_KINDS as readonly unknown[]).includes(r.kind) && !!lineText(r.name, 60) && !!r.data && typeof r.data === "object" && !Array.isArray(r.data) && JSON.stringify(r.data).length <= DATA_MAX,
+  // 행동 횟수(W5-③-가 · 0034) — 쓴 수는 종류 → 0 이상의 정수(없으면 하나도 안 씀) · 채운 기준은 짧은 글
+  w_char_state: (r) =>
+    okId(r.character_id) && okId(r.world_id) && bar(r.hp) && bar(r.pol) && bar(r.men) && int(r.money, 0, BAG.moneyMax) &&
+    (r.acts === undefined || actsOk(r.acts)) && (r.acts_at === undefined || r.acts_at === null || (typeof r.acts_at === "string" && r.acts_at.length >= 1 && r.acts_at.length <= 40)),
+  w_inventory: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) &&
+    orNull(r.slot, (x) => typeof x === "string" && /^[a-z][a-z0-9]{0,15}$/.test(x)) && int(r.slot_at ?? 0, 0, 9) && orNull(r.until_at, isTime) && (r.slot ? r.n === 1 : !r.until_at),
+  w_effects: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && isEffect(r.k) && Math.abs(Number(r.amt)) <= EFFECT.num * 100 && ["n", "p"].includes(r.unit as string) &&
+    ["turn", "time", "next", "bat", "move", "story", "perm", "worn"].includes(r.ends as string) && (r.ends === "turn") === int(r.left_n, 1, EFFECT.dur.max) && (r.ends === "time") === isTime(r.until_at) &&
+    (r.ends !== "worn" || okId(r.ref_id)) && lineText(r.from_name ?? "", 60) !== null,
+  w_claims: (r) => okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && typeof r.src === "string" && /^[a-z]{1,12}$/.test(r.src),
+};
+
+/** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
+export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: readonly Raw[]): StateRows {
+  const char = new Map(chars.filter((c) => c.state === "ok" && c.owner_id).map((c) => [c.id as string, c.world_id as string]));
+  const mine = (r: Raw) => char.get(r.character_id as string) === r.world_id;
+  const names = new Set<string>();
+  const list = rows.w_list_items.flatMap((r): Raw[] => {
+    if (!worlds.has(r.world_id as string) || (r.owner_char && char.get(r.owner_char as string) !== r.world_id)) return [];
+    const name_key = worldNameKey(r.name as string);
+    const k = `${r.world_id}\u0000${r.kind}\u0000${r.owner_char ?? ""}\u0000${name_key}`;
+    if (names.has(k)) return [];
+    names.add(k);
+    return [{ ...r, name_key }];
+  });
+  const item = new Map(list.map((r) => [r.id as string, r.world_id as string]));
+  const slots = new Set<string>();
+  const bag = rows.w_inventory.filter((r) => {
+    if (!mine(r) || item.get(r.item_id as string) !== r.world_id) return false;
+    if (!r.slot) return true;
+    const k = `${r.character_id}\u0000${r.slot}\u0000${r.slot_at ?? 0}`;
+    return slots.has(k) ? false : !!slots.add(k);
+  });
+  const worn = new Map(bag.filter((r) => r.slot).map((r) => [r.id as string, r.character_id as string]));
+  return {
+    w_list_items: list, w_char_state: rows.w_char_state.filter(mine), w_inventory: bag,
+    // 장착한 동안의 효과는 그 장비가 같이 들어올 때만
+    w_effects: rows.w_effects.filter((r) => mine(r) && (r.ends !== "worn" || worn.get(r.ref_id as string) === r.character_id)),
+    // 받을 것은 주인이 이어진 캐릭터의 것 · 같은 세계의 아이템만(가방과 같은 규칙)
+    w_claims: rows.w_claims.filter((r) => mine(r) && item.get(r.item_id as string) === r.world_id),
+  };
+}

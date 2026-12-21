@@ -258,3 +258,12 @@ test.describe("홈이 열리지 않을 때", () => {
     }
   });
 });
+
+test("세계형이 없는 빌드에서는 세계 초대 · 내 세계 주소가 없는 주소와 같아요", async ({ page }) => {
+  for (const path of [`/invite#${"a".repeat(32)}`, "/my-worlds"]) {
+    await page.goto("about:blank");
+    await page.goto(path);
+    await expect(page.getByTestId("gate")).toBeVisible();
+    await expect(page.getByTestId("invite")).toHaveCount(0);
+  }
+});

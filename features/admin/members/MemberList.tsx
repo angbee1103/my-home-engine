@@ -24,6 +24,7 @@ import { useNarrow } from "@/lib/shell/useNarrow";
 import { ADMIN_MEMBERS } from "@/lib/text/adminMembers";
 import { daysAgo, yyDate } from "@/lib/text/date";
 import { ROLE_LABEL } from "@/lib/text/labels";
+import { useHasWorldBoard } from "@/features/world/useWorldHome";
 import { AskDialog, type AskSpec } from "./AskDialog";
 import home from "@/features/admin/home/home.module.css";
 import styles from "./members.module.css";
@@ -69,7 +70,8 @@ export function MemberList() {
   const [dlg, setDlg] = useState<AskSpec | null>(null);
   const [shown, setShown] = useState<{ name: string; code: string } | null>(null);
 
-  const hasWorld = all.some((m) => m.role === "world_only");
+  const worldOn = useHasWorldBoard(); // 세계 전용 멤버로 바꾸기는 세계형을 쓰는 홈에서만
+  const hasWorld = worldOn || all.some((m) => m.role === "world_only");
   const filters: Filter[] = hasWorld ? ["all", "co", "member", "world_only"] : ["all", "co", "member"];
   const needle = query.trim();
   const list = all.filter((m) => (filter === "all" || m.role === filter) && (!needle || m.nickname.includes(needle)));
@@ -83,7 +85,7 @@ export function MemberList() {
   const askRole = (m: AdminMember, to: Role) =>
     setDlg({
       title: T.roleTitle(m.nickname, ROLE_LABEL[to]),
-      body: to === "co" ? T.roleBodyCo : T.roleBodyMember,
+      body: to === "co" ? T.roleBodyCo : to === "world_only" ? T.roleBodyWorld : T.roleBodyMember,
       ok: T.roleOk,
       testId: "member-role-ask",
       run: async () => {
@@ -183,8 +185,8 @@ export function MemberList() {
           {rows.map((m) => {
             const self = me?.id === m.id;
             const target = { id: m.id, role: m.role };
-            const canRole = (to: Role) => isOk(ask("member.role", { ...target, to }));
-            const opts = (["co", "member"] as const).filter((r) => r !== m.role && canRole(r));
+            const canRole = (to: Role) => isOk(ask("member.role", { ...target, to, world_on: worldOn }));
+            const opts = (["co", "member", "world_only"] as const).filter((r) => r !== m.role && canRole(r));
             const roleOpts: Role[] = opts.length ? [m.role, ...opts] : [];
             const canKick = !self && isOk(ask("member.kick", target));
             const canCode = !self && isOk(ask("member.resetcode", target));

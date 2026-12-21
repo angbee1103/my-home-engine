@@ -304,7 +304,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 엔진은 Supabase의 로그인 서비스를 아예 쓰지 않아요 — 그 서비스에 계정이 생길 길(가입 문을 부르는 코드)이 없어요
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
     const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
-    expect(deps.filter((d) => d.startsWith("@supabase/"))).toEqual([]);
+    // 실시간 하나만(W2-② — 채널에 붙는 것뿐이고 로그인 기능이 없는 라이브러리예요). 로그인까지 든 supabase-js는 여전히 안 돼요
+    expect(deps.filter((d) => d.startsWith("@supabase/"))).toEqual(["@supabase/realtime-js"]);
     expect(codeMentions(/auth\/v1|supabase\.auth|signUp\(|signInWithPassword/)).toEqual([]);
   },
   A17: async () => {

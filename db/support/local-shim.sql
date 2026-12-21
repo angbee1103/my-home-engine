@@ -19,3 +19,30 @@ grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
+-- Supabase 실시간의 표와 함수(W2-②) — 진짜와 같은 이름 · 같은 칸 · 같은 문 모양만 흉내 내요(보내는 일은 안 해요).
+--   진짜 서비스로 하는 시험은 tests/db/live-real.test.ts(자동 시험의 Supabase 묶음)이에요.
+--   실려 간 것은 realtime.messages에 남고, notify로도 알려요(화면 시험의 흉내 서버 tests/screens-real/fakeRealtime.mjs가 들어요).
+create schema if not exists realtime;
+grant usage on schema realtime to anon, authenticated, service_role;
+create table if not exists realtime.messages (
+  id uuid not null default gen_random_uuid() primary key,
+  topic text not null, extension text not null, payload jsonb, event text, private boolean default false,
+  updated_at timestamp not null default now(), inserted_at timestamp not null default now()
+);
+alter table realtime.messages enable row level security;
+grant select, insert, update on realtime.messages to anon, authenticated, service_role;
+create or replace function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
+create or replace function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language plpgsql as $$
+declare
+  new_id uuid := gen_random_uuid();
+begin
+  begin
+    perform set_config('realtime.topic', topic, true);
+    insert into realtime.messages (id, payload, event, topic, private, extension) values (new_id, payload, event, topic, private, 'broadcast');
+    perform pg_notify('v2_realtime', new_id::text);
+  exception when others then
+    raise warning 'WarnSendingBroadcastMessage: %', sqlerrm;
+  end;
+end
+$$;

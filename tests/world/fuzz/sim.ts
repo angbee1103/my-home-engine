@@ -1,0 +1,633 @@
+import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
+import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
+import { actors, alive, answer, blockOf, boardBase, newOut, press, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
+import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
+import { LISTS_0, methodOf } from "@/lib/world/items";
+import { BAG, BAR, FLOW } from "@/lib/world/limits";
+import { ROLL_0, readSys } from "@/lib/world/rollRules";
+import { RULES_0 } from "@/lib/world/rules";
+import { CANARY, PALETTE_MEM, rngOf, type Palette, type RawBlock, type Rng } from "./gen";
+import { readPlace } from "@/lib/world/engine/places";
+import { DAY_RULES_0 } from "@/lib/world/day";
+
+/**
+ * 블록 무작위 조합 시험의 **돌리는 쪽**(28 문서 8-3 · D11-review-4 2장) — 메모리 판 하나를 진짜 문과 같은 차례로 굴려요.
+ *
+ * 요청 하나 = 판의 사본에서: 문 앞 검사 → 볼 때 계산(밀린 것이 있었으면 그것만 하고 `settled`) → 일 → 됨이면 사본을 판으로 · 막힘이면 사본을 버려요
+ * (lib/world/server/doors/run.ts의 `withBoard`와 같은 차례 — D11-W0-4 4-2). 그래서 같은 요청 줄을 진짜 DB의 문에 보내 답을 견줄 수 있어요(tests/db/world-fuzz.test.ts).
+ *
+ * 요청마다 판이 지켜야 하는 것을 봐요(`Broken` — 번호는 28 문서 8-3의 "늘 지켜야 하는 것"):
+ *   ① 언젠가는 끝남 ② 잠금이 꼭 풀림 ③ 오류로 멈추지 않음 · 끝났을 때 판의 모양이 맞음(+ 겉에 비밀이 안 실림) ④ 메모리 = 진짜 DB(DB 시험이 봐요)
+ *   ⑤ 길이 맞음(검토에서 더함 — 돌린 블록의 발자국으로: [끝] 뒤 · 두 갈래 · 같은 블록 두 번 · 부모 없이 갈래 안)
+ */
+
+export class Broken extends Error {
+  constructor(public code: string, msg: string) {
+    super(`[${code}] ${msg}`);
+  }
+}
+const bad = (code: string, msg: string): never => {
+  throw new Broken(code, msg);
+};
+
+export type SimChar = { id: string; name: string; alive: boolean; busy: boolean; money: number; items: number; hp: number };
+export type SimWorld = {
+  chars: SimChar[]; sys: Record<string, boolean>; critOn: boolean; show: "calc" | "res"; coop: "a" | "b"; flagsOn: string[];
+  /** W5-③-가(메모리 판만): 시간대를 켰나 · 탐색 행동 횟수(0 = 무제한) */
+  tz: boolean; acts: number;
+};
+
+/** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
+export function makeWorld(seed: number): SimWorld {
+  const r = rngOf(seed ^ 0x5eed);
+  const n = r.pick([1, 1, 2, 2, 2, 3, 4]);
+  const chars = Array.from({ length: n }, (_, i): SimChar => ({ id: `c${i + 1}`, name: `캐릭터${i + 1}`, alive: !r.chance(0.08), busy: r.chance(0.08), money: r.int(0, 60), items: r.pick([0, 0, 1, 3, 12]), hp: r.pick([100, 100, 60, 5]) }));
+  const on = (p: number) => r.chance(p);
+  return {
+    chars, sys: { vote: on(0.9), puzzle: on(0.9), timer: on(0.9), endings: on(0.85), search: on(0.95), explore: on(0.5), heal: on(0.5), battle: on(0.5) },
+    critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
+    flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
+    // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
+    tz: on(0.6), acts: r.pick([0, 1, 2]),
+  };
+}
+
+/** 장소 효과 한 줄(대상은 그 장소에 있는 사람) */
+const FX = (k: string, v: number, dur: string) => ({ k, pick: "", tg: "room", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur, cond: "none" });
+const ITEM = (id: string): ItemDef => ({ id, n: "붕대", cat: "c1", rar: "r1", pic: null, d: "", say: "", eff: [], effG: null, when: "any", slot: "", left: 5, unit: "turn", stack: 10, noSell: false, buy: null, sell: null, give: true });
+const sheetOf = (c: SimChar, p: Palette): Sheet => ({
+  id: c.id, name: c.name, alive: c.alive, stats: { [p.stat]: 3 }, traits: {}, bars: { hp: c.hp, pol: 0, men: 100 }, money: c.money,
+  bag: c.items ? [{ id: `bag-${c.id}`, item: p.item, grade: null, n: Math.min(c.items, 10), left: null, until: null, slot: null, at: 0, ord: 1 }] : [], fx: [], held: {}, claims: [],
+});
+
+export type Req =
+  | { t: "press"; char: string | null; day: number | null }
+  | { t: "answer"; block: string; char: string | null; act: Act }
+  | { t: "tick" }
+  | { t: "end" }
+  | { t: "stop" };
+export type Res = { ok: true; settled: boolean } | { ok: false; why: string };
+/** 엔진의 막힌 까닭 → 문이 답하는 낱말(lib/world/server/doors/run.ts의 `WHY`와 같은 짝) */
+const DOOR_WHY: Record<string, string> = { locked: "entry_locked", no_run: "run_gone", entry_gone: "notfound" };
+
+type Line = { kind: string; scope: string; open: boolean; room: string };
+const OPEN = new Set(["wait", "gm", "run"]);
+const stOf = (card: Card | undefined): string | null => (card && "st" in card ? (card.st as string) : null);
+/** 기다리는 블록 → 그 카드 줄의 종류 */
+const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send" };
+
+export const NOW0 = Date.UTC(2026, 11, 19, 3);
+
+export class Sim {
+  board: Board;
+  entry: Entry;
+  now = NOW0;
+  ids = 0;
+  /** 낸 줄(번호 → 종류 · 범위 · 카드가 아직 열려 있나) · 낸 차례 */
+  lines = new Map<string, Line>();
+  log: { id: string; kind: string; scope: string; to: string[]; text: string; st: string | null; room: string }[] = [];
+  /** 방이 생긴 때(그때까지의 줄 수) — 진짜 DB와 견줄 때 "모든 대화방" 줄이 그 방에도 가는지 셈해요(W5-②) */
+  born = new Map<string, number>();
+  /** 생긴 차례대로의 방(진짜 DB의 새 방 번호와 짝지으려고) */
+  made: string[] = [];
+  /** 본 것(빠짐 검사 — 어떤 기다림 · 어떤 끝 모양까지 돌았나) */
+  seen = new Set<string>();
+  /** 사람만으로는 못 끝내는 기다림(GM의 [강제로 끝내기]가 있어야) — 무엇이었나 */
+  deadEnds: string[] = [];
+  private kitBase: Omit<Kit, "now" | "roll" | "id">;
+  private item: ItemDef;
+  /** 블록 → 부모 블록과 갈래(진입의 블록 나무 — 블록 번호는 진입 안에서 겹치지 않아요) · 종류 */
+  private up = new Map<string, { p: string; k: string } | null>();
+  private kind = new Map<string, string>();
+  /**
+   * 방 여럿(W5-① — [이동]이 방을 가르면 새 방이 생겨요). 판은 늘 흐름이 있는 방(누른 사람이 있는 방)이고, 나머지 방은 사람 · 장소만 따라가요.
+   * 처음 방 = 판의 방 · 갈라진 방은 [이동]이 만든 번호
+   */
+  rooms = new Map<string, { chars: string[]; place: string | null }>();
+  /** 흐름이 떠난 방에 남은 제한시간(방마다 하나 — 그 방에서 시간이 되면 끝나요. 판 밖이라 카드 번호 · 끝나는 때만) */
+  away = new Map<string, { card: string; ends: number }>();
+  /** 흐름마다: 돌린 블록(차례대로) · 부모마다 들어간 갈래 · 어느 나무를 도나(null = 진입의 뿌리 · 아니면 그 제한시간의 "끝나면" 갈래) · [끝]을 지났나 */
+  private walks = new Map<string, { seen: string[]; took: Map<string, string>; root: string | null; ended: boolean }>();
+
+  /** board · kit · entry를 넘기면 그 판에서 시작해요(진짜 DB에서 실은 판 — tests/db/world-fuzz.test.ts) */
+  constructor(world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
+    this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: "act", ord: 1, rev: 1, data });
+    this.item = ITEM(p.item);
+    const walk = (list: readonly Block[], at: { p: string; k: string } | null) => {
+      for (const b of list) {
+        this.up.set(b.id, at);
+        this.kind.set(b.id, b.t);
+        for (const br of b.br) walk(br.ch, { p: b.id, k: br.k });
+      }
+    };
+    walk(this.entry.blocks, null);
+    // 메모리 판(W5-③-가): 탐색 행동 횟수 · 채운 기준(실제 하루)
+    this.kitBase = kit ?? { rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19" };
+    this.board = board ?? {
+      room: "r-fuzz", sysName: "시스템",
+      chars: world.chars.map((c): BChar => ({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: c.busy ? "r-other" : null })),
+      sheets: new Map(world.chars.map((c) => [c.id, sheetOf(c, p)])),
+      flags: {
+        scope: new Map([[p.flags.world, "world"], [p.flags.room, "room"], [p.flags.char, "char"], [p.flags.never, "world"]]),
+        names: new Map([[p.flags.world, `${CANARY.flag}-w`], [p.flags.room, `${CANARY.flag}-r`], [p.flags.char, `${CANARY.flag}-c`], [p.flags.never, `${CANARY.flag}-z`]]),
+        on: new Set(world.flagsOn),
+      },
+      coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(), run: null,
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys(world.sys), out: newOut(),
+      ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
+      // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
+      ...(p.places
+        ? {
+            place: p.places.here,
+            places: new Map([
+              [p.places.here, readPlace({ id: p.places.here, name: "여기", kind: "normal", ord: 0, rev: 1, data: { text: "여기예요.", when: "every" } })],
+              // 장소 효과(W5-③-가): 들어올 때 · 턴마다
+              [p.places.other, readPlace({ id: p.places.other, name: "저기", kind: "normal", ord: 1, rev: 1, data: { text: "저기예요.", eff: { on: true, list: [FX("hp", -2, "enter"), FX("hp", -1, "pturn")] } } })],
+              [p.places.hidden, readPlace({ id: p.places.hidden, name: "숨은 곳", kind: "danger", ord: 2, rev: 1, data: { pin: { m: "none" } } })],
+              // 지역 하나와 그 처음 장소(W5-②) — 지역을 고르면 처음 장소로 가요
+              ...(p.places.area && p.places.inner
+                ? ([
+                    [p.places.area, readPlace({ id: p.places.area, name: "지역", kind: "normal", ord: 3, rev: 1, is_area: true, data: { area_start: p.places.inner } })],
+                    [p.places.inner, readPlace({ id: p.places.inner, name: "안쪽", kind: "normal", ord: 4, rev: 1, area_id: p.places.area, data: { text: "안쪽이에요." } })],
+                  ] as const)
+                : []),
+            ]),
+            visited: new Set([p.places.here]), meta: { mode: "members" as const, hidden: false }, roomsLeft: 3,
+            dayRules: { ...DAY_RULES_0, tzOn: world.tz, tzN: ["낮", "밤", "새벽"] },
+          }
+        : {}),
+    };
+    this.rooms.set(this.board.room, { chars: this.board.chars.map((c) => c.id), place: this.board.place });
+  }
+
+  /** 요청 하나 — roll = 이 요청의 주사위(씨앗에서) */
+  request(req: Req, roll: (n: number, m: number) => number): Res {
+    // 문 앞(lib/world/server/doors/run.ts whoOf) — 방에 없는 캐릭터 = 없는 캐릭터 · 사망한 캐릭터로는 못 해요(볼 때 계산보다 먼저)
+    if ((req.t === "press" || req.t === "answer") && req.char !== null) {
+      const c = this.board.chars.find((x) => x.id === req.char);
+      if (!c) return { ok: false, why: "forbidden" };
+      if (!c.alive) return { ok: false, why: "char_dead" };
+    }
+    const b = structuredClone(this.board);
+    b.out = newOut();
+    b.bump = new Map();
+    const kit: Kit = { ...this.kitBase, now: this.now, roll, id: () => `m${++this.ids}` };
+    let res: Res;
+    try {
+      if (settle(b, kit)) {
+        tidyTimer(b, kit);
+        res = { ok: true, settled: true };
+      } else {
+        const got =
+          req.t === "press" ? press(b, kit, this.entry, req.char, req.day)
+          : req.t === "answer" ? answer(b, kit, req.block, req.char, req.char === null, req.act)
+          : req.t === "end" ? voidRun(b, kit, { gm: true })
+          : req.t === "stop" ? stopTimer(b, kit)
+          : ({ ok: true } as const);
+        if (!got.ok) return { ok: false, why: DOOR_WHY[got.why] ?? got.why };
+        tidyTimer(b, kit);
+        res = { ok: true, settled: false };
+      }
+    } catch (e) {
+      if (e instanceof Broken) throw e;
+      return bad("3-오류", `엔진이 오류를 던졌어요(${req.t}): ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    }
+    this.commit(b);
+    return res;
+  }
+
+  private commit(b: Board): void {
+    const leak = (what: string, x: unknown) => {
+      const s = JSON.stringify(x);
+      if (s.includes("CANARY-")) bad("3-비밀", `참여자가 받는 ${what}에 숨겨야 하는 것이 실렸어요: ${s.slice(0, 300)}`);
+    };
+    // 방 · 장소가 바뀐 것을 먼저(W5-①) — 줄은 그 일이 일어난 방들에만 가요
+    const before = new Map([...this.rooms].map(([k, v]) => [k, { chars: [...v.chars], place: v.place }]));
+    this.moves(b);
+    for (const x of b.out.stash) {
+      if (x.timer) this.away.set(x.room, { card: x.timer.card, ends: x.timer.ends });
+      else this.away.delete(x.room);
+      this.seen.add("timer:away");
+    }
+    for (const e of b.out.lines) {
+      if (this.lines.has(e.id)) bad("3-모양", `줄 번호가 겹쳐요(${e.id})`);
+      if (!this.rooms.has(e.room) && !(e.room === "*" && (e.notice === true || e.kind === "day"))) bad("3-모양", `없는 방으로 간 줄(${e.room} · ${e.kind})`);
+      const inRoom = (c: string) => (this.rooms.get(e.room)?.chars ?? []).includes(c) || (before.get(e.room)?.chars ?? []).includes(c);
+      if (e.scope === "chars" && (!e.to.length || e.to.some((c) => !inRoom(c)))) bad("3-모양", `"고른 캐릭터에게만" 줄의 받는 사람이 비었거나 방에 없어요(${e.text})`);
+      if (e.scope !== "chars" && e.to.length) bad("3-모양", `방 전체 · GM 줄에 받는 사람이 있어요(${e.text})`);
+      if (e.scope !== "gm") leak("줄", { text: e.text, rich: e.rich, card: e.card, name: e.name });
+      this.checkCard(e.card);
+      const st = stOf(e.card);
+      this.lines.set(e.id, { kind: e.kind, scope: e.scope, open: st !== null && OPEN.has(st), room: e.room });
+      this.log.push({ id: e.id, kind: e.kind, scope: e.scope, to: [...e.to].sort(), text: e.text, st, room: e.room });
+      if (st) this.seen.add(`${e.kind}:${st}`);
+    }
+    for (const f of b.out.fixes) {
+      const l = this.lines.get(f.id);
+      if (!l) return bad("3-모양", `없는 카드를 고쳤어요(${f.id})`);
+      if (!l.open) bad("3-모양", `이미 닫힌 카드를 또 고쳤어요(${l.kind} · ${f.text})`);
+      leak("카드", { text: f.text, card: f.card });
+      this.checkCard(f.card);
+      const st = stOf(f.card);
+      l.open = st !== null && OPEN.has(st);
+      const row = this.log.find((x) => x.id === f.id)!;
+      row.st = st;
+      row.text = f.text;
+      if (st) this.seen.add(`${l.kind}:${st}`);
+    }
+    this.path(b);
+    this.board = b;
+    this.check();
+  }
+
+  /**
+   * [이동]이 바꾼 방(W5-①)을 따라가요 — 지켜야 하는 것: 옮겨진 캐릭터는 원래 방에 있던 사람 · 갈라지면 원래 방과 새 방에 **둘 다 있지 않음** ·
+   * 흐름은 늘 누른 사람이 있는 방 · 더 열 수 있는 방 수는 0 아래로 안 내려감
+   */
+  private moves(b: Board): void {
+    for (const m of b.out.moves) {
+      if (m.t === "room") {
+        const r = this.rooms.get(m.room);
+        if (!r) return bad("3-모양", `없는 방을 옮겼어요(${m.room})`);
+        r.place = m.place;
+        continue;
+      }
+      const from = this.rooms.get(m.from);
+      if (!from) return bad("3-모양", `없는 방에서 갈라졌어요(${m.from})`);
+      if (this.rooms.has(m.room)) bad("3-모양", `이미 있는 방 번호로 갈라졌어요(${m.room})`);
+      if (!m.chars.length || m.chars.some((c) => !from.chars.includes(c))) bad("3-모양", `그 방에 없던 캐릭터를 옮겼어요(${m.chars.join(",")})`);
+      from.chars = from.chars.filter((c) => !m.chars.includes(c));
+      this.rooms.set(m.room, { chars: [...m.chars], place: m.place });
+      this.born.set(m.room, this.log.length);
+      this.made.push(m.room);
+      if (from.chars.some((c) => m.chars.includes(c))) bad("3-모양", "옮겨진 캐릭터가 원래 방과 새 방에 둘 다 있어요");
+      this.seen.add("move:split");
+    }
+    if (b.out.moves.some((m) => m.t === "room")) this.seen.add("move:room");
+    // 지역(W5-②): 방은 지역 줄에 앉지 않고 처음 장소로 가요
+    const pl = this.p.places;
+    for (const m of b.out.moves) {
+      if (pl?.area && m.place === pl.area) bad("3-모양", "방이 지역 줄에 앉았어요(처음 장소로 가야 해요)");
+      if (pl?.inner && m.place === pl.inner) this.seen.add("move:area");
+    }
+    if (b.roomsLeft < 0) bad("3-모양", `더 열 수 있는 방 수가 음수예요(${b.roomsLeft})`);
+    const here = this.rooms.get(b.room);
+    if (!here) return bad("3-모양", `판이 없는 방에 있어요(${b.room})`);
+    if (JSON.stringify([...b.chars.map((c) => c.id)].sort()) !== JSON.stringify([...here.chars].sort())) bad("3-모양", `판의 캐릭터와 그 방의 캐릭터가 달라요(${b.chars.map((c) => c.id).join(",")} ≠ ${here.chars.join(",")})`);
+    if (b.place !== here.place) bad("3-모양", `판의 장소와 그 방의 장소가 달라요(${b.place} ≠ ${here.place})`);
+    if (b.run?.presser && !b.chars.some((c) => c.id === b.run!.presser)) bad("2-잠금", "흐름이 누른 사람이 없는 방에 남았어요");
+    // 시간대 · 행동 횟수(W5-③-가): 시간대 번호는 늘 시간대 수 안 · 쓴 행동 횟수는 0 이상의 정수이고 하루 끝(+ 효과)을 안 넘어요
+    if (b.dayRules.tzOn && (b.tz < 0 || b.tz >= b.dayRules.tzN.length)) bad("3-모양", `시간대 번호가 시간대 수 밖이에요(${b.tz})`);
+    if (b.out.tzs.size) this.seen.add("tz");
+    for (const sh of b.sheets.values())
+      for (const [k, n] of Object.entries(sh.acts?.used ?? {})) {
+        if (!Number.isInteger(n) || (n ?? 0) < 0) bad("3-모양", `쓴 행동 횟수가 이상해요(${sh.id} · ${k} · ${n})`);
+        if ((n ?? 0) > 0) this.seen.add("act");
+        const base = this.kitBase.rules.acts?.[k] ?? 0;
+        if (base && (n ?? 0) > base + 10) bad("3-모양", `행동 횟수를 하루 끝보다 많이 썼어요(${sh.id} · ${k} · ${n})`);
+      }
+  }
+
+  /**
+   * ⑤ 길이 맞나 — 돌린 블록의 발자국으로: 한 흐름에서 같은 블록을 두 번 안 돌아요 · [끝] 뒤에는 아무것도 안 돌아요 ·
+   * 갈래 안의 블록은 그 부모를 돈 뒤에만 · 한 부모의 두 갈래를 한 흐름이 같이 돌지 않아요 · 제한시간의 "끝나면" 갈래는 그 제한시간이 끝난 흐름에서만.
+   */
+  private path(b: Board): void {
+    for (const t of b.out.trace) {
+      const at = this.up.get(t.block);
+      if (at === undefined) bad("5-길", `진입에 없는 블록을 돌렸어요(${t.block})`);
+      let w = this.walks.get(t.run);
+      if (!w) {
+        // 흐름의 첫 블록 — 진입의 뿌리이거나, 어느 제한시간의 "끝나면" 갈래의 블록
+        w = { seen: [], took: new Map(), root: at ? at.p : null, ended: false };
+        if (at && !(this.kind.get(at.p) === "timer" && at.k === "after")) bad("5-길", `흐름이 갈래 안의 블록에서 시작했어요(${t.block})`);
+        this.walks.set(t.run, w);
+      }
+      if (w.ended) bad("5-길", `[끝] 뒤에 블록이 돌았어요(${t.block})`);
+      if (w.seen.includes(t.block)) bad("5-길", `한 흐름에서 같은 블록을 두 번 돌렸어요(${t.block})`);
+      // 위로 올라가며: 부모를 이미 돌았나 · 그 부모에서 같은 갈래로만 들어갔나
+      for (let cur = at; cur && cur.p !== w.root; cur = this.up.get(cur.p) ?? null) {
+        if (this.kind.get(cur.p) === "timer") bad("5-길", `제한시간의 "끝나면" 갈래가 그 제한시간을 시작한 흐름에서 돌았어요(${t.block})`);
+        if (!w.seen.includes(cur.p)) bad("5-길", `부모 블록을 안 돌고 갈래 안의 블록을 돌렸어요(${t.block} ← ${cur.p})`);
+        const had = w.took.get(cur.p);
+        if (had !== undefined && had !== cur.k) bad("5-길", `한 블록의 두 갈래를 같이 돌았어요(${cur.p}: ${had} · ${cur.k})`);
+        w.took.set(cur.p, cur.k);
+      }
+      if (w.root === null ? false : !this.under(t.block, w.root)) bad("5-길", `"끝나면" 갈래 밖의 블록을 돌렸어요(${t.block})`);
+      w.seen.push(t.block);
+      if (this.kind.get(t.block) === "end") w.ended = true;
+    }
+  }
+  private under(block: string, root: string): boolean {
+    for (let cur = this.up.get(block) ?? null; cur; cur = this.up.get(cur.p) ?? null) if (cur.p === root) return true;
+    return false;
+  }
+
+  /** 카드 하나의 겉 — 익명 투표에는 누가 무엇을 골랐는지가 없어야 · 숨긴 판정에는 결과 · 숫자가 없어야 */
+  private checkCard(card: Card | undefined): void {
+    if (!card) return;
+    const c = card as unknown as Record<string, unknown>;
+    if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
+    if ("hidden" in c && c.hidden === true) {
+      const rolls = c.rolls as { dice: unknown; total: unknown; res: unknown }[];
+      if (c.res !== null || c.dc !== null || rolls.some((r) => r.dice !== null || r.total !== null || r.res !== null)) bad("3-비밀", "숨긴 판정 카드에 결과 · 숫자가 실렸어요");
+    }
+  }
+
+  /** 요청이 끝난 뒤 판의 모양(늘) */
+  private check(): void {
+    const b = this.board;
+    const run = b.run;
+    if (run) {
+      const w = run.wait;
+      if (!w) return bad("1-멈춰 남음", `기다리는 것도 없는데 흐름이 남았어요("${run.name}" · 자리 ${JSON.stringify(run.pos)})`);
+      const at = hereOf(run);
+      if (!at || at.id !== w.block) bad("3-모양", `흐름의 자리가 기다리는 블록을 안 가리켜요(${w.t} · ${w.block} · 자리 ${JSON.stringify(run.pos)})`);
+      if (!blockOf(run, w.block)) bad("3-모양", `기다리는 블록이 사본에 없어요(${w.block})`);
+      const l = this.lines.get(w.card);
+      if (!l || l.kind !== WAIT_KIND[w.t]) bad("3-모양", `기다리는 카드가 없거나 종류가 달라요(${w.t} → ${l?.kind ?? "없음"})`);
+      else if (!l.open) bad("3-모양", `기다리는 중인데 카드는 닫혀 있어요(${w.t})`);
+      const want = run.presser ? [run.presser] : [];
+      if (JSON.stringify(run.bound) !== JSON.stringify(want)) bad("2-잠금", `묶인 캐릭터가 누른 캐릭터와 달라요(${JSON.stringify(run.bound)} ≠ ${JSON.stringify(want)})`);
+      this.seen.add(`wait:${w.t}${w.t === "roll" ? `:${w.mode}` : w.t === "choice" ? `:${w.who}` : w.t === "vote" && w.gm ? ":gm" : ""}`);
+    }
+    const t = b.timer;
+    if (t) {
+      if (!Number.isFinite(t.ends) || t.secs <= 0) bad("2-잠금", `제한시간의 끝나는 때가 이상해요(${t.ends})`);
+      const l = this.lines.get(t.card);
+      if (!l || l.kind !== "timer" || !l.open) bad("3-모양", "도는 제한시간의 시작 카드가 없거나 닫혀 있어요");
+      this.seen.add("timer:on");
+    }
+    // 흐름도 제한시간도 없으면 열린 카드가 하나도 없어야 해요("기다려요"로 남은 카드 = 영영 못 누르는 카드)
+    const awayCards = new Set([...this.away.values()].map((x) => x.card));
+    for (const x of this.away.values()) if (!Number.isFinite(x.ends)) bad("2-잠금", `떠난 방의 제한시간이 끝나지 않아요(${x.ends})`);
+    const open = [...this.lines.entries()].filter(([id, l]) => l.open && !awayCards.has(id)).map(([, l]) => l);
+    const max = (run?.wait ? 1 : 0) + (t ? 1 : 0);
+    if (open.length > max) bad("3-모양", `주인 없는 열린 카드가 있어요(${open.map((l) => l.kind).join(" · ")} — 흐름 ${run ? "있음" : "없음"} · 제한시간 ${t ? "있음" : "없음"})`);
+    for (const [id, s] of b.sheets) {
+      if (s.money < 0 || s.money > BAG.moneyMax || !Number.isInteger(s.money)) bad("3-모양", `${id}의 화폐가 이상해요(${s.money})`);
+      for (const [k, v] of Object.entries(s.bars)) if (v < BAR.min || v > BAR.max) bad("3-모양", `${id}의 ${k}가 범위를 넘었어요(${v})`);
+      if (s.bag.some((x) => x.n < 1 || !Number.isInteger(x.n))) bad("3-모양", `${id}의 가방에 0개짜리 줄이 있어요`);
+    }
+    for (const [k, n] of b.counts) if (n < 0) bad("3-모양", `횟수가 음수예요(${k})`);
+    if (b.day < 1 || b.day > FLOW.time.dayMax) bad("3-모양", `일차가 범위를 넘었어요(${b.day})`);
+  }
+
+  /** 다 끝난 뒤 — 흐름 · 제한시간 · 열린 카드가 하나도 없어야 해요(②) */
+  final(): void {
+    const b = this.board;
+    if (b.run) bad("1-끝나지 않음", `흐름이 남았어요(${b.run.wait?.t ?? "기다림 없음"})`);
+    if (b.timer) bad("2-잠금", "제한시간이 남았어요(그 방 캐릭터가 다른 방에서 계속 묶여요)");
+    // 흐름이 떠난 방의 제한시간 카드는 그 방에서 시간이 되면 끝나요(판 밖 — 끝나는 때가 있는지만 봐요)
+    const awayCards = new Set([...this.away.values()].map((x) => x.card));
+    if ([...this.lines.entries()].some(([id, l]) => l.open && !awayCards.has(id))) bad("3-모양", "끝났는데 열린 카드가 남았어요");
+  }
+
+  /* ── 방의 사람이 바뀌는 일(진짜 서버의 방 문이 하는 것을 흉내) ── */
+
+  /** 사망(몸 상태가 바뀜) */
+  kill(id: string): void {
+    const c = this.board.chars.find((x) => x.id === id);
+    const s = this.board.sheets.get(id);
+    if (c) c.alive = false;
+    if (s) this.board.sheets.set(id, { ...s, alive: false });
+  }
+  /** 방에서 빠짐 — 누른 캐릭터가 빠지면 그 방의 진행은 결과 없이 끝나요(lib/world/server/board.ts voidRuns) */
+  leave(id: string): void {
+    const b = this.board;
+    b.chars = b.chars.filter((c) => c.id !== id);
+    const r = this.rooms.get(b.room);
+    if (r) r.chars = r.chars.filter((c) => c !== id);
+    b.sheets.delete(id);
+    if (b.run && (b.run.presser === id || b.run.bound.includes(id))) {
+      const l = b.run.wait ? this.lines.get(b.run.wait.card) : undefined;
+      if (l) l.open = false;
+      b.run = null;
+    }
+  }
+  join(c: SimChar): void {
+    if (this.board.chars.some((x) => x.id === c.id)) return;
+    this.board.chars.push({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: null });
+    const r = this.rooms.get(this.board.room);
+    if (r && !r.chars.includes(c.id)) r.chars.push(c.id);
+    this.board.sheets.set(c.id, sheetOf(c, this.p));
+  }
+  busy(id: string, on: boolean): void {
+    const c = this.board.chars.find((x) => x.id === id);
+    // 이 방의 흐름에 묶인 캐릭터도 다른 방의 제한시간에는 묶일 수 있어요(그 방에 같이 든 캐릭터 — D6b 8-3)
+    if (c) c.busy = on ? "r-other" : null;
+  }
+}
+
+/** 흐름의 자리가 가리키는 블록(없으면 null) — run.ts의 here와 같은 걸음 */
+function hereOf(run: Run): Block | null {
+  let list: Block[] = run.snap;
+  for (const s of run.pos.slice(0, -1)) {
+    const br = list[s.i]?.br.find((x) => x.k === s.k);
+    if (!br) return null;
+    list = br.ch;
+  }
+  return list[run.pos[run.pos.length - 1]!.i] ?? null;
+}
+
+/* ── 운전(무작위로 누르고 답하는 쪽) ── */
+
+export type Step =
+  | { t: "req"; req: Req; /** 먼저 흘려보낼 시간(밀리초) */ adv?: number; /** 일부러 틀리게 보낸 요청 */ hostile?: true }
+  | { t: "kill" | "leave" | "busy" | "free"; char: string }
+  | { t: "join"; char: SimChar }
+  | { t: "deadend"; what: string };
+export type DriveOpt = {
+  /** 방의 사람을 바꾸는 일(사망 · 빠짐 · 들어옴 · 다른 방에 묶임)을 섞나 — 진짜 DB와 견줄 때는 꺼요 */
+  mutate?: boolean;
+  presses?: number;
+  /** 시간을 넘길 때 끝나는 때보다 이만큼 더(밀리초 · 처음 값 1) — 진짜 DB와 견줄 때는 두 시계의 작은 차가 답을 가르지 않게 넉넉히 */
+  slack?: number;
+};
+export type DriveState = { left: number; joined: number; /** 막다른 기다림인지 보려고 볼 때 계산을 한 번 불러 봤나 */ probed?: boolean };
+
+const ansOf = (run: Run, block: string): string[] => {
+  const b = blockOf(run, block);
+  return b?.t === "puzzle" ? b.v.ans : [];
+};
+/** 지금 기다리는 블록에 사람(과 GM)이 할 수 있는 바른 답 전부 */
+export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
+  const b = sim.board;
+  const run = b.run;
+  const w = run?.wait;
+  if (!run || !w) return [];
+  const act = actors(b).map((c) => c.id);
+  const req = (char: string | null, a: Act, adv?: number): Step => ({ t: "req", req: { t: "answer", block: w.block, char, act: a }, ...(adv ? { adv } : {}) });
+  switch (w.t) {
+    case "choice": {
+      const n = () => r.pick(w.open);
+      if (w.who === "presser") return [req(run.presser, { t: "pick", n: n() })];
+      return act.map((c) => req(c, { t: "pick", n: n() }));
+    }
+    case "roll": {
+      if (w.mode === "each") return w.need.filter((c) => act.includes(c) && !w.got.some((g) => g.id === c)).map((c) => req(c, { t: "roll" }));
+      if (w.mode === "coop") return act.filter((c) => !w.joined.includes(c)).map((c) => req(c, { t: "join" }));
+      return act.length ? [...act, null].map((c) => req(c, { t: "choose", char: r.pick(act) })) : [];
+    }
+    case "pick": {
+      const to = alive(b).filter((c) => b.sheets.get(c.id)?.alive).map((c) => c.id);
+      return to.length ? [...act, null].map((c) => req(c, { t: "choose", char: r.pick(to) })) : [];
+    }
+    case "send": {
+      // 떼어 보낼 사람(한 명 이상 — 방에 든 살아 있는 사람 가운데) · 방에 든 누구든(GM도) 정해요
+      const to = alive(b).map((c) => c.id);
+      const some = () => { const k = to.filter(() => r.int(0, 1) === 1); return k.length ? k : [r.pick(to)]; };
+      return to.length ? [...act, null].map((c) => req(c, { t: "send", chars: some() })) : [];
+    }
+    case "vote": {
+      if (w.gm) return [req(null, { t: "tie", n: r.pick(w.tied) })];
+      const blk = blockOf(run, w.block);
+      const abst = blk?.t === "vote" && blk.v.abst;
+      return act.map((c) => req(c, { t: "vote", n: abst && r.chance(0.2) ? -1 : r.int(0, w.names.length - 1) }));
+    }
+    case "puzzle": {
+      const ans = ansOf(run, w.block);
+      return act.map((c) => {
+        const last = w.last[c];
+        const gap = last === undefined ? 0 : Math.max(0, FLOW.puzzle.gapMs - (sim.now - last));
+        return req(c, { t: "guess", a: r.chance(0.35) && ans.length ? `  ${r.pick(ans).toLowerCase()} ` : `틀린 답 ${r.int(1, 99)}` }, gap ? gap + slack : undefined);
+      });
+    }
+  }
+}
+/** 일부러 틀리게 보내는 요청(막히거나 아무 일도 없어야 해요) */
+function hostile(sim: Sim, r: Rng): Step {
+  const b = sim.board;
+  const w = b.run?.wait;
+  const anyone = r.pick([...b.chars.map((c) => c.id), "c-none", null]);
+  const acts: Act[] = [{ t: "pick", n: 15 }, { t: "roll" }, { t: "choose", char: "c-none" }, { t: "join" }, { t: "vote", n: 63 }, { t: "vote", n: -1 }, { t: "tie", n: 0 }, { t: "guess", a: "" }, { t: "guess", a: "x".repeat(80) }];
+  const req: Req = r.pick<Req>([
+    { t: "answer", block: w && r.chance(0.7) ? w.block : "b-none", char: anyone, act: r.pick(acts) },
+    { t: "press", char: anyone, day: r.pick([null, 1, b.day + 5]) },
+    { t: "stop" },
+    { t: "tick" },
+  ]);
+  return { t: "req", req, hostile: true };
+}
+const deadline = (b: Board): number | null => {
+  const w = b.run?.wait;
+  if (w?.t === "choice") return w.ends;
+  if (w?.t === "vote") return w.gm ? null : w.ends;
+  return null;
+};
+/** 무엇을 기다리다 막혔나(사람만으로는 못 끝내는 자리) */
+const stuckName = (w: Wait, by: string | null): string => `${w.t}${w.t === "roll" ? `:${w.mode}` : w.t === "choice" ? `:${w.who}` : ""}${by ? "" : NO_PRESSER}`;
+/** 누른 캐릭터가 없는 흐름 — GM이 시스템으로 눌렀거나, 제한시간의 "끝나면" 갈래인데 시작한 캐릭터가 이미 방에 없어요 */
+export const NO_PRESSER = " · 누른 캐릭터 없는 흐름";
+
+/** 다음 걸음 — null이면 다 끝났어요 */
+export function nextStep(sim: Sim, r: Rng, st: DriveState, o: DriveOpt = {}): Step | null {
+  const b = sim.board;
+  const run = b.run;
+  const slack = o.slack ?? 1;
+  const tick = (to: number): Step => ({ t: "req", req: { t: "tick" }, adv: Math.max(0, to - sim.now) + slack });
+  const pressNow = (): Step => {
+    st.left--;
+    const live = b.chars.filter((c) => c.alive);
+    const char = r.chance(0.12) || !live.length ? null : r.pick(live).id;
+    return { t: "req", req: { t: "press", char, day: r.chance(0.1) ? null : r.chance(0.08) ? Math.max(1, b.day - 1) : b.day } };
+  };
+  if (!run && !b.timer) return st.left > 0 ? pressNow() : null;
+  if (r.chance(0.06)) return hostile(sim, r);
+  if (o.mutate && r.chance(0.04)) {
+    const c = b.chars.length ? r.pick(b.chars) : null;
+    const k = r.int(0, 4);
+    if (k === 0 && c) return { t: "kill", char: c.id };
+    if (k === 1 && c) return { t: "leave", char: c.id };
+    if (k === 2 && c) return { t: c.busy ? "free" : "busy", char: c.id };
+    if (st.joined < 3) return { t: "join", char: { id: `j${++st.joined}`, name: `새 캐릭터${st.joined}`, alive: true, busy: false, money: 10, items: 0, hp: 100 } };
+  }
+  if (run?.wait) {
+    const p = r.int(0, 99);
+    if (p < 2) return { t: "req", req: { t: "end" } };
+    const dl = deadline(b);
+    if (dl !== null && p < 22) return tick(dl);
+    if (b.timer && p < 30) return tick(b.timer.ends);
+    const ok = validSteps(sim, r, slack);
+    if (ok.length) {
+      st.probed = false;
+      return r.pick(ok);
+    }
+    if (dl !== null) return tick(dl);
+    if (b.timer) return tick(b.timer.ends);
+    // 다른 방에 묶인 캐릭터를 기다리는 것일 수 있어요(그 방의 일이 끝나면 풀려요) — 풀어 주고 다시 봐요
+    const held = b.chars.find((c) => c.alive && c.busy);
+    if (held) return { t: "free", char: held.id };
+    // 볼 때 계산이 정리해 줄 수도 있어요(누른 사람이 빠짐 · 남은 사람이 다 낸 셈) — 한 번 불러 보고도 그대로면 막다른 기다림
+    if (!st.probed) {
+      st.probed = true;
+      return tick(sim.now);
+    }
+    st.probed = false;
+    return { t: "deadend", what: stuckName(run.wait, run.presser) };
+  }
+  // 제한시간만 도는 방 — 다시 누르거나(그 사이의 흐름) · GM이 멈추거나 · 끝날 때까지 기다려요
+  const t = b.timer!;
+  const p = r.int(0, 99);
+  if (st.left > 0 && p < 35) return pressNow();
+  if (p < 40) return { t: "req", req: { t: "stop" } };
+  // 가끔은 끝나기 전에 한 번 들여다봐요(아직 안 끝났어야 해요) — 끝이 가까우면 그냥 끝까지
+  return p < 55 && t.ends - sim.now > slack * 4 ? { t: "req", req: { t: "tick" }, adv: Math.floor((t.ends - sim.now) / 2) } : tick(t.ends);
+}
+
+export type RunOut = { steps: number; sim: Sim };
+export const STEP_MAX = 400;
+/**
+ * 씨앗 하나를 끝까지 — 막다른 기다림은 적어 두고 GM의 [강제로 끝내기]로 넘어가요. STEP_MAX 걸음 안에 안 끝나면 ①이 깨진 거예요.
+ * blocks = 줄인 흐름을 돌릴 때(같은 씨앗 · 같은 방)
+ */
+export function runSeed(seed: number, data: unknown, o: DriveOpt = {}, each?: (sim: Sim, step: Step, res: Res | null) => void): RunOut {
+  const sim = new Sim(makeWorld(seed), data);
+  const r = rngOf(seed * 7919 + 13);
+  const st: DriveState = { left: o.presses ?? r.int(1, 3), joined: 0 };
+  let steps = 0;
+  for (;;) {
+    const s = nextStep(sim, r, st, o);
+    if (!s) break;
+    if (++steps > STEP_MAX) bad("1-끝나지 않음", `${STEP_MAX}걸음 안에 안 끝났어요(${sim.board.run?.wait?.t ?? (sim.board.timer ? "제한시간" : "?")})`);
+    const res = applyStep(sim, s, rngOf(seed * 31 + steps));
+    each?.(sim, s, res);
+  }
+  sim.final();
+  return { steps, sim };
+}
+/** 걸음 하나를 메모리 판에(요청이 아니면 null) */
+export function applyStep(sim: Sim, s: Step, dice: Rng): Res | null {
+  if (s.t === "req") {
+    if (s.adv) sim.now += s.adv;
+    return sim.request(s.req, (n, m) => Array.from({ length: n }, () => dice.int(1, Math.max(1, m))).reduce((x, y) => x + y, 0));
+  }
+  if (s.t === "kill") sim.kill(s.char);
+  else if (s.t === "leave") sim.leave(s.char);
+  else if (s.t === "busy" || s.t === "free") sim.busy(s.char, s.t === "busy");
+  else if (s.t === "join") sim.join(s.char);
+  else if (s.t === "deadend") {
+    sim.deadEnds.push(s.what);
+    sim.request({ t: "end" }, () => 1);
+  }
+  return null;
+}
+
+/** 떨어진 흐름을 가장 짧게 줄여요 — 같은 씨앗 · 같은 갈래의 깨짐이 그대로 나오는 동안 블록을 하나씩 빼요 */
+export function shrink(seed: number, blocks: RawBlock[], data: Record<string, unknown>, o: DriveOpt, code: string, smaller: (b: readonly RawBlock[]) => RawBlock[][]): RawBlock[] {
+  const fails = (bs: RawBlock[]): boolean => {
+    try {
+      runSeed(seed, { ...data, blocks: bs }, o);
+      return false;
+    } catch (e) {
+      return e instanceof Broken && e.code === code;
+    }
+  };
+  let cur = blocks;
+  for (let round = 0; round < 200; round++) {
+    const next = smaller(cur).find(fails);
+    if (!next) break;
+    cur = next;
+  }
+  return cur;
+}

@@ -65,7 +65,7 @@ export async function runChecks(sql, exposed = {}) {
     from rel
       cross join (select oid, rolname from pg_roles where rolname = any(${OUTSIDE_ROLES})) r
       cross join unnest(${["SELECT", ...WRITE_PRIVS]}::text[]) as p(priv)
-    where has_table_privilege(r.oid, rel.oid, p.priv)
+    where (has_table_privilege(r.oid, rel.oid, p.priv) or (p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') and has_any_column_privilege(r.oid, rel.oid, p.priv))) -- 칸 하나만 열려 있어도 열린 것으로 봐요
     union all
     select rel.schema, rel.name, 'PUBLIC', a.privilege_type
     from rel, aclexplode(coalesce(rel.relacl, acldefault('r', rel.relowner))) a
@@ -153,7 +153,7 @@ export async function runChecks(sql, exposed = {}) {
           cross join unnest(${["SELECT", ...WRITE_PRIVS]}::text[]) as p(priv)
         where n.nspname = any(${OUR_SCHEMAS}) and c.relkind in ('r', 'p', 'v', 'm', 'f')
           and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')
-          and has_table_privilege(${role.oid}::oid, c.oid, p.priv)
+          and (has_table_privilege(${role.oid}::oid, c.oid, p.priv) or (p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') and has_any_column_privilege(${role.oid}::oid, c.oid, p.priv)))
         order by 1, 2`;
       const reads = new Set();
       /** @type {Map<string, string[]>} */

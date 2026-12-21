@@ -1,0 +1,118 @@
+/** 효과를 실제로 거는 곳(W3-① · D6b 22장 E `apply`) — 바뀐 한 벌과 바뀐 줄을 돌려줘요. 하나라도 못 하는 효과가 있으면 아무것도 안 바꿔요 */
+import { RULE_LIMITS } from "../limits";
+import type { BarKey } from "../keys";
+import { classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
+import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
+import { actLeft, actMax, fillAct, isAct } from "./acts";
+import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
+
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill"];
+export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "bond", "foes"].includes(p.kind));
+
+/** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
+export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg: Sheet, kit: Kit): number {
+  const one = (p: Part): number => {
+    const of = p.who === "tg" ? tg : me;
+    switch (p.kind) {
+      case "num":
+        return Number(p.v);
+      case "dice":
+        return kit.roll(Number(p.v), p.m ?? 6);
+      case "stat": {
+        const id = String(p.v);
+        const k = kit.rules.stats.some((s) => s.id === id) ? "stat" : "trait";
+        // 협동 참여자 합 · 가장 높은 값은 협동 스킬이 생기는 W8-③이 넓혀요 — 그때까지는 나와 대상으로
+        const v = p.who === "sum" ? scoreOf(me, kit, k, id) + (tg.id === me.id ? 0 : scoreOf(tg, kit, k, id)) : p.who === "hi" ? Math.max(scoreOf(me, kit, k, id), scoreOf(tg, kit, k, id)) : scoreOf(of, kit, k, id);
+        return v * (p.mul ?? 1);
+      }
+      case "bar":
+        return of.bars[p.v as BarKey] ?? 0;
+      default:
+        return 0;
+    }
+  };
+  let v = e.parts.reduce((a, p) => a + p.sign * one(p), 0);
+  if (e.min !== null) v = Math.max(e.min, v);
+  if (e.max !== null) v = Math.min(e.max, v);
+  return Math.round(v * 100) / 100;
+}
+
+/** 상태 하나를 바꿔요 — 오염도가 오를 때 · 정신력이 깎일 때는 "덜 오르기 · 덜 깎이기"가 먼저 걸려요 */
+export function moveBar(s: Sheet, kit: Kit, k: BarKey, by: number): { s: Sheet; by: number } {
+  if (!kit.rules.bars[k].on) return { s, by: 0 };
+  const slow = k === "pol" && by > 0 ? sumOf(s, kit, "pol_slow").p : k === "men" && by < 0 ? sumOf(s, kit, "men_slow").p : 0;
+  const real = round((by * (100 - Math.min(100, Math.max(0, slow)))) / 100);
+  const to = clampBar(s.bars[k] + real);
+  const moved = to - s.bars[k];
+  return { s: moved ? { ...s, bars: { ...s.bars, [k]: to } } : s, by: moved };
+}
+
+const ENDS: Partial<Record<Effect["dur"], FxEnd>> = { next: "next", turn: "turn", bat: "bat", day: "time", hour: "time", move: "move", story: "story", perm: "perm", always: "worn" };
+const HOUR = 3_600_000;
+
+export type Source = { ctx: EffectCtx; from: string; ref: string | null };
+/** 걸릴 줄 하나 — 값은 지금 정해져요(주사위도 지금 굴려요) */
+function fxOf(e: Effect, amt: number, src: Source, kit: Kit, dayEnd: number, ord: number): FxRow {
+  const until = e.dur === "hour" ? kit.now + (e.durN ?? 1) * HOUR : e.dur === "day" ? dayEnd : null;
+  return {
+    id: kit.id(), k: e.k, pick: e.pick, amt, unit: e.unit, cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null, ctx: src.ctx, from: src.from, ref: src.ref,
+    ends: ENDS[e.dur] ?? "perm", left: e.dur === "turn" ? (e.durN ?? 1) : null, until, ord,
+  };
+}
+
+export type Cast = { me: string; pick: string | null; room: readonly string[] };
+/**
+ * 효과 묶음을 걸어요. all = 이 방의 살아 있는 캐릭터들의 한 벌(번호 → 한 벌) · cast = 누가 · 누구에게
+ * 돌려주는 것: 바뀐 한 벌들(새 묶음) · 바뀐 것 목록. 바뀐 것이 없으면 빈 목록이에요
+ */
+export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string, Sheet>, cast: Cast, src: Source, kit: Kit, dayEnd: number): { all: Map<string, Sheet>; changes: Change[] } {
+  const now = new Map(all);
+  const changes: Change[] = [];
+  for (const e of effects) {
+    const who = e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room];
+    for (const id of who) {
+      const me = now.get(cast.me)!;
+      let t = now.get(id);
+      if (!t?.alive) continue;
+      const amt = unitOf(e.k) === "x" ? 0 : amountOf(e, me, t, kit);
+      const cls = classOf(e.k);
+      if (cls === "one") {
+        // 한 번 바뀌는 것은 쓰는 사람의 조건을 지금 봐요
+        if (!condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+        if (e.k === "act_refill") {
+          // 행동 횟수 채우기(W5-③-가) — 그 종류를 가득으로. 무제한 · 이미 가득이면 바뀐 것 없음
+          if (!isAct(e.pick) || actLeft(t, kit, e.pick) === null) continue;
+          const filled = fillAct(t, e.pick);
+          if (filled === t) continue;
+          t = filled;
+          const max = actMax(t, kit, e.pick);
+          changes.push({ t: "act", who: id, k: e.pick, to: max, max });
+          now.set(id, t);
+          continue;
+        }
+        const k = e.k as BarKey;
+        const got = moveBar(t, kit, k, amt); // %도 100이 끝이라 숫자와 같아요
+        if (!got.by) continue;
+        t = got.s;
+        changes.push({ t: "bar", who: id, k, by: got.by, to: t.bars[k] });
+      } else if (e.dur === "perm" && (e.k === "stat" || e.k === "trait")) {
+        // 영구 스탯 = 학습지: 줄을 걸지 않고 원래 점수를 올려요(설정의 범위 안에서)
+        if (!condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+        const key = e.k === "stat" ? "stats" : "traits";
+        const lim = RULE_LIMITS[e.k];
+        const was = t[key][e.pick] ?? lim.min;
+        const to = Math.min(lim.max, Math.max(lim.min, round(was + (e.unit === "p" ? (was * amt) / 100 : amt))));
+        if (to === was) continue;
+        t = { ...t, [key]: { ...t[key], [e.pick]: to } };
+        changes.push({ t: "score", who: id, k: e.k, id: e.pick, by: to - was, to });
+      } else {
+        if (unitOf(e.k) !== "x" && amt === 0) continue;
+        t = { ...t, fx: [...t.fx, fxOf(e, amt, src, kit, dayEnd, t.fx.reduce((a, f) => Math.max(a, f.ord), 0) + 1)] };
+        changes.push({ t: "fx", who: id, k: e.k });
+      }
+      now.set(id, t);
+    }
+  }
+  return { all: now, changes };
+}

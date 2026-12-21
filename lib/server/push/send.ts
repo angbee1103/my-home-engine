@@ -98,7 +98,7 @@ export async function sendPushes(db: Db, toIds: readonly string[], opts: { origi
       const held = Number(p?.held ?? 0);
       if (held > 0) await db`update app.notify_prefs set held = greatest(held - ${held}, 0) where member_id = ${to}`;
       // ④ 글(홈 이름 · 무슨 일만)
-      const msg = pushMessage(homeName, { kind: item.kind, count: item.count, pct: item.pct, to: item.to, group: n.group_key }, held);
+      const msg = pushMessage(homeName, { kind: item.kind, count: item.count, pct: item.pct, to: item.to, group: n.group_key, world: n.ref_kind === "room" ? item.title : null }, held);
       const plaintext = Buffer.from(JSON.stringify({ t: msg.title, b: msg.body, u: msg.url, g: tagOf(msg.tag), i: PUSH_ICON }), "utf8");
       await Promise.all(
         devices.map(async (d) => {

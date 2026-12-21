@@ -45,6 +45,7 @@ export function boardTarget(b: BoardRow): BoardTarget {
     show_pw: b.show_pw,
     show_member: b.show_member,
     deleted: b.deleted_at !== null,
+    ...(b.kind === "world" ? { world_on: b.world_on === true } : {}),
   };
 }
 

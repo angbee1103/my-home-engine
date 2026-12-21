@@ -1,0 +1,38 @@
+import "server-only";
+import { IMG_TYPES } from "@/lib/config/limits";
+import type { Tx } from "@/lib/server/db";
+import type { DoorCtx } from "@/lib/server/door";
+import { removeFiles } from "@/lib/server/files/refs";
+import { lockFile } from "@/lib/server/files/attach";
+import type { Raw } from "./common";
+
+/**
+ * 세계의 겉 그림(대표 그림 · 소개 그림 · 시스템 계정 그림 — 파일 상태 w_world · D11 4장 4번). 전부 비공개 통이라 옮기지 않아요(f/ 자리 그대로).
+ * 붙일 수 있는 그림 = 이미 이 세계의 겉 그림 · 내가 올린 떠도는 그림뿐(홈과 같은 규칙 — X1-15).
+ */
+const IMAGE: readonly string[] = IMG_TYPES;
+
+export async function attachWorldPic(tx: Tx, me: string, worldId: string, fileId: string, at: "pic" | "intro" | "sys"): Promise<boolean> {
+  const f = await lockFile(tx, fileId);
+  if (!f || !IMAGE.includes(f.type)) return false;
+  const [x] = (await tx`select state, world_id from app.files where id = ${fileId}`) as unknown as Raw[];
+  if (x?.state === "w_world" && x.world_id === worldId) return true;
+  if (f.state !== "temp" || f.owner_id !== me) return false;
+  await tx`update app.files set state = 'w_world', world_id = ${worldId}, w_ref = ${at}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
+  return true;
+}
+
+/** 더는 안 쓰는 겉 그림을 지워요(저장소의 파일은 저장이 끝난 뒤에) */
+export async function dropSparePics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string): Promise<void> {
+  const [w] = (await ctx.tx`select pic ->> 'file' as a, intro_pic ->> 'file' as b, sys_pic ->> 'file' as c, app_icon ->> 'file' as d from app.w_worlds where id = ${worldId}`) as unknown as Raw[];
+  const keep = [w?.a, w?.b, w?.c, w?.d].filter((x): x is string => typeof x === "string");
+  const gone = (await ctx.tx`delete from app.files where world_id = ${worldId} and state = 'w_world' and id <> all(${keep}) returning id, state, type, variants`) as unknown as Raw[];
+  await removeFiles(gone, ctx.store, ctx.afterCommit);
+}
+
+/** 세계를 진짜 지울 때: 그 세계의 파일 줄 전부(상태와 상관없이 — 뒤 묶음의 사진도 여기서 같이) */
+export async function dropWorldFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldIds: readonly string[]): Promise<void> {
+  if (!worldIds.length) return;
+  const gone = (await ctx.tx`delete from app.files where world_id = any(${worldIds as string[]}) returning id, state, type, variants`) as unknown as Raw[];
+  await removeFiles(gone, ctx.store, ctx.afterCommit);
+}

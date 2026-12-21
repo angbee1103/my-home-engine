@@ -18,6 +18,7 @@ import { hasComments, hasLockShow, writeAllowed, writeFor } from "@/lib/data/boa
 import type { AdminBoardItem } from "@/lib/data/types";
 import { visLabel } from "@/lib/text/labels";
 import { ADMIN_BOARDS as T } from "@/lib/text/adminBoards";
+import { WT } from "@/lib/world/text";
 import { useBoardDraft } from "./boardDraft";
 import home from "@/features/admin/home/home.module.css";
 import styles from "./boards.module.css";
@@ -58,9 +59,11 @@ export function PermTab({ board: b }: { board: AdminBoardItem }) {
         <Row label={T.viewLab} hint={T.viewNote}>
           <Segs label={T.viewLab} items={VIEWS.map((v) => [v, T.viewOpts[v]] as [BoardView, string])} value={view} onPick={(v) => d.set(b.id, { view: v, write: writeFor(v, b.write) })} testId="board-view" />
         </Row>
+        {b.kind === "world" ? null : (
         <Row label={T.writeLab} hint={view === "co" ? T.writeNA : undefined}>
           <Segs label={T.writeLab} items={WRITES.map((w) => [w, T.writeOpts[w]] as [BoardWrite, string])} value={b.write} disabled={(w) => !writeAllowed(view, w)} onPick={(w) => d.set(b.id, { write: w })} testId="board-write" />
         </Row>
+        )}
         {hasComments(b.kind) ? (
           <Row label={T.cmtLab} hint={T.cmtNote}>
             <Segs
@@ -86,7 +89,7 @@ export function PermTab({ board: b }: { board: AdminBoardItem }) {
             </div>
           </Row>
         ) : (
-          <p className={home.hint}>{T.todoPerm}</p>
+          <p className={home.hint}>{b.kind === "world" ? WT.admin.boardPermNote : T.todoPerm}</p>
         )}
         <p className={home.hint}>{T.narrowNote}</p>
       </Card>

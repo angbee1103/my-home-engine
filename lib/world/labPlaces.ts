@@ -1,0 +1,200 @@
+/**
+ * 장소 연습실(W5-① · 28 문서 8-2 W5 몫 · D11-W5-1 7장) — 시험용 홈의 GM이 상태 칸 › 연습 › [장소 연습실 열기]를 누르면 그 세계에 놓이는 장소 · 연결 · 진입.
+ * 기능 테스트 세계의 장면(tests/world/feature)도 이 재료를 그대로 써요 — "입김 검문"(10 문서 3장 G) + 실험 마당 + 해금 전 · 핀 없는 · 핀 조건 장소.
+ *
+ * - 열쇠(key)는 이 파일 안의 이름이에요. 세계에 놓을 때 번호(id)를 새로 받아요(다시 열면 같은 이름의 장소 · 플래그 · 아이템을 그대로 써요).
+ * - 장소 이름 · 사람 이름은 지어낸 것이에요. 버튼 글에 하는 일이 그대로 적혀 있어요(대화에 "연습실" 꼬리표는 안 띄워요 — 몰입 규칙).
+ */
+
+type Raw = Record<string, unknown>;
+export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret" | "hall" | "ruin" | "f1" | "f2" | "b1" | "store" | "herb" | "swamp" | "rad" | "rest";
+/** 놓는 차례(지역 줄이 안쪽 장소보다 먼저 — 바깥 열쇠) */
+export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest"];
+export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin";
+export type LabItemKey = "permit" | "stamp" | "pill" | "bar";
+/** 플래그 — 통행 허가(그 대화방만) · 수배 중(그 캐릭터만) · 연구실 해금(세계) · 튜토리얼 끝(그 캐릭터만) */
+export const LAB_PLACE_FLAGS: readonly { key: LabFlagKey; name: string; scope: "world" | "room" | "char" }[] = [
+  { key: "pass", name: "통행 허가", scope: "room" },
+  { key: "wanted", name: "수배 중", scope: "char" },
+  { key: "lab", name: "연구실 해금", scope: "world" },
+  { key: "tut", name: "튜토리얼 끝", scope: "char" },
+  { key: "ruin", name: "폐건물 해금", scope: "world" },
+];
+/** 아이템 — 거주증 · 입김 확인 도장(주고받을 수 없음) */
+export const LAB_PLACE_ITEMS: readonly { key: LabItemKey; name: string; data: Raw }[] = [
+  { key: "permit", name: "거주증", data: { cat: "c1", rar: "r1", d: "검문을 쉽게 지나는 증명서", say: "", eff: [], when: "any", stack: 10 } },
+  { key: "stamp", name: "입김 확인 도장", data: { cat: "c1", rar: "r1", d: "감염 검사를 마친 표시", say: "", eff: [], when: "any", stack: 10, give: false } },
+  // 시간 연습(W5-③-가) — 효과 "행동 횟수 채우기" · "행동 횟수 +1(오늘 하루)"
+  { key: "pill", name: "각성제", data: { cat: "c1", rar: "r1", d: "탐색 횟수를 가득 채운다", say: "", eff: [{ k: "act_refill", pick: "explore", tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], when: "any", stack: 10 } },
+  { key: "bar", name: "에너지 바", data: { cat: "c1", rar: "r1", d: "오늘 하루 탐색을 한 번 더 할 수 있다", say: "", eff: [{ k: "act_max", pick: "explore", tg: "me", parts: [{ sign: 1, kind: "num", v: 1 }], min: null, max: null, unit: "n", dur: "day", cond: "none" }], when: "any", stack: 10 } },
+];
+/** 시간 연습(W5-③-가) — 시간대 둘 · 탐색 하루 2번(연습실을 열면 세계 설정에 놓여요 — 세계 설정에서 바꿀 수 있어요) */
+export const LAB_TZ = ["낮", "밤"] as const;
+export const LAB_EXPLORE = 2;
+/** 감염 기준(오염도 — 이하면 도장) · 통행료(화폐) · 비밀 연구실의 이동 비용(화폐) */
+export const LAB_INFECT = 30;
+export const LAB_FEE = 5;
+export const LAB_SECRET_COST = 2;
+/** 처음 장소 */
+export const LAB_START: LabPlaceKey = "yard";
+
+/** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string };
+/** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
+export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
+/** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
+export const LAB_RUIN_POL = 50;
+export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore"; data: Raw };
+
+const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body: [{ t: body }], ...v } });
+const on = (flag: string, st: "on" | "off" = "on") => ({ what: "flag", name: flag, st, cmp: "eq", val: 0 });
+/** 장소 효과 한 줄(대상은 늘 그 장소에 있는 사람 — room) */
+const fx = (k: string, v: number, dur: string, o: Raw = {}) => ({ k, pick: "", tg: "room", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur, cond: "none", ...o });
+
+/** 장소 일곱 · 연결 둘(검문소 → 벙커 내부는 "여기서 가기만" · 실험 마당 ↔ 검문소 · 실험 마당 ↔ 비밀 연구실) */
+export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; b: string; dir: "both" | "one" }[] } {
+  const P = x.place;
+  return {
+    places: [
+      { key: "gate", name: "검문소", kind: "normal", data: { text: "철조망 너머로 검문관이 손짓한다.", when: "first" } },
+      {
+        key: "bunker", name: "벙커 내부", kind: "camp",
+        // 장소 조건이 문이에요(통행 허가 켜짐 + 도장 보유 · 방 전원) — 진입의 보이는 조건은 누른 사람만 보기 때문
+        // 내보내기(W5-② · D11 9-3): 도장을 잃으면 검문소로
+        data: { text: "두꺼운 문이 닫히고 공기가 따뜻해진다.", when: "every", conds: [on(x.flag("pass")), { what: "item", name: x.item("stamp"), st: "", cmp: "ge", val: 1 }], who: "all", lock: "검문을 마친 사람만 들어갈 수 있다.", kick: true, kick_to: P("gate") },
+      },
+      { key: "iso", name: "격리실", kind: "normal", data: { text: "하얀 방. 문은 밖에서 잠긴다.", when: "first" } },
+      { key: "alley", name: "뒷골목", kind: "danger", data: { text: "젖은 골목에 발소리가 울린다.", pin: { m: "none" } } },
+      { key: "yard", name: "실험 마당", kind: "normal", data: { text: "넓은 마당. 이것저것 시험해 볼 수 있다." } },
+      { key: "secret", name: "비밀 연구실", kind: "danger", data: { text: "먼지 쌓인 기계가 낮게 웅웅거린다.", unlock: "flag", unlock_flag: x.flag("lab"), cost: { on: true, rows: [{ k: "coin", n: LAB_SECRET_COST }] } } },
+      // 핀 등장 조건 — 튜토리얼을 마친 캐릭터가 방에 한 명이라도 있으면 그 방 지도에(장면 8)
+      { key: "hall", name: "안내소", kind: "normal", data: { text: "게시판에 오늘의 공지가 붙어 있다.", pin: { m: "cond", conds: [on(x.flag("tut"))] } } },
+      // 지역(W5-② · D6c): 폐건물 — 해금 전 · 들어갈 때만 보는 오염도 조건(방 전원) · 연결된 곳만 지도에. 안쪽 1층(처음 · 나갈 수 있음) · 2층 · 지하(나갈 수 있음)
+      {
+        key: "ruin", name: "폐건물", kind: "danger", isArea: true,
+        data: { unlock: "flag", unlock_flag: x.flag("ruin"), conds: [{ what: "bar", name: "pol", st: "", cmp: "le", val: LAB_RUIN_POL }], who: "all", lock: "오염된 사람은 들어갈 수 없다.", area_start: P("f1"), near_only: true },
+      },
+      { key: "f1", name: "1층", kind: "danger", area: "ruin", data: { text: "깨진 유리문 너머로 로비가 보인다.", can_exit: true } },
+      { key: "f2", name: "2층", kind: "danger", area: "ruin", data: { text: "복도 끝까지 형광등이 깜빡인다." } },
+      { key: "b1", name: "지하", kind: "danger", area: "ruin", data: { text: "물 떨어지는 소리가 울린다. 비상구 표시가 희미하다.", when: "every", can_exit: true } },
+      // ── 시간 연습(W5-③-가): 이동 비용 "행동 횟수" · 장소 효과 넷(들어올 때 · 턴마다 · 실제 N시간마다 · 머무는 동안) ──
+      { key: "store", name: "창고 뒤편", kind: "normal", data: { text: "무너진 선반 사이로 좁은 길이 나 있다.", cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }] } } },
+      { key: "herb", name: "약초밭", kind: "camp", data: { text: "쌉싸름한 풀냄새가 난다.", eff: { on: true, list: [fx("hp", 5, "enter")] } } },
+      { key: "swamp", name: "유독 늪", kind: "danger", data: { text: "발밑에서 거품이 올라온다.", eff: { on: true, list: [fx("hp", -3, "pturn")] } } },
+      { key: "rad", name: "방사능 구역", kind: "danger", data: { text: "계측기 바늘이 끝까지 넘어가 있다.", eff: { on: true, list: [fx("hp", -1, "phour", { durN: 1 })] } } },
+      { key: "rest", name: "쉼터", kind: "camp", data: { text: "낡은 소파와 꺼진 난로가 있다.", eff: { on: true, list: [fx("stat", 1, "always", { pick: x.stat ?? "s1" })] } } },
+    ],
+    links: [
+      { a: P("gate"), b: P("bunker"), dir: "one" },
+      { a: P("yard"), b: P("gate"), dir: "both" },
+      { a: P("yard"), b: P("secret"), dir: "both" },
+      { a: P("yard"), b: P("hall"), dir: "both" },
+      { a: P("yard"), b: P("ruin"), dir: "both" },
+      { a: P("f1"), b: P("f2"), dir: "both" },
+      { a: P("f1"), b: P("b1"), dir: "both" },
+      { a: P("yard"), b: P("store"), dir: "both" },
+      { a: P("yard"), b: P("herb"), dir: "both" },
+      { a: P("yard"), b: P("swamp"), dir: "both" },
+      { a: P("yard"), b: P("rad"), dir: "both" },
+      { a: P("yard"), b: P("rest"), dir: "both" },
+    ],
+  };
+}
+
+/** 장소에 달린 진입(블록 번호는 앞 글자 p를 붙여 세계 안에서 안 겹치게) */
+export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntry[] {
+  const b = (s: string) => `${p}${s}`;
+  const F = x.flag;
+  const I = x.item;
+  const P = x.place;
+  return [
+    // ── 입김 검문(검문소) ──
+    {
+      key: "pass", place: "gate", name: "통행 허가를 받는다", kind: "act",
+      data: {
+        conds: [on(F("pass"), "off")], hide: "hide",
+        blocks: [{
+          id: b("pa"), t: "cond", v: { what: "item", name: I("permit"), st: "", cmp: "ge", val: 1 },
+          br: [
+            { k: "yes", ch: [{ id: b("pa-f"), t: "flag", v: { name: F("pass"), on: true } }, T(b("pa-t"), "검문관이 거주증을 훑어보고 고개를 끄덕인다.")] },
+            {
+              k: "no", ch: [{
+                id: b("pb"), t: "cond", v: { what: "coin", name: "", st: "", cmp: "ge", val: LAB_FEE },
+                br: [
+                  { k: "yes", ch: [{ id: b("pb-l"), t: "lose", v: { kind: "coin", cnt: LAB_FEE, who: "presser" } }, { id: b("pb-f"), t: "flag", v: { name: F("pass"), on: true } }, T(b("pb-t"), "통행료를 내고 허가를 받았다.")] },
+                  { k: "no", ch: [T(b("pb-n"), "통행료가 모자라다.", { to: "presser" })] },
+                ],
+              }],
+            },
+          ],
+        }],
+      },
+    },
+    {
+      key: "breath", place: "gate", name: "입김을 보인다", kind: "act",
+      data: {
+        blocks: [
+          { id: b("ba"), t: "cond", v: { what: "bar", name: "pol", st: "", cmp: "le", val: LAB_INFECT }, br: [{ k: "yes", ch: [{ id: b("ba-g"), t: "gain", v: { kind: "item", name: I("stamp"), cnt: 1, to: "presser" } }, { id: b("ba-e"), t: "end", v: {} }] }] },
+          {
+            id: b("bc"), t: "choice", v: { q: "검문관이 앞을 막아선다.", who: "presser", opts: [{ t: "따른다" }, { t: "달아난다" }] },
+            br: [
+              { k: "0", ch: [{ id: b("bc-0"), t: "move", v: { place: P("iso"), who: "presser" } }] },
+              {
+                k: "1", ch: [{
+                  id: b("bd"), t: "roll", v: { kind: "search", stat, dc: 12, who: "presser" },
+                  br: [
+                    { k: "ok", ch: [{ id: b("bd-f"), t: "flag", v: { name: F("wanted"), on: true, to: "presser" } }, { id: b("bd-m"), t: "move", v: { place: P("alley"), who: "presser" } }] },
+                    { k: "fail", ch: [{ id: b("bd-h"), t: "effect", v: { list: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: -1, kind: "num", v: 3 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }, { id: b("bd-x"), t: "move", v: { place: P("iso"), who: "presser" } }] },
+                  ],
+                }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    // 장면 7: 나가면 도장 회수 · 허가 꺼짐 · 실험 마당으로(다시 오면 처음부터 검문)
+    {
+      key: "out", place: "gate", name: "출입구를 나선다", kind: "act",
+      data: { blocks: [{ id: b("oa"), t: "lose", v: { kind: "item", name: I("stamp"), cnt: 9, who: "room" } }, { id: b("ob"), t: "flag", v: { name: F("pass"), on: false } }, { id: b("oc"), t: "move", v: { place: P("yard"), who: "room" } }] },
+    },
+    // 장면 9: 구출 — 숨어들기(판정 성공한 사람만 격리실로) · 함께 빠져나가기(인원 2 이상 · 협동)
+    {
+      key: "sneak", place: "gate", name: "격리 구역에 숨어든다", kind: "act",
+      data: { blocks: [{ id: b("sa"), t: "roll", v: { kind: "search", stat, dc: 0, who: "presser" }, br: [{ k: "ok", ch: [{ id: b("sa-m"), t: "move", v: { place: P("iso"), who: "branch" } }] }, { k: "fail", ch: [T(b("sa-f"), "경비에게 들킬 뻔했다.", { to: "presser" })] }] }] },
+    },
+    {
+      key: "escape", place: "iso", name: "함께 빠져나간다", kind: "act",
+      data: { conds: [{ what: "room", name: "", st: "", cmp: "ge", val: 2 }], hide: "lock", lock: "혼자서는 문을 열 수 없다.", blocks: [{ id: b("ea"), t: "roll", v: { kind: "search", stat, dc: 0, who: "coop", coop: 2 }, br: [{ k: "ok", ch: [{ id: b("ea-m"), t: "move", v: { place: P("gate"), who: "room" } }] }] }] },
+    },
+    // ── 실험 마당: [이동]의 대상 넷 · 해금 ──
+    { key: "m-room", place: "yard", name: "모두 검문소로 · 방째", kind: "act", data: { blocks: [{ id: b("ma"), t: "move", v: { place: P("gate"), who: "room" } }, T(b("ma-t"), "모두 검문소에 왔다.")] } },
+    { key: "m-me", place: "yard", name: "나만 격리실로 · 새 방", kind: "act", data: { blocks: [{ id: b("mb"), t: "move", v: { place: P("iso"), who: "presser" } }, T(b("mb-t"), "혼자 격리실에 들어왔다.")] } },
+    { key: "m-split", place: "yard", name: "골라서 뒷골목으로", kind: "act", data: { blocks: [{ id: b("mc"), t: "move", v: { place: P("alley"), who: "split" } }, T(b("mc-t"), "골목으로 갈 사람이 정해졌다.")] } },
+    {
+      key: "m-branch", place: "yard", name: "판정 성공만 격리실로", kind: "search",
+      data: { blocks: [{ id: b("md"), t: "roll", v: { kind: "search", stat, dc: 8, who: "each", rule: "any" }, br: [{ k: "ok", ch: [{ id: b("md-m"), t: "move", v: { place: P("iso"), who: "branch" } }] }, { k: "fail", ch: [T(b("md-f"), "실패한 사람은 남았다.", { to: "branch" })] }] }] },
+    },
+    { key: "unlock", place: "yard", name: "비밀 연구실 열기", kind: "act", data: { blocks: [{ id: b("ua"), t: "flag", v: { name: F("lab"), on: true } }, T(b("ua-t"), "어딘가에서 철컥, 문이 풀리는 소리가 났다.")] } },
+    { key: "lock", place: "yard", name: "비밀 연구실 잠그기", kind: "act", data: { blocks: [{ id: b("la"), t: "flag", v: { name: F("lab"), on: false } }] } },
+    // 탐색(진입 종류 · 판정 종류 "탐색" — 세계 설정 › 시스템의 탐색을 끄면 안 보여요)
+    { key: "explore", place: "yard", name: "마당을 탐색한다", kind: "explore", data: { blocks: [{ id: b("xa"), t: "roll", v: { kind: "explore", stat, dc: 8, who: "presser" }, br: [{ k: "ok", ch: [T(b("xa-o"), "흙 속에서 녹슨 동전을 찾았다.", { to: "presser" })] }, { k: "fail", ch: [T(b("xa-f"), "아무것도 없었다.", { to: "presser" })] }] }] } },
+    // ── 지역 · 내보내기 · 장소 열기(W5-②) ──
+    { key: "ruin-open", place: "yard", name: "폐건물 열기", kind: "act", data: { blocks: [{ id: b("ra"), t: "effect", v: { list: [{ k: "place_open", pick: P("ruin"), tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }, T(b("ra-t"), "녹슨 사슬이 끊어졌다.")] } },
+    { key: "ruin-lock", place: "yard", name: "폐건물 잠그기", kind: "act", data: { blocks: [{ id: b("rb"), t: "flag", v: { name: F("ruin"), on: false } }] } },
+    { key: "ruin-sneak", place: "yard", name: "지하 비상구로 숨어든다", kind: "act", data: { blocks: [{ id: b("rc"), t: "move", v: { place: P("b1"), who: "room" } }, T(b("rc-t"), "비상구 틈으로 몸을 밀어 넣었다.")] } },
+    { key: "drop-stamp", place: "bunker", name: "도장을 버린다", kind: "act", data: { blocks: [{ id: b("da"), t: "lose", v: { kind: "item", name: I("stamp"), cnt: 9, who: "presser" } }, T(b("da-t"), "도장을 문틈에 던져 버렸다.", { to: "presser" })] } },
+    {
+      key: "smear", place: "f2", name: "오염을 뒤집어쓴다", kind: "act",
+      data: { blocks: [{ id: b("sm"), t: "effect", v: { list: [{ k: "pol", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 60 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }, T(b("sm-t"), "검은 물이 쏟아졌다.", { to: "presser" })] },
+    },
+    { key: "tut", place: "yard", name: "튜토리얼 마치기", kind: "act", data: { blocks: [{ id: b("ta"), t: "flag", v: { name: F("tut"), on: true, to: "presser" } }, T(b("ta-t"), "튜토리얼을 마쳤다.", { to: "presser" })] } },
+    // ── 시간 연습(W5-③-가): [시간 넘기기] 다음 · 정한 시간대 · 시간대 칸 · 행동 횟수 소모 ──
+    { key: "rest", place: "yard", name: "쉬기", kind: "act", data: { blocks: [{ id: b("ti"), t: "time", v: { mode: "next", msg: "{시간대}이 되었다." } }] } },
+    { key: "wait", place: "yard", name: "밤까지 기다린다", kind: "act", data: { blocks: [{ id: b("tw"), t: "time", v: { mode: "set", tod: "1" } }] } },
+    { key: "stars", place: "yard", name: "별자리를 본다", kind: "act", data: { tod: "1", blocks: [T(b("ts"), "낯선 별자리가 머리 위에 걸려 있다.")] } },
+    { key: "breathe", place: "swamp", name: "숨을 고른다", kind: "act", data: { blocks: [T(b("tb"), "늪의 냄새가 코를 찌른다.", { to: "presser" })] } },
+    { key: "gauge", place: "rad", name: "계측기를 본다", kind: "act", data: { blocks: [T(b("tg"), "바늘이 떨리고 있다.", { to: "presser" })] } },
+    { key: "dig", place: "yard", name: "잔해 뒤지기", kind: "explore", data: { act: "explore", actN: 1, blocks: [T(b("td"), "잔해 밑에서 찌그러진 깡통을 찾았다.", { to: "presser" })] } },
+  ];
+}

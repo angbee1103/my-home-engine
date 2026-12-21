@@ -18,6 +18,7 @@ import type {
   BoardView,
   BoardWrite,
   CoBackupWhat,
+  WorldJoinWhat,
   DelegateKey,
   FILE_STATES,
   LogoMode,
@@ -141,21 +142,21 @@ export type NoticeReadRow = { member_id: string; notice_id: string };
 /**
  * 알림 한 줄 — 받는 본인만 읽어요(주인도 남의 것은 못 봄). **제목 · 내용은 저장하지 않고** 가리키는 번호만(D3 7장).
  * 볼 때마다 "지금도 이 사람이 볼 수 있나"를 다시 확인해서 제목을 채워요. 같은 group_key의 안 읽은 줄은 한 줄로 합쳐요(count).
- * ref_kind: post = 글(댓글 · 메모 타래) · event = 캘린더 일정 · member = 다시 정하기 코드의 대상 · none = 가리키는 것 없음.
+ * ref_kind: post = 글(댓글 · 메모 타래) · event = 캘린더 일정 · member = 다시 정하기 코드의 대상 · world = 세계(초대받음) · room = 세계의 대화방(새 메시지 · 불림) · none = 가리키는 것 없음.
  * entry = 메모 타래에서 처음 새로 이어진 낱장(누르면 그 낱장으로) · 댓글 알림이면 안 읽은 첫 댓글(몇 개인지 세는 기준 — 화면에는 안 줘요) · what = 공동 작성자의 백업 일 · pct = 저장 공간 몇 %.
  */
 export type NotificationRow = {
   id: string;
   to_id: string;
   kind: NotifyKind;
-  ref_kind: "post" | "event" | "member" | "none";
+  ref_kind: "post" | "event" | "member" | "world" | "room" | "none";
   ref_id: string | null;
   group_key: string;
   count: number;
   /** 한 사람(공동 작성자의 백업 · 코드 / 가입 신청이 하나일 때) — 이름은 볼 때 자료에서 읽어요(나가면 "나간 멤버") */
   actor_id: string | null;
   entry?: string | null;
-  what?: CoBackupWhat | null;
+  what?: CoBackupWhat | WorldJoinWhat | null;
   pct?: number | null;
   /** 일정 알림의 날짜(그날 — 누르면 캘린더의 그날) */
   day?: string | null;
@@ -243,6 +244,8 @@ export type BoardRow = {
   icon?: BoardIcon | null;
   url: string | null;
   new_tab: boolean;
+  /** 세계형 게시판만: 세계형 쓰기가 켜져 있나(표의 칸이 아니라 서버가 같이 적어 줘요 — 끈 동안 제어판 목록에 "세계형 꺼짐") */
+  world_on?: boolean;
   deleted_at: string | null;
   deleted_by: string | null;
 };

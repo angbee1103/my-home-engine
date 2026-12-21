@@ -94,9 +94,9 @@ export function Segs<V extends string>({
   );
 }
 
-export function Toggle({ on, onChange, label, sub, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string; testId?: string }) {
+export function Toggle({ on, onChange, label, sub, testId, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string; testId?: string; /** 누를 수 없음(까닭은 sub에 — 세계 설정 › 시스템의 "전투를 먼저 켜야 해요") */ disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className={styles.tgl} onClick={() => onChange(!on)} data-testid={testId}>
+    <button type="button" role="switch" aria-checked={on} className={styles.tgl} disabled={disabled} onClick={() => onChange(!on)} data-testid={testId}>
       <i aria-hidden="true" />
       <span>
         {label}

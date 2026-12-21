@@ -1,0 +1,143 @@
+"use client";
+
+/**
+ * 세계형 화면이 부르는 문(브라우저 쪽) — 코어의 자료의 문(lib/data/index.ts)과 같은 길(POST /api/door/…)이고, 세계 문만 따로 모아 둬요(떼어 낼 수 있게).
+ * 쓰는 문은 부를 때마다 **요청 번호표**를 새로 만들어 맨 뒤에 붙여요 — 끊겨서 같은 요청이 두 번 닿아도 서버가 한 번만 해요(lib/world/server/once.ts).
+ */
+import { remote } from "@/lib/data/server/remote";
+import type { Result } from "@/lib/data/types";
+import type { ImageRef } from "@/lib/media/refs";
+import type { BagDone, CharBag, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
+import type { DiceAsk } from "./dice";
+import type { Act } from "./engine/run";
+import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
+import type { CharState, WorldStatus } from "./keys";
+
+/** 새 번호표(한 번의 누름 = 번호표 하나) */
+export function ticket(): string {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
+}
+/** 번호표를 들고 보내기 — 네트워크에서 끊기면 같은 번호표로 한 번 더 보내 봐요(됐는데 답만 못 받은 경우도 안전) */
+const sendWith =
+  <A extends unknown[], T>(name: string) =>
+  async (key: string, ...args: A): Promise<Result<T>> => {
+    const send = remote<(...a: unknown[]) => Promise<Result<T>>>(name);
+    try {
+      return await send(...args, key);
+    } catch (e) {
+      if (e instanceof TypeError) return send(...args, key); // 답을 못 받음(연결이 끊김) — 서버 오류(5xx)는 다시 안 보내요
+      throw e;
+    }
+  };
+/** 쓰는 문 — 부를 때마다 새 번호표 */
+const write =
+  <A extends unknown[], T>(name: string) =>
+  (...args: A): Promise<Result<T>> =>
+    sendWith<A, T>(name)(ticket(), ...args);
+
+export const w_home_get = remote<() => Promise<Result<WorldHome>>>("w_home_get");
+export const w_home_set = remote<(patch: Partial<WorldHome>) => Promise<Result<WorldHome>>>("w_home_set");
+export const w_list = remote<(board: string) => Promise<Result<WorldList>>>("w_list");
+export const w_get = remote<(id: string) => Promise<Result<WorldDetail>>>("w_get");
+export const w_member_pick = remote<(id: string) => Promise<Result<PickMember[]>>>("w_member_pick");
+export const w_invite_people = remote<(id: string) => Promise<Result<InvitePerson[]>>>("w_invite_people");
+export const w_link_list = remote<(id: string) => Promise<Result<WorldLink[]>>>("w_link_list");
+export const w_link_look = remote<(token: string) => Promise<Result<LinkLook>>>("w_link_look");
+export const w_mine = remote<() => Promise<Result<MyWorld[]>>>("w_mine");
+export const w_owner_list = remote<() => Promise<Result<OwnerWorld[]>>>("w_owner_list");
+
+export const w_create = write<[{ board: string; name: string; one?: string }], { id: string }>("w_create");
+export const w_save = write<[string, WorldPatch], WorldSaved>("w_save");
+export const w_status = write<[string, WorldStatus, WorldStatus], { status: WorldStatus }>("w_status");
+export const w_delete = write<[string, string], { done: true }>("w_delete");
+export const w_gm_offer = write<[string, string | null], { done: true }>("w_gm_offer");
+export const w_gm_answer = write<[string, boolean], { done: true }>("w_gm_answer");
+export const w_cogm_set = write<[string, string, boolean], { done: true }>("w_cogm_set");
+export const w_invite_send = write<[string, string[]], { n: number }>("w_invite_send");
+export const w_invite_cancel = write<[string, string], { done: true }>("w_invite_cancel");
+export const w_invite_decline = write<[string], { done: true }>("w_invite_decline");
+export const w_link_make = write<[string, { days: number | null; uses: number | null }], { done: true }>("w_link_make");
+export const w_link_delete = write<[string, string], { done: true }>("w_link_delete");
+export const w_link_use = write<[string], LinkUsed>("w_link_use");
+export const w_owner_close = write<[string], { done: true }>("w_owner_close");
+export const w_owner_set_gm = write<[string, string], { done: true }>("w_owner_set_gm");
+
+/* ── 캐릭터(W1-③) ── redo = 거절된 캐릭터를 고쳐서 다시 신청할 때 그 번호(새로 만들면 null) */
+export const w_char_desk = remote<(world: string, redo: string | null) => Promise<Result<CharDesk>>>("w_char_desk");
+export const w_char_get = remote<(id: string) => Promise<Result<CharView>>>("w_char_get");
+/** 저절로 임시 저장 · 지우기 — 늘 통째로 덮어써서 번호표가 없어요(두 번 닿아도 같은 결과) */
+export const w_char_draft_save = remote<(world: string, redo: string | null, draft: CharDraft) => Promise<Result<CharSaved>>>("w_char_draft_save");
+export const w_char_draft_drop = remote<(world: string, redo: string | null) => Promise<Result<{ done: true }>>>("w_char_draft_drop");
+export const w_char_make = write<[string, string | null, Omit<CharDraft, "step">], CharMade>("w_char_make");
+export const w_char_cancel = write<[string], { done: true }>("w_char_cancel");
+export const w_char_edit = write<[string, { profile?: Record<string, string>; pic?: ImageRef | null }], { done: true }>("w_char_edit");
+export const w_char_decide = write<[string, string, boolean, string | null], { state: CharState }>("w_char_decide");
+export const w_leave = write<[string], { done: true }>("w_leave");
+
+/* ── 대화방 · 글(W2-①) ── */
+export const w_play = remote<(world: string) => Promise<Result<PlayView>>>("w_play");
+/** 방의 글 — 아무것도 안 적으면 마지막 쪽 · before = 이 때보다 앞 · after = 이 때보다 뒤(놓친 글) */
+export const w_msgs = remote<(room: string, at: { before: string } | { after: string; touch: string | null } | null) => Promise<Result<MsgPage>>>("w_msgs");
+/** 글 보내기 — 번호표를 화면이 들고 있어요(못 보낸 글을 그대로 다시 보낼 때 같은 번호표라서, 실은 닿았던 글이 두 번 남지 않아요) */
+export const w_msg_send = sendWith<[string, SpeakAs, string, SendMore], MsgSent>("w_msg_send");
+/* 고치기 · 지우기 · 주사위(W2-③) — 주사위는 무엇을 굴릴지만 보내요(값은 서버가) */
+export const w_msg_edit = write<[string, string], { done: true }>("w_msg_edit");
+export const w_msg_delete = write<[string], { done: true }>("w_msg_delete");
+export const w_dice = write<[string, SpeakAs, DiceAsk, boolean], MsgSent>("w_dice");
+export const w_dice_open = write<[string], { done: true }>("w_dice_open");
+/** 여기까지 읽었어요 · 이 방을 보고 있어요 — 두 번 닿아도 같은 결과라 번호표가 없어요 */
+export const w_seen = remote<(room: string, at: string | null, here: boolean) => Promise<Result<{ n: number }>>>("w_seen");
+export const w_pref_set = remote<(world: string, patch: PrefPatch) => Promise<Result<PlayPrefs>>>("w_pref_set");
+export const w_notice_ok = remote<(world: string) => Promise<Result<{ done: true }>>>("w_notice_ok");
+export const w_room_make = write<[string, NewRoom], { id: string }>("w_room_make");
+export const w_room_name = write<[string, string], { done: true }>("w_room_name");
+export const w_room_chars = write<[string, { add: string[]; remove: string[] }], { n: number }>("w_room_chars");
+export const w_room_done = write<[string, boolean], { done: true }>("w_room_done");
+
+/* ── 가방 · 장비(W3-①) ── 무엇을 · 누구에게만 보내요(효과의 값 · 주사위 · 남은 개수는 서버가) */
+export const w_bag = remote<(char: string) => Promise<Result<CharBag>>>("w_bag");
+export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string }>>>("w_items");
+export const w_item_use = write<[string, string, string, string | null], BagDone | null>("w_item_use");
+export const w_item_equip = write<[string, string, string, number | null], BagDone | null>("w_item_equip");
+export const w_item_unequip = write<[string, string, string], BagDone | null>("w_item_unequip");
+export const w_item_drop = write<[string, string, string, number], BagDone | null>("w_item_drop");
+/* ── 주기 · 교환 · 받을 것(W3-②) ── 무엇을 · 몇 개 · 누구에게만 보내요(이름 · 자리 · 잠김은 서버가) */
+/** 주기: 방 · 내 캐릭터 · 가방 줄 · 받는 캐릭터 · 개수 */
+export const w_give = write<[string, string, string, string, number], BagDone | null>("w_give");
+/** 교환 신청: 방 · 내 캐릭터 · 가방 줄 · 받는 캐릭터 · 개수 · 받고 싶은 것 */
+export const w_trade_offer = write<[string, string, string, string, number, string], BagDone | null>("w_trade_offer");
+/** 교환에 답하기: 교환 카드의 줄 번호 · ok(back = 돌려줄 가방 줄과 개수 · 없으면 null) / no / cancel */
+export const w_trade_answer = write<[string, "ok" | "no" | "cancel", { row: string; n: number } | null], BagDone | null>("w_trade_answer");
+/** 받을 것: 캐릭터 · 받을 것의 번호 */
+export const w_claim_take = write<[string, string], BagDone | null>("w_claim_take");
+export const w_claim_drop = write<[string, string], BagDone | null>("w_claim_drop");
+/** 시스템 연습실(시험용 홈의 GM만) */
+export const w_lab = write<[string, LabOp, string | null], { n: number }>("w_lab");
+export const w_lab_bgm = write<[string, string], { n: number }>("w_lab_bgm");
+/* 진입 · 블록(W4-①) */
+export const w_entries = remote<(room: string) => Promise<Result<EntryView>>>("w_entries");
+export const w_press = write<[string, string, string | null, number | null], RunDone>("w_press");
+export const w_answer = write<[string, string, Act, string | null], RunDone>("w_answer");
+export const w_tick = write<[string], RunDone>("w_tick");
+export const w_run_end = write<[string], RunDone>("w_run_end");
+export const w_timer_stop = write<[string], RunDone>("w_timer_stop");
+/* 장소 · 지도 이동(W5-①) — 지도 탭 · 새 방 창(room = null) / 이동: 방 · 갈 장소 · 보고 있던 이 방의 장소 */
+export const w_places = remote<(world: string, room: string | null, layer?: string | null, mode?: "gm" | "char") => Promise<Result<PlacesView>>>("w_places");
+/** 지도 이동 — mode "char" = GM 쪽이 자기 캐릭터로(참여자와 같은 검사 · 비용 · 턴 — D11-W5-3 14장). 번호표는 늘 맨 끝 */
+export const w_move = (room: string, to: string, from: string | null, mode: "gm" | "char" = "gm"): Promise<Result<{ done: true }>> =>
+  write<[string, string, string | null, "gm" | "char"], { done: true }>("w_move")(room, to, from, mode);
+/** 대화방 지우기 · 지운 방 목록 · 되살리기(D11-W5-1 11장) */
+export const w_room_delete = write<[string], { done: true }>("w_room_delete");
+export const w_room_trash = remote<(world: string) => Promise<Result<RoomTrashItem[]>>>("w_room_trash");
+export const w_room_restore = write<[string], { done: true }>("w_room_restore");
+/** (GM 쪽) 행동 횟수 채우기(W5-③-가 · D11-W5-3 2장 ④ · 14장) — 세계 · 누구를 · 얼마나 / 채우기 창 */
+export const w_act_fill = write<[string, ActFillPick], { n: number }>("w_act_fill");
+export const w_act_view = remote<(room: string) => Promise<Result<ActFillView>>>("w_act_view");
+
+/* ── 실시간(W2-②) ── */
+/** 방의 출입증(5분) — 들을 채널과 서명한 표시 */
+export const w_rt_token = remote<(room: string) => Promise<Result<LivePass>>>("w_rt_token");
+/** [실시간 확인] — 확인용 출입증 · 확인용 글 보내기(send) · 지우기(sweep — 지운 줄 수) */
+export const w_rt_probe = remote<() => Promise<Result<LiveProbe>>>("w_rt_probe");
+export const w_rt_ping = remote<(what: "send" | "sweep") => Promise<Result<{ n: number }>>>("w_rt_ping");

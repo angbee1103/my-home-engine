@@ -1,0 +1,228 @@
+import "server-only";
+import { ACT_SYS } from "../../engine/acts";
+import type { Fail } from "@/lib/data/types";
+import type { Tx } from "@/lib/server/db";
+import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/server/door";
+import { isIdLike } from "@/lib/server/ids";
+import { bagOf, faceOf } from "../../bag";
+import { gmSide, worldCan } from "../../can";
+import { dropItem, effectsOf, equipItem, unequipItem, useItem } from "../../engine/bag";
+import { passTurn, stunned } from "../../engine/sheet";
+import type { Change, Sheet } from "../../engine/types";
+import type { CharBody } from "../../keys";
+import { readLists } from "../../items";
+import { BT } from "../../textBag";
+import type { BagDone, CharBag, FaceNews, ItemPick } from "../../types";
+import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
+import { sysLine } from "../lines";
+import { sendFaces } from "../live";
+import { myTrades } from "../trades";
+import { lockInOrder } from "../once";
+import { type RoomLock } from "../rooms";
+import { loadSheets, saveSheets, type Loaded } from "../sheet";
+import { boundElsewhere, lockRun } from "../board";
+import { applyKicks } from "../kick";
+import { itemFlags, worldUnlocks } from "../unlock";
+
+/**
+ * 가방 · 장비의 문(W3-① · D6b 10장 · 11장 · 12장).
+ *
+ * - 무엇을 쓸지(가방 줄의 번호)와 누구에게 쓸지만 받아요. 효과의 값 · 주사위 · 남은 개수는 서버가 DB의 것으로 세요(P16).
+ * - 잠금의 차례: 세계(나눠 쥠) → 방 → 캐릭터(번호 차례 — 대상까지). 두 기기에서 마지막 하나를 같이 써도 한 번만이에요.
+ * - 대화방의 줄에는 **모두가 보는 것만** 적어요: 누가 무엇을 썼나 · 사용 문구 · 막대의 변화. 버프의 숫자 · 남은 턴 · 버린 것은 안 적어요.
+ */
+
+/** 가방 속 — 주인 · GM 쪽만. 남의 것 · 못 보는 세계 · 없는 캐릭터는 같은 답(없음) */
+export const w_bag = defineDoor<{ char: unknown }, CharBag>({
+  name: "w_bag",
+  mode: "read",
+  open: "signed_in",
+  reads: "server",
+  input: (args) => ({ ok: true, value: { char: args[0] } }),
+  run: async (ctx, { char }) => {
+    const { tx, viewer: v } = ctx;
+    const [c] = isIdLike(char) ? ((await tx`select id, world_id, owner_id from app.w_characters where id = ${char} and state = 'ok'`) as unknown as Raw[]) : [];
+    const w = await peekWorld(ctx, c?.world_id ?? null);
+    if (isFail(w)) return w;
+    if (!c) return NOT_FOUND;
+    const own = v.id !== null && c.owner_id === v.id;
+    if (worldCan(v, "bag.see", { ...w.t, own }).result !== "ok") return NOT_FOUND;
+    return done(await outOf(tx, await loadSheets(tx, w.id, [c.id as string], ctx.now), c.id as string, own));
+  },
+});
+
+/** (GM 쪽) 세계 설정에서 고르는 아이템 — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
+export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string }>({
+  name: "w_items",
+  mode: "read",
+  open: "signed_in",
+  input: (args) => ({ ok: true, value: { id: args[0] } }),
+  run: async (ctx, { id }) => {
+    const { tx, viewer: v } = ctx;
+    const w = await peekWorld(ctx, id);
+    if (isFail(w)) return w;
+    if (!gmSide(w.t.seat) || worldCan(v, "world.config", w.t).result !== "ok") return FORBIDDEN;
+    const [p] = (await tx`select rules -> 'lists' as lists from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
+    const lists = readLists(p?.lists);
+    const rows = (await tx`select id, name, data ->> 'cat' as cat from app.w_list_items where world_id = ${w.id} and kind = 'item' and not hidden order by ord, name, id`) as unknown as Raw[];
+    return done({ items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
+  },
+});
+
+/** 가방 속(주인 · GM 쪽에게) — 이 캐릭터가 걸어 둔 교환까지 */
+export const outOf = async (tx: Tx, l: Loaded, id: string, mine: boolean): Promise<CharBag> =>
+  bagOf(l.now.get(id)!, l.w.kit, l.w.lists, l.w.rules, mine, mine ? await myTrades(tx, id) : [], (k) => l.w.sys[ACT_SYS[k]] === true); // 걸어 둔 교환의 목록(취소 버튼)은 주인에게만
+
+/** 바뀐 것을 적고 · 겉을 방의 채널로 보내고 · 안을 돌려줘요 */
+export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>, me: string): Promise<BagDone> {
+  const { tx, now } = ctx;
+  l.now = after;
+  const moved = await saveSheets(tx, l.w.world, l.before, after, now);
+  const news = moved.map((id): FaceNews => {
+    const s = after.get(id)!;
+    return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
+  });
+  await sendFaces(tx, news);
+  return { bag: await outOf(tx, l, me, true), news };
+}
+
+type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer";
+/** 그 방에 든 살아 있는 내 캐릭터인가 — 아니면 그대로 돌려줄 거절(남의 캐릭터 = 없는 캐릭터) */
+export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act): Promise<{ id: string } | Fail> {
+  const v = ctx.viewer;
+  const base = { ...r.w.t, done: r.done };
+  const c = r.chars.find((x) => x.id === char);
+  if (c) {
+    const a = worldCan(v, act, { ...base, own: c.owner === v.id, in_room: true, body: c.body });
+    return a.result === "ok" ? { id: c.id } : refuse(a);
+  }
+  const [mine] = isIdLike(char) ? ((await ctx.tx`select body from app.w_characters where id = ${char} and world_id = ${r.w.id} and owner_id = ${v.id} and state = 'ok'`) as unknown as Raw[]) : [];
+  return mine ? refuse(worldCan(v, act, { ...base, own: true, in_room: false, body: mine.body as CharBody })) : FORBIDDEN;
+}
+
+type In = { room: unknown; char: unknown; row: unknown; key: unknown };
+/** 문 하나의 겉: 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 → 읽기 → 일 */
+function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: RoomLock, l: Loaded, id: string) => Promise<BagDone | Fail>, others: (r: RoomLock, id: string) => Promise<string[]> = async () => [], notice: () => Promise<boolean> = async () => false) {
+  return onceDoor<BagDone>(ctx, name, input.key, async () => {
+    // 방 잠금 — 내보내기를 켠 장소의 다른 방 · (세계 범위 장소 열기면) 열린 방 모두도 같이(W5-② · D11-W5-2 6장 2 · 3번)
+    if (!isIdLike(input.room)) return NOT_FOUND;
+    const r = await lockRun(ctx, input.room, await notice());
+    if (isFail(r)) return r;
+    const me = await myChar(ctx, r, input.char, act);
+    if (isFail(me)) return me;
+    const ids = [...new Set([me.id, ...(await others(r, me.id))])];
+    await lockInOrder(ctx.tx, { chars: ids });
+    // 다른 방의 진행에 묶인 캐릭터는 아이템을 못 써요(대화 · 주사위는 됨 — P14 · R10)
+    if (await boundElsewhere(ctx.tx, me.id, r.id, ctx.now)) return stop("char_busy");
+    const l = await loadSheets(ctx.tx, r.w.id, ids, ctx.now);
+    // "행동 못 함"에 걸려 있으면 그 일은 안 되고, 그렇게 누른 것도 한 턴이에요(그래야 풀려요 — D6b 9장)
+    const s = l.now.get(me.id)!;
+    if (act !== "item.drop" && stunned(s, "item")) return done({ ...(await settle(ctx, l, new Map(l.now).set(me.id, passTurn(s, l.w.kit.item)), me.id)), stuck: true as const });
+    const out = await work(r, l, me.id);
+    if (isFail(out)) return out;
+    // 아이템이 줄어든 캐릭터 · 이 방에서 미뤄 둔 캐릭터의 내보내기(D11 9-3)
+    await applyKicks(ctx, r.w.id, ids, r.chars.map((c) => c.id));
+    return done(out);
+  }, { keep: false });
+}
+
+/** 행동 횟수를 채우는 때(세계 설정 › 채우는 시각 · 처음 값 새벽 5시)까지 — "오늘 하루" 효과가 끝나는 때(엔진의 dayEnd와 같은 셈 · W5-③-가) */
+import { dayEnd } from "../../engine/happen";
+export { dayEnd };
+
+/** 쓰기 — to = 고른 캐릭터(그럴 물건일 때만). 바뀔 것이 없으면 안 쓴 것으로(막힘 + 까닭 · 물건은 그대로) */
+export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
+  name: "w_item_use",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => {
+    const to = args[3] ?? null;
+    return to === null || isIdLike(to) ? { ok: true, value: { room: args[0], char: args[1], row: args[2], to, key: args[4] } } : { ok: false, fail: invalid("to") };
+  },
+  run: (ctx, input) =>
+    bagDoor(
+      ctx, "w_item_use", "item.use", input,
+      async (r, l, me) => {
+        const room = r.chars.filter((c) => c.owner !== null && c.body !== "dead" && l.now.has(c.id)).map((c) => c.id);
+        const b = l.now.get(me)!.bag.find((x) => x.id === input.row && x.slot === null);
+        const it = b && l.w.kit.item(b.item);
+        // 안 고르는 물건에 대상을 보낸 것은 무시해요. 고른 사람이 그사이 빠졌거나 사망했으면 막아요
+        const pick = it && b && effectsOf(it, b.grade).some((e) => e.tg === "pick") ? input.to : null;
+        if (pick !== null && !room.includes(pick)) return stop("target_gone");
+        const got = useItem(l.now, { me, pick, room }, String(input.row), l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
+        if (!got.ok) return stop(got.why);
+        const name = (id: string) => got.all.get(id)!.name;
+        await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n)));
+        const res = await settle(ctx, l, got.all, me);
+        // 장소 열기 · 플래그 켜기(W5-②) — 범위대로 켜고, 새로 열린 장소는 알림 줄
+        if (got.flags.length) await itemFlags(ctx, r.w.id, r.id, got.flags);
+        return res;
+      },
+      async (r, me) => {
+        // 잠글 사람: 고른 캐릭터 · "같은 방 전원" 물건이면 그 방의 모두
+        const alive = r.chars.filter((c) => c.owner !== null && c.body !== "dead").map((c) => c.id);
+        const [x] = isIdLike(input.row)
+          ? ((await ctx.tx`select l.data from app.w_inventory i join app.w_list_items l on l.id = i.item_id where i.id = ${input.row} and i.character_id = ${me}`) as unknown as Raw[])
+          : [];
+        const all = x && /"tg"\s*:\s*"room"/.test(JSON.stringify(x.data));
+        return all ? alive : input.to !== null && alive.includes(input.to) ? [input.to] : [];
+      },
+      async () => {
+        // 세계 범위 해금 플래그를 켜는 물건이면 열린 방을 모두 먼저 잠가요(알림 줄)
+        if (!isIdLike(input.row)) return false;
+        const [x] = (await ctx.tx`select l.data, l.world_id from app.w_inventory i join app.w_list_items l on l.id = i.item_id where i.id = ${input.row}`) as unknown as Raw[];
+        if (!x || !/"(place_open|flag_on)"/.test(JSON.stringify(x.data))) return false;
+        const u = await worldUnlocks(ctx.tx, x.world_id as string);
+        const fx = JSON.stringify(x.data);
+        return [...u.flags, ...u.places.keys()].some((id) => fx.includes(`"${id}"`));
+      },
+    ),
+});
+
+const barSays = (changes: readonly Change[], me: string, name: (id: string) => string, bar: (k: "hp" | "pol" | "men") => string): string[] =>
+  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : []));
+
+/** 장착 — at = 다 찬 장비칸에서 몇 번째 것과 바꿀지(안 적으면 첫 칸) */
+export const w_item_equip = defineDoor<In & { at: number | null }, BagDone>({
+  name: "w_item_equip",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => {
+    const at = args[3] ?? null;
+    return at === null || (typeof at === "number" && Number.isInteger(at)) ? { ok: true, value: { room: args[0], char: args[1], row: args[2], at, key: args[4] } } : { ok: false, fail: invalid("at") };
+  },
+  run: (ctx, input) =>
+    bagDoor(ctx, "w_item_equip", "item.equip", input, async (r, l, me) => {
+      const got = equipItem(l.now.get(me)!, String(input.row), input.at, l.w.kit);
+      if (!got.ok) return stop(got.why);
+      await sysLine(ctx.tx, r.id, ctx.now, BT.line.equip(got.s.name, got.item.n, got.slot, got.off?.n ?? null));
+      return settle(ctx, l, new Map(l.now).set(me, got.s), me);
+    }),
+});
+
+export const w_item_unequip = defineDoor<In, BagDone>({
+  name: "w_item_unequip",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => ({ ok: true, value: { room: args[0], char: args[1], row: args[2], key: args[3] } }),
+  run: (ctx, input) =>
+    bagDoor(ctx, "w_item_unequip", "item.equip", input, async (r, l, me) => {
+      const got = unequipItem(l.now.get(me)!, String(input.row), l.w.kit);
+      if (!got.ok) return stop(got.why);
+      if (got.item) await sysLine(ctx.tx, r.id, ctx.now, BT.line.unequip(got.s.name, got.item.n));
+      return settle(ctx, l, new Map(l.now).set(me, got.s), me);
+    }),
+});
+
+/** 버리기 — 대화방에는 안 적어요(가방 속은 남이 못 보는 것이라서). 버린 물건은 사라져요 */
+export const w_item_drop = defineDoor<In & { n: number }, BagDone>({
+  name: "w_item_drop",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => (typeof args[3] === "number" && Number.isInteger(args[3]) && args[3] > 0 ? { ok: true, value: { room: args[0], char: args[1], row: args[2], n: args[3], key: args[4] } } : { ok: false, fail: invalid("n") }),
+  run: (ctx, input) =>
+    bagDoor(ctx, "w_item_drop", "item.drop", input, async (_r, l, me) => {
+      const got = dropItem(l.now.get(me)!, String(input.row), input.n, l.w.kit);
+      return got.ok ? settle(ctx, l, new Map(l.now).set(me, got.s), me) : stop(got.why);
+    }),
+});

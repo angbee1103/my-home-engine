@@ -1,0 +1,260 @@
+/* 지도 탭 · 장소 카드 · 이동 확인 창 · 떼어 보낼 사람 카드(W5-① · 시안 10-13 .ltabs · .pv · .prw · .pcd · .pmv) — 색 · 모서리 · 테두리는 그 세계의 것 */
+
+/* 왼쪽 칸의 탭(대화방 · 지도) */
+.tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px 8px;
+}
+
+.tabs button {
+  flex: 1;
+  min-height: var(--touch);
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  border-color: var(--w-ac);
+  background-color: var(--w-ac);
+  color: var(--w-on, var(--w-sf));
+  font-weight: 700;
+}
+
+.pv {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 12px;
+}
+
+.sub {
+  margin: 8px 0 6px;
+  font-family: var(--font-title);
+  font-size: 12.5px;
+  color: var(--mu);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row > button > i {
+  flex: none;
+  color: var(--mu);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.row[data-cur="1"] > button b {
+  color: var(--w-ac);
+}
+
+/* 장소 카드 */
+.card {
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+}
+
+.ch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ch h3 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  padding: 0 8px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.tag[data-kind="danger"] {
+  border-color: var(--w-wn);
+  color: var(--w-wn);
+}
+
+.tag[data-kind="camp"] {
+  border-color: var(--w-ac);
+  color: var(--w-ac);
+}
+
+/* 지역(W5-② · D6c — 색만으로 구분하지 않게 테두리 두 겹) */
+.tag[data-kind="area"] {
+  border-style: double;
+  border-width: 3px;
+  color: var(--tx);
+}
+
+/* 보는 겹 줄 — 〈바깥 지도 › 지역〉 · [← 바깥 지도] · [지금 방] */
+.layer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.layer b {
+  overflow-wrap: anywhere;
+}
+.layer p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.desc {
+  margin: 6px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.rows > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.rows dt {
+  color: var(--mu);
+}
+
+.rows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rows dd[data-no="1"],
+.why[data-no="1"] {
+  color: var(--w-wn);
+}
+
+.here {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.here button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.here li[data-on="1"] button {
+  border-color: var(--w-ac);
+}
+
+.here span {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.mv {
+  margin-top: 10px;
+}
+
+.mv > button {
+  width: 100%;
+}
+
+.why {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--mu);
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 방 머리 아래 위치 줄 */
+.at {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 떼어 보낼 사람 고르기 */
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs button {
+    transition: none;
+  }
+}
+
+/* GM 비상구 · 나가는 길 점검(GM 쪽만 — D11-W5-1 11장) */
+.gm {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--w-bd) dashed var(--ln);
+  border-radius: var(--w-r, 8px);
+  overflow-wrap: anywhere;
+}
+
+/* 쪽 번호 아래 안내 — 숫자 버튼에 붙지 않게(12-20 확인에서 찾음) */
+.foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+/* 장소 효과 줄(W5-③-가) — 한 효과에 한 줄 */
+.fx {
+  display: block;
+}

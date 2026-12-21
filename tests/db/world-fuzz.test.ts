@@ -1,0 +1,264 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { DoorCtx } from "@/lib/server/door";
+import { _setHashCostForTests } from "@/lib/server/password";
+import { _setStorageForTests } from "@/lib/server/storage";
+import type { Board } from "@/lib/world/engine/run";
+import type { Kit } from "@/lib/world/engine/types";
+import { loadBoard } from "@/lib/world/server/board";
+import { isFail } from "@/lib/world/server/common";
+import { peekRoom } from "@/lib/world/server/rooms";
+import { _setRollForTests } from "@/lib/world/server/sheet";
+import type { Entry } from "@/lib/world/engine/blocks";
+import type { Person } from "../access/types";
+import { PERSON_ID } from "../seed/people";
+import { P, R, seedPlay } from "../seed/playSeed";
+import { SEED_HASH_LOGN, delegatesOf } from "../seed/seedDb";
+import { I, seedState } from "../seed/stateSeed";
+import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
+import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
+import { Sim, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
+import { connect } from "./helpers";
+import { memoryStore } from "./memStore";
+
+/**
+ * 블록 무작위 조합 시험 ④ — **같은 씨앗이면 메모리와 진짜 DB의 결과가 같아요**(28 문서 8-3 · D11-review-4 2장).
+ *
+ * 씨앗마다: 무작위 흐름을 진입 하나로 DB에 넣고 → 그 방의 판을 DB에서 실어 메모리 판을 똑같이 만들고 → 같은 요청 줄(누르기 · 답하기 · 시간 끝 · GM이 끝내기)을
+ * 메모리 판과 진짜 문(w_press · w_answer · w_tick · w_run_end · w_timer_stop)에 나란히 보내요. 요청마다 **답**을, 요청마다 **판의 모습**(흐름 · 제한시간 · 플래그 · 횟수 · 일차 · 캐릭터 상태)을,
+ * 끝나면 **대화방의 줄**(GM이 보는 것 — 종류 · 범위 · 받는 캐릭터 · 글 · 카드의 상태)을 견줘요.
+ * 주사위는 요청마다 같은 씨앗의 것을 양쪽에 줘요. 시간은 DB에 적힌 "끝나는 때"를 앞으로 당겨서 넘겨요(진짜 시계는 그대로).
+ *
+ * 빠른 판은 올릴 때마다 FAST개 · 긴 판은 FUZZ_DB_N=200 npm run test:db -- tests/db/world-fuzz.test.ts(묶음 끝 · 엔진과 판 싣기 · 적기를 고친 뒤).
+ */
+const FAST = 12;
+const N = Number(process.env.FUZZ_DB_N ?? FAST);
+const FROM = Number(process.env.FUZZ_SEED ?? 1);
+/** 두 시계(메모리 · DB의 문)의 작은 차가 답을 가르지 않게 — 시간을 넘길 때의 여유 · 초 단위 시간의 가장 짧은 값 */
+const SLACK = 3000;
+const MIN_SECS = 45;
+
+const sql = connect(8);
+_setHashCostForTests(SEED_HASH_LOGN);
+const { Browser } = browserKit(sql);
+const ENTRY = "e-fuzz";
+// 장소(W5-②): 진짜 장소를 심어요 — 판의 방은 here · 다른 장소 · 핀 없는 장소 · 지역(처음 장소 inner) · 없는 번호
+const PAL: Palette = {
+  flags: { world: "fz-w", room: "fz-r", char: "fz-c", never: "fz-n", ghost: "fz-none" }, item: I.band, itemGhost: "i-none", ending: "n-fz", endingGhost: "n-none", stat: "s1", yt: "fuzzFUZZ_01",
+  places: { here: "pl-fz-here", other: "pl-fz-other", hidden: "pl-fz-hidden", ghost: "pl-none", area: "pl-fz-area", inner: "pl-fz-in" },
+};
+const OWNER: Record<string, Person> = { [P.one]: "co", [P.two]: "co2", [P.dead]: "world_only" };
+
+let snap: Snap;
+let browsers = new Map<string, Browser>();
+let seq = 0;
+const key = () => `t-fuzz-${String(++seq).padStart(15, "0")}`;
+async function as(who: Person): Promise<Browser> {
+  const had = browsers.get(who);
+  if (had) return had;
+  const b = new Browser();
+  await b.signIn(who as keyof typeof LOGIN, false);
+  browsers.set(who, b);
+  return b;
+}
+
+beforeAll(async () => {
+  snap = await snapshotDb(sql);
+  _setStorageForTests(memoryStore());
+});
+afterAll(async () => {
+  _setRollForTests(null);
+  await clearWorlds(sql);
+  await restoreDb(sql, snap);
+  await sql.end();
+});
+
+/** 씨앗 하나의 세계 — 시험 자료(playSeed · stateSeed) 위에 플래그 넷 · 엔딩 하나 · 켠 시스템 · 판정 설정 · 무작위 진입 */
+async function setup(seed: number): Promise<void> {
+  await restoreDb(sql, snap);
+  browsers = new Map();
+  await sql`update app.home_private set delegates = ${sql.json(delegatesOf("all"))}`;
+  await sql`delete from app.rate_counters`;
+  await seedWorlds(sql);
+  await seedPlay(sql);
+  await seedState(sql);
+  const w = makeWorld(seed);
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: w.sys, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
+    await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
+  await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
+  // 장소 — 지역 줄을 먼저(안쪽 장소의 바깥 열쇠). 해금 · 내보내기는 서버만의 일이라 안 써요(메모리 판에는 없어요)
+  const pl = PAL.places!;
+  for (const [id, name, kind, data, isArea, area] of [
+    [pl.area!, "지역", "normal", { area_start: pl.inner }, true, null],
+    [pl.here, "여기", "normal", { text: "여기예요.", when: "every" }, false, null],
+    [pl.other, "저기", "normal", { text: "저기예요." }, false, null],
+    [pl.hidden, "숨은 곳", "danger", { pin: { m: "none" } }, false, null],
+    [pl.inner!, "안쪽", "normal", { text: "안쪽이에요.", can_exit: true }, false, pl.area!],
+  ] as const)
+    await sql`insert into app.w_places (id, world_id, name, kind, data, is_area, area_id) values (${id}, ${W.guest}, ${name}, ${kind}, ${sql.json(data as never)}, ${isArea}, ${area})`;
+  await sql`update app.w_rooms set place_id = ${pl.here} where id = ${R.open}`;
+  await sql`insert into app.w_room_marks (room_id, world_id, visited) values (${R.open}, ${W.guest}, ${[pl.here]}) on conflict (room_id) do update set visited = excluded.visited`;
+  const flow = makeFlow(seed, { palette: PAL, minSecs: MIN_SECS });
+  await sql`insert into app.w_entries (id, world_id, place_id, name, kind, ord, data) values (${ENTRY}, ${W.guest}, null, '무작위', 'act', 1, ${sql.json(flow.data as never)})`;
+}
+
+/** 그 방의 판을 진짜 싣는 함수로(잠그지 않고) — 메모리 판의 처음 모습 · 요청마다 견줄 모습 */
+async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }> {
+  return sql.begin(async (tx) => {
+    const ctx = { tx, now: new Date(), viewer: { id: PERSON_ID.member1, role: "member", delegate: {} } } as unknown as DoorCtx;
+    const r = await peekRoom(ctx, room);
+    if (isFail(r)) throw new Error("방을 못 읽었어요");
+    const x = await loadBoard(ctx, r, false);
+    const k = x.l.w.kit;
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false }, entry: x.entries.find((e) => e.id === ENTRY)! };
+  }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
+}
+
+/** DB에 적힌 "끝나는 때"를 ms만큼 앞으로(= 시간이 그만큼 흐름) — 흐름의 기다림 · 제한시간 · 퍼즐의 마지막으로 낸 때 */
+async function passTime(ms: number): Promise<void> {
+  for (const run of await sql`select room_id, data from app.w_runs`) {
+    const d = run.data as { since: number; wait: { ends?: number | null; last?: Record<string, number> } | null };
+    d.since -= ms;
+    if (d.wait && typeof d.wait.ends === "number") d.wait.ends -= ms;
+    if (d.wait?.last) for (const c of Object.keys(d.wait.last)) d.wait.last[c]! -= ms;
+    await sql`update app.w_runs set data = ${sql.json(d as never)}, deadline = deadline - ${ms} * interval '1 millisecond' where room_id = ${run.room_id as string}`;
+  }
+  for (const tm of await sql`select room_id, data from app.w_timers`) {
+    const d = tm.data as { ends: number };
+    d.ends -= ms;
+    await sql`update app.w_timers set data = ${sql.json(d as never)}, ends = ${new Date(d.ends)} where room_id = ${tm.room_id as string}`;
+  }
+}
+
+/** 요청 하나를 진짜 문에 — 답을 메모리 판의 답과 같은 모양으로 */
+async function door(req: Req, room: string = R.open): Promise<Res> {
+  const who = (char: string | null): Person => (char === null ? "member1" : (OWNER[char] ?? "co"));
+  // 시계 보기는 참여자가(갈라진 새 방은 핀 없는 장소에 있을 수 있어서 — 볼 수 있는 GM이)
+  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : as(req.t === "tick" && room === R.open ? "co" : "member1"));
+  const r =
+    req.t === "press" ? await b.call("w_press", room, ENTRY, req.char, req.day, key())
+    : req.t === "answer" ? await b.call("w_answer", room, req.block, req.act, req.char, key())
+    : req.t === "tick" ? await b.call("w_tick", room, key())
+    : req.t === "end" ? await b.call("w_run_end", room, key())
+    : await b.call("w_timer_stop", room, key());
+  const body = r.body as { ok?: boolean; error?: string; reason?: string; data?: { settled?: boolean } };
+  if (r.status !== 200 && body.error === "server") return { ok: false, why: `서버 오류(${r.status})` };
+  if (body.ok) return { ok: true, settled: body.data?.settled === true };
+  return { ok: false, why: body.error === "blocked" ? (body.reason ?? "blocked") : (body.error ?? "?") };
+}
+
+type Rec = Record<string, unknown>;
+const sorted = <T,>(l: T[]): T[] => [...l].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+/** 판의 모습에서 견줄 것(줄 · 흐름의 번호와 때는 빼고) */
+function digest(b: Board): Rec {
+  const w = b.run?.wait;
+  const wait: Rec | null = !w ? null
+    : w.t === "choice" ? { t: w.t, block: w.block, who: w.who, open: w.open, votes: w.votes, tdef: w.tdef, timed: w.ends !== null }
+    : w.t === "roll" ? { t: w.t, block: w.block, mode: w.mode, need: w.need, got: w.got.map((g) => [g.id, g.dice, g.total, g.res]), joined: w.joined }
+    : w.t === "pick" || w.t === "send" ? { t: w.t, block: w.block }
+    : w.t === "vote" ? { t: w.t, block: w.block, ids: w.ids, votes: w.votes, round: w.round, gm: w.gm, tied: w.tied, timed: w.ends !== null }
+    : { t: w.t, block: w.block, left: w.left, wrong: w.wrong, guessed: Object.keys(w.last).sort() };
+  return {
+    day: b.day,
+    flags: [...b.flags.on].sort(),
+    run: b.run ? { entry: b.run.entry, presser: b.run.presser, pos: b.run.pos, bound: b.run.bound, rollers: b.run.rollers, day: b.run.day, wait } : null,
+    timer: b.timer ? { label: b.timer.label, secs: b.timer.secs, stop: b.timer.stop, presser: b.timer.presser, after: b.timer.after.length, day: b.timer.day ?? null } : null,
+    chars: b.chars.map((c) => [c.id, c.alive, c.busy]),
+    // 그 방에 든 캐릭터의 것만(흐름이 [이동]으로 새 방에 가면 메모리 판은 떠난 방 사람의 한 벌도 들고 있어요 — W5-②)
+    sheets: [...b.sheets.values()].filter((s) => b.chars.some((c) => c.id === s.id)).map((s) => ({
+      id: s.id, alive: s.alive, money: s.money, bars: s.bars, stats: s.stats,
+      bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
+    })),
+    seen: [...b.seen].filter((k) => b.chars.some((c) => k.startsWith(`${c.id}:`))).sort(),
+  };
+}
+
+async function one(seed: number): Promise<{ steps: number }> {
+  await setup(seed);
+  const [{ seq0 }] = (await sql`select seq as seq0 from app.w_rooms where id = ${R.open}`) as unknown as [{ seq0: string }];
+  // 메모리의 새 방 번호 → 진짜 DB의 새 방 번호(생긴 차례대로 짝지어요 — [이동]으로 갈라진 방 · W5-②)
+  const known = new Set((await sql`select id from app.w_rooms`).map((r) => r.id as string));
+  const map = new Map<string, string>([[R.open, R.open]]);
+  const dbRoom = (mem: string) => map.get(mem) ?? R.open;
+  const start = await boardNow();
+  const sim = new Sim(makeWorld(seed), null, PAL, start.b, start.kit, start.entry);
+  const r = rngOf(seed * 7919 + 13);
+  const st: DriveState = { left: r.int(1, 3), joined: 0 };
+  let shift = 0;
+  let steps = 0;
+  const at = (what: string) => `씨앗 ${seed} · ${steps}번째 걸음 · ${what}`;
+  for (;;) {
+    const s = nextStep(sim, r, st, { mutate: false, slack: SLACK });
+    if (!s) break;
+    if (++steps > 400) throw new Error(at("400걸음 안에 안 끝났어요"));
+    const req: Req = s.t === "req" ? s.req : { t: "end" };
+    if (s.t === "deadend") sim.deadEnds.push(s.what);
+    else if (s.t !== "req") throw new Error(at("방의 사람을 바꾸는 걸음은 여기서 안 써요"));
+    if (s.t === "req" && s.adv) {
+      await passTime(s.adv);
+      shift += s.adv;
+    }
+    sim.now = Date.now() + shift;
+    const memRoom = sim.board.room;
+    const mem = sim.request(req, diceOf(rngOf(seed * 31 + steps)));
+    _setRollForTests(diceOf(rngOf(seed * 31 + steps)));
+    const db = await door(req, dbRoom(memRoom));
+    expect(db, at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);
+    // 한 요청에 새 방이 여럿이면 생긴 때가 같아서 차례로는 못 짝지어요 — 장소 · 든 캐릭터로 짝지어요(같은 모습이면 생긴 차례)
+    const fresh = (await sql`
+      select r.id, r.place_id, coalesce((select array_agg(character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r order by r.created_at`)
+      .filter((r) => !known.has(r.id as string))
+      .map((r) => ({ id: r.id as string, look: JSON.stringify([r.place_id ?? null, [...(r.chars as string[])].sort()]) }));
+    for (const r of fresh) known.add(r.id);
+    const newMem = sim.made.filter((m) => !map.has(m));
+    expect(fresh.length, at(`새 방 수 — ${JSON.stringify(req)}`)).toBe(newMem.length);
+    const left = [...fresh];
+    for (const m of newMem) {
+      const r = sim.rooms.get(m);
+      const look = JSON.stringify([r?.place ?? null, [...(r?.chars ?? [])].sort()]);
+      const i = Math.max(0, left.findIndex((x) => x.look === look));
+      map.set(m, left.splice(i, 1)[0]!.id);
+    }
+    expect(digest((await boardNow(dbRoom(sim.board.room))).b), at(`판의 모습 — ${JSON.stringify(req)}`)).toEqual(digest(sim.board));
+    // 방마다 든 캐릭터 · 장소(W5-②)
+    for (const [m, r] of sim.rooms) {
+      const got = await sql`select r.place_id, coalesce((select array_agg(character_id order by character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r where r.id = ${dbRoom(m)}`;
+      expect([got[0]?.place_id ?? null, [...((got[0]?.chars as string[] | undefined) ?? [])].sort()], at(`방 ${m}의 장소 · 캐릭터`)).toEqual([r.place, [...r.chars].sort()]);
+    }
+  }
+  sim.final();
+  // 횟수 기록(세계의 것 전부) · 대화방의 줄(GM이 보는 것)
+  const counts = await sql`select k, n from app.w_counters where world_id = ${W.guest} order by k`;
+  // 방 번호가 든 열쇠는 진짜 DB의 방 번호로(갈라진 방 — W5-②)
+  const asDb = (k: string) => k.replace(/:r:([^:]+)/, (_x, m: string) => `:r:${dbRoom(m)}`);
+  // 차례는 JS에서(Supabase의 글자 차례는 작업 공간의 DB와 달라요 — 12-20 자동 시험에서 찾음)
+  expect(counts.map((c) => [c.k as string, Number(c.n)] as [string, number]).sort(([a], [b]) => (a < b ? -1 : 1)), at("횟수 기록")).toEqual([...sim.board.counts].filter(([, n]) => n > 0).map(([k, n]) => [asDb(k), n] as [string, number]).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const st0 = (card: unknown): string | null => (card && typeof card === "object" && "st" in card ? ((card as { st: string }).st ?? null) : null);
+  const rows: Record<string, unknown>[] = [];
+  // 방마다(W5-② — [이동]으로 갈라진 방도): 그 방의 줄 + "모든 대화방" 줄(그 방이 생긴 뒤의 것)
+  for (const [m] of sim.rooms) {
+    const got = await sql`
+      select m.kind, m.scope, m.body, m.card, coalesce((select array_agg(t.character_id order by t.character_id) from app.w_message_targets t where t.message_id = m.id), '{}') as to_chars
+        from app.w_messages m where m.room_id = ${dbRoom(m)} and (m.room_id <> ${R.open} or m.seq > ${seq0}) order by m.seq`;
+    rows.push(...got);
+    const born = sim.born.get(m) ?? 0;
+    const want = sim.log.filter((l, i) => l.room === m || (l.room === "*" && i >= born));
+    const by = (a: string, b: string) => (a < b ? -1 : 1);
+    expect(got.map((x) => [x.kind, x.scope, [...(x.to_chars as string[])].sort(by), x.body, st0(x.card)]), at(`대화방의 줄 — ${m}`)).toEqual(want.map((l) => [l.kind, l.scope, [...l.to].sort(by), l.text, l.st]));
+  }
+  // 진짜 DB에 저장된 것에도 겉에 비밀이 없어요(GM만 보는 줄 · GM 덧칸은 빼고)
+  for (const m of rows) if (m.scope !== "gm") expect(JSON.stringify([m.body, m.card]).includes("CANARY-"), at(`저장된 줄에 숨겨야 하는 것 — ${String(m.body)}`)).toBe(false);
+  // 흐름이 [이동]으로 떠난 방의 제한시간은 그 방에서 시간이 되면 끝나요(메모리의 away와 같은 방들 — W5-①)
+  expect((await sql`select 1 from app.w_runs`).length, at("끝난 뒤 남은 흐름")).toBe(0);
+  expect((await sql`select room_id from app.w_timers`).map((t) => t.room_id as string).sort(), at("끝난 뒤 남은 제한시간")).toEqual([...sim.away.keys()].map(dbRoom).sort());
+  return { steps };
+}
+
+describe("블록 무작위 조합 — 메모리와 진짜 DB가 같은 결과", () => {
+  it(`씨앗 ${FROM} ~ ${FROM + N - 1}: 요청마다 같은 답 · 같은 판 · 끝에 같은 줄`, async () => {
+    let steps = 0;
+    for (let seed = FROM; seed < FROM + N; seed++) steps += (await one(seed)).steps;
+    expect(steps).toBeGreaterThan(N * 2);
+  }, 60_000 + N * 6_000);
+});

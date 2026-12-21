@@ -1,4 +1,5 @@
 import "server-only";
+import { WORLD_DOORS } from "@/lib/world/server/doors";
 import type { DoorList } from "../door";
 import { join_apply, join_cancel, my_application, reset_check, reset_set, sign_in, sign_out } from "./account";
 import { board_create, board_delete, board_look, board_order, board_update, link_create, link_delete } from "./boardAdmin";
@@ -264,4 +265,6 @@ export const DOORS: DoorList = {
   backup_import,
   backup_restore_preview,
   backup_restore,
+  // 세계형(V2) — 문 이름은 모두 w_로 시작(목록은 lib/world/server/doors/index.ts)
+  ...WORLD_DOORS,
 };

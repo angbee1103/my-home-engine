@@ -73,7 +73,7 @@ export async function recount(db: Tx | Db, group: string, now: Date, o: Opts = {
 }
 
 /** 볼 일이 끝난 줄을 읽음으로 — 남은 안 읽은 줄이 없는 사람은 방해 금지 동안 세어 둔 수도 비워요(다음 기기 알림에 옛 "그동안 N개"가 안 붙게) */
-async function settle(tx: Tx, ids: string[], now: Date): Promise<void> {
+export async function settle(tx: Tx, ids: string[], now: Date): Promise<void> {
   const who = (await tx`update app.notifications set read_at = ${now}::timestamptz where id = any(${ids}) and read_at is null returning to_id`) as unknown as Raw[];
   await tx`
     update app.notify_prefs p set held = 0 where p.held > 0 and p.member_id = any(${who.map((r) => r.to_id as string)})

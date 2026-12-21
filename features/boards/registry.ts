@@ -7,9 +7,10 @@
  */
 
 import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { BoardKind } from "@/lib/config/keys";
 import type { BoardItem } from "@/lib/data/types";
+import { WORLD_UI } from "@/lib/world/built";
 
 export type BoardScreens = {
   /** 게시판 목록 `/b/<게시판>` */
@@ -77,6 +78,20 @@ const session: BoardScreens = {
   Log: dynamic(() => import("./session/log/SessionLog").then((m) => m.SessionLog)),
 };
 
+/** 세계형(V2 W1-①) — 목록 · 세계 소개 · 세계 설정(고치기 주소). 진짜 서버로 도는 빌드에만 있어요 */
+const world: BoardScreens = {
+  List: dynamic(() => import("@/features/world/WorldBoard").then((m) => m.WorldHomeList)),
+  Post: dynamic(() => import("@/features/world/WorldBoard").then((m) => m.WorldAddress)),
+  Write: dynamic(() => import("@/features/world/WorldBoard").then((m) => m.WorldWrite)),
+};
+/**
+ * 게시판 문이 막았을 때의 예외 하나 — 세계형을 끈 홈의 안내 · 게시판은 못 보지만 이어진 세계(GM · 참여 · 초대)가 있는 사람의 길.
+ * 그 밖에는 받은 막힘 화면(children)을 그대로 그려요. 세계형이 없는 빌드에서는 null(코어는 늘 하던 대로).
+ */
+export const WORLD_DOOR: ComponentType<{ boardId: string; worldId: string | null; edit: boolean; off: boolean; children: ReactNode }> | null = WORLD_UI
+  ? dynamic(() => import("@/features/world/WorldDoor").then((m) => m.WorldDoor))
+  : null;
+
 export const BOARD_SCREENS: Partial<Record<BoardKind, BoardScreens>> = {
   posting,
   album,
@@ -85,4 +100,5 @@ export const BOARD_SCREENS: Partial<Record<BoardKind, BoardScreens>> = {
   card,
   pair,
   session,
+  ...(WORLD_UI ? { world } : {}),
 };

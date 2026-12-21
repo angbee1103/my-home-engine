@@ -6,6 +6,7 @@
 import type {
   BoardKind,
   CoBackupWhat,
+  WorldJoinWhat,
   NotifyKind,
   NotifyKindOptional,
   Role,
@@ -65,6 +66,8 @@ export type PendingApplicant = {
   applied_at: string;
   answer: string | null;
   age_ok: boolean | null;
+  /** 세계 초대 링크로 온 신청만 — 어느 세계 · 링크를 만든 사람(세계형을 끈 동안에는 이름 없이) */
+  via?: { world: string | null; by: string | null }[];
 };
 
 /** 초대 코드 한 줄(주인 · "가입 방식"을 맡은 공동 작성자만) */
@@ -183,7 +186,7 @@ export type CommentItem = {
 
 export type TrashItem = {
   id: string;
-  kind: "post" | "comment" | "board" | "memo_entry" | "widget";
+  kind: "post" | "comment" | "board" | "memo_entry" | "widget" | "world";
   label: string;
   deleted_at: string;
   deleted_by_name: string | null;
@@ -194,6 +197,8 @@ export type TrashItem = {
   author_is_owner: boolean;
   vis?: Visibility;
   board_deleted?: boolean;
+  /** 세계 줄: 준비 중인 채로 지웠나 */
+  prep?: boolean;
   /** 주인에게만: 비공개 글 표시 */
   private_mark?: boolean;
   /** 글 · 낱장 · 댓글이 있던 게시판의 종류(휴지통 "종류" 칸 · 거르기 — F21 ②) · 게시판 줄은 그 게시판의 종류 */
@@ -298,7 +303,7 @@ export type BackupManifest = {
   made_at: string;
   title: string;
   home_id: string;
-  counts: { boards: number; posts: number; photos: number; themes: number; members: number };
+  counts: { boards: number; posts: number; photos: number; themes: number; members: number; /** 세계형을 쓰는 홈만 */ worlds?: number };
   files: { id: string; path: string; type: string; bytes: number; sha256: string }[];
   seal: string;
 };
@@ -370,7 +375,7 @@ export type NotifyItem = {
   where: string | null;
   who: string | null;
   whom: string | null;
-  what: CoBackupWhat | null;
+  what: CoBackupWhat | WorldJoinWhat | null;
   pct: number | null;
   to: NotifyTarget | null;
 };
@@ -378,7 +383,9 @@ export type NotifyItem = {
 export type NotifyTarget =
   | { t: "post"; board: string; post: string; entry?: string | null; comments?: boolean }
   | { t: "day"; date: string }
-  | { t: "admin"; section: "members" | "trash"; tab: string };
+  | { t: "admin"; section: "members" | "trash"; tab: string }
+  | { t: "world"; board: string; world: string }
+  | { t: "room"; board: string; world: string; room: string };
 export type NotifyPage = { items: NotifyItem[]; total: number; page: number; pages: number; unread: number };
 /** 메뉴줄 종 모양의 숫자 — site가 꺼져 있으면 숫자를 안 보여요(목록에는 그대로 쌓임 — D8 4-1) */
 export type NotifyCount = { unread: number; site: boolean };

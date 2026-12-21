@@ -7,7 +7,7 @@
  *   문도 이 함수를 그대로 불러서 걸러요 — 그래서 화면과 문이 같은 답을 내요.
  * - 맡기기 스위치는 "어느 화면에서 눌렀나"가 아니라 "무슨 일인가"로 확인해요(D2 3-3).
  * - 손님 · 승인 대기 · 세계 전용 멤버는 홈에서 늘 같은 답이에요(D2 4장).
- * - V1에서는 세계형 일은 모두 hidden이에요(D1 2-3).
+ * - 세계형: 홈 쪽에서 정하는 것(세계형 게시판을 볼 수 있나 · 홈의 세계형 설정)만 여기에 있어요. 세계 안의 권한은 lib/world/can.ts(D6a 10장).
  */
 
 import type { DelegateKey, Role, Visibility } from "@/lib/config/keys";
@@ -54,7 +54,7 @@ function holds(v: Viewer, keys: readonly DelegateKey[]): boolean {
 
 function boardView(v: Viewer, b: BoardTarget): Answer {
   if (b.deleted) return NOTFOUND;
-  if (b.kind === "world") return HIDDEN; // V1에는 세계형이 안 보여요
+  if (b.kind === "world" && b.world_on !== true) return HIDDEN; // 세계형을 끈 홈에는 세계형 게시판이 안 보여요
   if (b.view === "all") return OK;
   if (b.view === "member") return memberish(v) ? OK : HIDDEN;
   return v.role === "co" || v.role === "owner" ? OK : HIDDEN; // 공동 작성자부터
@@ -89,6 +89,7 @@ function postRead(v: Viewer, p: PostTarget, mode: "list" | "open"): Answer {
 function postCreate(v: Viewer, b: BoardTarget): Answer {
   const board = boardView(v, b);
   if (board.result !== "ok") return board;
+  if (b.kind === "world") return HIDDEN; // 세계형 게시판에는 글 줄이 안 생겨요(세계는 세계 표에 — D6a 14장 1번)
   if (!memberish(v)) return HIDDEN;
   if (b.write === "owner") return v.role === "owner" ? OK : HIDDEN;
   if (b.write === "co") return v.role === "co" || v.role === "owner" ? OK : HIDDEN;
@@ -149,6 +150,7 @@ function trashSee(v: Viewer, t: TrashTarget): Answer {
   if (v.role === "co" && holds(v, ["trash"])) {
     // 남의 비공개 글은 공동 작성자에게 없는 것처럼(개수에도 안 셈)
     if (t.vis === "private" && t.author_id !== v.id) return NOTFOUND;
+    if (t.kind === "world" && t.prep) return NOTFOUND; // 준비 중인 채로 지운 남의 세계(D7 M13)
     return OK;
   }
   return NOTFOUND;
@@ -165,7 +167,7 @@ function trashRestore(v: Viewer, t: TrashTarget): Answer {
 function trashPurge(v: Viewer, t: TrashTarget): Answer {
   const see = trashSee(v, t);
   if (see.result !== "ok") return see;
-  if (t.kind === "board") return v.role === "owner" ? OK : HIDDEN; // X1-11 게시판 줄은 주인만
+  if (t.kind === "board" || t.kind === "world") return v.role === "owner" ? OK : HIDDEN; // X1-11 게시판 줄 · 세계 줄은 주인만
   return OK;
 }
 
@@ -175,22 +177,22 @@ function memberAct(v: Viewer, t: MemberTarget, act: "role" | "kick" | "resetcode
   if (v.id !== null && t.id === v.id) return HIDDEN; // 자기 자신은 누구도
   if (v.role === "owner") {
     if (!(t.role === "member" || t.role === "co" || t.role === "world_only")) return HIDDEN;
-    if (act === "role" && t.to !== undefined && !(t.to === "member" || t.to === "co")) return HIDDEN; // V1: 세계 전용 멤버를 주는 길 없음
+    if (act === "role" && t.to !== undefined && !(t.to === "member" || t.to === "co" || (t.to === "world_only" && t.world_on === true))) return HIDDEN; // 세계 전용은 세계형을 쓰는 홈에서만(D2 8장 11번)
     return OK;
   }
   if (v.role === "co" && holds(v, ["members"])) {
     if (!(t.role === "member" || t.role === "world_only")) return HIDDEN; // 주인 · 다른 공동 작성자는 못 건드림
-    if (act === "role" && t.to !== undefined && t.to !== "member") return HIDDEN; // 공동 작성자를 못 만듦 · V1 세계 전용 없음
+    if (act === "role" && t.to !== undefined && !(t.to === "member" || (t.to === "world_only" && t.world_on === true))) return HIDDEN; // 공동 작성자를 못 만듦
     return OK;
   }
   return HIDDEN;
 }
 
-function joinApprove(v: Viewer, to?: Role): Answer {
+function joinApprove(v: Viewer, to?: Role, worldOn?: boolean): Answer {
   if (!holds(v, ["approve"])) return HIDDEN;
   if (to === undefined || to === "member") return OK;
   if (to === "co") return v.role === "owner" ? OK : HIDDEN;
-  return HIDDEN; // V1: world_only 없음
+  return to === "world_only" && worldOn === true ? OK : HIDDEN; // 세계 전용은 세계형을 쓰는 홈에서만
 }
 
 /* ── 맡기기 스위치 하나 · 둘로 정해지는 일 (D2 12장 B) ──── */
@@ -219,6 +221,10 @@ const DELEGATED = {
   "backup.create": ["backup"],
   "backup.import": ["backup"],
   "backup.log": ["backup"],
+  /** 홈의 세계형 설정 — 세계형 쓰기 · 세계를 만들 수 있는 사람 · 새 세계의 처음 글꼴(D2 4-8 · D11 4장 1번) */
+  "home.world_config": ["world"],
+  /** 세계 전용 멤버를 홈 멤버로 올리기(제어판 › 멤버 › 세계형 — 두 스위치를 다 맡아야 · D2 3-3) */
+  "world.promote": ["world", "members"],
 } as const satisfies Record<string, readonly DelegateKey[]>;
 
 /** 주인만(스위치와 상관없이 — D2 3-2) */
@@ -226,14 +232,10 @@ const DELEGATED = {
 /** notify.owner_ops = 주인에게만 가는 알림(공동 작성자가 백업을 만들거나 가져옴 · 다시 정하기 코드를 만듦 · 저장 공간 — D8 4-2 · F22) */
 /** backup.no_owner_note = 백업을 만들어도 "주인에게 알림이 가요"가 붙지 않는 사람(= 주인 — 공동 작성자가 하면 주인에게 알림 · D8 4-2 · F23 가-05) */
 const OWNER_ONLY = ["delegate.manage", "audit.view", "notice.band", "notify.owner_ops", "backup.no_owner_note"] as const;
-/** 세계형(V2) — V1에서는 늘 안 보임 */
-const WORLD = ["world.config", "world.create", "world.promote"] as const;
 
 /* ── 행동과 대상 ────────────────────────────────────────── */
 
 type Targets = { [K in keyof typeof DELEGATED]: undefined } & { [K in (typeof OWNER_ONLY)[number]]: undefined } & {
-  [K in (typeof WORLD)[number]]: undefined;
-} & {
   "board.view": BoardTarget;
   "post.list": PostTarget;
   "post.view": PostTarget;
@@ -265,7 +267,7 @@ type Targets = { [K in keyof typeof DELEGATED]: undefined } & { [K in (typeof OW
   "member.role": MemberTarget;
   "member.kick": MemberTarget;
   "member.resetcode": MemberTarget;
-  "join.approve": { to?: Role };
+  "join.approve": { to?: Role; world_on?: boolean };
   "join.apply": { mode: "open" | "invite" | "closed" };
   "trash.own": undefined;
   "trash.see": TrashTarget;
@@ -273,6 +275,8 @@ type Targets = { [K in keyof typeof DELEGATED]: undefined } & { [K in (typeof OW
   "trash.purge": TrashTarget;
   "admin.enter": undefined;
   "admin.misc": undefined;
+  /** 메뉴의 [내 세계] — 세계형 게시판이 메뉴에 안 보일 수 있는 세계 전용 멤버에게만(멤버부터는 게시판 메뉴로 가요) */
+  "world.menu": undefined;
   "account.self": undefined;
   "account.leave": undefined;
   "account.cancel": undefined;
@@ -292,7 +296,6 @@ type Args<A extends Action> = Targets[A] extends undefined ? [] : [Targets[A]];
 export function can<A extends Action>(v: Viewer, action: A, ...args: Args<A>): Answer {
   const t = args[0] as Targets[Action];
 
-  if ((WORLD as readonly string[]).includes(action)) return HIDDEN;
   if ((OWNER_ONLY as readonly string[]).includes(action)) return v.role === "owner" ? OK : HIDDEN;
   if (action in DELEGATED) return holds(v, DELEGATED[action as keyof typeof DELEGATED]) ? OK : HIDDEN;
 
@@ -383,7 +386,7 @@ export function can<A extends Action>(v: Viewer, action: A, ...args: Args<A>): A
     case "member.resetcode":
       return memberAct(v, t as MemberTarget, "resetcode");
     case "join.approve":
-      return joinApprove(v, (t as { to?: Role } | undefined)?.to);
+      return joinApprove(v, (t as { to?: Role } | undefined)?.to, (t as { world_on?: boolean } | undefined)?.world_on);
     case "join.apply": {
       if (v.role !== "guest") return HIDDEN;
       return (t as { mode: string }).mode === "closed" ? blocked("join_closed") : OK;
@@ -400,6 +403,8 @@ export function can<A extends Action>(v: Viewer, action: A, ...args: Args<A>): A
       return v.role === "guest" || v.role === "pending" ? HIDDEN : OK;
     case "admin.misc":
       return v.role === "co" || v.role === "owner" ? OK : HIDDEN;
+    case "world.menu":
+      return v.role === "world_only" ? OK : HIDDEN;
     case "account.self":
       return v.role === "guest" || v.role === "pending" ? HIDDEN : OK;
     case "account.leave":

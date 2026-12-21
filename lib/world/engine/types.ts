@@ -1,0 +1,161 @@
+/** 규칙 엔진이 주고받는 모양(W3-①) — DB의 줄과 화면 사이의 가운데. 시험 플레이(W9-⑤)도 같은 모양을 메모리에 둬요 */
+import type { BarKey, ItemUnit, ItemWhen, Method } from "../keys";
+import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
+
+export type Scores = Record<string, number>;
+
+/**
+ * 수치 조각 하나. v = 숫자 · 주사위 개수 · 스탯이나 상태의 번호(열쇠) / m = 주사위 면 / mul = 배수(스탯) / who = 누구의 값(스탯 · 상태)
+ * 조각 사이의 + − 는 sign이에요(1 · −1)
+ */
+export type Part = { sign: 1 | -1; kind: PartKind; v: number | string; m?: number; mul?: number; who?: PartWho };
+/** 효과 한 줄(D6b 22장 C) — condP = 조건이 보는 상태(le · ge) · tgN = 적 N마리 · pct = (적 효과) 걸릴 확률 */
+export type Effect = {
+  k: EffectKey;
+  pick: string;
+  tg: TargetKey;
+  tgN?: number;
+  parts: Part[];
+  min: number | null;
+  max: number | null;
+  unit: "n" | "p";
+  dur: DurKey;
+  durN?: number;
+  cond: EffectCond;
+  condP?: BarKey;
+  condV?: number | string;
+  pct?: number;
+};
+
+/** 아이템 하나(GM이 만든 것) — 화면의 칸 그대로. effG = 등급마다 따로일 때 */
+export type ItemDef = {
+  id: string;
+  n: string;
+  cat: string;
+  rar: string;
+  pic: string | null;
+  d: string;
+  say: string;
+  eff: Effect[];
+  effG: Effect[][] | null;
+  when: ItemWhen;
+  slot: string;
+  left: number;
+  unit: ItemUnit;
+  stack: number;
+  noSell: boolean;
+  buy: number | null;
+  sell: number | null;
+  give: boolean;
+};
+
+/**
+ * 가방의 한 칸(장착한 것도 이 줄 — slot이 있으면 장비칸에 있어요).
+ * left = 반쯤 쓴 장비의 남은 횟수(턴 수 · 시간은 초) · null이면 새것 / until = 장착 중인 시간제 장비가 끝나는 때(밀리초)
+ */
+export type BagRow = { id: string; item: string; grade: number | null; n: number; left: number | null; until: number | null; slot: string | null; at: number; ord: number };
+/**
+ * 걸린 효과 한 줄 — amt = 걸린 순간에 정해진 값(주사위도 그때 굴려요 · 끝날 때까지 안 바뀜)
+ * ends = 무엇으로 끝나나: turn(left) · time(until) · next · bat · day(until) · move · story · perm · worn(그 장비를 벗거나 다 쓰면)
+ */
+export type FxEnd = "turn" | "time" | "next" | "bat" | "move" | "story" | "perm" | "worn";
+export type FxRow = {
+  id: string;
+  k: EffectKey;
+  pick: string;
+  amt: number;
+  unit: "n" | "p";
+  cond: EffectCond;
+  condP: BarKey | null;
+  condV: number | string | null;
+  /** 어디서 왔나(쓰는 아이템 · 장착 …) · 그 이름(모두가 봐요) · worn이면 가방 줄의 번호 */
+  ctx: EffectCtx;
+  from: string;
+  ref: string | null;
+  ends: FxEnd;
+  left: number | null;
+  until: number | null;
+  ord: number;
+};
+/**
+ * 〈받을 것〉 한 줄(W3-② · D6b 18장 ③) — 가방이 가득 차서 못 들어간, 엔진이 준 아이템. src = 어디서 왔나(block · reward · craft · letter · harvest · drop · pet · lab)
+ */
+export type ClaimRow = { id: string; item: string; grade: number | null; n: number; src: string; ord: number };
+/**
+ * 캐릭터 한 명의 놀이 상태 한 벌 — 엔진은 이것만 읽고 바꿔요.
+ * held = 걸어 둔 교환이 잠근 개수(가방 줄의 번호 → 개수 · W3-②). 엔진은 바꾸지 않고 읽기만 해요(교환 표가 정해요)
+ */
+export type Sheet = {
+  id: string; name: string; alive: boolean; stats: Scores; traits: Scores; bars: Record<BarKey, number>; money: number; bag: BagRow[]; fx: FxRow[];
+  held: Readonly<Record<string, number>>; claims: ClaimRow[];
+  /**
+   * 행동 횟수(W5-③-가 · ./acts.ts) — used = 종류마다 쓴 수(없으면 0 · 남은 수 = 가득 − 쓴 수) · at = 마지막으로 채운 기준("r:2026-12-20" 실제 하루 / "d:5" 세계 일차).
+   * 없으면 한 번도 안 쓴 것(가득)
+   */
+  acts?: { used: Partial<Record<string, number>>; at: string };
+  /**
+   * 장소 효과 "실제 N시간마다"(W5-③-가) — p = 그 장소 · t = 세기 시작한 때(밀리초 · 쉬는 중이었던 만큼 뒤로 밀려요) · l = 마지막으로 본 때 ·
+   * c = 효과마다 지금까지 건 횟수. 다른 장소에 오면 그때부터 다시 세요
+   */
+  pat?: { p: string; t: number; l: number; c: number[] } | null;
+};
+
+/** 엔진에 넘기는 바깥 — 시계 · 주사위 · 번호 만들기는 부르는 쪽 것이에요 */
+export type Kit = {
+  rules: EngineRules;
+  item: (id: string) => ItemDef | undefined;
+  method: (cat: string) => Method;
+  now: number;
+  /** n개의 m면 주사위 합 */
+  roll: (n: number, m: number) => number;
+  id: () => string;
+  /** 지금 전투 중인가(전투가 생기는 W8까지는 늘 false) */
+  battle: boolean;
+  /** 하루가 바뀌는 시각(한국 시각 — 세계 설정 › 행동 횟수 › 채우는 시각 · 없으면 새벽 5시 · W5-③-가) — "하루 N번" · "오늘 하루" 효과가 같이 써요 */
+  dayH?: number;
+  /** 지금 행동 횟수를 채운 기준(W5-③-가 — 쓸 때 캐릭터에 적어요 · null = GM이 채우는 세계) */
+  actAt?: string | null;
+  /**
+   * 캐릭터마다 지금 있는 방의 시간대 번호(시간대를 끈 세계 = null) · 장소 — 효과의 조건 "시간대 · 장소"가 봐요(W5-③-가 · D11-W5-3 3장 "그 효과가 걸린 캐릭터의 지금 있는 방").
+   * 모르는 캐릭터는 "안 맞음"
+   */
+  where?: ReadonlyMap<string, { tz: number | null; place: string | null }>;
+  /** 장소 효과 "머무는 동안"(W5-③-가) — 캐릭터마다 지금 걸려 있는 줄(저장하지 않고 셀 때만 더해요 · D11-W5-3 9장 14번) */
+  stay?: ReadonlyMap<string, readonly FxRow[]>;
+};
+/** 엔진이 보는 세계 설정(CharRules의 일부) */
+export type EngineRules = {
+  stats: readonly { id: string; n: string }[];
+  traits: readonly { id: string; n: string; e: EffectKey | ""; u: "n" | "p"; v: number }[];
+  bars: Record<BarKey, { on: boolean; n: string; start: number }>;
+  bag: number;
+  eq: readonly { id: string; n: string; c: number }[];
+  items: readonly { item: string; n: number }[];
+  money: number;
+  /** 행동 횟수 — 종류마다 하루 몇 번(0 = 무제한 · 없으면 모두 무제한 — W5-③-가) */
+  acts?: Readonly<Record<string, number>>;
+};
+
+/** 한 번에 바뀐 것(대화방 줄 · 안내에) */
+export type Change =
+  | { t: "bar"; who: string; k: BarKey; by: number; to: number }
+  /** 행동 횟수 채우기(W5-③-가) — to = 채운 뒤 남은 수 · max = 가득 */
+  | { t: "act"; who: string; k: string; to: number; max: number }
+  | { t: "score"; who: string; k: "stat" | "trait"; id: string; by: number; to: number }
+  | { t: "fx"; who: string; k: EffectKey };
+/** 못 하는 까닭 */
+export type BagWhy =
+  | "item_gone" /** 그사이 없어진 물건 */
+  | "item_kind" /** 그렇게 쓰는 물건이 아님(재료 · 중요) */
+  | "item_key" /** 중요 아이템은 못 버림 */
+  | "item_bat" /** 전투 중에만 */
+  | "item_out" /** 전투 밖에서만 */
+  | "no_change" /** 바뀔 것이 없음 */
+  | "effect_later" /** 아직 이 엔진이 못 하는 효과 */
+  | "need_target" /** 누구에게 쓸지 안 정함 */
+  | "bag_full" /** 가방이 가득 */
+  | "no_slot" /** 맞는 장비칸이 없음 */
+  | "item_held" /** 교환을 기다리는 물건(그 개수만큼 잠김 — W3-②) */
+  | "item_nogive" /** 주고받을 수 없는 물건(아이템의 "주고받기" 칸 — D11 8-7) */
+  | "to_full" /** 받는 쪽 가방에 다 안 들어가요 */
+  | "no_room"; /** 내 가방에 자리가 없어요(받을 것 · 교환에서 되돌려 받는 것) */

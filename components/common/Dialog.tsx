@@ -41,6 +41,11 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 const GAP = 6;
 const EDGE = 8;
 
+/** 뒤 화면 멈춤을 풀어요 — 창 위에 연 창이 닫힌 것이면 아래 창이 아직 열려 있어서 그대로 둬요 */
+function release(d: HTMLDialogElement | null) {
+  if (![...document.querySelectorAll("dialog[open]")].some((x) => x !== d)) delete document.documentElement.dataset.dialogOpen;
+}
+
 export function Dialog({ open, onClose, title, children, footer, anchor, alert, keepOnOutside, initialFocus, wide, className, testId }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -75,7 +80,7 @@ export function Dialog({ open, onClose, title, children, footer, anchor, alert, 
     const d = ref.current;
     if (!d) return;
     const onClosed = () => {
-      delete document.documentElement.dataset.dialogOpen;
+      release(d);
       const back = returnTo.current;
       returnTo.current = null;
       if (back && document.contains(back)) back.focus();
@@ -85,12 +90,10 @@ export function Dialog({ open, onClose, title, children, footer, anchor, alert, 
   }, []);
 
   // 화면에서 사라질 때 열려 있었으면 닫아요
-  useEffect(
-    () => () => {
-      delete document.documentElement.dataset.dialogOpen;
-    },
-    [],
-  );
+  useEffect(() => {
+    const d = ref.current;
+    return () => release(d);
+  }, []);
 
   // 누른 버튼 아래 자리 잡기(PC만)
   useLayoutEffect(() => {
@@ -151,6 +154,8 @@ export function Dialog({ open, onClose, title, children, footer, anchor, alert, 
         }
       }}
       onCancel={(e) => {
+        // 창 안의 파일 고르기를 취소한 신호도 여기까지 올라와요 — 그건 이 창을 닫으라는 뜻이 아니에요
+        if (e.target !== e.currentTarget) return;
         // Esc — 닫는 일은 부모가 정해요(open 값으로)
         e.preventDefault();
         onCloseRef.current();

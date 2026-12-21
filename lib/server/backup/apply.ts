@@ -5,6 +5,7 @@ import type { DoorCtx } from "../door";
 import type { Db, Tx } from "../db";
 import { allKeys, bucketOf, fileKey, type FileState } from "../files/keys";
 import { trashEntries } from "../doors/trash";
+import { WORLD_BACKUP_TABLES, mergeWorlds, planWorlds, replaceWorlds, type WorldMap } from "@/lib/world/server/backup";
 import type { Author, Col, Picked, Table } from "./read";
 
 /**
@@ -44,11 +45,12 @@ const CONTENT_TABLES = [
   "link_banners",
   "stickers",
   "color_sets",
+  ...WORLD_BACKUP_TABLES,
   "files",
   "files_gone",
   "home_public",
 ] as const;
-const KEEP_STATES = ["post", "decor", "face", "dday"];
+const KEEP_STATES = ["post", "decor", "face", "dday", "w_world", "w_design", "w_char", "w_msg", "w_mat"];
 const s = (v: unknown): string | null => (typeof v === "string" ? v : null);
 /** 표 · 칸 이름은 늘 이름 자리로(postgres의 식별자 감싸기 — 값을 물음에 이어 붙이지 않아요) · 조각은 쉼표로 이어요 */
 const joinFrags = (tx: Tx, frags: ReturnType<Tx>[]) => frags.flatMap((f, i) => (i ? [tx`, `, f] : [f]));
@@ -67,7 +69,7 @@ type Member = { id: string; login_id: string; role: string };
  * - 같은 홈: 번호 · 아이디가 둘 다 같은 승인된 사람(나간 사람의 아이디를 새로 쓴 사람에게 안 넘어가요 — K7). 글쓴이 목록에 없는 번호(일정의 만든 사람 등)는 번호가 같은 승인된 사람.
  * - 다른 홈 + 주인이 가져옴: 그 순간 같은 아이디로 승인돼 있는 사람(K6). 공동 작성자가 가져오면 아무에게도 안 이어요(K5).
  */
-export function memberMapper(members: Member[], authors: Author[], same: boolean, byOwner: boolean): (id: unknown) => string | null {
+export function memberMapper(members: Member[], authors: Author[], same: boolean, byOwner: boolean, worldOnlyToo = false): (id: unknown) => string | null {
   const approved = (m: Member, worldToo: boolean) => m.role === "owner" || m.role === "co" || m.role === "member" || (worldToo && m.role === "world_only");
   const byId = new Map(members.map((m) => [m.id, m]));
   const map = new Map<string, string | null>();
@@ -76,7 +78,7 @@ export function memberMapper(members: Member[], authors: Author[], same: boolean
       const m = byId.get(a.id);
       map.set(a.id, m && m.login_id === a.login_id && approved(m, true) ? m.id : null);
     } else if (byOwner) {
-      const m = members.find((x) => x.login_id === a.login_id && approved(x, false));
+      const m = members.find((x) => x.login_id === a.login_id && approved(x, worldOnlyToo));
       map.set(a.id, m ? m.id : null);
     } else map.set(a.id, null);
   }
@@ -95,7 +97,7 @@ async function membersOf(tx: Tx): Promise<Member[]> {
 
 /* ── 파일 줄을 어디서 받나 ──────────────────────────────── */
 
-type FileNow = { id: string; state: string; type: string; variants: string[]; post_id: string | null; board_id: string | null };
+type FileNow = { id: string; state: string; type: string; variants: string[]; post_id: string | null; board_id: string | null; world_id: string | null };
 type FileSrc = { kind: "keep"; now: FileNow } | { kind: "revive"; gone: { state: string; type: string; variants: string[] } } | { kind: "adopt"; upload: string };
 
 const sameBucket = (a: string, b: string) => bucketOf(a as FileState) === bucketOf(b as FileState);
@@ -104,8 +106,8 @@ async function filesNow(tx: Tx | Db, ids: string[]): Promise<{ cur: Map<string, 
   const cur = new Map<string, FileNow>();
   const gone = new Map<string, { state: string; type: string; variants: string[] }>();
   if (!ids.length) return { cur, gone };
-  for (const r of (await tx`select id, state, type, variants, post_id, board_id from app.files where id = any(${ids})`) as unknown as Raw[])
-    cur.set(r.id as string, { id: r.id as string, state: r.state as string, type: r.type as string, variants: (r.variants as string[]) ?? [], post_id: s(r.post_id), board_id: s(r.board_id) });
+  for (const r of (await tx`select id, state, type, variants, post_id, board_id, world_id from app.files where id = any(${ids})`) as unknown as Raw[])
+    cur.set(r.id as string, { id: r.id as string, state: r.state as string, type: r.type as string, variants: (r.variants as string[]) ?? [], post_id: s(r.post_id), board_id: s(r.board_id), world_id: s(r.world_id) });
   for (const r of (await tx`select id, state, type, variants from app.files_gone where id = any(${ids})`) as unknown as Raw[]) gone.set(r.id as string, { state: r.state as string, type: r.type as string, variants: (r.variants as string[]) ?? [] });
   return { cur, gone };
 }
@@ -122,7 +124,7 @@ function sourceOf(f: Raw, same: boolean, cur: Map<string, FileNow>, gone: Map<st
   if (c || g) {
     // 다른 홈의 파일이 이 홈에 이미 있는 번호를 들고 오면 그 칸은 빈칸(남의 사진 · 지운 사진을 가로채지 않게 — K14)
     if (!same) return null;
-    if (c) return sameBucket(c.state, state) && (c.post_id ?? null) === (s(f.post_id) ?? null) && (c.board_id ?? null) === (s(f.board_id) ?? null) ? { kind: "keep", now: c } : null;
+    if (c) return sameBucket(c.state, state) && (c.post_id ?? null) === (s(f.post_id) ?? null) && (c.board_id ?? null) === (s(f.board_id) ?? null) && (c.world_id ?? null) === (s(f.world_id) ?? null) ? { kind: "keep", now: c } : null;
     return sameBucket(g!.state, state) ? { kind: "revive", gone: g! } : null;
   }
   const up = uploads.get(id);
@@ -241,18 +243,29 @@ export type ApplyOut = { narrowed: number; missing: number };
 export async function applyBackup(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Picked, o: ApplyIn): Promise<ApplyOut> {
   const tx = ctx.tx;
   await lockContent(tx);
-  const author = memberMapper(await membersOf(tx), p.authors, o.same, o.viewer.role === "owner");
+  const members = await membersOf(tx);
+  const author = memberMapper(members, p.authors, o.same, o.viewer.role === "owner");
+  // 세계 쪽 줄만: 세계 전용 멤버도 이어요(D6b 17장 19번) · GM · 공동 GM은 홈 멤버부터
+  const person = memberMapper(members, p.authors, o.same, o.viewer.role === "owner", true);
+  const role = new Map(members.map((m) => [m.id, m.role]));
+  const people: WorldMap = {
+    person,
+    homeMember: (id) => {
+      const who = person(id);
+      return who && ["owner", "co", "member"].includes(role.get(who) ?? "") ? who : null;
+    },
+  };
   const withAuthor = (r: Raw, k = "author_id"): Raw => (k in r ? { ...r, [k]: author(r[k]) } : r);
   const r = p.rows;
   const { cur, gone } = await filesNow(tx, r.files.map((f) => f.id as string));
-  return o.mode === "replace" ? replace(ctx, p, o, author, withAuthor, cur, gone) : merge(ctx, p, o, withAuthor, cur, gone);
+  return o.mode === "replace" ? replace(ctx, p, o, people, withAuthor, cur, gone) : merge(ctx, p, o, people, withAuthor, cur, gone);
 }
 
 type Mapper = (r: Raw, k?: string) => Raw;
 type Cur = Map<string, FileNow>;
 type Gone = Map<string, { state: string; type: string; variants: string[] }>;
 
-async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Picked, o: ApplyIn, _author: (id: unknown) => string | null, withAuthor: Mapper, cur: Cur, gone: Gone): Promise<ApplyOut> {
+async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Picked, o: ApplyIn, people: WorldMap, withAuthor: Mapper, cur: Cur, gone: Gone): Promise<ApplyOut> {
   const tx = ctx.tx;
   const r = p.rows;
   const ids = (list: Raw[], k = "id") => list.map((x) => x[k] as string);
@@ -278,6 +291,7 @@ async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pi
   const placed = r.placed_stickers.filter((x) => themeIds.has(x.theme_id as string) && stickerIds.has(x.sticker_id as string));
   const events = r.calendar_events.map((x) => withAuthor(x, "made_by"));
   const memos = r.calendar_memos.map((x) => withAuthor(x, "updated_by"));
+  const worlds = planWorlds(r, (id) => boardIds.has(id), people);
 
   // ── 파일 줄 ──
   let missing = 0;
@@ -285,7 +299,7 @@ async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pi
   const revive: Raw[] = [];
   const adopt: Raw[] = [];
   for (const f of r.files) {
-    const okRef = (f.post_id == null || postIds.has(f.post_id as string)) && (f.board_id == null || boardIds.has(f.board_id as string));
+    const okRef = (f.post_id == null || postIds.has(f.post_id as string)) && (f.board_id == null || boardIds.has(f.board_id as string)) && (f.world_id == null || worlds.ids.has(f.world_id as string));
     const src = okRef ? sourceOf(f, o.same, cur, gone, o.uploads) : null;
     if (!src) missing++;
     else if (src.kind === "keep") keep.push({ row: f, now: src.now });
@@ -297,7 +311,9 @@ async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pi
   // ① 표에서 빠질 파일(글 · 꾸밈 · 얼굴 · 디데이 + 사라지는 쓰던 글의 사진)은 저장소에 남긴 채 files_gone으로(TRASH_DAYS 뒤 정리)
   const goneFiles = (await tx`
     select f.id from app.files f
-    where (f.state = any(${KEEP_STATES}) and f.id <> all(${[...keepIds]}))
+    where (f.state = any(${KEEP_STATES}) and f.id <> all(${[...keepIds]})
+           -- 세계형: 만들던 캐릭터의 사진은 백업에 없는 것이 맞아요 — 남는 세계의 것은 그대로 둬요
+           and not (f.state = 'w_char' and f.w_ref = 'draft' and f.world_id = any(${[...worlds.ids]})))
        or (f.state = 'draft' and f.draft_id in (
             select d.id from app.drafts d where d.board_id <> all(${[...boardIds]}) or (d.post_id is not null and d.post_id <> all(${[...postIds]}))))`) as unknown as Raw[];
   const goneIds = goneFiles.map((x) => x.id as string);
@@ -357,6 +373,7 @@ async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pi
   await putRows(tx, "ddays", r.ddays, ["id"]);
   await putRows(tx, "link_banners", r.link_banners, ["id"]);
   await putRows(tx, "color_sets", r.color_sets, "nothing");
+  await replaceWorlds(tx, worlds.rows, worlds.ids, (t, rows, c) => putRows(tx, t, rows, c));
 
   // ④ 파일 줄
   await putFiles(ctx, keep, revive, adopt, o);
@@ -368,7 +385,7 @@ async function replace(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pi
   return { narrowed: 0, missing };
 }
 
-async function merge(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Picked, o: ApplyIn, withAuthor: Mapper, cur: Cur, gone: Gone): Promise<ApplyOut> {
+async function merge(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Picked, o: ApplyIn, people: WorldMap, withAuthor: Mapper, cur: Cur, gone: Gone): Promise<ApplyOut> {
   const tx = ctx.tx;
   const r = p.rows;
   const have = async (table: string, idList: string[], col = "id"): Promise<Set<string>> =>
@@ -440,6 +457,15 @@ async function merge(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pick
   await putRows(tx, "calendar_stickers", r.calendar_stickers, "nothing");
   await putRows(tx, "calendar_memos", r.calendar_memos.map((x) => withAuthor(x, "updated_by")), "nothing");
 
+  // 세계: 없는 것만 — 지금 게시판이 파일 때보다 넓게 열려 있으면 구경을 좁혀서(K8과 같은 생각)
+  const worlds = planWorlds(r, (id) => boardIds.has(id), people, (id) => {
+    const now = nowBoards.get(id);
+    const then = fileBoards.get(id);
+    return now && then ? { then: String(then.view), now: String(now.view) } : null;
+  });
+  const newWorlds = await mergeWorlds(tx, worlds.rows, (t, rows, c) => putRows(tx, t, rows, c));
+  const haveWorlds = await have("w_worlds", [...worlds.ids]);
+
   // 파일: 더한 글 · 스티커 · 배너에 붙은 것만(테마 · 위젯 · 홈 꾸밈은 더하기에서 안 바뀌어요 — 가짜 문과 같음).
   // 이미 있던 글 · 스티커 · 배너에는 같은 홈의 백업일 때만(빈칸이 된 사진을 다시 채우는 길) — 다른 홈의 파일이 남의 글에 사진을 붙이지 못하게(K14)
   const haveStickers = await have("stickers", r.stickers.map((x) => x.id as string));
@@ -453,7 +479,7 @@ async function merge(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pick
   const revive: Raw[] = [];
   const adopt: Raw[] = [];
   for (const f of r.files) {
-    const wanted = f.post_id ? okPost(f.post_id as string) : (f.sticker_id && okSticker(f.sticker_id as string)) || (f.link_banner_id && okBanner(f.link_banner_id as string));
+    const wanted = f.world_id ? newWorlds.has(f.world_id as string) || (o.same && haveWorlds.has(f.world_id as string)) : f.post_id ? okPost(f.post_id as string) : (f.sticker_id && okSticker(f.sticker_id as string)) || (f.link_banner_id && okBanner(f.link_banner_id as string));
     if (!wanted) {
       // 글에 붙은 사진인데 못 들인 것은 빈칸으로 셈(테마 · 위젯 꾸밈은 더하기에서 원래 안 들여요)
       if (f.post_id && !(o.same && cur.has(f.id as string))) missing++;
@@ -468,7 +494,7 @@ async function merge(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, p: Pick
     else if (src.kind === "adopt") adopt.push(f);
   }
   await putFiles(ctx, [], revive, adopt, o);
-  return { narrowed, missing };
+  return { narrowed: narrowed + worlds.narrowed, missing };
 }
 
 /** 이름이 겹치면 뒤에 2 · 3 …(가짜 문 freeName과 같음 — D5 8-6) */
@@ -485,10 +511,10 @@ function freeName(taken: string[], name: string): string {
 /** 파일 줄 넣기 — 남는 줄은 가리키는 곳만 고치고 · 빠진 자리의 줄은 되살리고 · 올린 사진은 그 자리로(꾸밈이면 공개 통으로 베낌) */
 async function putFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, keep: { row: Raw; now: FileNow }[], revive: Raw[], adopt: Raw[], o: ApplyIn): Promise<void> {
   const tx = ctx.tx;
-  const refCols = (f: Raw) => ({ state: f.state as string, post_id: s(f.post_id), board_id: s(f.board_id), widget_id: s(f.widget_id), sticker_id: s(f.sticker_id), link_banner_id: s(f.link_banner_id), name: typeof f.name === "string" ? f.name.slice(0, 200) : "" });
+  const refCols = (f: Raw) => ({ state: f.state as string, post_id: s(f.post_id), board_id: s(f.board_id), widget_id: s(f.widget_id), sticker_id: s(f.sticker_id), link_banner_id: s(f.link_banner_id), world_id: s(f.world_id), w_ref: s(f.w_ref), name: typeof f.name === "string" ? f.name.slice(0, 200) : "" });
   for (const k of keep) {
     const c = refCols(k.row);
-    await tx`update app.files set state = ${c.state}, post_id = ${c.post_id}, board_id = ${c.board_id}, widget_id = ${c.widget_id}, sticker_id = ${c.sticker_id}, link_banner_id = ${c.link_banner_id}, draft_id = null where id = ${k.row.id as string}`;
+    await tx`update app.files set state = ${c.state}, post_id = ${c.post_id}, board_id = ${c.board_id}, widget_id = ${c.widget_id}, sticker_id = ${c.sticker_id}, link_banner_id = ${c.link_banner_id}, world_id = ${c.world_id}, w_ref = ${c.w_ref}, draft_id = null where id = ${k.row.id as string}`;
   }
   if (revive.length) {
     await putRows(tx, "files", revive, "nothing");
@@ -514,7 +540,7 @@ async function putFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, keep
         for (const k of old) await store.remove(k.bucket, [k.key]).catch(() => undefined);
       });
     }
-    await tx`update app.files set state = ${c.state}, post_id = ${c.post_id}, board_id = ${c.board_id}, widget_id = ${c.widget_id}, sticker_id = ${c.sticker_id}, link_banner_id = ${c.link_banner_id}, draft_id = null, name = ${c.name} where id = ${up}`;
+    await tx`update app.files set state = ${c.state}, post_id = ${c.post_id}, board_id = ${c.board_id}, widget_id = ${c.widget_id}, sticker_id = ${c.sticker_id}, link_banner_id = ${c.link_banner_id}, world_id = ${c.world_id}, w_ref = ${c.w_ref}, draft_id = null, name = ${c.name} where id = ${up}`;
   }
 }
 

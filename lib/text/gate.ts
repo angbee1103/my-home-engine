@@ -8,16 +8,17 @@
  *  ① member_only  손님이 멤버 공개 글 · "멤버부터" 게시판의 주소로
  *  ② no_access    멤버가 "공동 작성자부터" 게시판의 주소로
  *  ③ notfound     남의 비공개 글 · 지워진 글 · 없는 글(셋이 똑같은 화면)
- *  ④ world_only   세계 전용 멤버가 "멤버부터" 게시판의 주소로 — [내 세계로]는 V2에서 더해요
+ *  ④ world_only   세계 전용 멤버가 "멤버부터" 게시판의 주소로 — [내 세계로](세계형이 있는 빌드에서만)
  *  ⑤ admin_login  손님이 제어판 주소로
  *  ⑥ admin_pending 승인 대기가 제어판 주소로
  */
 
 import type { Role } from "@/lib/config/keys";
+import { WORLD_UI } from "@/lib/world/built";
 
 export type GateKind = "member_only" | "no_access" | "notfound" | "world_only" | "admin_login" | "admin_pending";
 
-export type GateAction = "login" | "join" | "home" | "cancel_join";
+export type GateAction = "login" | "join" | "home" | "cancel_join" | "worlds";
 
 export type GateContent = {
   title: string;
@@ -60,7 +61,7 @@ export function gateContent(kind: GateKind, ctx: { role: Role; joinOpen: boolean
       return {
         title: "세계 전용 멤버는 이 게시판을 볼 수 없어요",
         sub: "초대받은 세계와 \"누구나\" 게시판은 볼 수 있어요.",
-        actions: ["home"],
+        actions: WORLD_UI ? ["worlds", "home"] : ["home"],
       };
     case "admin_login":
       return { title: "로그인이 필요해요", sub: "", actions: ctx.joinOpen ? ["login", "join"] : ["login"] };
@@ -74,4 +75,5 @@ export const GATE_ACTION_LABEL: Record<GateAction, string> = {
   join: "가입 신청",
   home: "홈으로",
   cancel_join: "신청 취소",
+  worlds: "내 세계로",
 };

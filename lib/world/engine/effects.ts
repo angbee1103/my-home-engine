@@ -1,0 +1,144 @@
+/**
+ * 효과 종류 63(D6b 22장 C의 60 + D11 13-1의 셋) — 시안 World-Mgr의 `EFK` · `EFCLS` · `durIds` · `EFSYS`를 그대로 옮긴 표예요.
+ * 아이템 · 스킬 · 특성 · 장소 · 시설 · 상태이상이 모두 이 표 하나를 써요. 열쇠 이름은 배포 뒤 바꾸지도 지우지도 않아요(화면 이름은 ../textEffect.ts).
+ *
+ * 이 폴더(engine)는 **DB도 시계도 주사위도 몰라요** — 값은 넘겨받고, 바뀐 값을 돌려줘요. 진짜 서버와 시험 플레이(W9-⑤)가 같은 함수를 불러요.
+ */
+
+/** 묶음 열둘(고르는 목록의 갈래) */
+export const EFFECT_GROUPS = ["state", "stat", "roll", "atk", "def", "bat", "heal", "make", "live", "shop", "act", "unlock"] as const;
+export type EffectGroup = (typeof EFFECT_GROUPS)[number];
+/** 수치: n = 숫자(%도 됨) · N = 숫자만 · p = %만 · x = 수치 없음 */
+export type EffectUnit = "n" | "N" | "p" | "x";
+/** 갈래: one = 한 번 바뀌고 끝 · single = 다음 한 번만 · once = 이어지는 것(다음 한 번도 됨) · mod = 이어지는 것 · cap = 하루 횟수류 · state = 상태(행동 못 함) */
+export type EffectClass = "one" | "single" | "once" | "mod" | "cap" | "state";
+/** 고를 것: 주스탯 · 특성 · 상태이상 · 게이지 … */
+export type EffectPick = "stat" | "trait" | "ail" | "gauge" | "mpc" | "act" | "block" | "recipe" | "flag" | "place" | "info" | "handout" | "pet";
+
+type Row = readonly [g: EffectGroup, unit: EffectUnit, cls: EffectClass, pick?: EffectPick];
+export const EFFECTS = {
+  hp: ["state", "n", "one"],
+  pol: ["state", "n", "one"],
+  men: ["state", "n", "one"],
+  ail_add: ["state", "x", "one", "ail"],
+  ail_cure: ["state", "x", "one", "ail"],
+  ail_resist: ["state", "p", "mod", "ail"],
+  revive: ["state", "x", "one"],
+  mut_cure: ["state", "x", "one"],
+  mut_delay: ["state", "N", "one"],
+  stat: ["stat", "n", "mod", "stat"],
+  trait: ["stat", "n", "mod", "trait"],
+  roll_stat: ["roll", "n", "once", "stat"],
+  roll_search: ["roll", "n", "once"],
+  roll_explore: ["roll", "n", "once"],
+  roll_craft: ["roll", "n", "once"],
+  roll_flee: ["roll", "n", "once"],
+  roll_summon: ["roll", "n", "once"],
+  roll_heal: ["roll", "n", "once"],
+  dice_adv: ["roll", "x", "single"],
+  reroll: ["roll", "x", "single"],
+  atk: ["atk", "n", "once"],
+  crit_rate: ["atk", "p", "once"],
+  crit_mult: ["atk", "n", "once"],
+  crit_dice: ["atk", "n", "once"],
+  aoe: ["atk", "n", "one"],
+  multi: ["atk", "n", "once"],
+  counter: ["atk", "p", "once"],
+  sure_crit: ["atk", "x", "single"],
+  def: ["def", "n", "mod"],
+  dodge: ["def", "p", "mod"],
+  dmg_cut: ["def", "p", "mod"],
+  taunt: ["def", "x", "mod"],
+  cover: ["def", "x", "mod"],
+  foe_atk_down: ["bat", "n", "mod"],
+  foe_ail: ["bat", "x", "one", "ail"],
+  pet_atk: ["bat", "n", "one"],
+  heal_dice: ["heal", "n", "once"],
+  heal_amt: ["heal", "p", "once"],
+  craft_rate: ["make", "p", "once"],
+  grade_prob: ["make", "p", "once"],
+  grade_score: ["make", "N", "once"],
+  mat_keep: ["make", "p", "once"],
+  harvest_rate: ["make", "p", "once"],
+  harvest_amt: ["make", "N", "once"],
+  grow_fast: ["make", "p", "mod"],
+  farm_slots: ["make", "N", "cap"],
+  explore_bonus: ["make", "N", "once"],
+  gauge_slow: ["live", "p", "mod", "gauge"],
+  pol_slow: ["live", "p", "mod"],
+  men_slow: ["live", "p", "mod"],
+  shop_price: ["shop", "p", "once"],
+  favor: ["shop", "n", "one", "mpc"],
+  gacha_luck: ["shop", "p", "once"],
+  bond: ["shop", "n", "one"],
+  act_max: ["act", "N", "cap", "act"],
+  act_refill: ["act", "x", "one", "act"],
+  stun: ["act", "x", "state", "block"],
+  learn_recipe: ["unlock", "x", "one", "recipe"],
+  flag_on: ["unlock", "x", "one", "flag"],
+  place_open: ["unlock", "x", "one", "place"],
+  info_get: ["unlock", "x", "one", "info"],
+  handout_get: ["unlock", "x", "one", "handout"],
+  pet_get: ["unlock", "x", "one", "pet"],
+} as const satisfies Record<string, Row>;
+export type EffectKey = keyof typeof EFFECTS;
+export const EFFECT_KEYS = Object.keys(EFFECTS) as EffectKey[];
+export const isEffect = (k: unknown): k is EffectKey => typeof k === "string" && Object.hasOwn(EFFECTS, k);
+const row = (k: EffectKey): Row => EFFECTS[k];
+export const groupOf = (k: EffectKey): EffectGroup => row(k)[0];
+export const unitOf = (k: EffectKey): EffectUnit => row(k)[1];
+export const classOf = (k: EffectKey): EffectClass => row(k)[2];
+export const pickOf = (k: EffectKey): EffectPick | null => row(k)[3] ?? null;
+
+/** "행동 못 함"의 고를 것: 모든 행동 / 전투 행동 / 이동 / 아이템 쓰기 / 말하기 */
+export const BLOCKS = ["all", "battle", "move", "item", "talk"] as const;
+export type BlockKey = (typeof BLOCKS)[number];
+/** 행동 횟수의 종류(세계 설정 › 행동 횟수 — W5-③) */
+export const ACTS = ["search", "explore", "craft", "farm", "train"] as const;
+/** "생존 게이지 덜 줄기"의 "모든 게이지" */
+export const ALL_GAUGES = "all";
+
+/** 대상: 나 / 고른 캐릭터 / 같은 방 전원 / 펫 / 적 1마리 / 적 N마리 / 적 전체 */
+export const TARGETS = ["me", "pick", "room", "pet", "foe1", "foeN", "foes"] as const;
+export type TargetKey = (typeof TARGETS)[number];
+export const isFoe = (t: TargetKey): boolean => t === "foe1" || t === "foeN" || t === "foes";
+/** 지속: 즉시 / 다음 한 번 / N턴 / 이번 전투 / 오늘 하루 / 실제 N시간 / 장소 옮기기 전 / 다음 스토리 / 영구 / 켜져 있는 동안 / (장소) 들어올 때 · 턴마다 · 실제 N시간마다 */
+export const DURS = ["now", "next", "turn", "bat", "day", "hour", "move", "story", "perm", "always", "enter", "pturn", "phour"] as const;
+export type DurKey = (typeof DURS)[number];
+/** 효과의 조건: 없음 / 상태가 N 이하 · 이상 / 시간대 / 장소 / 전투 중만 / 전투 밖만 */
+export const EFFECT_CONDS = ["none", "le", "ge", "tz", "place", "inBat", "outBat"] as const;
+export type EffectCond = (typeof EFFECT_CONDS)[number];
+/** 수치 조각: 숫자 / 주사위 / 스탯 × 배수 / 상태의 지금 값 / 이번 전투 받은 피해 합 / 유대 / 적 수 */
+export const PART_KINDS = ["num", "dice", "stat", "bar", "dmg", "bond", "foes"] as const;
+export type PartKind = (typeof PART_KINDS)[number];
+/** 누구의 값: 나 / 대상 / 협동 참여자 합 / 가장 높은 값 */
+export const PART_WHO = ["me", "tg", "sum", "hi"] as const;
+export type PartWho = (typeof PART_WHO)[number];
+
+/** 놓이는 곳: 쓰는 아이템 / 퀘스트 보상 / 스킬 / 펫 / 적 / 특성 / 장착 아이템 / 시설 / 상태이상 / 광기 / 게이지 0 / 수치 도달 / 장소 */
+export const EFFECT_CTX = ["item", "reward", "skill", "pet", "enemy", "trait", "equip", "fac", "ail", "mad", "gauge", "reach", "place"] as const;
+export type EffectCtx = (typeof EFFECT_CTX)[number];
+
+/** 그 자리에서 고를 수 있는 지속(빈 목록 = 그 자리에는 못 넣는 효과) — 시안 `durIds` 그대로. 특성은 늘 켜져 있는 것이라 장착과 같은 규칙이에요 */
+export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
+  const cls = classOf(k);
+  const stay = cls === "single" ? [] : (["always"] as DurKey[]);
+  if (ctx === "place") return cls === "one" ? ["enter", "pturn", "phour"] : stay;
+  if (ctx === "equip" || ctx === "fac" || ctx === "trait") return cls === "one" || cls === "single" || cls === "state" ? [] : ["always"];
+  if (ctx === "ail" || ctx === "mad" || ctx === "gauge" || ctx === "reach") return cls === "one" ? ["now"] : stay;
+  if (cls === "one") return ["now"];
+  if (cls === "single") return ["next"];
+  const battle = ["atk", "def", "bat", "roll", "stat"].includes(groupOf(k)) || k === "ail_resist" || k === "stun";
+  const all: DurKey[] =
+    cls === "cap" ? ["day", "hour", "story", "perm"] : cls === "state" ? ["turn", "bat", "hour"] : [...(cls === "once" ? (["next"] as const) : []), "turn", "bat", "hour", "move", "story", "perm"];
+  const out = all.filter((d) => d !== "bat" || (battle && ctx !== "reward"));
+  return (ctx === "skill" || ctx === "pet") && cls !== "state" ? [...out, "always"] : out;
+}
+
+/**
+ * 특성에 붙일 수 있는 효과(시안 World-Set `EFFS`) — 늘 켜져 있고 · 수치가 있고 · 따로 고를 것이 없는 것.
+ * 상태이상 저항 · 게이지 덜 줄기 · 행동 횟수는 "모두"에 걸려요. 키우기 칸 · 연속 공격은 시안 목록에 없어요
+ */
+export const TRAIT_EFFECTS: readonly EffectKey[] = EFFECT_KEYS.filter(
+  (k) => durationsOf("trait", k).length > 0 && unitOf(k) !== "x" && !["stat", "trait", "roll_stat", "multi", "farm_slots"].includes(k),
+);

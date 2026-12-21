@@ -447,7 +447,10 @@ describe("백업 탭 · 만들기 · 날마다 도는 일 · 업데이트 직전
 
   it("백업 만들기: 사진을 고르면 원본 주소(영상 빼기 · 원본이 있는 것만) · 도장은 자료 묶음을 묶음 · 자료 묶음 파일은 날마다 도는 일이 지움", async () => {
     const o = await as("owner");
-    const [f] = (await sql`select id, type from app.files where state = 'post' and draft_id is null limit 1`) as unknown as { id: string; type: string }[];
+    // 살아 있는 글의 사진으로 — 휴지통에 있는 글의 사진은 백업에 안 들어가는 것이 맞아요(아무거나 집으면 가끔 그것이 걸려서 떨어졌어요)
+    const [f] = (await sql`
+      select f.id, f.type from app.files f join app.posts p on p.id = f.post_id
+      where f.state = 'post' and f.draft_id is null and p.deleted_at is null order by f.id limit 1`) as unknown as { id: string; type: string }[];
     expect(f).toBeTruthy();
     await sql`update app.files set variants = '{orig,view,thumb}' where id = ${f!.id}`;
     await sql`insert into app.files (id, owner_id, state, post_id, type, bytes, variants) select 't-b15-video', owner_id, 'post', post_id, 'video/mp4', 9, '{orig}' from app.files where id = ${f!.id}`;

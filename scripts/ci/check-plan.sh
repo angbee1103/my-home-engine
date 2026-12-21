@@ -27,7 +27,7 @@ out() {
 }
 
 # 화면에 닿지 않는 파일(여기에 안 걸리는 파일이 하나라도 바뀌면 화면 시험을 돌려요 — 모르는 파일은 "닿음"으로 봐요)
-SCREEN_FREE='^(db/|lib/server/|lib/world/server/|lib/data/server/|scripts/|tests/(db|access|unit|seed|budget|supabase|screens-real|bot)/|\.github/workflows/(backend|experiments|bot[^/]*)\.yml$|playwright\.(real|bot)\.config\.ts$|vitest[^/]*\.mts$|vercel\.json$)|\.md$'
+SCREEN_FREE='^(db/|lib/server/|lib/world/server/|lib/data/server/|scripts/|tests/(db|access|unit|seed|budget|supabase|screens-real|bot|world)/|\.github/workflows/(backend|experiments|bot[^/]*)\.yml$|playwright\.(real|bot)\.config\.ts$|vitest[^/]*\.mts$|vercel\.json$)|\.md$'
 
 if [ "${EVENT:-push}" != "push" ]; then
   out skip_check false; out screens full; exit 0

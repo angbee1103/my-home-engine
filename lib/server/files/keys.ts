@@ -14,7 +14,9 @@ import type { BucketRole, Store } from "../storage";
  */
 
 export type Variant = "orig" | "view" | "thumb";
-export type FileState = "uploading" | "temp" | "draft" | "post" | "decor" | "face" | "dday";
+export type FileState = "uploading" | "temp" | "draft" | "post" | "decor" | "face" | "dday" | WorldFileState;
+/** 세계형의 파일 상태(0018 · D11 4장 4번) — 전부 비공개 통. 세계의 겉 · 디자인 · 캐릭터 · 메시지 · 재료 */
+export type WorldFileState = "w_world" | "w_design" | "w_char" | "w_msg" | "w_mat";
 
 /** 파일 번호가 자리에 쓸 수 있는 모양인가(서버의 번호 · 가짜 자료의 처음 모습 번호) — 아니면 주소를 안 만들어요 */
 const ID = /^[\p{L}\p{N}_-][\p{L}\p{N}_:-]{0,79}$/u;

@@ -385,6 +385,42 @@ export const SEEDERS: Seeder[] = [
   },
   { table: "app.auto_backups", rows: () => [], none: "자동 백업은 저장소의 파일과 짝이라 시험이 만들 때 생겨요(가짜 자료의 처음 모습도 비어 있어요)" },
   { table: "app.files_gone", rows: () => [], none: "'바꾸기 · 되돌리기'로 표에서 빠진 파일의 자리 — 가져오기 시험이 만들 때 생겨요(가짜 자료에는 없는 자리 — 서버만)" },
+  // ── 세계형(app.w_*) — 기준점 시험(tests/db/baseline.test.ts)은 이 줄들을 빼고 넣어요 ──
+  { table: "app.w_requests", rows: () => [], none: "요청 번호표 — 문이 불릴 때 생겨요(가짜 자료에는 없는 자리 — 서버만)" },
+  // 세계형 W1-① — 처음 모습은 세계형을 끈 홈이에요(홈의 시험이 그대로 돌게). 세계는 tests/seed/worldSeed.ts가 세계 시험에서만 넣어요
+  { table: "app.w_home", rows: () => [], none: "한 줄짜리 설정 — 0019가 처음 값(세계형 끔)으로 만들어요" },
+  { table: "app.w_worlds", rows: () => [], none: "세계 시험이 worldSeed로 넣어요(가짜 자료에는 없는 자리 — 서버만)" },
+  { table: "app.w_world_private", rows: () => [], none: "〃" },
+  { table: "app.w_world_people", rows: () => [], none: "〃" },
+  { table: "app.w_characters", rows: () => [], none: "〃 — 캐릭터는 캐릭터 시험이 charSeed로 넣어요(tests/db/world-char.test.ts)" },
+  { table: "app.w_char_drafts", rows: () => [], none: "〃" },
+  { table: "app.w_rooms", rows: () => [], none: "〃 — 대화방 · 글은 대화방 시험이 playSeed로 넣어요(tests/db/world-play.test.ts)" },
+  { table: "app.w_room_chars", rows: () => [], none: "〃" },
+  { table: "app.w_messages", rows: () => [], none: "〃" },
+  { table: "app.w_message_targets", rows: () => [], none: "〃" },
+  { table: "app.w_prefs", rows: () => [], none: "〃 — 내 세계 설정 · 세계 알림 설정 · 손댄 기록은 문이 불릴 때 생겨요(tests/db/world-lines.test.ts)" },
+  { table: "app.w_notify", rows: () => [], none: "〃" },
+  { table: "app.w_gm_log", rows: () => [], none: "〃" },
+  { table: "app.w_list_items", rows: () => [], none: "〃 — 아이템 · 놀이 상태는 stateSeed가 넣어요(tests/db/world-state.test.ts)" },
+  { table: "app.w_char_state", rows: () => [], none: "〃" },
+  { table: "app.w_inventory", rows: () => [], none: "〃" },
+  { table: "app.w_effects", rows: () => [], none: "〃" },
+  { table: "app.w_trades", rows: () => [], none: "〃 — 교환 · 받을 것은 교환 시험이 문으로 만들어요(tests/db/world-trade.test.ts)" },
+  { table: "app.w_claims", rows: () => [], none: "〃" },
+  { table: "app.w_entries", rows: () => [], none: "〃 — 진입 · 플래그 · 흐름은 블록 시험이 문으로 만들어요(tests/db/world-run.test.ts)" },
+  { table: "app.w_flag_defs", rows: () => [], none: "〃" },
+  { table: "app.w_flag_values", rows: () => [], none: "〃" },
+  { table: "app.w_counters", rows: () => [], none: "〃" },
+  { table: "app.w_runs", rows: () => [], none: "〃" },
+  { table: "app.w_timers", rows: () => [], none: "〃 — 제한시간은 흐름 시험이 문으로 만들어요(tests/db/world-flow.test.ts)" },
+  { table: "app.w_endings", rows: () => [], none: "〃 — 본 엔딩도 흐름 시험이 문으로" },
+  { table: "app.w_places", rows: () => [], none: "〃 — 장소는 장소 시험이 문 · 장소 연습실로 만들어요(tests/db/world-place.test.ts · W5-①)" },
+  { table: "app.w_place_links", rows: () => [], none: "〃 — 연결도 장소 시험이" },
+  { table: "app.w_message_gm", rows: () => [], none: "〃" },
+  { table: "app.w_world_state", rows: () => [], none: "〃 — 블록이 바꾼 브금은 블록 시험이 문으로 만들어요(tests/db/world-happen.test.ts)" },
+  { table: "app.w_room_marks", rows: () => [], none: "〃" },
+  { table: "app.w_invites", rows: () => [], none: "〃 — 세계 초대 링크는 시험이 그때그때 만들어요(tests/db/world-invite.test.ts)" },
+  { table: "app.w_invite_claims", rows: () => [], none: "〃" },
 ];
 
 /** 가짜 자료의 세션마다 로그 묶음 — 가짜 문 get_log과 같은 계산(lib/log/parts.ts) */
@@ -470,9 +506,14 @@ async function extras(sql: Sql, d: FakeDb): Promise<void> {
   }
 }
 
-/** 변경을 전부 적용한 DB에 시험 자료를 넣어요(두 번 불러도 같은 모습) */
-export async function seedDb(sql: Sql, d: FakeDb = buildSeed()): Promise<FakeDb> {
+/**
+ * 변경을 전부 적용한 DB에 시험 자료를 넣어요(두 번 불러도 같은 모습).
+ * `opt.only`를 주면 그 표의 줄만 넣어요 — 기준점 시험(tests/db/baseline.test.ts)이 "홈(V1)만 있던 때의 DB"에 홈의 줄만 넣을 때 써요
+ * (세계형 표의 시험 자료가 생겨도 0001 ~ 0017만 적용한 DB에 넣을 수 있게).
+ */
+export async function seedDb(sql: Sql, d: FakeDb = buildSeed(), opt: { only?: (table: string) => boolean } = {}): Promise<FakeDb> {
   for (const s of SEEDERS) {
+    if (opt.only && !opt.only(s.table)) continue;
     const rows = (await s.rows(d)).map((r) => {
       const out: Row = { ...r };
       for (const k of s.json ?? []) if (out[k] !== null && out[k] !== undefined) out[k] = sql.json(out[k] as never);

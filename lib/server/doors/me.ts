@@ -4,6 +4,7 @@ import { LOGIN_LOCK, PW_MAX } from "@/lib/config/limits";
 import type { MyAccount } from "@/lib/data/types";
 import { checkAccountPassword, checkNickname } from "@/lib/data/validate";
 import { nameKey } from "@/lib/text/names";
+import { leaveWorlds } from "@/lib/world/server/leave";
 import { writeAudit } from "../audit";
 import { FORBIDDEN, defineDoor, invalid, type GuardCtx } from "../door";
 import { dropOpenUploads } from "../files/openUploads";
@@ -139,6 +140,7 @@ export const account_leave = defineDoor<{ confirm: unknown }, { done: true }>({
     const [m] = await tx`select nickname from app.members where id = ${v.id}`;
     await writeAudit(tx, now, v.id, "member.leave", { kind: "member", label: (m?.nickname as string | undefined) ?? null }); // 이름이 지워지기 전에
     await ctx.session.endAll(v.id);
+    await leaveWorlds(ctx, v.id, "self"); // 세계형: GM이던 세계는 가장 먼저 된 공동 GM이 이어받아요(D6a 10-7)
     await dropOpenUploads(ctx, v.id); // 올리다 만 사진이 있어도 나갈 수 있게
     const gone = await tx`delete from app.members where id = ${v.id} and role in ('co', 'member', 'world_only') returning id`;
     if (!gone.length) return FORBIDDEN;

@@ -1,0 +1,46 @@
+import type { Line } from "../types";
+
+/**
+ * N. 세계형 — 세계 안의 내용을 누가 읽나(D7 N · D6a 5-1 · 10-6). 번호 · 켜는 묶음은 ../worldPlan.ts.
+ * W1-③이 캐릭터 몫을, W2-①이 방 · 메시지 몫을 켰어요(귓속말 · 사진 · 알림은 W2-③).
+ *
+ * 캐릭터의 표식 낱말(tests/seed/charSeed.ts): 승인 기다림 = CANARY-CW · 거절됨 = CANARY-CR(이유 CANARY-CR-WHY) · 승인됨 = CANARY-CO ·
+ * 만드는 중 = CANARY-CD. 모두 구경이 '안 됨'인 세계(W.closed)의 것이에요.
+ */
+const OTHERS = ["guest", "pending", "rejected", "world_only", "co2", "owner"] as const;
+
+export const N: Line[] = [
+  { id: "N13", who: OTHERS, seat: ["watcher", "in_room"], action: "w_char_get", target: "char:wait · rejected", via: ["api"], expect: "notfound", leak: ["CANARY-CW", "CANARY-CR"], say: "승인을 기다리는 · 거절된 캐릭터와 그 이유는 캐릭터 주인 · GM 쪽 말고 누구에게도(홈 주인 · 같은 세계의 참여자 포함) 없는 것처럼", since: "W1-3" },
+  { id: "N13-inner", who: OTHERS, seat: ["watcher", "in_room"], action: "table.select", target: "table:app.w_characters#wait", via: ["inner"], expect: "rows0", leak: ["CANARY-CW", "CANARY-CR"], say: "그 사람으로 내려가 캐릭터 표를 직접 읽어도 남의 기다림 · 거절 줄은 0줄", since: "W1-3" },
+  { id: "N13-world", who: ["co2", "owner"], seat: ["watcher", "in_room"], action: "w_get", target: "world:closed", via: ["api"], expect: "absent", leak: ["CANARY-CW", "CANARY-CR", "CANARY-CD"], say: "세계 소개의 어디에도(참여자 · 개수 · 내 캐릭터) 남의 기다림 · 거절 · 만드는 중이 안 나와요", since: "W1-3" },
+  { id: "N13-gm", who: ["member1", "co", "member2"], seat: ["gm", "cogm", "watcher"], action: "w_char_get", target: "char:wait · rejected", via: ["api", "inner"], expect: "ok", say: "GM · 공동 GM과 캐릭터 주인 본인은 봐요(되는 것도 시험)", since: "W1-3" },
+  { id: "N13-ok", who: ["guest", "pending", "world_only", "member2", "owner"], seat: "watcher", action: "w_char_get", target: "char:ok", via: ["api", "inner"], expect: "notfound", leak: ["CANARY-CO"], say: "승인된 캐릭터도 구경이 '안 됨'인 세계에서는 참여자 · GM 쪽 말고 없는 것처럼(구경을 열면 구경꾼에게 보여요)", since: "W1-3" },
+  { id: "N12-draft", who: "everyone", seat: ["gm", "cogm", "in_room", "watcher"], action: "table.select", target: "table:app.w_char_drafts", via: ["inner", "api"], expect: "own", leak: ["CANARY-CD"], say: "만드는 중인 캐릭터는 본인만 — GM · 공동 GM · 홈 주인에게도 0줄(이름 · 있다는 것도 안 나가요)", since: "W1-3" },
+  { id: "N12-save", who: ["member1", "co", "owner"], action: "w_char_draft_save", target: "draft:남의 것", via: ["api"], expect: "own", leak: ["CANARY-CD"], say: "만들던 것 저장은 늘 자기 줄에만 — 같은 세계에서 저장해도 남의 것은 그대로 · 만들 수 없는 사람은 거절", since: "W1-3" },
+  { id: "N12-drop", who: ["member1", "co", "owner"], action: "w_char_draft_drop", target: "draft:남의 것", via: ["api"], expect: "own", say: "만들던 것 지우기도 자기 줄만(GM · 홈 주인이 눌러도 남의 것은 그대로)", since: "W1-3" },
+  // ── 대화방 · 메시지(W2-①) — 자리와 표식 낱말은 tests/seed/playSeed.ts · 해 보는 일은 tests/db/world-play.test.ts ──
+  { id: "N1", who: ["guest", "pending", "rejected", "co2", "owner"], seat: ["watcher", "out_room"], action: "w_play", target: "room:참여자만", via: ["api", "inner"], expect: "absent", leak: ["CANARY-RS", "CANARY-MS", "CANARY-RT", "CANARY-MT"], say: "'참여자만' 방은 그 방에 없는 사람에게 자리 한 줄(번호 하나뿐 — 이름 · 사람 · 글 수 · 때 0)", since: "W2-1" },
+  { id: "N1-msgs", who: ["guest", "pending", "rejected", "co2", "owner"], seat: ["watcher", "out_room"], action: "w_msgs", target: "room:참여자만 · 숨김 · 없는 방", via: ["api", "inner"], expect: "notfound", leak: ["CANARY-RS", "CANARY-MS", "CANARY-RT", "CANARY-MT", "CANARY-RH", "CANARY-MH"], say: "자리 번호로 그 방의 글을 물어도 없는 방과 똑같은 답 · 메시지 표를 직접 읽어도 0줄", since: "W2-1" },
+  { id: "N1-shut", who: ["guest", "pending", "rejected", "world_only", "co", "owner"], seat: ["watcher"], action: "w_play", target: "world:구경이 안 됨", via: ["api", "inner"], expect: "notfound", leak: ["CANARY-RC", "CANARY-MC"], say: "구경이 '안 됨'인 세계의 플레이 화면 · 방 · 글은 참여자 · GM 쪽 말고 없는 것처럼(카드가 보이는 멤버에게도)", since: "W2-1" },
+  { id: "N1-ok", who: ["member1", "member2", "co"], seat: ["gm", "cogm", "in_room"], action: "w_msgs", target: "room:참여자만", via: ["api", "inner"], expect: "ok", say: "GM · 공동 GM과 그 방에 든 참여자는 읽어요(되는 것도 시험)", since: "W2-1" },
+  { id: "N2", who: ["guest", "pending", "rejected", "world_only", "co2", "owner"], seat: ["watcher", "out_room", "dead"], action: "w_play", target: "room:숨김 · 완료한 참여자만", via: ["api", "inner"], expect: "absent", leak: ["CANARY-RH", "CANARY-MH", "r-hide", "CANARY-RD", "CANARY-MD", "r-done"], say: "'목록에서 숨김'인 방은 자리도 없어요(완료한 '참여자만' 방도)", since: "W2-1" },
+  { id: "N3", who: "co2", seat: "out_room", action: "w_msgs", target: "room:빠진 방", via: ["api", "inner"], expect: "notfound", leak: ["CANARY-MS"], say: "방에서 빠지면 그때부터 그 방의 예전 글도 0", since: "W2-1" },
+  { id: "N4", who: "world_only", seat: "dead", action: "w_msgs", target: "room:내 캐릭터가 든 참여자만", via: ["api", "inner"], expect: "ok", leak: ["CANARY-RT", "CANARY-MT", "CANARY-RH", "CANARY-MH"], say: "사망 관전: 자기 캐릭터가 든 '참여자만' 방은 읽고 · 다른 '참여자만' 방은 자리 한 줄뿐", since: "W2-1" },
+  { id: "N6", who: ["guest", "owner", "co", "co2", "member1"], seat: ["watcher", "in_room", "gm"], action: "w_msgs", target: "room:사이에 귓속말이 있는 방", via: ["api"], expect: "absent", leak: ["seq", "author"], say: "응답에 차례 번호도 쓴 계정도 없어서, 못 보는 줄이 사이에 있었다는 것을 알 수 없어요", since: "W2-1" },
+  { id: "N6-scope", who: ["guest", "owner", "co"], seat: ["watcher", "in_room"], action: "w_msgs", target: "room:사이에 귓속말이 있는 방", via: ["api", "inner"], expect: "absent", leak: ["CANARY-WH", "CANARY-GO"], say: "남에게 간 줄 · 'GM만' 줄은 줄 자체가 없어요(읽기 규칙을 먼저 — 보내는 길은 W2-③)", since: "W2-1" },
+  { id: "N11", who: ["owner"], seat: "watcher", action: "w_play", target: "room:모든 방", via: ["api", "inner"], expect: "absent", leak: ["CANARY-RS", "CANARY-MS", "CANARY-RH", "CANARY-MH", "CANARY-WH", "CANARY-GO"], say: "GM이 아닌 홈 주인 · 공동 작성자에게 예외는 없어요 — 다른 구경꾼과 글자까지 똑같은 답", since: "W2-1" },
+  { id: "N16", who: "outside", action: "table.select", target: "table:app.w_messages", via: ["rls", "inner"], expect: "rows0", say: "바깥 열쇠로 방 · 메시지 · 받는 이 표를 직접 읽으면 0 / 안쪽 읽기 역할도 쓴 계정 · 차례 번호 칸은 거절", since: "W2-1" },
+  // ── 고치기 · 귓속말 · 안 읽음 · 알림 · 사진(W2-③) — 해 보는 일은 tests/db/world-lines.test.ts ──
+  { id: "N5", who: ["guest", "pending", "world_only", "co", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_msg_send", target: "msg:둘에게만 보낸 귓속말", via: ["api", "inner"], expect: "absent", leak: ["CANARY-W1"], say: "남에게 간 귓속말은 줄 · 안 읽음 수 · 알림 · 실시간 방 채널 어디에도 없어요(같은 방의 다른 참여자 · 사망 관전 · 홈 주인 포함)", since: "W2-3" },
+  { id: "N5-ok", who: ["co2", "member1", "member2"], seat: ["in_room", "gm", "cogm"], action: "w_msgs", target: "msg:둘에게만 보낸 귓속말", via: ["api", "inner"], expect: "ok", say: "받은 캐릭터의 주인 · GM · 공동 GM은 봐요(되는 것도 시험 · 주인의 다른 받는 이는 안 실려요)", since: "W2-3" },
+  { id: "N7", who: ["guest", "pending", "world_only", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_dice", target: "msg:하나의 비밀 주사위", via: ["api", "inner"], expect: "absent", leak: ["choice-secret"], say: "공개 전의 비밀 주사위는 굴린 사람 · GM 쪽 말고 줄 자체가 없고 · 공개하면 모두에게(교환 카드는 W3-2에서 꼬리표로)", since: "W2-3" },
+  { id: "N7-trade", who: ["guest", "pending", "world_only", "owner"], seat: ["watcher", "dead"], action: "w_trade_offer", target: "msg:두 사람의 교환 카드", via: ["api", "inner"], expect: "absent", leak: ["CANARY-TR"], say: "교환 카드 · 교환 결과 줄은 두 캐릭터의 주인 · GM 쪽 말고 줄 자체가 없어요(안 읽음 수 · 알림 · 실시간 방 채널 · 안쪽 읽기에도 0)", since: "W3-2" },
+  { id: "N7-trade-ok", who: ["co", "co2", "member1", "member2"], seat: ["in_room", "gm", "cogm"], action: "w_msgs", target: "msg:두 사람의 교환 카드", via: ["api", "inner"], expect: "ok", say: "교환을 건 사람 · 받은 사람 · GM · 공동 GM은 교환 카드를 봐요(되는 것도 시험)", since: "W3-2" },
+  { id: "N8", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "table.select", target: "table:app.w_gm_log", via: ["inner"], expect: "rows0", say: "손댄 기록 · 'GM만' 줄(GM의 비밀 주사위)은 참여자 · 구경꾼 · 홈 주인에게 0(GM 덧칸은 W4에서 꼬리표로)", since: "W2-3" },
+  { id: "N9", who: "everyone", seat: ["gm", "in_room", "watcher"], action: "w_msg_delete", target: "msg:지운 글 · 고친 글", via: ["api", "inner"], expect: "absent", leak: ["CANARY-OLD", "CANARY-DEL"], say: "지운 메시지의 글과 사진 · 고친 글의 옛 내용은 GM 포함 모두에게 0(서버 표 · 손댄 기록 · 요청 번호표 · 저장소 · 실시간 표에도 없음)", since: "W2-3" },
+  { id: "N10", who: ["guest", "owner", "co", "co2", "world_only"], seat: ["watcher", "in_room", "dead"], action: "w_msgs", target: "msg:시스템 계정으로 쓴 글", via: ["api", "inner"], expect: "absent", say: "시스템 계정 · 직접 쓴 이름의 글을 누가 썼는지는 응답 · 실시간 · 안쪽 읽기 어디에도 없어요", since: "W2-3" },
+  { id: "N12", who: ["member1", "member2", "owner", "co2", "guest"], seat: ["gm", "cogm", "watcher", "in_room"], action: "table.select", target: "table:app.w_prefs", via: ["inner", "api"], expect: "rows0", say: "남의 고정 · 음소거 · 읽은 곳 · 알림 설정은 GM · 홈 주인에게도 0줄", since: "W2-3" },
+  { id: "N14", who: ["guest", "pending", "co2", "owner"], seat: ["watcher", "out_room"], action: "file_url", target: "file:참여자만 방의 사진 · 귓속말의 사진", via: ["api", "inner"], expect: "notfound", say: "못 읽는 방 · 못 보는 줄의 사진 · 영상 주소는 없는 것과 같은 답(완료해서 보관한 방은 W10-2에서 꼬리표로)", since: "W2-3" },
+  { id: "N15", who: "co2", seat: "out_room", action: "notify_list", target: "room:빠진 방의 알림", via: ["api"], expect: "absent", leak: ["CANARY-RS"], say: "알림을 받은 뒤 그 방에서 빠지거나 못 읽게 되면 알림 줄에 방 이름 · 갈 곳 0", since: "W2-3" },
+  { id: "N8-gm", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "table.select", target: "table:app.w_message_gm", via: ["inner", "api"], expect: "rows0", leak: ["CANARY-DC"], say: "GM 덧칸(판정의 숫자 · 성공 기준 · 숨긴 판정의 결과)은 참여자 · 구경꾼 · 홈 주인에게 0 — 표를 직접 읽어도 · 대화의 카드 · 실시간에도(판정한 사람에게는 감춘 문구만)", since: "W4-1" },
+];

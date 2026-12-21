@@ -1,0 +1,1283 @@
+/* 플레이 화면(시안 10-9 PC 세 칸 · 10-10 폰) — 색 · 글꼴 · 모서리는 그 세계의 것(world.module.css .themed · lib/world/design.ts) */
+
+.place {
+  --ln: color-mix(in srgb, var(--w-tx) 24%, var(--w-bg));
+  --mu: color-mix(in srgb, var(--w-tx) 72%, var(--w-bg));
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100dvh - var(--menubar-h));
+  min-height: 460px;
+  box-sizing: border-box;
+  background-color: var(--w-bg);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+.place h1,
+.place h2,
+.place h3 {
+  margin: 0;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px 0 4px;
+  border-bottom: var(--w-bd) solid var(--ln);
+  background-color: var(--w-sf);
+  box-sizing: border-box;
+}
+
+.head h1 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: 17px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ln);
+  border-radius: calc(var(--w-rd) * 2);
+  color: var(--mu);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.chip[data-on] {
+  border-color: var(--w-ac);
+  color: var(--w-tx);
+}
+
+.ib {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  cursor: pointer;
+}
+
+.phone,
+.tabbar,
+.shade,
+.mapfr {
+  display: none;
+}
+
+.cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 310px;
+  gap: 12px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+/* 칸 — 여기는 현대 테마의 모양이고, 나머지 셋은 look-*.module.css가 덧입혀요 */
+.fr {
+  min-width: 0;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-sizing: border-box;
+}
+
+.ph {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  font-family: var(--font-title);
+  font-size: 12.5px;
+  color: var(--mu);
+}
+
+/* ── 왼쪽: 대화목록 ── */
+.rooms,
+.status {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lk {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+
+.lk > p {
+  padding: 4px 6px;
+}
+
+.lk ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rm:hover {
+  border-color: var(--ln);
+}
+
+.rm[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 14%, var(--w-sf));
+}
+
+.rm > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.locked {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+
+.rm b,
+.rm small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rm b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rm small {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.locked {
+  color: var(--mu);
+}
+
+.locked svg {
+  vertical-align: -2px;
+}
+
+.more,
+.older {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--touch);
+  margin-top: 6px;
+  border: 1px dashed var(--ln);
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.pad {
+  flex: none;
+  padding: 8px 12px 12px;
+}
+
+.pad > button {
+  width: 100%;
+}
+
+/* ── 가운데: 위치 줄 · 대화 ── */
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.none {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.none > button {
+  align-self: flex-start;
+}
+
+.loc {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 12px;
+}
+
+.lt {
+  flex: 1;
+  min-width: 0;
+}
+
+.lt h2 {
+  font-family: var(--font-title);
+  font-size: 15px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt span {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.away {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 21;
+  width: min(280px, 90vw);
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 30%);
+  box-sizing: border-box;
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:last-child {
+  border-bottom: 0;
+}
+
+.menu button:hover {
+  background-color: color-mix(in srgb, var(--w-ac) 12%, var(--w-sf));
+}
+
+.menu b,
+.menu small {
+  display: block;
+}
+
+.menu small {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+
+.logBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* 아래부터 쌓이는 칸 — 맨 아래에 있으면 새 글이 붙어도 늘 맨 아래예요(scrollTop 0 = 맨 아래 · Talk.tsx) */
+.log {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lines p {
+  margin: 0;
+}
+
+.mid {
+  align-self: center;
+  padding: 12px;
+  text-align: center;
+}
+
+.mid > button {
+  margin-top: 8px;
+}
+
+.older {
+  flex: none;
+  margin: 0;
+}
+
+/* 쓰는 중(시안 10-9 — 대화 맨 아래 줄). 동작 줄이기 · 모션 끄기면 점이 멈춰요(globals.css) */
+.typ {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  min-width: 0;
+  color: var(--mu);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.typ > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dots {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+
+.dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--mu);
+  animation: typ 1.2s infinite ease-in-out;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typ {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+.down {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: var(--w-bd) solid var(--w-ac);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  cursor: pointer;
+}
+
+.day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mu);
+  font-family: var(--font-title);
+  font-size: 12px;
+}
+
+.day::before,
+.day::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--ln);
+}
+
+.sys {
+  align-self: center;
+  max-width: 88%;
+  padding: 3px 12px;
+  border: 1px dashed var(--ln);
+  border-radius: calc(var(--w-rd) * 2);
+  color: var(--mu);
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.msg[data-me] {
+  flex-direction: row-reverse;
+}
+
+.msg > span[data-small],
+.msg > button > span[data-small] {
+  width: 36px;
+  height: 36px;
+}
+
+.msg > span[data-small] > b,
+.msg > button > span[data-small] > b {
+  font-size: 15px;
+}
+
+/* 사진은 36px 그대로, 누르는 자리만 44px */
+.msg > button {
+  margin: -4px;
+}
+
+.b {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 78%;
+}
+
+.msg[data-me] .b {
+  align-items: flex-end;
+}
+
+.nm,
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin-bottom: 2px;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.nm b {
+  color: var(--w-tx);
+  font-weight: 600;
+}
+
+.nm svg,
+.by svg {
+  vertical-align: -2px;
+}
+
+.tx {
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--ln);
+  border-radius: calc(var(--w-rd) + 4px);
+  background-color: var(--w-sf);
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.msg[data-me] .tx {
+  border-color: var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 18%, var(--w-sf));
+}
+
+.acct {
+  position: relative;
+  padding: 10px 14px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: color-mix(in srgb, var(--w-ac) 7%, var(--w-sf));
+}
+
+/* 내 캐릭터가 불린 글 · 받는 사람을 고른 글 · 고치는 중 */
+.tx[data-called] {
+  border-color: var(--w-wn);
+}
+
+.acct[data-only] {
+  border-style: dashed;
+  border-color: var(--w-ac);
+}
+
+.b[data-doing="edit"] {
+  width: 78%;
+}
+
+.acct > p {
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+[data-wait] .tx,
+.acct[data-wait] > p {
+  opacity: 0.55;
+}
+
+.hold {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  border-color: var(--w-ac);
+}
+
+.hold .ph {
+  padding: 0 0 0 12px;
+}
+
+.hold > p {
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── 입력 칸 ── */
+.composer {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 6px;
+  padding: 8px;
+}
+
+.composer textarea {
+  grid-column: 3;
+  width: 100%;
+  min-height: var(--touch);
+  margin: 0;
+  padding: 10px 12px;
+  border: var(--w-bd) solid var(--ln);
+  background-color: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.composer textarea:focus-visible {
+  border-color: var(--w-ac);
+}
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.face:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.face > span[data-small] {
+  width: 32px;
+  height: 32px;
+}
+
+.face > span[data-small] > b {
+  font-size: 14px;
+}
+
+.face > span:not([data-small]) {
+  display: none;
+}
+
+.send {
+  grid-column: 4;
+}
+
+.count {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mu);
+  font-size: 12px;
+  text-align: right;
+}
+
+.count[data-over] {
+  color: var(--w-wn);
+  font-weight: 700;
+}
+
+.closed {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 12px;
+}
+
+.closed p {
+  margin: 0;
+  word-break: keep-all;
+}
+
+/* ── 오른쪽: 상태 ── */
+.note {
+  margin: 0 12px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--ln);
+  color: var(--mu);
+  font-size: 12.5px;
+}
+
+.people {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 148px;
+  padding: 0 12px 8px;
+  overflow-y: auto;
+}
+
+dialog .people {
+  margin-top: 8px;
+  padding-inline: 0;
+}
+
+.people button,
+.seg button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: 1px solid var(--c-line-soft);
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.people button[aria-pressed="true"],
+.seg button[aria-pressed="true"] {
+  border-color: var(--c-ac);
+  background-color: color-mix(in srgb, var(--c-ac) 16%, var(--c-sf));
+  font-weight: 700;
+}
+
+.sc {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 14px;
+  overflow-y: auto;
+}
+
+.sc h3 {
+  margin: 14px 0 6px;
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.who h2 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  padding: 0 8px;
+  border: 1px solid var(--w-wn);
+  color: var(--w-wn);
+  font-size: 12px;
+}
+
+.stg,
+.chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stg li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+}
+
+.stg b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stg span {
+  min-width: 0;
+  color: var(--mu);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* 걸린 효과로 달라진 만큼 */
+.stg small {
+  margin-left: auto;
+  color: var(--w-ac);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stg small[data-up="0"] {
+  color: var(--w-wn);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.chips li {
+  padding: 2px 10px;
+  border: 1px solid var(--w-ac);
+  border-radius: calc(var(--w-rd) * 2);
+  font-size: 12.5px;
+}
+
+.fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 80px 24px;
+}
+
+/* ── 창 안의 조각(새 대화방 · 방 관리 · GM 글) ── */
+.lab {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lab > input,
+.lab > div {
+  margin-top: 6px;
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.tick input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--c-ac);
+}
+
+.sub {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+
+.pick {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.pick li > span[data-small],
+.pick li > button > span[data-small] {
+  width: 36px;
+  height: 36px;
+}
+
+.pick li > span[data-small] > b,
+.pick li > button > span[data-small] > b {
+  font-size: 15px;
+}
+
+.pick li > span:not([data-small]) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 11.5px;
+}
+
+.rowIn {
+  display: flex;
+  gap: 8px;
+}
+
+.rowIn > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowIn > button {
+  flex: none;
+}
+
+.finish {
+  margin-top: 16px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.finish > div {
+  margin-top: 8px;
+}
+
+.area {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--c-tx);
+  background-color: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.bad {
+  margin: 8px 0 0;
+  color: var(--c-warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 좁은 PC · 태블릿: 상태 칸을 줄여요 */
+@media (max-width: 1100px) {
+  .cols {
+    grid-template-columns: 210px minmax(0, 1fr) 240px;
+    gap: 8px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 860px) and (min-width: 641px) {
+  .cols {
+    grid-template-columns: 190px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .talk {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}
+
+/* ── 폰(10-10) ── 자판까지 뺀 보이는 화면에 꼭 맞춰요(usePhoneBox) */
+@media (max-width: 640px) {
+  .place {
+    position: fixed;
+    top: var(--vvt, 0);
+    left: 0;
+    z-index: 5;
+    height: var(--vvh, 100dvh);
+    min-height: 0;
+  }
+
+  .head {
+    gap: 8px;
+    min-height: 46px;
+  }
+
+  .head h1 {
+    font-size: 16px;
+  }
+
+  .phone {
+    display: inline-flex;
+  }
+
+  .cols {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  .fr {
+    border-width: 0;
+    border-radius: 0;
+  }
+
+  .talk {
+    flex: 1;
+    gap: 0;
+  }
+
+  .place[data-tab="status"] .talk,
+  .place[data-tab="talk"] .status,
+  .place[data-tab="map"] .talk,
+  .place[data-tab="map"] .status {
+    display: none;
+  }
+
+  /* 지도 탭(W5-① · 시안 10-14 폰 아래 탭 "지도") */
+  .mapfr {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .status {
+    flex: 1;
+  }
+
+  .loc {
+    padding: 0;
+    border-bottom: 1px solid var(--ln);
+  }
+
+  .b {
+    max-width: 82%;
+  }
+
+  .b[data-doing="edit"] {
+    width: 100%;
+  }
+
+  .hold {
+    max-height: 200px;
+    border-top: 1px solid var(--w-ac);
+  }
+
+  /* 위: 말할 캐릭터 · GM · 보내기 / 아래: 글 칸 전체 폭(시안 — 오른쪽 위 보내기) */
+  .composer {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    padding: 4px 8px 8px;
+    border-top: 1px solid var(--ln);
+  }
+
+  .composer textarea {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 16px; /* 16px보다 작으면 아이폰이 글 칸을 누를 때 화면을 키워요 */
+  }
+
+  .face > span:not([data-small]) {
+    display: inline;
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .closed {
+    border-top: 1px solid var(--ln);
+  }
+
+  .rooms {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 31;
+    width: min(320px, 86vw);
+    border-right: var(--w-bd) solid var(--ln);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.18s ease-out, visibility 0.18s;
+  }
+
+  .rooms[data-open] {
+    visibility: visible;
+    transform: none;
+  }
+
+  .rooms .ph {
+    padding: 2px 2px 2px 12px;
+  }
+
+  .shade[data-open] {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: block;
+    background-color: rgb(0 0 0 / 45%);
+  }
+
+  .tabbar {
+    flex: none;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    border-top: var(--w-bd) solid var(--ln);
+    background-color: var(--w-sf);
+  }
+
+  .place .tabbar button:nth-child(n) {
+    flex: 1;
+    min-height: 48px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--mu);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .place .tabbar button[aria-pressed="true"]:nth-child(n) {
+    color: var(--w-tx);
+    font-weight: 700;
+    box-shadow: inset 0 2px 0 var(--w-ac);
+  }
+
+  /* 자판이 올라온 동안은 머리줄 · 아래 탭을 접어 글 쓰는 자리를 넓게 */
+  :global(html[data-kb-open="1"]) .head,
+  :global(html[data-kb-open="1"]) .tabbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rooms {
+    transition: none;
+  }
+}
+
+/* 알림이 입력 칸 · 아래 탭을 가리지 않게(toast.module.css의 --dock-bar) */
+:global(html):has(.place) {
+  --dock-bar: 72px;
+}
+
+@media (max-width: 640px) {
+  :global(html):has(.place) {
+    --dock-bar: 160px;
+  }
+
+  :global(html[data-kb-open="1"]):has(.place) {
+    --dock-bar: 110px;
+  }
+}
+
+/* ── 머리줄 소리 버튼 · 소리 창(W4-② · 시안 10-9 머리줄 음표 · 21 문서 5장) — 테마 넷은 변수(--w-*)와 look-*.module.css가 같이 그려요 ── */
+.sound {
+  position: relative;
+  flex: none;
+}
+.sound > button[data-off] {
+  color: var(--mu);
+}
+.soundBox {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 24px));
+  overflow-y: auto;
+  padding: 12px;
+  border: var(--w-bd) solid var(--ln);
+  border-radius: calc(var(--w-rd) * 2);
+  background-color: var(--w-sf);
+  color: var(--w-tx);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  box-sizing: border-box;
+}
+.soundNow {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.soundNow b {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.soundNow small,
+.soundNote {
+  margin: 0;
+  color: var(--mu);
+  font-size: 12px;
+}
+.soundBox > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.soundBox > button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 0;
+}
+.soundBox > button small {
+  color: var(--mu);
+  font-size: 12px;
+}
+.soundBox > button[aria-pressed="true"] {
+  border-color: var(--w-ac);
+}
+
+/* 머리줄 일차 칩(W4-③) — 폰에서는 칸 사이를 좁히고 세계 이름이 몇 글자는 보이게 */
+@media (max-width: 480px) {
+  .head {
+    gap: 6px;
+  }
+
+  .head h1 {
+    min-width: 3.5em;
+  }
+}
+
+/* 지운 대화방 목록(D11-W5-1 11장) */
+.trash {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.trash li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ln);
+}
+.trash li > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trash small {
+  color: var(--mu);
+}
+
+/* 다 쓴 행동 횟수(W5-③-가) */
+.chips li[data-out="1"] {
+  opacity: 0.55;
+}

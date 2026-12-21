@@ -47,7 +47,7 @@ type Raw = Record<string, unknown>;
 
 /** 읽기 규칙이 내준 게시판 한 줄(지운 것 · 못 보는 것은 없어요) */
 async function viewBoard(tx: Tx, id: string): Promise<BoardRow | null> {
-  const [r] = (await tx`select * from app.boards where id = ${id}`) as unknown as Raw[];
+  const [r] = (await tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b where b.id = ${id}`) as unknown as Raw[];
   return r ? toBoard(r) : null;
 }
 
@@ -61,6 +61,12 @@ async function boardGate(tx: Tx, v: Parameters<typeof can>[0], id: unknown): Pro
   if (b && b.t === "board" && isOk(can(v, "board.view", boardTarget(b)))) return { board: b };
   const [g] = (await tx`select id, t, kind, view, write, comments, show_pw, show_member, deleted from app.board_gate(${id})`) as unknown as Raw[];
   if (!g || g.t !== "board") return NOT_FOUND;
+  // 세계형 게시판인데 세계형을 껐으면 〈지금은 세계형을 쓰지 않아요〉(D6a 14장 18번) — 볼 수 있던 사람에게만. 못 보는 사람에게는 보통의 "권한 없음"
+  if (g.kind === "world" && !g.deleted) {
+    const [w] = (await tx`select app.w_on() as on`) as unknown as Raw[];
+    const see = boardTarget(toBoard({ ...g, world_on: true, name: "", in_menu: false, on_desk: false, ord: 0, per_pc: 1, per_mob: 1, new_tab: false, deleted_at: null }));
+    if (w?.on !== true && isOk(can(v, "board.view", see))) return { ok: false, error: "blocked", reason: "world_off" };
+  }
   const t = boardTarget(toBoard({ ...g, name: "", in_menu: false, on_desk: false, ord: 0, per_pc: 1, per_mob: 1, new_tab: false, deleted_at: g.deleted ? new Date(0) : null }));
   const a = can(v, "board.view", t);
   if (a.result === "notfound") return NOT_FOUND;
@@ -74,7 +80,7 @@ export const list_boards = defineDoor<null, BoardItem[]>({
   open: "anyone",
   input: () => ({ ok: true, value: null }),
   run: async (ctx) => {
-    const rows = ((await ctx.tx`select * from app.boards order by ord, id`) as unknown as Raw[]).map(toBoard);
+    const rows = ((await ctx.tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b order by b.ord, b.id`) as unknown as Raw[]).map(toBoard);
     return done(rows.filter((b) => b.t === "link" || isOk(can(ctx.viewer, "board.view", boardTarget(b)))).map(boardItem));
   },
 });
@@ -381,10 +387,11 @@ export const board_admin_list = defineDoor<null, AdminBoardItem[]>({
     const v = ctx.viewer;
     const a = can(v, "board.manage");
     if (!isOk(a)) return a.result === "notfound" ? NOT_FOUND : a.result === "blocked" ? { ok: false, error: "blocked", reason: a.reason } : FORBIDDEN;
-    const boards = ((await ctx.tx`select * from app.boards where kind is distinct from 'world' order by ord, id`) as unknown as Raw[]).map(toBoard);
+    // 세계형 게시판은 세계형을 끈 동안에도 목록에 남아요("세계형 꺼짐" — 시안 12-3). 켰는지는 world_on 칸으로 같이 보내요
+    const boards = ((await ctx.tx`select b.*, b.kind = 'world' and app.w_on() as world_on from app.boards b order by b.ord, b.id`) as unknown as Raw[]).map(toBoard);
     // 글 수 = 보는 사람이 읽을 수 있는 글만(읽기 규칙이 세요 — 남의 비공개 글 수가 새지 않게 · D7 D14)
     const counts = (await ctx.tx`select board_id, count(*)::int as n from app.posts group by board_id`) as unknown as Raw[];
     const n = new Map(counts.map((r) => [r.board_id as string, r.n as number]));
-    return done(boards.filter((b) => b.t === "link" || isOk(can(v, "board.view", boardTarget(b)))).map((b) => ({ ...boardItem(b), count: b.t === "link" ? 0 : (n.get(b.id) ?? 0) })));
+    return done(boards.filter((b) => b.t === "link" || isOk(can(v, "board.view", boardTarget(b.kind === "world" ? { ...b, world_on: true } : b)))).map((b) => ({ ...boardItem(b), count: b.t === "link" ? 0 : (n.get(b.id) ?? 0) })));
   },
 });

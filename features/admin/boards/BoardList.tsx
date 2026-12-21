@@ -5,6 +5,7 @@
 import { Icon } from "@/components/icons/Icon";
 import { FolderPicture } from "@/features/widgets/icons/IconDecorate";
 import { ADMIN_BOARDS as T } from "@/lib/text/adminBoards";
+import { WT } from "@/lib/world/text";
 import { useBoardDraft } from "./boardDraft";
 import styles from "./boards.module.css";
 
@@ -26,6 +27,7 @@ export function BoardList({ selected, onPick }: { selected: string | null; onPic
                 <small>
                   {sub}
                   {!b.in_menu ? ` · ${T.menuHidden}` : ""}
+                  {b.kind === "world" && !b.world_on ? ` · ${WT.admin.boardOff}` : ""}
                 </small>
               </span>
             </button>

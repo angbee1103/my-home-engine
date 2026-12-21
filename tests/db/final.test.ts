@@ -22,6 +22,8 @@ import type { Person } from "../access/types";
 import { PEOPLE } from "../access/types";
 import { PERSON_ID } from "../seed/people";
 import { SEED_HASH_LOGN, delegatesOf, seedDb } from "../seed/seedDb";
+import { seedPlay } from "../seed/playSeed";
+import { seedWorlds } from "../seed/worldSeed";
 import { LOGIN, type R } from "./browser";
 import { ROOT } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -79,13 +81,18 @@ afterAll(async () => {
 });
 
 let seq = 0;
-async function fresh(): Promise<Sql> {
+/** worlds = 세계형을 켜고 시험용 세계들을 넣은 홈(안 주면 세계형을 끈 홈 — V1 그대로) */
+async function fresh(worlds = false): Promise<Sql> {
   dbName = `v2f_${process.pid}_${++seq}`;
   await root!.unsafe(`create database ${dbName} template ${TMPL}`);
   sql = postgres(dbUrl(dbName), { max: 8, prepare: false, onnotice: () => {} });
   _setStorageForTests(memoryStore());
   _resetAllForTests();
   logs.length = 0;
+  if (worlds) {
+    await seedWorlds(sql);
+    await seedPlay(sql);
+  }
   return sql;
 }
 afterEach(async () => {
@@ -142,6 +149,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
   const boards = await col(s`select id as v from app.boards order by id`);
   const posts = await col(s`select id as v from app.posts order by id`);
   const files = await col(s`select id as v from app.files order by id`);
+  const worlds = await col(s`select id as v from app.w_worlds order by id`);
   const themes = await col(s`select id as v from app.themes order by id`);
   const months = await col(s`select distinct substr(start_day, 1, 7) as v from app.calendar_events union select to_char(now(), 'YYYY-MM')`);
   const autos = await col(s`select id as v from app.auto_backups`);
@@ -150,6 +158,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
     "install_state", "my_application", "get_viewer", "get_home", "member_list", "join_pending_list", "join_config_get", "delegate_get", "my_account", "audit_list",
     "list_boards", "board_admin_list", "trash_list", "book_presets_mine", "list_themes", "color_sets_list", "dday_list", "calendar_list", "notify_count",
     "notify_prefs_get", "version_info", "notice_list", "notice_band", "health_check", "backup_status",
+    "w_home_get", "w_owner_list", "w_mine", "w_rt_probe",
   ];
   for (const n of none) calls.push([n, []]);
   calls.push(["notify_list", [{}]], ["list_album_photos", [{}]]);
@@ -158,6 +167,13 @@ async function readCalls(s: Sql): Promise<Call[]> {
     calls.push(["get_board", [b]], ["list_posts", [b, {}]], ["list_posts", [b, { q: "CANARY" }]], ["log_speakers_known", [b]], ["log_style_mine", [b]], ["draft_get", [b, null]]);
     calls.push(["list_album_photos", [{ board: b }]]);
   }
+  for (const b of boards) calls.push(["w_list", [b]]);
+  for (const w of [...worlds, "no-such"]) calls.push(["w_get", [w]], ["w_member_pick", [w]], ["w_invite_people", [w]], ["w_link_list", [w]], ["w_char_desk", [w, null]], ["w_items", [w]]);
+  for (const c of [...((await s`select id from app.w_characters`).map((r) => r.id as string)), "no-such"]) calls.push(["w_char_get", [c]], ["w_bag", [c]]);
+  for (const w of [...worlds, "no-such"]) calls.push(["w_play", [w]], ["w_places", [w, null]], ["w_room_trash", [w]]);
+  for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) calls.push(["w_msgs", [r, null]], ["w_msgs", [r, { after: "2000-01-01T00:00:00Z" }]], ["w_rt_token", [r]], ["w_entries", [r]], ["w_act_view", [r]]);
+  for (const r of await s`select id, world_id from app.w_rooms`) calls.push(["w_places", [r.world_id as string, r.id as string]]);
+  for (const t of ["A".repeat(32), "no-such"]) calls.push(["w_link_look", [t]]);
   for (const p of posts) calls.push(["get_post", [p]], ["list_comments", [p]], ["list_memo_entries", [p]], ["get_log", [p]], ["get_log_parts", [p, 1, ["m0", "c0"]]]);
   for (const f of files) calls.push(["file_url", [f]], ["file_original", [f]]);
   calls.push(["file_urls", [files]]);
@@ -227,7 +243,7 @@ const lines = SHEET.filter((l) => l.since === "B16");
 const PROBES: Record<string, () => Promise<void>> = {
   /** 모든 표 · 응답 · 오류 정보 복사에 계정 비밀번호 · 키 · 접속한 곳 0 */
   async B11() {
-    const s = await fresh();
+    const s = await fresh(true);
     // 남는 흔적을 일부러 만들어요: 로그인(성공 · 실패) · 글 비밀번호(맞음 · 틀림) · 다시 정하기 코드 · 가입 신청
     const owner = await as("owner");
     const stranger = new Browser();
@@ -291,7 +307,7 @@ const PROBES: Record<string, () => Promise<void>> = {
 
   /** 여러 읽기 문을 한 번에 — 따로 부른 것과 같은 답 · 정해진 거절 */
   async Z48() {
-    const s = await fresh();
+    const s = await fresh(true);
     const calls = (await readCalls(s)).filter(([n]) => n !== "health_check" && n !== "get_home"); // 연결 점검 · 홈은 그때의 시각 · 저장소 쪽지가 섞여 두 번 부르면 달라요
     // 사람마다: 묶음의 답 = 하나씩 부른 답(같은 순서 · 같은 몸)
     for (const who of ["guest", "pending", "member1", "co", "owner"] as const) {
@@ -338,7 +354,7 @@ const PROBES: Record<string, () => Promise<void>> = {
 
   /** 오류 응답 · 오류 정보 복사 안에 키 · 아이디 · 홈 주소 · 글 번호 0 · DB가 낸 오류 글이 그대로 안 나옴 */
   async S12() {
-    const s = await fresh();
+    const s = await fresh(true);
     const ids = (await s`select login_id from app.members`).map((r) => r.login_id as string);
     const postIds = (await s`select id from app.posts`).map((r) => r.id as string);
     const words = await secretWords(s);
@@ -399,15 +415,15 @@ describe.skipIf(!ADMIN)("정답지 — B16(전체 훑기)", () => {
 /* ── 스위치 열 가지 전부(덤) ─────────────────────────────────── */
 
 describe.skipIf(!ADMIN)("맡기기 스위치 열 가지 — 하나씩 끈 공동 작성자", () => {
-  it("V1 스위치 아홉마다 '그것만 끈' 정답지 줄(I3-○)이 있고, 세계형 스위치는 V1 문 어디에도 안 쓰여요", () => {
+  it("V1 스위치 아홉마다 '그것만 끈' 정답지 줄(I3-○)이 있고, 세계형 스위치는 홈 쪽 문 어디에도 안 쓰여요(세계형 설정 문 w_home_set만 — 정답지 Y17)", () => {
     expect(DELEGATE_KEYS.length).toBe(10);
     for (const k of DELEGATE_KEYS_V1) {
       const has = SHEET.some((l) => l.id.startsWith("I3-") && l.delegates === `except:${k}`);
       expect(has, `스위치 ${k}을(를) 끈 줄`).toBe(true);
     }
     const src = readdirSafe(join(ROOT, "lib/server/doors")).map((f) => readFileSync(join(ROOT, "lib/server/doors", f), "utf8")).join("\n");
-    // 'world'는 게시판 종류(세계형 게시판을 V1 목록에서 빼는 물음)로만 나와요 — 맡기기 스위치로 쓰는 곳 0
-    const uses = [...src.matchAll(/.{0,40}["']world["']/g)].map((m) => m[0]).filter((x) => !/kind is distinct from\s*$/.test(x.replace(/["']world["']$/, "")));
+    // 'world'는 게시판 · 휴지통 줄의 종류로, 그리고 맡기기 값을 저장하는 문(delegate_set)의 열쇠 이름으로만 나와요 — 맡은 것으로 쓰는 곳 0
+    const uses = [...src.matchAll(/.{0,40}["']world["']/g)].map((m) => m[0]).filter((x) => /has_delegate|holds\(|delegate[s]?(\.|\[)/.test(x));
     expect(uses, "V1 서버 문이 세계형 스위치를 봐요").toEqual([]);
   });
 
@@ -442,7 +458,7 @@ describe.skipIf(!ADMIN)("맡기기 스위치 열 가지 — 하나씩 끈 공동
     const want: Record<string, string> = { members: "member_list", approve: "join_pending_list", join: "join_config_get", boards: "board_admin_list", theme: "color_sets_list", backup: "backup_status" };
     const base = shut.get("(모두 켬)")!;
     for (const [k, door] of Object.entries(want)) expect(shut.get(k)!.has(door) && !base.has(door), `${k}을(를) 끄면 ${door}이(가) 막혀요`).toBe(true);
-    expect([...shut.get("world")!].filter((n) => !base.has(n)), "세계형 스위치를 꺼도 V1 읽기 문은 그대로").toEqual([]);
+    expect([...shut.get("world")!].filter((n) => !base.has(n)), "세계형 스위치를 끄면 [실시간 확인] 하나만 막혀요 · V1 읽기 문은 그대로").toEqual(["w_rt_probe"]);
   }, 600_000);
 });
 

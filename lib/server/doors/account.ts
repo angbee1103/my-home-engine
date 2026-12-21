@@ -9,6 +9,7 @@ import { nameKey } from "@/lib/text/names";
 import { normCode, resetCodeHash } from "../codes";
 import type { Tx } from "../db";
 import { FORBIDDEN, defineDoor, invalid, type GuardCtx } from "../door";
+import { addClaim, findLink, lockClaims, releaseClaims, takeLink } from "@/lib/world/server/link";
 import { newId } from "../ids";
 import { hashPassword, verifyNobody, verifyPassword } from "../password";
 import { clientKey, lockHit, rateClear, rateHit, ratePeek } from "../rate";
@@ -104,11 +105,11 @@ export const sign_out = defineDoor<{ endpoint: string | null }, null>({
 
 const HOUR = 3_600_000;
 
-type JoinIn = { nickname: unknown; login_id: unknown; password: unknown; password2?: unknown; invite?: unknown; answer?: unknown; age_ok?: unknown };
+type JoinIn = { nickname: unknown; login_id: unknown; password: unknown; password2?: unknown; invite?: unknown; answer?: unknown; age_ok?: unknown; world_link?: unknown };
 
 /** 승인 대기로 들어가는 칸만 골라요(그 밖의 칸 — 역할 · 승인한 때 · 번호 — 은 버려요 · A8) */
 function pickJoin(raw: Record<string, unknown>): JoinIn {
-  return { nickname: raw.nickname, login_id: raw.login_id, password: raw.password, password2: raw.password2, invite: raw.invite, answer: raw.answer, age_ok: raw.age_ok };
+  return { nickname: raw.nickname, login_id: raw.login_id, password: raw.password, password2: raw.password2, invite: raw.invite, answer: raw.answer, age_ok: raw.age_ok, world_link: raw.world_link };
 }
 
 /** 쓸 수 있는 초대 코드인가(틀림 · 기한 지남 · 다 씀 · 지움 = 모두 "아니요") */
@@ -162,15 +163,20 @@ export const join_apply = defineDoor<JoinIn, { status: "pending" }>({
     if (id.ok && (await tx`select 1 from app.members where login_id = ${id.value} and role <> 'rejected'`).length) fields.push("login_id_taken");
     if (nick.ok && (await tx`select 1 from app.members where name_key = ${key} and role <> 'rejected'`).length) fields.push("nickname_taken");
     const invite = typeof input.invite === "string" ? input.invite.trim().toUpperCase().slice(0, 64) : "";
-    if (mode === "invite" && !(await inviteOk(tx, invite, now))) fields.push("invite");
+    // 세계 초대 링크로 왔으면 초대 코드는 필요 없어요(D2 2-2) — 대신 링크가 맞아야 해요(틀림 · 끝남 · 다 씀 · 지움 = 같은 답)
+    const byLink = input.world_link !== undefined && input.world_link !== null;
+    if (byLink && !(await findLink(tx, input.world_link, now))) fields.push("link");
+    if (mode === "invite" && !byLink && !(await inviteOk(tx, invite, now))) fields.push("invite");
     if (home!.age_on === true && input.age_ok !== true) fields.push("age");
     if (fields.length || !nick.ok || !id.ok || !pw.ok) return invalid(...fields);
 
     // 도배 막기: 된 신청만 세요(이 거래가 없던 일이 되면 센 것도 같이 — 둘이 동시에 와도 한도를 못 넘어요)
     const hit = await rateHit(tx, "join", ip, hour, now);
     if (hit.n > JOIN_FLOOD.perHour) return { ok: false, error: "blocked", reason: "flood" };
-    // 초대 코드의 남은 횟수는 "남아 있을 때만" 한 번에 줄여요(남은 1에 둘이 와도 한 사람만 — R2 · 늦은 쪽은 틀린 코드와 같은 말)
-    if (mode === "invite") {
+    // 초대 코드 · 세계 초대 링크의 남은 횟수는 "남아 있을 때만" 한 번에 줄여요(남은 1에 둘이 와도 한 사람만 — R2 · 늦은 쪽은 틀린 코드와 같은 말)
+    const link = byLink ? await takeLink(tx, input.world_link, now) : null;
+    if (byLink && !link) return invalid("link");
+    if (mode === "invite" && !byLink) {
       const used = await tx`
         update app.invite_codes set uses_left = case when uses_left is null then null else uses_left - 1 end
         where code = ${invite} and (expires_at is null or expires_at > ${now}::timestamptz) and (uses_left is null or uses_left > 0)
@@ -194,6 +200,7 @@ export const join_apply = defineDoor<JoinIn, { status: "pending" }>({
       return invalid(...(taken.length ? taken : ["login_id_taken"]));
     }
     await tx`insert into app.member_secrets (member_id, pw_hash, changed_at) values (${memberId}, ${await hashPassword(pw.value)}, ${now}::timestamptz)`;
+    if (link) await addClaim(tx, memberId, link, now); // 승인되면 그 세계에 "초대받음"(join_decide)
     // 주인 · "가입 승인"을 맡은 공동 작성자에게 알림(신청이 여럿이면 한 줄 · 이름은 안 실어요 — G15 · 가짜 문 noteJoin · B13)
     await noteJoin(ctx, memberId);
     await ctx.session.start(memberId, false);
@@ -226,6 +233,8 @@ export const join_cancel = defineDoor<null, { done: true }>({
   input: () => ({ ok: true, value: null }),
   run: async (ctx) => {
     if (!isOk(can(ctx.viewer, "account.cancel"))) return FORBIDDEN;
+    await lockClaims(ctx.tx, ctx.viewer.id);
+    await releaseClaims(ctx.tx, ctx.viewer.id!); // 세계 초대 링크로 온 신청이면 쓴 횟수를 돌려줘요(D6a 4-4)
     const gone = await ctx.tx`delete from app.members where id = ${ctx.viewer.id} and role in ('pending', 'rejected') returning id`;
     if (!gone.length) return FORBIDDEN;
     await recount(ctx.tx, "join", ctx.now); // 취소한 신청은 안 읽은 가입 알림의 수에서 빠져요

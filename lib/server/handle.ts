@@ -124,6 +124,8 @@ export async function enterViewerScope(tx: Tx, viewerId: string | null, asViewer
 }
 
 type Ran = { result: Result<unknown>; cookies: string[] };
+/** 내려가기 전 걸음이 넘기는 설정 하나의 크기 끝(글자 — 볼 수 있는 방 번호 400개쯤) */
+const PREP_MAX = 64 * 1024;
 
 async function runDoor(door: AnyDoor, args: unknown[], headers: Headers, deps: HandleDeps): Promise<Ran> {
   const sql = deps.db();
@@ -154,8 +156,16 @@ async function runDoor(door: AnyDoor, args: unknown[], headers: Headers, deps: H
     if (door.open === "signed_in" && viewer.id === null) throw new Undo(FORBIDDEN);
     session = sessionOps(tx, who, door.mode === "write", now);
     pass = passOps(tx, passToken, door.mode === "write");
-    await enterViewerScope(tx, viewer.id, door.mode === "read" && door.reads !== "server", passToken ? passHash(passToken) : null);
     const ctx: DoorCtx = { viewer, tx, now, afterCommit: (fn) => void after.push(fn), later: (fn) => void later.push(fn), session: session.ops, pass: pass.ops, pre: note, headers, store };
+    // 내려가기 전 걸음(W5-①) — 서버 모습으로 셈해 거래 안 설정으로 넘겨요. 이름은 app.w_… 만(다른 설정 — 보는 사람 · 역할 — 을 못 바꾸게)
+    if (door.prep) {
+      const set = await door.prep(ctx, input, note);
+      for (const [k, val] of Object.entries(set)) {
+        if (!/^app\.w_[a-z_]{1,30}$/.test(k) || typeof val !== "string" || val.length > PREP_MAX) throw new Error(`[door] ${door.name}: prep setting ${k} refused`);
+        await tx`select set_config(${k}, ${val}, true)`;
+      }
+    }
+    await enterViewerScope(tx, viewer.id, door.mode === "read" && door.reads !== "server", passToken ? passHash(passToken) : null);
     const result = await door.run(ctx, input);
     if (!result.ok) throw new Undo(result); // 거절 · 없음이면 이 거래에서 쓴 것은 통째로 없던 일
     return result;

@@ -24,9 +24,12 @@ export const BELL = {
   /** 메뉴줄 · 모바일 머리줄 단추의 이름 */
   button: (n: number) => (n > 0 ? `알림 ${n}개 안 읽음` : "알림"),
   gone: "볼 수 없는 글이에요",
+  goneInvite: "지금은 없는 초대예요",
+  goneWorld: "지금은 볼 수 없는 세계예요",
+  goneRoom: "지금은 볼 수 없는 대화방이에요",
   goneHint: "지워졌거나 지금은 볼 수 없어서 열 수 없어요",
   left: "나간 멤버",
-  where: { calendar: "캘린더", admin: "제어판" },
+  where: { calendar: "캘린더", admin: "제어판", world: "세계" },
   loadFailed: "알림을 불러오지 못했어요 · 잠시 뒤 다시 해 주세요",
 } as const;
 
@@ -41,6 +44,13 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   backup_due: "백업",
   storage: "저장 공간",
   usage_check: "사용량",
+  w_invite: "세계 초대",
+  w_join: "참여 신청",
+  w_char_wait: "캐릭터 승인",
+  w_msg: "세계 대화",
+  w_call: "불림",
+  w_vote: "투표",
+  w_story: "스토리 진행",
 };
 
 const WHAT: Record<CoBackupWhat, string> = {
@@ -51,7 +61,7 @@ const WHAT: Record<CoBackupWhat, string> = {
 
 /** 한 줄의 "무슨 일"(굵은 글) — 문이 준 칸만으로 지어요 */
 export function noteText(n: NotifyItem, today: string): string {
-  if (n.gone) return BELL.gone;
+  if (n.gone) return n.kind === "w_invite" ? BELL.goneInvite : n.kind === "w_msg" || n.kind === "w_call" || (n.kind === "w_vote" && !!n.where) ? BELL.goneRoom : n.kind.startsWith("w_") ? BELL.goneWorld : BELL.gone;
   const t = n.title ?? "";
   const who = n.who ?? BELL.left;
   switch (n.kind) {
@@ -64,7 +74,7 @@ export function noteText(n: NotifyItem, today: string): string {
     case "join":
       return n.count > 1 ? `가입 신청이 ${n.count}개 들어왔어요` : "가입 신청이 들어왔어요";
     case "co_backup":
-      return `${who} 님이 ${WHAT[n.what ?? "make"]}`;
+      return `${who} 님이 ${WHAT[(n.what as CoBackupWhat | null) ?? "make"]}`;
     case "co_reset":
       return `${who} 님이 ${n.whom ?? BELL.left} 님의 다시 정하기 코드를 만들었어요`;
     case "backup_due":
@@ -73,6 +83,20 @@ export function noteText(n: NotifyItem, today: string): string {
       return `사진 저장 공간을 ${n.pct ?? 0}% 썼어요`;
     case "usage_check":
       return "이번 달 사용량을 확인해 주세요";
+    case "w_invite":
+      return `세계 "${t}"에 초대받았어요`;
+    case "w_join":
+      return n.what === "rejected" ? `세계 "${t}"의 참여 신청이 거절됐어요 · 이유를 보고 고쳐서 다시 신청할 수 있어요` : `세계 "${t}"의 참여 신청이 승인됐어요`;
+    case "w_char_wait":
+      return n.count > 1 ? `세계 "${t}"에 승인을 기다리는 캐릭터가 ${n.count}명 왔어요` : `세계 "${t}"에 승인을 기다리는 캐릭터가 왔어요`;
+    case "w_msg":
+      return n.count > 1 ? `세계 "${t}"에 새 메시지가 ${n.count}개 왔어요` : `세계 "${t}"에 새 메시지가 왔어요`;
+    case "w_call":
+      return n.count > 1 ? `세계 "${t}"에서 내 캐릭터를 ${n.count}번 불렀어요` : `세계 "${t}"에서 내 캐릭터를 불렀어요`;
+    case "w_vote":
+      return n.where ? (n.count > 1 ? `세계 "${t}"에서 투표가 ${n.count}번 시작됐어요` : `세계 "${t}"에서 투표가 시작됐어요`) : `세계 "${t}"의 투표가 동점이라 GM이 정해야 해요`;
+    case "w_story":
+      return n.count > 1 ? `세계 "${t}"의 이야기가 ${n.count}번 진행됐어요` : `세계 "${t}"의 이야기가 진행됐어요`;
   }
 }
 
@@ -81,7 +105,7 @@ export function noteWhere(n: NotifyItem): string {
   if (n.gone) return "";
   if (n.kind === "calendar") return BELL.where.calendar;
   if (n.where) return n.where;
-  return n.kind === "memo" || n.kind === "comment" ? "" : BELL.where.admin;
+  return n.kind === "memo" || n.kind === "comment" ? "" : n.kind.startsWith("w_") ? BELL.where.world : BELL.where.admin;
 }
 
 /** 한 줄의 "언제 · 종류"(작은 아랫글) */
@@ -172,6 +196,20 @@ export const PUSH_TEXT = {
         return `사진 저장 공간을 ${pct ?? 0}% 썼어요`;
       case "usage_check":
         return "이번 달 사용량을 확인해 주세요";
+      case "w_invite":
+        return "세계에 초대받았어요";
+      case "w_join":
+        return "세계 참여 신청의 결과가 나왔어요";
+      case "w_char_wait":
+        return count > 1 ? `승인을 기다리는 캐릭터가 ${count}명 왔어요` : "승인을 기다리는 캐릭터가 왔어요";
+      case "w_msg":
+        return count > 1 ? `새 메시지 ${count}개` : "새 메시지";
+      case "w_call":
+        return "내 캐릭터를 불렀어요";
+      case "w_vote":
+        return "투표가 시작됐어요";
+      case "w_story":
+        return "이야기가 진행됐어요";
     }
   },
   /** 방해 금지 동안 보내지 않고 세어 둔 수(실험 26 — 끝난 뒤 처음 보내는 알림에) */

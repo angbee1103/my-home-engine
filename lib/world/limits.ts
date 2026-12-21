@@ -1,0 +1,243 @@
+/**
+ * 세계형(V2)의 숫자 표 — 세계형의 글자 수 · 횟수 · 시간은 전부 여기에만 적어요(코어의 lib/config/limits.ts에는 섞지 않아요 — 떼어 낼 수 있게).
+ *
+ * 기준: 프로젝트 문서 `design/D1-scope-terms-numbers.md` 4-7 + `design/D11-world-additions.md` 16장 + `design/D11-W0-3.md`.
+ * - 묶음이 자기 숫자를 더할 때 D1 4-7 · D11 16장의 이름 그대로 옮겨요. 여기 없는 숫자를 코드에 직접 쓰지 않아요.
+ * - 묶음마다 그 값을 처음 쓸 때 채워요(W0-③ = "한 번만" 틀 · 실시간 길 · W1-① = 세계 · 사람).
+ */
+
+import { INVITE_CODE } from "@/lib/config/limits";
+
+/**
+ * 요청 번호표(D6a 12장 원칙 2 · D11 6장 · app.w_requests).
+ * - keyMin ~ keyMax = 브라우저가 만든 번호표의 글자 수(영어 · 숫자 · `_` · `-`)
+ * - keepHours = 이만큼 지난 번호표는 날마다 도는 일이 지워요(끊겨서 다시 보내는 것은 몇 초 ~ 몇 분 안의 일이라 넉넉한 값)
+ * - resultBytes = 다시 보낸 요청에 돌려줄 "처음 답"의 끝(넘는 답은 적지 않고, 다시 온 요청에는 "이미 됐어요"만)
+ */
+export const REQ_TICKET = { keyMin: 16, keyMax: 64, keepHours: 48, resultBytes: 8 * 1024 } as const;
+
+/**
+ * 한 문이 한 번에 잠글 수 있는 방 · 캐릭터 수의 끝(잠금의 차례 틀 — lib/world/server/once.ts).
+ * 방 하나의 사람 수(WORLD_MAX 30)보다 넉넉하게. 넘으면 문을 잘못 만든 것이라 오류로 멈춰요.
+ * - rooms: "모든 대화방 공지" · 일차 +1 · 세계 전체 엔딩이 든 흐름은 그 세계의 **열린 방을 모두** 잠가요 → 한 세계의 열린 방 수(ROOM_LIMITS.open 100)보다 커야 해요.
+ *   16이던 때는 열린 방이 17개째가 되는 세계에서 그런 진입이 모두 오류로 멈췄어요(D11-review-4 3장 ⑤ — 시험 world-review4가 두 값을 견줘요)
+ */
+export const LOCK_MAX = { rooms: 128, chars: 64, extra: 64 } as const;
+
+/**
+ * 실시간 표시(브라우저가 대화방 채널에 붙을 때 내는 짧은 표시 — D11-W0-3 3장).
+ * - ttlSec = 표시가 사는 시간. 방에서 빠진 사람이 새 글을 더 들을 수 있는 가장 긴 시간이기도 해요(Supabase 실시간은 표시가 끝나면 끊어요).
+ * - renewBeforeSec = 끝나기 이만큼 전에 새 표시로 바꿔요(탭이 보일 때만)
+ * - topicsMax = 표시 하나에 실을 수 있는 채널 수(넘으면 지금 보는 방 것만 실어요)
+ * - topicsMax = 출입증 하나에 적는 채널의 끝(방 전체 · 쓰는 중 · GM + 그 방의 내 캐릭터들 — 한 사람의 캐릭터는 CHAR_LIMITS.safe까지)
+ */
+export const RT_TOKEN = { ttlSec: 300, renewBeforeSec: 60, topicsMax: 40 } as const;
+
+/**
+ * 대화 글 한 편의 길이(D1 4-7 `MSG_MAX` · `GM_MSG_MAX`) — 확정 2026-12-15 · D11-W0-3 10장 ②.
+ * - MSG_MAX = 대화방에 한 번 보내는 글의 글자 수 끝(넉넉하게 5,000자 — 한글 5,000자 ≈ 15KB · 실시간 한 번에 실을 수 있는 256KB에 한참 못 미쳐요)
+ * - GM_MSG_MAX.body = GM 글 보내기의 글(시안 값 1,000자를 같은 값으로 맞춤) · name = 직접 쓴 이름(시안 값 그대로)
+ * 서버가 이 값으로 다시 검사해요(화면의 칸 길이만 믿지 않아요) — 문은 W2에서.
+ */
+export const MSG_MAX = 5000;
+export const GM_MSG_MAX = { body: 5000, name: 12 } as const;
+
+/**
+ * 세계 · 사람(D1 4-7 · 시안 10-5 · 11-1).
+ * - name · one = 세계 이름 · 한 줄 소개(WORLD_NAME_MAX · WORLD_SUB_MAX)
+ * - people = 최대 인원(WORLD_MAX) · people0 = 처음 값(WORLD_MAX_0) · coGm = 공동 GM(CO_GM_MAX) · app = 세계 앱 이름(WORLD_APP_MAX)
+ * - perChar = 한 사람당 캐릭터 수의 끝(0 = 제한 없음 — CHAR_PER)
+ * - intro · notice · credit · sysName = 소개 글 · 주의사항 글 · 만든 사람과 이용 조건 · 시스템 계정 이름(시안 11-1의 칸 길이)
+ */
+export const WORLD_LIMITS = { name: 20, one: 40, people: { min: 1, max: 30 }, people0: 10, perChar: { min: 0, max: 5 }, coGm: 3, app: 12, intro: 2000, notice: 300, credit: 60, sysName: 12 } as const;
+
+/** 세계 목록 · 참여자 탭의 한 쪽(시안 10-5 · 10-6) — 소개 칸을 열면 카드가 두 줄로 줄어요 */
+export const WORLD_PER = { pc: 9, pcOpen: 6, mobile: 5, peoplePc: 7, peopleMobile: 6 } as const;
+/** 찾기 칸의 글자 수 · 주인의 〈이 홈의 세계〉 한 쪽 · 홈 멤버 고르기 한 쪽 · 초대할 사람 고르기 한 쪽(시안 10-5) · 초대 링크 한 쪽 */
+export const WORLD_FIND = { q: 40, ownerPer: 8, pickPer: 8, invitePer: 6, linkPer: 3 } as const;
+
+/**
+ * 세계 초대 링크(WORLD_INVITE) — 끝나는 날 · 쓸 수 있는 횟수의 선택지와 처음 값은 홈 초대 코드와 같아요(D6a 15장 ③ · 시안 12-5).
+ * - keep = 한 세계에 같이 둘 수 있는 링크 수(끝난 것 포함 — 지우면 새로 만들 수 있어요) · tokenBytes = 링크 값의 무작위 바이트(주소의 # 뒤)
+ */
+export const WORLD_INVITE = { days: INVITE_CODE.expiryDays, uses: INVITE_CODE.uses, days0: INVITE_CODE.defaultExpiryDays, uses0: INVITE_CODE.defaultUses, keep: 10, tokenBytes: 24 } as const;
+
+/**
+ * 캐릭터(D1 4-7 `CHAR_*` · 시안 10-7/8 · 11-1 캐릭터 규칙) — 숫자는 시안 World-Char · World-Set의 칸 그대로, 시안에 없는 것만 정함(D11-W1-3 3장).
+ * - name = 이름(CHAR_NAME_MAX) · reason = 거절 이유(CHAR_REJECT_MAX) · skill = 스킬 이름과 하고 싶은 것(SKILL_REQ_MAX)
+ * - line · text = 프로필 칸 글자 수(한 줄 · 여러 줄 — 시안의 예시 값보다 넉넉하게)
+ * - safe = 한 사람당 캐릭터 수가 "제한 없음"(0)일 때의 안전 끝
+ */
+export const CHAR_LIMITS = { name: 12, reason: 200, skill: { n: 20, d: 300 }, line: 30, text: 500, safe: 30 } as const;
+
+/**
+ * 캐릭터 규칙(세계 설정 › 캐릭터 규칙 — 시안 World-Set)
+ * - stat = 주스탯 하나의 범위 · stats = 주스탯 수 · trait = 특성 하나의 범위 · traits = 특성 수 · trN = 특성 시작 포인트 · pf = 프로필 칸 수
+ * - *Name · desc = 이름 · 설명의 글자 수 · total0 · trN0 = 처음 값
+ */
+export const RULE_LIMITS = {
+  stat: { min: 1, max: 10 }, stats: { min: 1, max: 8 }, statName: 8,
+  trait: { min: 1, max: 100 }, traits: { min: 0, max: 12 }, traitName: 10,
+  desc: 40, trN: { min: 1, max: 30 }, pf: { min: 0, max: 8 }, pfName: 10, total0: 25, trN0: 3,
+} as const;
+
+/** 쪽 나누기(시안 — 특성 나누기 · GM 탭의 승인 목록 · 세계 설정의 줄). 저절로 임시 저장하는 때는 홈의 쓰던 글과 같아요(DRAFT_AUTOSAVE) */
+export const CHAR_PER = { traits: 4, waiting: 4, set: 4 } as const;
+
+/**
+ * 대화방(D1 4-7 `ROOM_NAME_MAX` · D11-W0-3 7-4 · 시안 10-9).
+ * - name = 방 이름 · open = 한 세계의 진행 중인 방 수(ROOM_OPEN_MAX — 끝없이 늘지 않게 두는 울타리) · chars = 한 방에 든 캐릭터 수(잠금 틀의 LOCK_MAX.chars보다 작게)
+ * - perPc · perMobile = 대화목록의 한 쪽 · pick = 참여자 고르기의 한 쪽
+ */
+export const ROOM_LIMITS = { name: 30, open: 100, chars: 60, perPc: 7, perMobile: 6, pick: 6 } as const;
+/** 메시지를 한 번에 받는 수 — page = 처음 · 지난 글 더 보기 · after = 놓친 글(더 있으면 이어서 받아요, 많아도 rounds번) · focusSec = 탭으로 돌아올 때 다시 묻는 사이의 가장 짧은 틈 */
+export const MSG_PAGE = { page: 50, after: 100, rounds: 5, focusSec: 5 } as const;
+/**
+ * 실시간으로 이어져 있기(W2-② · D11-W2-2).
+ * - hideSec = 탭이 뒤로 간 뒤 이만큼 지나면 끊어요(잠깐 다른 탭을 보고 오는 동안은 그대로) · lostSec = 끊긴 지 이만큼 지나면 [새 글 보기]가 나와요
+ * - retrySec = 다시 잇는 사이(뒤로 갈수록 길게 · 다 쓰면 멈추고, 탭으로 돌아오거나 방을 옮길 때 다시) — 끝없이 두드리지 않게
+ * - joinSec = 붙기를 기다리는 끝 · gapMs = 앞 글이 빈 줄이 오면 이만큼 기다려 봐요(차례만 바뀌어 온 것이면 서버에 안 물어도 돼요)
+ * - oldSec = 붙었을 때 화면의 자료가 이보다 오래됐으면 한 번 새로 받아요(끊긴 동안 · 다른 방에 있던 동안 바뀐 막대와 장착 — W3-①)
+ */
+export const LIVE = { hideSec: 20, lostSec: 3, retrySec: [1, 3, 8, 20, 45, 60, 60, 60], joinSec: 10, gapMs: 400, oldSec: 5 } as const;
+/**
+ * "쓰는 중…" — 실시간 메시지는 "보낸 1 + 듣는 사람 수"로 세서(한 달 200만) 글자마다 보내지 않아요.
+ * - idleSec = 이만큼 안 쓰면 "멈췄어요"를 보내요 · beatSec = 길게 쓰는 동안 이만큼마다 한 번 더 · showSec = 소식이 끊겨도 이만큼 뒤에는 사라져요(beatSec보다 길게)
+ * - names = 이름을 다 적는 사람 수(넘으면 "N명이")
+ */
+export const TYPING = { idleSec: 8, beatSec: 25, showSec: 30, names: 3 } as const;
+/** [실시간 확인](제어판 › 멤버 › 세계형) — 답을 기다리는 시간. quietSec = "안 와야 하는 것"을 기다려 보는 시간 · joinTries = 붙기를 이만큼 해 본 뒤에 "안 됨"(한동안 안 쓴 실시간은 첫 번에 늦게 깨요 — D11-W2-2 5-2) */
+export const LIVE_CHECK = { joinTries: 3, joinSec: 10, arriveSec: 8, quietSec: 2, ttlSec: 120 } as const;
+/** 내 글 고치기(D1 4-7 `MSG_EDIT_H`) — 보낸 지 이만큼 안까지(서버 시계 · GM 쪽의 자기 캐릭터 글은 제한 없음). 지우기에는 시간 제한이 없어요 */
+export const MSG_EDIT_H = 24;
+/** 대화에 한 번에 올리는 사진 수의 끝(영상은 하나 — 사진과 섞지 않아요) */
+export const MSG_PHOTOS = 4;
+/**
+ * 주사위(시안 10-9의 주사위 창 · 글로 치는 명령).
+ * - n · side · mod = 글로 칠 때의 범위(개수 · 면 · 보정) · sides = 창에서 고르는 면 · panelN · panelMod = 창의 − + 로 가는 끝
+ * - items · item = 선택지 수 · 선택지 하나의 글자 수
+ */
+export const DICE = { n: { min: 1, max: 20 }, side: { min: 2, max: 999 }, mod: 999, sides: [4, 6, 8, 10, 12, 20, 100], panelN: 10, panelMod: 10, items: { min: 2, max: 20 }, item: 40 } as const;
+/**
+ * 안 읽음 · 읽은 곳(D6a 4-5).
+ * - max = 세는 끝(넘으면 "99+") · waitSec = 새 글을 본 뒤 이만큼 모아서 "여기까지 읽었어요"를 한 번 · keep = 고정 · 음소거로 둘 수 있는 방 수
+ */
+export const UNREAD = { max: 100, waitSec: 8, keep: 200 } as const;
+/** 보고 있는 방 — 화면이 beatSec마다 알리고, keepSec이 지나면 안 보는 것으로 쳐요(보고 있는 방의 알림은 안 보내요) */
+export const PRESENCE = { beatSec: 240, keepSec: 300 } as const;
+/** 출입증 하나에 적는 "다른 방의 신호" 채널 수 — 내 캐릭터가 든 방부터 · 최근 글 순(실시간 메시지를 아끼려고 끝이 있어요) */
+export const RT_ROOMS = 20;
+
+/* ── 상태 · 가방 · 장비 · 효과(W3-① · D1 4-7 `CHAR_RULE_MAX` · `BAG` · `LIST_MAX` · `EFFECT_PARTS` · 시안 11-1 · 11-3) ── */
+
+/** 상태 하나(체력 · 오염도 · 정신력)의 범위 · 이름의 글자 수 · 설정의 − + 한 번 */
+export const BAR = { min: 0, max: 100, name: 6, step: 5 } as const;
+/**
+ * 소지(세계 설정 › 캐릭터 규칙 › 소지 · 프로필과 시작)
+ * - bag = 가방 칸(0 = 제한 없음) · bag0 = 처음 값 · page = 상태 칸에서 한 쪽에 보이는 칸 · safe = "제한 없음"일 때도 넘지 않는 끝
+ * - eq = 장비칸의 가짓수 · eqN = 한 가지의 칸 수 · eqName = 이름
+ * - items = 시작 아이템의 가짓수 · itemN = 개수 · money = 시작 화폐(step씩) · moneyMax = 한 캐릭터가 가질 수 있는 끝
+ */
+export const BAG = {
+  bag: { min: 1, max: 60 }, bag0: 20, page: 20, safe: 500,
+  eq: { min: 0, max: 5 }, eqN: { min: 1, max: 3 }, eqName: 8,
+  items: { min: 0, max: 6 }, itemN: { min: 1, max: 20 }, money: { min: 0, max: 1000 }, moneyStep: 10, moneyMax: 9_999_999,
+} as const;
+/**
+ * 주기 · 교환 · 받을 것(W3-② · D11-W3-2)
+ * - want = 교환 신청의 "받고 싶은 것" 글자 수 · wait = 한 캐릭터가 걸어 둘 수 있는 교환 수(잠긴 물건이 쌓이지 않게) · count = 한 번에 옮기는 개수의 끝
+ */
+export const TRADE = { want: 40, wait: 5, count: { min: 1, max: 999 } } as const;
+/** 목록 한도 — big = 아이템 · 레시피 · 탐색 표 / small = 나머지 */
+export const LIST_MAX = { big: 2000, small: 1000 } as const;
+/**
+ * 아이템 한 개의 칸(시안 11-3 › 아이템)
+ * - left = 처음 남은 횟수 · stack = 한 칸에 겹치기 · price = 가격 · effects = 효과 줄 수 · cats · rars = 분류 · 희귀도의 수 · weight = 뽑기 가중치 · coin = 화폐 이름
+ */
+export const ITEM_LIMITS = {
+  name: 20, desc: 200, say: 60, left: { min: 1, max: 99 }, left0: 5, stack: { min: 1, max: 99 }, stack0: 10, price: { min: 0, max: 99_999 }, effects: 12,
+  cats: { min: 1, max: 12 }, catName: 8, rars: { min: 1, max: 8 }, rarName: 8, weight: { min: 1, max: 1000 }, coin: 6,
+} as const;
+/**
+ * 효과 한 줄(시안 11-3 › 효과 창)
+ * - parts = 수치 조각 수(EFFECT_PARTS) · num = 숫자 하나의 끝 · mul = 배수 · dice = 주사위 개수 · sides = 면
+ * - dur = 지속의 N(턴 · 시간) · foes = 무작위 적의 수 · pct = 확률 · per = 특성 1점당 값
+ */
+export const EFFECT = {
+  parts: 6, num: 99_999, mul: { min: 0, max: 99 }, dice: { min: 1, max: 20 }, sides: [4, 6, 8, 10, 12, 20, 100],
+  dur: { min: 1, max: 999 }, foes: { min: 1, max: 99 }, pct: { min: 1, max: 100 }, per: { min: 0.01, max: 1000 },
+} as const;
+
+/* ── 블록 엔진 · 진입(W4-① · D6b 5-2 · 5-3 · 시안 World-Blocks `BT`) ── */
+
+/**
+ * 진입 하나 · 블록 하나의 칸(시안의 F(… { max, min }) 그대로 · 시안에 값이 없는 것은 D11-W4-1 12장 10번)
+ * - name = 버튼 글 · lock = 잠긴 문구 · cntN = 횟수의 N · conds = 보이는 조건 줄(COND_ROWS) · blocks = 진입 하나의 블록 수 · depth = 갈림길 깊이
+ * - snap = 시작할 때 뜨는 사본의 크기 끝(바이트) · body = 글 블록의 글자 수(대화 글과 같은 MSG_MAX) · runs = 글 조각 수
+ * - opts · opt = 선택지 수 · 글 · q = 질문 · lim = 제한시간(초 / 분) · lines · line = 대사 무작위의 줄 · 한 줄 · weight = 비율
+ * - dc = 성공수치 · coop = 협동 인원 · hmsg = 숨긴 판정의 문구 · probs = 확률 갈래 수 · memo = 관리용 메모 · wname = 직접 쓴 이름(GM 글과 같음)
+ */
+export const ENTRY_LIMITS = {
+  name: 20, lock: 60, cntN: { min: 1, max: 999 }, conds: 6, blocks: 300, depth: 8, snap: 256 * 1024,
+  body: 5000, runs: 200, opts: { min: 2, max: 8 }, opt: 40, q: 120, lim: { min: 0, max: 999 }, lines: { min: 1, max: 20 }, line: 300, weight: { min: 1, max: 100 },
+  dc: { min: 0, max: 999 }, coop: { min: 2, max: 20 }, hmsg: 200, probs: { min: 1, max: 8 }, memo: 200, wname: 12, val: 99_999, actN: { min: 1, max: 99 },
+} as const;
+/**
+ * 일어나는 일 블록 14종의 칸(W4-② · D11-W4-2 6장 6번 — 시안에 값이 없는 것은 제안 값)
+ * - cnt = 얻기 · 잃기 · 편지 첨부의 개수 끝 · coin = 한 블록이 주고 빼는 화폐 끝 · dice = 개수 칸의 주사위(개수 · 면 · 더하기)
+ * - effects = [효과] 블록 하나의 효과 줄 · title · body = [얻기 · 정보]와 [편지]의 글 · foes = [전투]의 적 줄 · wait = [편지] 도착까지(시간) · draw = [뽑기] 횟수
+ * - bgmTitle = [브금 바꾸기] · 세계 브금의 보일 이름 · vol = 소리 크기
+ */
+export const HAPPEN = {
+  cnt: 999, coin: 999_999, dice: { n: 20, m: 100, add: 999 }, effects: 8, title: 40, body: 2000, foes: 8, wait: 999, draw: { min: 1, max: 99 },
+  bgmTitle: 30, bgmUrl: 200, vol: { min: 10, max: 100, step: 10, d: 60 },
+} as const;
+/**
+ * 흐름 블록(W4-③ · 기획서 6장 · 시안 `BT` — 시안에 값이 없는 것은 제안 값 · D11-W4-3 6장 22번)
+ * - vote: 후보 수 · 후보 글 · 마감(분) / puzzle: 정답 수 · 정답 · 내는 답 글자 · 틀릴 횟수(0 = 무제한) · 힌트 · 한 캐릭터가 다시 낼 수 있기까지(밀리초)
+ * - timer: 시간(초 / 분 수) · 보일 이름 · 2분 전 알림(초 단위면 10초 전) / time: 알림 문구 · dayMax = 일차 끝
+ * - pause: 초 / ending: 덧붙일 글 · 카드 글 · 이름 / gmPick = 동점일 때 GM이 고르기
+ */
+export const FLOW = {
+  vote: { opts: { min: 2, max: 8 }, opt: 40, close: { min: 1, max: 9999 }, q: 120 },
+  puzzle: { ans: { min: 1, max: 8 }, ansLen: 40, guess: 40, tries: { min: 0, max: 99 }, hint: 200, hintN: { min: 1, max: 99 }, gapMs: 1500 },
+  timer: { n: { min: 1, max: 9999 }, label: 30, warnSec: 120, warnSecShort: 10 },
+  time: { msg: 120, dayMax: 99_999 },
+  pause: { min: 1, max: 60 },
+  ending: { body: 2000, card: 2000 },
+  dayOwn: 12,
+} as const;
+/** 세계 브금 · [브금 바꾸기]의 "천천히"(밀리초 — D6b 14장 `BGM_FADE` · 시안 "천천히 (2초)") */
+export const BGM_FADE = 2000;
+/** 한 세계의 진입 수 · 플래그 수(D6b 17장 22번 `WORLD_SIZE`의 일부 — 제안 값) */
+export const WORLD_SIZE = { entries: 2000, flags: 1000, flagName: 20 } as const;
+/**
+ * 판정 · 주사위(세계 설정 › 판정 · 주사위 — 기획서 5장 · 시안 World-Set `W0`)
+ * - dieN · dieM = 기본 주사위(개수 · 면) · faces = 고를 수 있는 면 · succ = 기본 성공수치 · crit = 대성공 · 대실패 범위(주사위 합)
+ */
+export const ROLL_RULES = { dieN: { min: 1, max: 5 }, faces: [4, 6, 8, 10, 12, 20, 100], succ: { min: 1, max: 60 }, crit: { min: 1, max: 500 } } as const;
+/** "하루 N번"의 하루가 바뀌는 시각(새벽 5시 · 한국 시각 — 행동 횟수를 채우는 때와 같음. 시각을 바꾸는 칸은 W5-③) */
+export const DAY_EDGE = { hour: 5, tz: 9 } as const;
+/**
+ * 한 흐름이 한꺼번에 낸 줄(시스템 · MPC · 카드)을 하나씩 띄우기(밀리초 · 확정 2026-12-18 · 28-W4-1 기록 4장)
+ * - gap = 줄과 줄 사이 · burst = 한 거래에서 나온 줄로 보는 때의 차(서버는 같은 방의 줄을 1ms씩 띄워 적어요)
+ * - since = 방을 연 때보다 이만큼 앞에 적힌 줄은 기다리지 않아요(다른 방에 있는 동안 생긴 줄 — 기기와 서버 시계가 조금 달라도 되게 넉넉히)
+ */
+export const RUN_LINE = { gap: 1000, burst: 200, since: 3000 } as const;
+/**
+ * 장소 · 연결 · 이동(W5-① · 기획서 7장 · 시안 11-5 `KD.pl` · D1 4-7 `PLACE_NAME_MAX` · `PLACE_TEXT_MAX` · `MOVE_COST_ROWS` · `PIN` · `WORLD_SIZE`)
+ * - name · text = 장소 이름 · 들어갈 때 지문 · lock = 막혔을 때 문구 · links = 한 장소의 연결 줄 · cost = 이동 비용 줄(1 ~ 99)
+ * - pin = 핀 자리(%) · 크기(%) · max = 한 세계의 장소 수 · data = 칸 묶음 크기 끝(바이트) · seenMax = 문이 DB에 넘기는 "보이는 방" 번호 수 끝
+ */
+export const PLACE = {
+  name: 16, text: 300, lock: 120, links: 12, cost: { rows: 4, min: 1, max: 99 }, conds: 6,
+  pin: { x: { min: 2, max: 98 }, y: { min: 3, max: 97 }, z: { min: 50, max: 300 } }, max: 300, data: 64 * 1024, seenMax: 400,
+} as const;
+/**
+ * 시간대 · 행동 횟수 · 장소 효과(W5-③-가 · 기획서 1 · 2 · 7장 · 시안 World-Set `tzN` · `acts` · `refillH` · D11-W5-3 2장 ① · 9장 15번)
+ * - tz = 시간대 개수(일차는 시간대가 한 바퀴 돌아도 그대로라 2개부터 — 확정 2026-12-20 · D11-W5-3 2장 ①) · 이름 글자 수
+ * - act = 종류마다 하루 몇 번(0 = 무제한) · refillH = 실제 하루마다 채우는 시각(한국 시각 · 새벽 0시 ~ 아침 8시 — 시안 "채우는 시각")
+ * - placeFx = 장소 효과 "실제 N시간마다"를 한 번에 몰아서 셈하는 끝(며칠 만에 들어와도 한 요청이 너무 길어지지 않게 · 제안 값)
+ */
+/** … fillPick = GM 채우기에서 한 번에 고르는 캐릭터 수 끝 · fillMax = 한 종류를 한 번에 채우는 수 끝(D11-W5-3 14장) */
+export const TIME = { tz: { min: 2, max: 6 }, tzName: 6, act: { min: 0, max: 20 }, refillH: { min: 0, max: 8 }, placeFx: 100, fillPick: 64, fillMax: 100 } as const;

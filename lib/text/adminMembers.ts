@@ -9,7 +9,7 @@ import type { DelegateKey } from "@/lib/config/keys";
 import { josa, withJosa } from "./josa";
 
 export const ADMIN_MEMBERS = {
-  tabs: { list: "멤버", pending: "가입 승인", join: "가입 방식", delegate: "맡기기" },
+  tabs: { list: "멤버", pending: "가입 승인", join: "가입 방식", delegate: "맡기기", world: "세계형" },
   tabList: "멤버 탭",
   failed: "하지 못했어요 · 다시 해 주세요",
   cancel: "취소",
@@ -44,6 +44,7 @@ export const ADMIN_MEMBERS = {
     roleTitle: (name: string, role: string) => `${name}님을 ${withJosa(role, "으로/로")} 바꿀까요?`,
     roleBodyCo: "공동 작성자는 공동 주인이에요. 멤버 › 맡기기에서 켜 둔 일을 모두 할 수 있어요(처음에는 다 켜져 있어요). 비공개 글은 못 봐요.",
     roleBodyMember: "멤버는 게시판 권한이 \"멤버부터\"인 것까지 볼 수 있어요.",
+    roleBodyWorld: "세계 전용 멤버는 초대받은 세계와 \"누구나\" 게시판만 봐요. 세계의 GM · 공동 GM 자리에서는 빠지고(그 사람이 만든 세계 초대 링크도 없어져요), 참여하던 세계는 그대로예요.",
     roleOk: "바꾸기",
     roleDone: "역할을 바꿨어요",
     kickTitle: (name: string) => `${name}님을 내보낼까요?`,
@@ -137,10 +138,10 @@ export const ADMIN_MEMBERS = {
       theme: "테마 목록 · 색 · 글꼴 · 바탕 · 효과 · 위젯 서랍",
       boards: "이름 · 아이콘 · 순서 · 목록 모양 · 새 게시판 · 바깥 링크",
       perm: "보는 사람 · 쓰는 사람 · 권한 없는 글 표시 · 게시판 지우기 · 되살리기",
-      approve: "가입 신청을 받거나 거절(멤버로만 받아요)",
+      approve: "가입 신청을 받거나 거절(공동 작성자로는 못 받아요)",
       members: "멤버의 역할 바꾸기 · 내보내기 · 비밀번호 다시 정하기 코드",
       join: "가입 받기 · 가입 질문 · 연령 안내 · 초대 코드",
-      world: "",
+      world: "세계형 쓰기 · 세계를 만들 수 있는 사람 · 새 세계의 글꼴",
       trash: "다른 사람이 지운 것도 되살리기 · 영구 삭제 (남의 비공개 글은 안 보여요)",
       // 맡은 공동 작성자는 백업 파일로 남의 비공개 글 · 비밀번호 글의 내용까지 봐요(D2 4-6 · SECURITY.md 5번) — 그대로 두고 여기 한 줄로 알려요
       // (확정 2026-12-15 · 27 문서 3장 ① — 전에는 "비공개 글도"까지만 적혀 있었어요)

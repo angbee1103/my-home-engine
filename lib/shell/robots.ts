@@ -23,6 +23,6 @@ export function robotsMeta(open: boolean): Metadata["robots"] {
 /** robots.txt — 막음이면 전부 막고, 열어도 제어판 · 로그인 · 서버 길 · 개발 화면은 막아요 */
 export function robotsTxt(open: boolean): MetadataRoute.Robots {
   return open
-    ? { rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/login", "/join", "/reset", "/dev"] } }
+    ? { rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/login", "/join", "/reset", "/invite", "/my-worlds", "/dev"] } }
     : { rules: { userAgent: "*", disallow: "/" } };
 }

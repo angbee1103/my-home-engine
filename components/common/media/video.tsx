@@ -35,7 +35,7 @@ function durationOf(file: File): Promise<number | null> {
 }
 
 /** 영상 하나 올리기 — 됐으면 파일 표, 아니면 알려 줄 글(err) */
-export async function uploadVideo(file: File): Promise<{ ref: ImageRef } | { err: string }> {
+export async function uploadVideo(file: File): Promise<{ ref: ImageRef; w: number; h: number } | { err: string }> {
   const type = videoMimeOf(file.type, file.name);
   if (!type) return { err: VIDEO.badFile };
   if (file.size > UPLOAD_MAX.videoBytes) return { err: VIDEO.tooBig(Math.round(UPLOAD_MAX.videoBytes / MB)) };
@@ -48,7 +48,7 @@ export async function uploadVideo(file: File): Promise<{ ref: ImageRef } | { err
   if (!put.ok) return { err: VIDEO.fail };
   const fin = await upload_finish(t.data.upload_id);
   if (!fin.ok) return { err: VIDEO.badFile };
-  return { ref: fin.data.ref };
+  return { ref: fin.data.ref, w: fin.data.w, h: fin.data.h };
 }
 
 /** 받는 파일(파일 고르기 창의 accept) */

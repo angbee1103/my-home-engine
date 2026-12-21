@@ -37,14 +37,39 @@ export const SNAPSHOT_TABLES = [
   "link_banners",
   "stickers",
   "color_sets",
+  // 세계형(D6a 15장 ② · D6b 15-5) — 표를 더하는 묶음마다 한 줄씩. 읽는 쪽은 lib/world/server/backup.ts
+  "w_worlds",
+  "w_world_private",
+  "w_world_people",
+  "w_characters",
+  "w_places",
+  "w_place_links",
+  "w_rooms",
+  "w_room_chars",
+  "w_messages",
+  "w_message_targets",
+  "w_gm_log",
+  "w_list_items",
+  "w_char_state",
+  "w_inventory",
+  "w_effects",
+  "w_claims",
+  "w_entries",
+  "w_flag_defs",
+  "w_flag_values",
+  "w_counters",
+  "w_message_gm",
+  "w_world_state",
+  "w_room_marks",
+  "w_endings",
   "files",
 ];
 
 /** 홈 공개 설정의 꾸밈 칸만(가짜 문 lib/data/fake/backupFile.ts의 HOME_DECOR와 같은 목록 — 시험이 견줘요) */
 export const SNAPSHOT_HOME_DECOR = ["name", "name_en", "intro", "logo", "tab_icon", "app_name", "app_icon", "motion_off", "main_theme", "my_banner"];
 
-/** 파일 표에서 넣는 상태(글에 붙은 것 · 꾸밈 · 로그 얼굴 · 디데이 사진) */
-export const SNAPSHOT_FILE_STATES = ["post", "decor", "face", "dday"];
+/** 파일 표에서 넣는 상태(글에 붙은 것 · 꾸밈 · 로그 얼굴 · 디데이 사진 · 세계의 겉과 디자인) */
+export const SNAPSHOT_FILE_STATES = ["post", "decor", "face", "dday", "w_world", "w_design", "w_char", "w_msg", "w_mat"];
 
 /** 표 이름 차례로 늘 같은 글 — 도장 · "바뀐 것이 없나"를 볼 때(가짜 문 canonical과 같은 셈) */
 export function canonical(data) {
@@ -105,6 +130,33 @@ export async function takeSnapshot(sql) {
   data.link_banners = await rowsOf(sql, have, "link_banners", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.link_banners r_`);
   data.stickers = await rowsOf(sql, have, "stickers", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.stickers r_`);
   data.color_sets = await rowsOf(sql, have, "color_sets", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.id), '[]'::jsonb) as rows from app.color_sets r_`);
+  // 세계(휴지통에 있는 세계 · 휴지통에 있는 게시판의 세계는 빼고) · 안쪽 설정 · 세계 사람
+  const liveWorlds = have.has("w_worlds") ? sql`select w.id from app.w_worlds w join app.boards b on b.id = w.board_id where w.deleted_at is null and b.deleted_at is null` : sql`select ''::text where false`;
+  data.w_worlds = await rowsOf(sql, have, "w_worlds", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) ${strip} order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.w_worlds r_ where r_.id in (${liveWorlds})`);
+  data.w_world_private = await rowsOf(sql, have, "w_world_private", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) - 'gm_offer_to' - 'gm_offer_at' order by r_.world_id), '[]'::jsonb) as rows from app.w_world_private r_ where r_.world_id in (${liveWorlds})`);
+  data.w_world_people = await rowsOf(sql, have, "w_world_people", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.world_id, r_.created_at, r_.member_id), '[]'::jsonb) as rows from app.w_world_people r_ where r_.world_id in (${liveWorlds})`);
+  // 캐릭터(모든 신청 상태) — 만들던 캐릭터(w_char_drafts)는 본인만 보는 것이라 안 담아요(GM · 주인이 만든 백업에도 · D7 Q6)
+  data.w_characters = await rowsOf(sql, have, "w_characters", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.world_id, r_.created_at, r_.id), '[]'::jsonb) as rows from app.w_characters r_ where r_.world_id in (${liveWorlds})`);
+  // 대화방 · 든 캐릭터 · 메시지 · 받는 이(비공개 방 · 귓속말까지 — D6a 15장 ②). 지운 메시지는 자리만(글은 이미 비어 있어요). 실시간 채널의 열쇠(rt_key)는 안 담아요(되돌리면 새로 만들어요 — Y40)
+  const liveRooms = have.has("w_rooms") ? sql`select r.id from app.w_rooms r where r.world_id in (${liveWorlds})` : sql`select ''::text where false`;
+  data.w_rooms = await rowsOf(sql, have, "w_rooms", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) - 'rt_key' - 'turn_at' order by r_.world_id, r_.created_at, r_.id), '[]'::jsonb) as rows from app.w_rooms r_ where r_.id in (${liveRooms})`);
+  data.w_room_chars = await rowsOf(sql, have, "w_room_chars", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.room_id, r_.added_at, r_.character_id), '[]'::jsonb) as rows from app.w_room_chars r_ where r_.room_id in (${liveRooms})`);
+  data.w_messages = await rowsOf(sql, have, "w_messages", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) - 'changed_at' - 'calls' order by r_.room_id, r_.seq), '[]'::jsonb) as rows from app.w_messages r_ where r_.room_id in (${liveRooms})`);
+  data.w_message_targets = await rowsOf(sql, have, "w_message_targets", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.room_id, r_.message_id, r_.character_id), '[]'::jsonb) as rows from app.w_message_targets r_ where r_.room_id in (${liveRooms})`);
+  // 손댄 기록(GM 쪽만 보는 것 — 고치거나 지울 수 없어서 백업에도 그대로). 내 세계 설정(w_prefs) · 세계 알림 설정(w_notify)은 본인만 보는 것이라 안 담아요
+  data.w_gm_log = await rowsOf(sql, have, "w_gm_log", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.world_id, r_.at, r_.id), '[]'::jsonb) as rows from app.w_gm_log r_ where r_.world_id in (${liveWorlds})`);
+  // 목록 항목(GM이 만든 것 · 숨긴 것까지) · 캐릭터의 막대와 화폐 · 가방과 장비칸 · 걸린 효과(D6b 15-5 — 놀이 상태는 홈 백업에만)
+  // 받을 것(W3-②)도 같은 모양 · 걸려 있는 교환(w_trades)은 그 순간의 상태라 안 담아요(D6b 15-5)
+  // 캐릭터의 지금 있는 방(at_room — W5-①)은 그 순간의 자리라 안 담아요
+  for (const t of ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims"])
+    data[t] = await rowsOf(sql, have, t, () => sql`select coalesce(jsonb_agg((to_jsonb(r_) - 'at_room') order by to_jsonb(r_) ->> 'world_id', to_jsonb(r_) ->> 'character_id', to_jsonb(r_) ->> 'id'), '[]'::jsonb) as rows from ${sql(`app.${t}`)} r_ where r_.world_id in (${liveWorlds})`);
+  // 블록 엔진(W4-①): 진입 · 플래그 정의 · 켜진 플래그 · 횟수 기록 · GM 덧칸. 도는 흐름(w_runs)은 그 순간의 상태라 안 담아요(D6b 15-5)
+  // 블록이 바꾼 브금(W4-② — w_world_state · w_room_marks) · 일차(W4-③ — w_world_state) · 본 엔딩(W4-③ — w_endings)도 같은 모양. 제한시간(w_timers)은 그 순간의 상태라 안 담아요
+  // 장소 · 연결(W5-①)도 같은 모양
+  for (const t of ["w_places", "w_place_links", "w_entries", "w_flag_defs", "w_flag_values", "w_counters", "w_message_gm", "w_world_state", "w_room_marks", "w_endings"])
+    data[t] = await rowsOf(sql, have, t, () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by to_jsonb(r_) ->> 'world_id', to_jsonb(r_)::text), '[]'::jsonb) as rows from ${sql(`app.${t}`)} r_ where r_.world_id in (${liveWorlds})`);
+  // 파일 표의 세계 칸은 0018부터 있어요(옛 모양의 DB에서는 세계 파일도 없어요)
+  const worldFiles = have.has("w_worlds") ? sql`and (r_.world_id is null or r_.world_id in (${liveWorlds})) and not (r_.state = 'w_char' and r_.w_ref = 'draft')` : sql``;
   data.files = await rowsOf(
     sql,
     have,
@@ -113,12 +165,19 @@ export async function takeSnapshot(sql) {
       select coalesce(jsonb_agg(to_jsonb(r_) - 'owner_id' order by r_.created_at, r_.id), '[]'::jsonb) as rows from app.files r_
       where r_.state = any(${SNAPSHOT_FILE_STATES}) and r_.draft_id is null
         and (r_.post_id is null or r_.post_id in (${livePosts}))
-        and (r_.board_id is null or r_.board_id in (${liveBoards}))`,
+        and (r_.board_id is null or r_.board_id in (${liveBoards})) ${worldFiles}`,
   );
 
   // 글쓴이(글 · 댓글 · 메모 낱장에 이름이 남은 사람) — 번호 · 아이디 · 닉네임만
   const ids = new Set();
   for (const r of [...data.posts, ...data.comments, ...data.memo_entries]) if (typeof r.author_id === "string") ids.add(r.author_id);
+  // 세계의 GM · 공동 GM · 참여한 사람도(되돌릴 때 이어 주려고)
+  for (const r of data.w_worlds) if (typeof r.gm_id === "string") ids.add(r.gm_id);
+  for (const r of data.w_world_people) for (const k of ["member_id", "invited_by"]) if (typeof r[k] === "string") ids.add(r[k]);
+  for (const r of data.w_characters) for (const k of ["owner_id", "approved_by"]) if (typeof r[k] === "string") ids.add(r[k]);
+  for (const r of data.w_rooms) for (const k of ["made_by", "deleted_by"]) if (typeof r[k] === "string") ids.add(r[k]);
+  for (const r of data.w_messages) if (typeof r.author_id === "string") ids.add(r.author_id);
+  for (const r of data.w_gm_log) if (typeof r.actor_id === "string") ids.add(r.actor_id);
   data.authors = ids.size ? (await sql`select id, login_id, nickname from app.members where id = any(${[...ids]}) order by id`).map((m) => ({ id: m.id, login_id: m.login_id, nickname: m.nickname })) : [];
 
   // 홈 꾸밈 칸만
@@ -134,6 +193,7 @@ export async function takeSnapshot(sql) {
     photos: data.files.filter((f) => f.state === "post").length,
     themes: data.themes.length,
     members: data.authors.length,
+    ...(data.w_worlds.length ? { worlds: data.w_worlds.length } : {}),
   };
   return { data, counts, home_id: pr?.home_id ?? "" };
 }

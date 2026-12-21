@@ -514,7 +514,9 @@
   margin-right: 4px;
 }
 
-.entryText {
+/* 같은 칸에 편집기의 보여 주기(.view · 17px)도 붙어서, 두 파일이 실리는 차례에 기대지 않게 한 겹 더 좁혀요
+   (2026-12-18 — 세계형 W4-①을 더했더니 CSS 묶음의 차례가 바뀌어 올라간 낱장이 17px로 커졌어요 · memo.spec "글씨는 올라간 메모와 같은 크기") */
+.entry .entryText {
   font-size: 15px;
   word-break: keep-all;
   overflow-wrap: anywhere;

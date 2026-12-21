@@ -122,8 +122,9 @@ export type PushMessage = { title: string; body: string; url: string; tag: strin
  * 기기 알림에 실을 글. title = 홈 이름 · body = 무슨 일(종류와 개수만 — 글 제목 · 닉네임 · 내용 0) ·
  * held = 방해 금지 동안 세어 둔 수(있으면 "그동안 N개"를 앞에) · url = 누르면 갈 곳(알림 창과 같은 곳).
  */
-export function pushMessage(home: string, n: { kind: NotifyKind; count: number; pct?: number | null; to: NotifyTarget | null; group: string }, held = 0): PushMessage {
-  const body = PUSH_TEXT.body(n.kind, n.count, n.pct ?? null);
+export function pushMessage(home: string, n: { kind: NotifyKind; count: number; pct?: number | null; to: NotifyTarget | null; group: string; /** 세계의 대화방 알림이면 세계 이름 — 대화 내용 · 방 이름 · 캐릭터 이름은 안 실어요 */ world?: string | null }, held = 0): PushMessage {
+  const what = PUSH_TEXT.body(n.kind, n.count, n.pct ?? null);
+  const body = n.world ? `${n.world} · ${what}` : what;
   return { title: home, body: held > 0 ? `${PUSH_TEXT.held(held)} · ${body}` : body, url: targetUrl(n.to), tag: n.group.slice(0, 120) };
 }
 
@@ -135,6 +136,8 @@ export function targetUrl(to: NotifyTarget | null): string {
     return to.comments ? `${ROUTES.post(to.board, to.post)}#comments` : ROUTES.post(to.board, to.post);
   }
   if (to.t === "day") return ROUTES.homeDay(to.date);
+  if (to.t === "world") return ROUTES.world(to.board, to.world);
+  if (to.t === "room") return ROUTES.worldPlay(to.board, to.world, to.room);
   return `${ROUTES.admin(to.section)}?tab=${encodeURIComponent(to.tab)}`;
 }
 

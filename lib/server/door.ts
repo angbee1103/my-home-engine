@@ -126,6 +126,12 @@ export type Door<In = unknown, Out = unknown> = {
    * 여기서 쓴 것은 문이 어떻게 끝나든 남아요. 거절을 돌려주면 문의 일은 돌지 않아요.
    */
   guard?(pre: GuardCtx, input: In): Promise<Fail | null>;
+  /**
+   * (있을 때만 · 읽기 문의 viewer 모습) 그 사람으로 **내려가기 전에** 서버 모습으로 미리 셈하는 걸음 — 같은 거래 안이에요.
+   * 돌려준 값은 이름이 `app.w_`로 시작하는 거래 안 설정이 되고(DB의 읽기 규칙이 써요), keep에 둔 것은 문의 일이 `ctx.pre`로 읽어요.
+   * W5-①: 볼 수 있는 장소의 방(`app.w_seen`) — 셈하지 않은 문은 그런 방을 못 봐요(닫힌 쪽이 기본 · D11-W5-1 6장 2번).
+   */
+  prep?(ctx: DoorCtx, input: In, keep: Record<string, unknown>): Promise<Record<string, string>>;
   run(ctx: DoorCtx, input: In): Promise<Result<Out>>;
 };
 

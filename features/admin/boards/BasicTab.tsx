@@ -31,6 +31,7 @@ import { ROUTES } from "@/lib/routes";
 import { FALLBACK_COLORS } from "@/lib/shell/theme";
 import { BOARD_LOOK } from "@/lib/text/boardLook";
 import { ADMIN_BOARDS as T } from "@/lib/text/adminBoards";
+import { WT } from "@/lib/world/text";
 import { useBoardDraft } from "./boardDraft";
 import home from "@/features/admin/home/home.module.css";
 import styles from "./boards.module.css";
@@ -92,7 +93,7 @@ export function BasicTab({ board: b, onGone }: { board: AdminBoardItem; onGone: 
       kind: "hard",
       verb: "지우기",
       question: T.delTitle(nm),
-      irreversibleText: T.delBody(b.count),
+      irreversibleText: b.kind === "world" ? WT.admin.boardDelBody : T.delBody(b.count),
       typed: b.name.trim(),
       confirmLabel: T.delOk,
       doneText: T.delDone(nm),
@@ -134,11 +135,12 @@ export function BasicTab({ board: b, onGone }: { board: AdminBoardItem; onGone: 
             <p className={home.lab}>{T.kindLab}</p>
             <div className={home.lk}>
               <span className={styles.chip}>{T.kindLabel(b.kind)}</span>
-              <span className={home.hint}>{T.kindNote(b.count, b.kind === "album")}</span>
+              <span className={home.hint}>{b.kind === "world" ? WT.admin.boardKindNote : T.kindNote(b.count, b.kind === "album")}</span>
               <Link className={styles.lnk} href={ROUTES.board(b.id)}>
                 {T.open}
               </Link>
             </div>
+            {b.kind === "world" && !b.world_on ? <p className={home.hint}>{WT.admin.boardOffNote}</p> : null}
           </div>
         )}
         {isLink ? <Toggle on={b.new_tab} onChange={(v) => d.set(b.id, { new_tab: v })} label={T.newTab} sub={T.newTabHint} testId="link-newtab" /> : null}

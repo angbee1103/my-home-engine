@@ -17,13 +17,18 @@ import { BGM_READY_WAIT_SEC } from "@/lib/config/limits";
 import { useDevicePref } from "@/lib/shell/device";
 import type { ThemeRow } from "@/lib/data/types";
 import { loadYouTubeApi, YT_HOST, YT_STATE, type YTPlayer } from "./youtubeApi";
-import { configure, loadInto, toTrack, type BgmApi, type BgmRep, type BgmStatus, type Pos, type Track } from "./bgmTrack";
+import { configure, loadInto, toTrack, type BgmApi, type BgmRep, type BgmStatus, type Pos, type Track, type WorldReq } from "./bgmTrack";
 import { BgmStage } from "./BgmStage";
 
 /** 플레이어의 형 · 곡 다루기는 bgmTrack.ts에, 유튜브 틀이 사는 곳은 BgmStage.tsx에(한 파일 500줄 안팎 — F23 가-10) */
 export type { BgmApi, BgmPeek, BgmRep, BgmStatus } from "./bgmTrack";
 
 const Ctx = createContext<BgmApi | null>(null);
+
+/** 브금 플레이어가 없는 곳(시험 화면 · 잘린 틀)에서도 부를 수 있게 — 없으면 null */
+export function useBgmOrNull(): BgmApi | null {
+  return useContext(Ctx);
+}
 
 export function useBgm(): BgmApi {
   const v = useContext(Ctx);
@@ -36,6 +41,8 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
   const [armed, setArmed] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [postUrl, setPostUrl] = useState<string | null>(null);
+  /** 세계 안(플레이 화면)에 있는 동안의 세계 브금 — null = 세계 밖 */
+  const [worldReq, setWorldReq] = useState<WorldReq | null>(null);
   /** 플레이어가 알려 준 상태(콜백에서만 바꿔요) */
   const [yt, setYt] = useState<"idle" | "playing" | "paused">("idle");
   /**
@@ -75,8 +82,16 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
     [homeBase, repOver, shufOver],
   );
   const postTrack = useMemo(() => toTrack("post", postUrl), [postUrl]);
-  const active = postTrack ?? homeTrack;
-  const source: BgmApi["source"] = postTrack ? "post" : homeTrack ? "home" : null;
+  const worldUrl = worldReq?.url ?? null;
+  const worldVol = worldReq?.vol ?? 60;
+  // 영상 하나면 끝나면 처음부터(유튜브의 setLoop는 플리에만 먹어요 — 시험용 홈에서 찾음 2026-12-19) · 플리는 한 바퀴 돌면 처음으로
+  const worldTrack = useMemo(() => {
+    const t = worldUrl ? toTrack("world", worldUrl, { vol: worldVol }) : null;
+    return t && t.src.kind === "video" ? { ...t, rep: "one" as const } : t;
+  }, [worldUrl, worldVol]);
+  // 세계 안이면 홈 브금 대신 세계 브금(조용함이어도 홈 브금은 안 틀어요) · 글 브금이 있으면 그것이 먼저
+  const active = postTrack ?? (worldReq ? worldTrack : homeTrack);
+  const source: BgmApi["source"] = postTrack ? "post" : worldReq ? (worldTrack ? "world" : null) : homeTrack ? "home" : null;
   const want = !!active && armed && !off && !userPaused;
 
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -97,9 +112,47 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
   /** 새로 만든 플레이어가 준비되면 이어서 들 자리(글에서 나와 홈 브금으로 돌아갈 때) */
   const pendingPosRef = useRef<Pos | null>(null);
   const loadedKeyRef = useRef<string | null>(null);
-  const homePosRef = useRef<Pos | null>(null);
+  /** 홈 브금을 떠날 때의 자리 — 그 곡(key)으로 돌아올 때만 이어 들어요(테마를 바꿔 다른 플리가 되면 처음부터) */
+  const homePosRef = useRef<{ key: string; pos: Pos } | null>(null);
   const activeRef = useRef(active);
   const wantRef = useRef(want);
+
+  /**
+   * 세계 브금 바꾸기 — "천천히"면 지금 곡의 소리를 fadeMs 동안 줄인 뒤 바꿔요(새 곡은 정한 소리 크기로 시작).
+   * 같은 곡이면(소리 크기 · 이름만 바뀜) 바로. 움직임 줄이기와는 상관없어요(소리라서)
+   */
+  const fadeTimer = useRef<number | null>(null);
+  const fadeTo = useCallback((w: WorldReq, put: (w: WorldReq) => void) => {
+    if (fadeTimer.current !== null) {
+      window.clearInterval(fadeTimer.current);
+      fadeTimer.current = null;
+    }
+    const p = playerRef.current;
+    const t = activeRef.current;
+    const sameSong = !!t && !!w.url && t.key === `world:${w.url}`;
+    if (w.fade === "now" || sameSong || !p || !readyRef.current || !t || !wantRef.current) return put(w);
+    const steps = 10;
+    let i = 0;
+    fadeTimer.current = window.setInterval(() => {
+      i += 1;
+      try {
+        p.setVolume(Math.round(t.vol * (1 - i / steps)));
+      } catch {
+        /* 플레이어가 바뀌었으면 그대로 */
+      }
+      if (i >= steps) {
+        window.clearInterval(fadeTimer.current!);
+        fadeTimer.current = null;
+        put(w);
+      }
+    }, Math.max(20, w.fadeMs / steps));
+  }, []);
+  useEffect(
+    () => () => {
+      if (fadeTimer.current !== null) window.clearInterval(fadeTimer.current);
+    },
+    [],
+  );
 
   // 콜백(유튜브 이벤트)이 늘 지금 값을 보게 — 다른 효과보다 먼저 돌아요
   useEffect(() => {
@@ -330,20 +383,28 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
     const p = playerRef.current;
     if (!p || !ready) return;
     if (!active) {
+      // 조용한 세계에 들어가도 홈 브금의 자리를 기억해요(나오면 그 자리부터 — D6b 14장)
+      if (loadedKeyRef.current?.startsWith("home:")) {
+        try {
+          homePosRef.current = { key: loadedKeyRef.current, pos: { index: Math.max(0, p.getPlaylistIndex?.() ?? 0), time: p.getCurrentTime?.() ?? 0 } };
+        } catch {
+          homePosRef.current = null;
+        }
+      }
       p.pauseVideo();
       loadedKeyRef.current = null;
       return;
     }
     if (loadedKeyRef.current === active.key) return;
     const wasHome = loadedKeyRef.current?.startsWith("home:") ?? false;
-    if (wasHome && source === "post") {
+    if (wasHome && source !== "home") {
       try {
-        homePosRef.current = { index: Math.max(0, p.getPlaylistIndex?.() ?? 0), time: p.getCurrentTime?.() ?? 0 };
+        homePosRef.current = { key: loadedKeyRef.current!, pos: { index: Math.max(0, p.getPlaylistIndex?.() ?? 0), time: p.getCurrentTime?.() ?? 0 } };
       } catch {
         homePosRef.current = null;
       }
     }
-    const resume = source === "home" && homeTrack && active.key === homeTrack.key ? (homePosRef.current ?? undefined) : undefined;
+    const resume = source === "home" && homeTrack && active.key === homeTrack.key && homePosRef.current?.key === active.key ? homePosRef.current.pos : undefined;
     if (source === "home") homePosRef.current = null;
     // 다른 곡 · 플리로 바꿀 때는 플레이어를 새로 만들어 넣어요(확인 23-F18 9장).
     // 이미 플리가 든 플레이어에 다른 플리를 넣으면 진짜 유튜브에서 앞 플리가 그대로 남는 일이 있어서(테마마다 브금이 같게 들림),
@@ -410,7 +471,7 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
 
   const failed = !!active && err?.key === active.key;
   const status: BgmStatus = !active ? "none" : failed ? "error" : !ready ? (want ? "loading" : "waiting") : yt === "playing" ? "playing" : "paused";
-  const title = active && titled?.key === active.key ? titled.title : null;
+  const title = source === "world" && worldReq?.title ? worldReq.title : active && titled?.key === active.key ? titled.title : null;
 
   /**
    * 다시 불러오기(F18 ① 확인 7장) — [불러오기](같은 주소여도) · 못 불러온 뒤 재생을 누를 때.
@@ -465,6 +526,10 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
         setPostUrl(url);
         return () => setPostUrl((cur) => (cur === url ? null : cur));
       },
+      requestWorld: (w: WorldReq) => {
+        fadeTo(w, setWorldReq);
+        return () => setWorldReq(null);
+      },
       registerSlot: setSlot,
       slot,
       peek: () => {
@@ -497,7 +562,7 @@ export function BgmProvider({ home, children }: { home: ThemeRow["bgm"] | null; 
       shuffle: (active?.start ?? "first") === "rand",
       setShuffle: (on: boolean) => setShufOver(on),
     }),
-    [status, title, source, off, slot, ready, active, failed, err, reload],
+    [status, title, source, off, slot, ready, active, failed, err, reload, fadeTo],
   );
 
   return (

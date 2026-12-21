@@ -47,10 +47,34 @@ export function storageOrigins(env: { R2_ACCOUNT_ID?: string; R2_ENDPOINT?: stri
 }
 
 /**
+ * Supabase 프로젝트의 주소(https://<프로젝트>.supabase.co) — 세계형 실시간(W2-②)이 붙는 곳. 값을 하나 덜 넣게 DB 주소에서 알아내요:
+ * 풀러 주소는 사용자 이름에(postgres.<프로젝트>), 직접 주소는 서버 이름에(db.<프로젝트>.supabase.co) 프로젝트 이름이 있어요. 모르면 null.
+ */
+export function supabaseOrigin(env: { SUPABASE_URL?: string; POSTGRES_URL?: string }): string | null {
+  const parse = (raw: string | undefined) => {
+    try {
+      return raw?.trim() ? new URL(raw.trim()) : null;
+    } catch {
+      return null;
+    }
+  };
+  const set = parse(env.SUPABASE_URL);
+  if (set) return set.protocol === "https:" || (set.protocol === "http:" && (set.hostname === "localhost" || set.hostname === "127.0.0.1")) ? set.origin : null;
+  const db = parse(env.POSTGRES_URL);
+  const ref = /^postgres\.([a-z0-9]{20})$/.exec(db ? decodeURIComponent(db.username) : "")?.[1] ?? /^db\.([a-z0-9]{20})\.supabase\.co$/.exec(db?.hostname ?? "")?.[1];
+  return ref ? `https://${ref}.supabase.co` : null;
+}
+/** 실시간을 쓰는 홈에서만 브라우저가 붙을 수 있게 여는 주소(wss://…) — 공개 열쇠를 안 넣은 홈은 아무것도 안 열어요 */
+export function liveOrigins(env: { SUPABASE_URL?: string; POSTGRES_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string }): string[] {
+  const o = env.SUPABASE_PUBLISHABLE_KEY?.trim() ? supabaseOrigin(env) : null;
+  return o ? [o.replace(/^http/, "ws")] : [];
+}
+
+/**
  * CSP — B16부터 진짜로 걸어요(막아요).
  * 개발 서버는 다시 그리기 때문에 'unsafe-eval'이 필요해서 개발 때만 더해요.
  */
-export function cspPolicy(isDev: boolean, storage: string[]): string {
+export function cspPolicy(isDev: boolean, storage: string[], live: string[] = []): string {
   // 브금 플레이어(F5)의 유튜브 스크립트 — 처음 누른 뒤 · 브금이 켜져 있을 때만 불러요(components/shell/bgm/youtubeApi.ts)
   const script = ["'self'", "'unsafe-inline'", "https://www.youtube.com", "https://s.ytimg.com", ...(isDev ? ["'unsafe-eval'"] : [])];
   return [
@@ -62,7 +86,8 @@ export function cspPolicy(isDev: boolean, storage: string[]): string {
     ["font-src 'self' data: blob: https://fonts.gstatic.com", ...storage].join(" "),
     ["media-src 'self' blob:", ...storage].join(" "),
     // blob: · data: = 이 브라우저 안의 그림을 다시 읽을 때(F12 원본 한 번에 받기 · 이미지로 저장) · 저장소 = 사진 올리기 · 원본 받기(B5 — 그 통에 CORS도)
-    ["connect-src 'self' blob: data:", ...storage].join(" "),
+    // live = 세계형 실시간(W2-②)이 붙는 Supabase 주소 하나(wss만)
+    ["connect-src 'self' blob: data:", ...storage, ...live].join(" "),
     // 서식 글의 유튜브는 [여기서 재생]을 누른 뒤에만 · 브금 플레이어(F5)도 이 주소로만 틀을 만들어요(쿠키를 덜 남기는 주소)
     "frame-src https://www.youtube-nocookie.com",
     "frame-ancestors 'none'",
@@ -74,9 +99,9 @@ export function cspPolicy(isDev: boolean, storage: string[]): string {
   ].join("; ");
 }
 
-export function securityHeaders(isDev: boolean, storage: string[] = []): SecurityHeader[] {
+export function securityHeaders(isDev: boolean, storage: string[] = [], live: string[] = []): SecurityHeader[] {
   return [
     ...enforced,
-    { key: "Content-Security-Policy", value: cspPolicy(isDev, storage) },
+    { key: "Content-Security-Policy", value: cspPolicy(isDev, storage, live) },
   ];
 }

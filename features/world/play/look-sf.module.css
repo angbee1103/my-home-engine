@@ -1,0 +1,446 @@
+/* SF HUD — 대화 = 통신 기록(말풍선 없이 줄로 나눠요). 잘린 모서리 · 괄호 모서리 · 바탕 격자 · 채운 꼬리표 제목(시안 themes.css .th-sf)
+   칸(.fr)은 겉모습을 ::before에 그려요 — 칸 자체를 자르면 칸에서 여는 메뉴 · 주사위 창까지 잘려요. */
+.look {
+  --k-hl: color-mix(in srgb, var(--w-ac) 58%, var(--w-bg));
+  --k-hg: color-mix(in srgb, var(--w-ac) 7%, transparent);
+  --k-cut: polygon(0 10px, 10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  --k-cut6: polygon(0 6px, 6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  background-image: linear-gradient(var(--k-hg) 1px, transparent 1px), linear-gradient(90deg, var(--k-hg) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.look[data-style] [data-k="head"] {
+  border-bottom: 1px solid var(--k-hl);
+  background: linear-gradient(90deg, var(--k-hl) 1px, transparent 1px) left bottom / 12px 5px repeat-x, var(--w-sf);
+}
+
+.look[data-style] [data-k="head"] h1 {
+  letter-spacing: 0.06em;
+}
+
+@media (min-width: 641px) {
+  .look[data-style] [data-k~="loc"],
+  .look[data-style] [data-k~="comp"] {
+    padding: 8px 14px;
+  }
+
+  .look[data-style] [data-k~="fr"] {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background: none;
+  }
+
+  .look[data-style] [data-k~="fr"]::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--w-bd) * -1);
+    z-index: -1;
+    border: 1px solid var(--k-hl);
+    background:
+      linear-gradient(to bottom right, transparent calc(50% - 0.8px), var(--k-hl) 0 calc(50% + 0.8px), transparent 0) left top / 10px 10px no-repeat,
+      linear-gradient(to bottom right, transparent calc(50% - 0.8px), var(--k-hl) 0 calc(50% + 0.8px), transparent 0) right bottom / 10px 10px no-repeat,
+      linear-gradient(var(--w-ac), var(--w-ac)) right top / 18px 2px no-repeat,
+      linear-gradient(var(--w-ac), var(--w-ac)) right top / 2px 18px no-repeat,
+      linear-gradient(var(--w-ac), var(--w-ac)) left bottom / 18px 2px no-repeat,
+      linear-gradient(var(--w-ac), var(--w-ac)) left bottom / 2px 18px no-repeat,
+      var(--w-sf);
+    clip-path: var(--k-cut);
+    pointer-events: none;
+  }
+}
+
+/* 칸 제목: 채운 꼬리표 + 흐려지는 선 */
+.look[data-style] [data-k="ph"] {
+  justify-content: flex-start;
+  color: var(--w-tx);
+  letter-spacing: 0.1em;
+}
+
+.look[data-style] [data-k="ph"] > span:first-child {
+  padding: 3px 14px 3px 9px;
+  background-color: var(--w-ac);
+  color: var(--w-on);
+  font-weight: 700;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+.look[data-style] [data-k="ph"]::after {
+  content: "";
+  flex: 1;
+  order: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--k-hl), transparent);
+}
+
+.look[data-style] [data-k="ph"] > button {
+  order: 2;
+}
+
+.look[data-style] [data-k="sub"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--w-tx);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.look[data-style] [data-k="sub"]::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--w-ac);
+  box-sizing: border-box;
+}
+
+.look[data-style] [data-k="sub"]::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--k-hl), transparent);
+}
+
+/* 버튼 — 잘린 모서리에 초점 테두리가 잘리지 않게 안쪽으로 */
+.look[data-style] [data-k~="btn"],
+.look[data-style] [data-k="seg"] > button {
+  border: 1px solid var(--k-hl);
+  background-color: color-mix(in srgb, var(--w-ac) 6%, var(--w-sf));
+  letter-spacing: 0.04em;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k~="btn"]:focus-visible,
+.look[data-style] [data-k="seg"] > button:focus-visible,
+.look[data-style] [data-k="rm"]:focus-visible {
+  outline-offset: -4px;
+}
+
+.look[data-style] [data-k~="btn"][data-k]:not(:disabled):hover {
+  border-color: var(--w-ac);
+}
+
+.look[data-style] [data-k~="pri"],
+.look[data-style] [data-k~="pri"][data-k]:not(:disabled):hover {
+  border-color: var(--w-ac);
+  background-color: var(--w-ac);
+  color: var(--w-on);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+
+.look[data-style] [data-k="seg"] > button[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  background-color: var(--w-ac);
+  color: var(--w-on);
+}
+
+.look[data-style] [data-k="rm"][aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(var(--w-ac), var(--w-ac)) left top / 2px 100% no-repeat, linear-gradient(var(--w-ac), var(--w-ac)) right top / 2px 100% no-repeat, color-mix(in srgb, var(--w-ac) 12%, var(--w-sf));
+}
+
+.look[data-style] [data-k~="comp"] textarea {
+  border: 1px solid var(--k-hl);
+  background:
+    linear-gradient(var(--w-ac), var(--w-ac)) left top / 10px 2px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) left top / 2px 10px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) right bottom / 10px 2px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) right bottom / 2px 10px no-repeat,
+    var(--w-bg);
+}
+
+/* ── 대화 = 통신 기록 ── */
+.look[data-style] [role="log"] > div {
+  gap: 0;
+}
+
+.look[data-style] [data-k="msg"],
+.look[data-style] [data-k="msg"][data-me] {
+  flex-direction: row;
+  padding: 10px 6px 11px;
+  border-bottom: 1px solid color-mix(in srgb, var(--w-ac) 20%, var(--w-bg));
+}
+
+.look[data-style] [data-k="msg"][data-me] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--w-ac) 11%, transparent), transparent 70%);
+}
+
+.look[data-style] [data-k="msg"] > span[data-small],
+.look[data-style] [data-k="msg"] > button > span[data-small] {
+  width: 32px;
+  height: 32px;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="msg"] > span + div,
+.look[data-style] [data-k="msg"] > button + div {
+  flex: 1;
+  align-items: flex-start;
+  max-width: none;
+}
+
+.look[data-style] [data-k="nm"] > b {
+  letter-spacing: 0.04em;
+}
+
+.look[data-style] [data-k="msg"][data-me] [data-k="nm"] > b {
+  text-decoration: underline;
+  text-decoration-color: var(--w-ac);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.look[data-style] [data-k="msg"] [data-k="nm"] > span:last-child {
+  order: 0;
+}
+
+.look[data-style] [data-k="msg"] [data-k="tx"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.65;
+}
+
+.look[data-style] [data-k="msg"] [data-k="tx"][data-called] {
+  padding: 4px 8px;
+  border: 1px dashed var(--w-wn);
+}
+
+.look[data-style] [data-k="day"] {
+  padding: 12px 0 6px;
+  color: var(--w-tx);
+  letter-spacing: 0.14em;
+}
+
+.look[data-style] [data-k="day"]::before,
+.look[data-style] [data-k="day"]::after {
+  border-top: 1px dashed var(--k-hl);
+}
+
+.look[data-style] [data-k="sys"] {
+  margin: 8px 0;
+  border: 1px solid color-mix(in srgb, var(--w-ac) 30%, var(--w-bg));
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="acct"] {
+  margin: 10px 0;
+  border-width: 1px;
+  border-color: var(--k-hl);
+  background: repeating-linear-gradient(0deg, var(--k-hg) 0 1px, transparent 1px 4px), color-mix(in srgb, var(--w-ac) 6%, var(--w-sf));
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="by"] {
+  letter-spacing: 0.08em;
+}
+
+.look[data-style] [data-k="dice"] {
+  border-width: 1px;
+  clip-path: var(--k-cut6);
+}
+
+/* ── 상태 ── */
+.look[data-style] [data-k="who"] > button > span {
+  border: 1px solid var(--k-hl);
+  clip-path: var(--k-cut);
+}
+
+.look[data-style] [data-k="stg"] > li {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding: 10px 8px 5px;
+  border-color: var(--k-hl);
+  background:
+    linear-gradient(var(--w-ac), var(--w-ac)) 6px 5px / 42% 2px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--w-ac) 22%, transparent), color-mix(in srgb, var(--w-ac) 22%, transparent)) 6px 5px / calc(100% - 12px) 2px no-repeat;
+  text-align: right;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+
+.look[data-style] [data-k="stg"] b {
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.look[data-style] [data-k="chips"] > li {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+/* 걸린 효과 — 나쁜 쪽은 경고 색(글의 −와 같이) */
+.look[data-style] [data-k="chips"] > li[data-up="0"] {
+  border-color: var(--w-wn);
+}
+
+.look[data-style] [data-k="pop"] {
+  border-width: 1px;
+}
+
+@media (max-width: 640px) {
+  .look[data-style] [data-k="tabbar"] {
+    border-top: 1px solid var(--k-hl);
+  }
+
+  .look[data-style] [data-k="tabbar"] button[aria-pressed="true"]:nth-child(n) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--w-ac) 16%, transparent), transparent);
+    box-shadow: inset 0 3px 0 var(--w-ac);
+  }
+}
+
+/* 상태 막대 · 장비칸 · 가방(W3-①) — 눈금 막대 · 괄호 모서리 · 칸 번호 */
+.look[data-style] [data-k="bar"] > span {
+  letter-spacing: 0.06em;
+}
+
+.look[data-style] [data-k="bar"] > em {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.look[data-style] [data-k="bt"] {
+  border: 1px solid var(--k-hl);
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--w-ac) 14%, var(--w-bg)) 0 6px, var(--w-bg) 6px 8px);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 100%, 0 100%);
+}
+
+.look[data-style] [data-k="bt"] > i {
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="bt"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, var(--w-bg) 6px 8px);
+}
+
+.look[data-style] [data-k="eqt"] {
+  border-bottom-color: var(--k-hl);
+}
+
+.look[data-style] [data-k="eqt"] > span:first-child,
+.look[data-style] [data-k="eq"] > small:first-child {
+  color: var(--w-ac);
+  letter-spacing: 0.1em;
+}
+
+.look[data-style] [data-k="eq"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  background:
+    linear-gradient(var(--w-ac), var(--w-ac)) left top / 12px 2px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) left top / 2px 12px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) right bottom / 12px 2px no-repeat,
+    linear-gradient(var(--w-ac), var(--w-ac)) right bottom / 2px 12px no-repeat;
+}
+
+.look[data-style] [data-k="im"] {
+  border: 1px solid var(--k-hl);
+}
+
+.look[data-style] [data-k="im"][data-empty] {
+  background:
+    linear-gradient(transparent 49.5%, var(--k-hl) 49.5% 50.5%, transparent 50.5%),
+    linear-gradient(90deg, transparent 49.5%, var(--k-hl) 49.5% 50.5%, transparent 50.5%),
+    repeating-linear-gradient(0deg, var(--k-hg) 0 1px, transparent 1px 4px);
+}
+
+.look[data-style] [data-k="is"] {
+  padding: 15px 6px 6px;
+  border-color: var(--k-hl);
+  border-radius: 0;
+  background:
+    linear-gradient(var(--k-hl), var(--k-hl)) left top / 8px 1.5px no-repeat,
+    linear-gradient(var(--k-hl), var(--k-hl)) left top / 1.5px 8px no-repeat,
+    linear-gradient(var(--k-hl), var(--k-hl)) right bottom / 8px 1.5px no-repeat,
+    linear-gradient(var(--k-hl), var(--k-hl)) right bottom / 1.5px 8px no-repeat;
+  counter-increment: slot;
+}
+
+.look[data-style] [data-k="is"]::before {
+  content: counter(slot, decimal-leading-zero);
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  color: color-mix(in srgb, var(--w-tx) 72%, var(--w-bg));
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+
+.look[data-style] [data-k="is"][data-empty] {
+  border-color: color-mix(in srgb, var(--w-ac) 26%, var(--w-bg));
+}
+
+.look[data-style] [data-k="is"][aria-pressed="true"] {
+  border-color: var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 18%, var(--w-sf));
+}
+
+.look[data-style] [data-k="pick"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+/* 멤버 목록 — 번호 붙은 자료 줄 */
+.look[data-style] [data-k="mem"] {
+  border-bottom-color: color-mix(in srgb, var(--w-ac) 24%, var(--w-bg));
+}
+
+.look[data-style] [data-k="mem"] span[data-small] {
+  border: 1px solid var(--k-hl);
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="mem"][data-on] {
+  background: linear-gradient(var(--w-ac), var(--w-ac)) left top / 2px 100% no-repeat, linear-gradient(90deg, color-mix(in srgb, var(--w-ac) 14%, transparent), transparent 80%);
+}
+
+/* 교환 카드 · 주고받는 목록 · 받을 것(W3-②) — 잘린 모서리 */
+.look[data-style] [data-k="trade"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="gl"] > li {
+  border-color: color-mix(in srgb, var(--w-ac) 24%, var(--w-bg));
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="gl"] > li:has([aria-checked="true"]) {
+  border-color: var(--w-ac);
+}
+
+.look[data-style] [data-k="claims"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+/* 진입의 카드 · 진입 버튼(W4-①) — 잘린 모서리 */
+.look[data-style] [data-k="rcard"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="rcard"] [data-k="btn"],
+.look[data-style] [data-k="chip"] {
+  border-color: color-mix(in srgb, var(--w-ac) 40%, var(--w-bg));
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="erun"] {
+  border-color: var(--k-hl);
+  border-radius: 0;
+}

@@ -26,6 +26,9 @@ export type BgmPeek = {
   known: Record<string, { title: string; author: string }>;
 };
 
+/** 세계 브금 요청 — fade = "slow"면 바뀔 때 소리를 천천히(BGM_FADE) 줄였다가 키워요 */
+export type WorldReq = { url: string | null; title: string; vol: number; fade: "now" | "slow"; /** 천천히일 때 줄이는 데 걸리는 때(밀리초) */ fadeMs: number };
+
 export type Track = {
   key: string;
   src: BgmSource;
@@ -39,7 +42,7 @@ export type BgmApi = {
   status: BgmStatus;
   /** 지금 곡 이름(유튜브가 알려 준 것 — 모르면 null) */
   title: string | null;
-  source: "home" | "post" | null;
+  source: "home" | "post" | "world" | null;
   /** 이 기기에서 브금을 껐나 */
   off: boolean;
   play(): void;
@@ -48,6 +51,11 @@ export type BgmApi = {
   prev(): void;
   /** 글 브금 — 부르면 그 글의 곡이 나오고, 돌려받은 함수를 부르면(글에서 나가면) 홈 브금으로 돌아가요 */
   requestPost(url: string): () => void;
+  /**
+   * 세계 브금(세계형 W4-② · D6b 14장) — 플레이 화면에 있는 동안 홈 브금 대신. url = null이면 조용함(홈 브금을 다시 틀지 않아요).
+   * 같은 함수를 다시 부르면 바뀐 곡으로 · 돌려받은 함수를 부르면(세계에서 나가면) 홈 브금이 멈춘 자리에서 이어져요. 글 브금이 있으면 글 브금이 먼저예요
+   */
+  requestWorld(w: WorldReq): () => void;
   /** 플레이어 틀을 보여 줄 자리(소리 메뉴 · 브금 위젯) — null이면 다시 화면 밖으로 */
   registerSlot(el: HTMLElement | null): void;
   slot: HTMLElement | null;

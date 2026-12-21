@@ -51,7 +51,7 @@ export function browserKit(sql: Sql, metering: () => ReturnType<typeof doorMeter
       if (jar.length) headers.cookie = jar.join("; ");
       const req = new Request(`http://home.test/api/door/${name}`, { method: "POST", headers, body: JSON.stringify({ args }) });
       const m = metering();
-      const res = await handleDoorRequest(req, name, { doors: DOORS, db: () => (m ? meteredDb(sql, m.onRows) : sql), viewer: resolveWho, log: () => {}, meter: m?.meter });
+      const res = await handleDoorRequest(req, name, { doors: DOORS, db: () => (m ? meteredDb(sql, m.onRows) : sql), viewer: resolveWho, log: process.env.DOOR_LOG ? console.error : () => {}, meter: m?.meter });
       const all = res.headers.getSetCookie();
       const sc = all.find((c) => c.startsWith(`${SESSION_COOKIE}=`)) ?? null;
       this.lastSetCookie = sc;

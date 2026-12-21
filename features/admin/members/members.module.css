@@ -204,6 +204,23 @@
   display: flex;
 }
 
+/* "세계 전용 멤버로"는 길어서 한 줄을 다 써요 */
+.pick[data-wide] {
+  flex-basis: 100%;
+}
+
+/* 세계 초대 링크로 옴 — 세계 이름이 길면 여러 줄 */
+.via {
+  display: block;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: auto;
+  padding: 3px 8px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .pick .sel {
   width: 100%;
 }

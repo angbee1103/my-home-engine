@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders, storageOrigins } from "./lib/security/headers";
+import { liveOrigins, securityHeaders, storageOrigins } from "./lib/security/headers";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -21,7 +21,9 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         // 사진 저장소의 주소(B5)는 빌드할 때의 환경 값으로(값이 없으면 넣지 않아요)
-        headers: securityHeaders(isDev, storageOrigins({ R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID, R2_ENDPOINT: process.env.R2_ENDPOINT, R2_PUBLIC_URL: process.env.R2_PUBLIC_URL })),
+        headers: securityHeaders(isDev, storageOrigins({ R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID, R2_ENDPOINT: process.env.R2_ENDPOINT, R2_PUBLIC_URL: process.env.R2_PUBLIC_URL }),
+          // 세계형 실시간(W2-②) — 값을 넣은 홈에서만 그 Supabase 주소 하나
+          liveOrigins({ SUPABASE_URL: process.env.SUPABASE_URL, POSTGRES_URL: process.env.POSTGRES_URL, SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY })),
       },
       // 탭 아이콘(app/icon.svg) — 주소에 그림의 지문이 붙어서(?icon.…) 바뀌면 주소도 바뀌어요. 옮길 때마다 다시 묻지 않게 하루 기억(B16 · Vercel 요청 수)
       {
