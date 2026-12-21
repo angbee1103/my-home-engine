@@ -222,8 +222,9 @@ export const DAY_EDGE = { hour: 5, tz: 9 } as const;
  * 한 흐름이 한꺼번에 낸 줄(시스템 · MPC · 카드)을 하나씩 띄우기(밀리초 · 확정 2026-12-18 · 28-W4-1 기록 4장)
  * - gap = 줄과 줄 사이 · burst = 한 거래에서 나온 줄로 보는 때의 차(서버는 같은 방의 줄을 1ms씩 띄워 적어요)
  * - since = 방을 연 때보다 이만큼 앞에 적힌 줄은 기다리지 않아요(다른 방에 있는 동안 생긴 줄 — 기기와 서버 시계가 조금 달라도 되게 넉넉히)
+ * - cap = 줄 선 지 이만큼 지난 줄은 한꺼번에 풀어요(바쁜 방에서 채팅이 흐름 줄 뒤에 수십 초 밀리지 않게 · 확정 2026-12-21 · D11-W5-bot 4장 (가))
  */
-export const RUN_LINE = { gap: 1000, burst: 200, since: 3000 } as const;
+export const RUN_LINE = { gap: 1000, burst: 200, since: 3000, cap: 3000 } as const;
 /**
  * 장소 · 연결 · 이동(W5-① · 기획서 7장 · 시안 11-5 `KD.pl` · D1 4-7 `PLACE_NAME_MAX` · `PLACE_TEXT_MAX` · `MOVE_COST_ROWS` · `PIN` · `WORLD_SIZE`)
  * - name · text = 장소 이름 · 들어갈 때 지문 · lock = 막혔을 때 문구 · links = 한 장소의 연결 줄 · cost = 이동 비용 줄(1 ~ 99)
