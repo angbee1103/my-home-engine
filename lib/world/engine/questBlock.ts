@@ -1,0 +1,119 @@
+/**
+ * 퀘스트가 판에서 하는 일(W6-② · D11-W6-2 4장 · 6장) — [퀘스트] 블록 · 창의 [받기] · [완료하기]가 같은 함수를 써요.
+ *
+ * - 방 모두가 보는 카드에는 이름 · 받은 캐릭터 · 완수 조건의 글 · 보상(물건 · 화폐 · 효과)만. 호감도는 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y100).
+ * - 보상 물건이 가방에 다 안 들어가면 나머지는 〈받을 것〉에(엔진이 주는 것 — D6b 18장 ③).
+ * - 유대 · 나중에 편지는 그 시스템이 생기는 묶음(W7)까지 GM에게만 한 줄.
+ */
+import type { QuestCard } from "../flowCards";
+import { BAG } from "../limits";
+import type { QuestDef } from "../quests";
+import { MT } from "../textMpc";
+import { goalText, QT, type NameOf } from "../textQuest";
+import { TT } from "../textTrade";
+import { rewFx } from "./questText";
+import type { QuestV } from "./blocks";
+import { effectBlock, type GiveCard, type Hand } from "./happen";
+import { favorOn, favorSay, moveFavor } from "./mpc";
+import { closeRow, markPlace, payGoals, rowOf, startQuest, takeWhy } from "./quest";
+import { condCtx, emit, gmNote, hand, sys1, type Board, type Run } from "./run";
+import { grant } from "./trade";
+import type { Kit } from "./types";
+
+/** 오늘의 열쇠 — 세계 일차 기준이면 이 흐름이 막 넘긴 일차로 */
+export const todayOf = (b: Board, kit: Kit): string => ((kit.today ?? "").startsWith("d:") ? `d:${b.day}` : (kit.today ?? ""));
+export const areaOf = (b: Board): string | null => (b.place ? b.places.get(b.place)?.area : null) ?? null;
+
+/** 이름 찾기 — 판에 실은 물건 · 장소 · 세계의 스탯 */
+export const namesOf = (places: Pick<Board["places"], "get">, kit: Kit): NameOf => ({
+  item: (id) => kit.item(id)?.n ?? "",
+  place: (id) => places.get(id)?.name ?? "",
+  stat: (id) => (kit.rules.stats.find((s) => s.id === id) ?? kit.rules.traits.find((s) => s.id === id))?.n ?? "",
+});
+/** 방 모두가 보는 보상(물건 · 화폐 · 효과 — 호감도 빼고) */
+export function openRewards(coin: string, kit: Kit, q: QuestDef): string[] {
+  return [
+    ...q.rewI.flatMap((r) => { const it = kit.item(r.i); return it ? [QT.pane.item(it.n, r.c)] : []; }),
+    ...(q.rewC ? [QT.pane.coin(q.rewC, coin)] : []),
+    ...rewFx(q.rewE, kit),
+  ];
+}
+/** 주인 · GM 쪽이 보는 보상(호감도까지 — 호감도를 끈 세계 · MPC면 빼요) */
+export function allRewards(coin: string, kit: Kit, q: QuestDef): string[] {
+  return [...openRewards(coin, kit, q), ...q.rewL.flatMap((r) => { const m = kit.mpc?.(r.m); return m && favorOn(m, kit.loveW) ? [QT.pane.love(m.n, r.v)] : []; })];
+}
+const nameOf = (b: Board, id: string): string => b.sheets.get(id)?.name ?? b.chars.find((c) => c.id === id)?.name ?? "";
+function card(b: Board, kit: Kit, q: QuestDef, st: QuestCard["st"], who: readonly string[]): void {
+  const c: QuestCard = {
+    v: 1, t: "quest", st, name: q.n, who: who.map((id) => ({ id, n: nameOf(b, id) })), goals: st === "got" ? q.goals.map((g) => goalText(g, namesOf(b.places, kit))) : [], rew: openRewards(b.coin, kit, q),
+  };
+  emit(b, kit, { room: b.room, kind: "quest", scope: "room", to: [], by: null, name: "", text: st === "got" ? QT.card.got(q.n) : QT.card.done(q.n), card: c });
+}
+
+/** 받아요(받을 수 있는지는 부르는 쪽이 먼저) — 이미 그 장소에 있으면 "장소 가기"는 바로 채워져요 · 카드 하나에 받은 사람 모두 */
+export function giveQuest(b: Board, kit: Kit, q: QuestDef, who: readonly string[]): void {
+  for (const id of who) {
+    const s = b.sheets.get(id);
+    if (s) b.sheets.set(id, markPlace(startQuest(s, q, "give", kit.now), kit, b.place, areaOf(b)));
+  }
+  if (who.length) card(b, kit, q, "got", who);
+}
+
+/** 완료해요 — 건네기 물건을 빼고(모자라면 가진 만큼) 보상을 줘요. 완수 조건은 부르는 쪽이 먼저 봐요(완료 처리 블록은 안 봐요) */
+export function finishQuest(b: Board, kit: Kit, run: Run, block: string, q: QuestDef, who: readonly string[]): void {
+  if (!who.length) return;
+  const today = todayOf(b, kit);
+  card(b, kit, q, "done", who);
+  // 효과 줄의 "어디서"는 퀘스트 이름
+  const h: Hand = { ...hand(b, kit, run, block), runName: q.n };
+  for (const id of who) {
+    const s0 = b.sheets.get(id);
+    if (!s0) continue;
+    let s = closeRow(payGoals(s0, q), q.id, today);
+    if (q.rewC) s = { ...s, money: Math.min(BAG.moneyMax, s.money + q.rewC) };
+    for (const r of q.rewI) {
+      const it = kit.item(r.i);
+      if (!it) continue;
+      const got = grant(s, it, r.c, kit, "reward");
+      s = got.s;
+      if (got.kept) sys1(b, kit, "chars", TT.line.kept(s.name, it.n, got.kept), [id]);
+    }
+    for (const r of q.rewL) {
+      const m = kit.mpc?.(r.m);
+      const got = m ? moveFavor(s, m, r.v, kit.loveW) : null;
+      if (got) {
+        s = got.s;
+        sys1(b, kit, "chars", favorSay(got.ch, m!.n, s.name), [id]);
+      } else if (!m) gmNote(b, kit, run, block, MT.gm.favorGone);
+    }
+    b.sheets.set(id, s);
+  }
+  if (q.rewE.length) effectBlock(h, kit, { list: q.rewE }, who, null);
+  if (q.rewB || q.letter) gmNote(b, kit, run, block, QT.gm.later(q.n));
+}
+
+/** [퀘스트] 블록 — 주기 / 완료 처리. 안 되는 사람은 건너뛰고 까닭은 GM에게만(D11-W6-2 6장 5번) */
+export function questBlock(b: Board, kit: Kit, run: Run, block: string, v: QuestV, who: readonly string[], pick: GiveCard | null): void {
+  const q = kit.quest?.(v.quest);
+  const done = (rows: string[]) => {
+    if (pick) hand(b, kit, run, block).card({ ...pick, st: "done", cands: [], rows: rows.map((id) => ({ id, n: nameOf(b, id), t: "" })) }, pick.head);
+  };
+  if (!q) return done([]), gmNote(b, kit, run, block, QT.gm.gone);
+  const note = (t: string) => gmNote(b, kit, run, block, t);
+  if (v.mode === "give" && !q.goals.length) return done([]), note(QT.gm.noGoal(q.n));
+  const ok = who.filter((id) => {
+    const s = b.sheets.get(id);
+    if (!s?.alive) return false;
+    if (v.mode === "done") {
+      if (rowOf(s, q.id).st === "got") return true;
+      note(QT.gm.notGot(s.name, q.n));
+      return false;
+    }
+    const why = takeWhy(q, s, condCtx(b, kit, id), todayOf(b, kit));
+    if (why) note(QT.gm.no[why](s.name, q.n));
+    return !why;
+  });
+  done(ok);
+  if (v.mode === "give") giveQuest(b, kit, q, ok);
+  else finishQuest(b, kit, run, block, q, ok);
+}

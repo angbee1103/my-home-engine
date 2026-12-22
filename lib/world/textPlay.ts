@@ -278,7 +278,7 @@ export const PT = {
   popFail: "프로필을 볼 수 없어요.",
 
   /* 폰 아래 탭 */
-  tabs: { talk: "대화", status: "상태", map: "지도" },
+  tabs: { talk: "대화", status: "상태", map: "지도", sys: "시스템" },
   tabList: "화면 고르기",
 
   /* 대화방에 남는 시스템 줄(서버가 적어요 — 이름과 조사는 부르는 쪽이 붙여서) */

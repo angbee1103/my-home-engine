@@ -3,10 +3,12 @@
  * 시안에 없어 이 묶음이 정한 글은 〈 〉로 D11-W6-1에 적었어요. 조사는 lib/text/josa.ts 하나로만 · 숫자는 limits에서.
  */
 import { josa, withJosa } from "@/lib/text/josa";
+import { QT } from "./textQuest";
 
 const num = (n: number) => n.toLocaleString("ko-KR");
 const sign = (n: number) => (n < 0 ? `−${num(-n)}` : `+${num(n)}`);
-export type MpcTab = "talk" | "buy" | "sell" | "gift";
+export type MpcTab = "talk" | "buy" | "sell" | "gift" | "edu" | "quest";
+type What = "shop" | "gift" | "edu" | "quest";
 
 export const MT = {
   /* 세계 설정 › 시스템 › 상점(D11-W6-1 2장 ①) */
@@ -35,9 +37,9 @@ export const MT = {
 
   /* 대화방 카드(시안 World-Cards sMpc) */
   card: {
-    head: (what: "shop" | "gift", n: string) => (what === "shop" ? `[상점] ${n}의 상점` : `[선물] ${n}`),
-    sub: (tab: MpcTab) => `${tab === "sell" ? "팔기" : tab === "gift" ? "선물" : "사기"} 탭으로 열렸어요 · 창을 닫아도 대화는 계속돼요`,
-    open: (what: "shop" | "gift") => (what === "shop" ? "상점 열기" : "선물하기"),
+    head: (what: What, n: string) => (what === "shop" ? `[상점] ${n}의 상점` : what === "gift" ? `[선물] ${n}` : QT.mpc.head[what](n)),
+    sub: (tab: MpcTab) => `${tab === "sell" ? "팔기" : tab === "gift" ? "선물" : tab === "edu" ? QT.mpc.edu : tab === "quest" ? QT.mpc.quest : "사기"} 탭으로 열렸어요 · 창을 닫아도 대화는 계속돼요`,
+    open: (what: What) => (what === "shop" ? "상점 열기" : what === "gift" ? "선물하기" : QT.mpc.open[what]),
     watch: "구경 중이라 창을 열 수 없어요",
     gm: "GM 모드에서는 보기만 해요 — 캐릭터로 바꾸면 사고팔 수 있어요",
   },
@@ -56,7 +58,7 @@ export const MT = {
 
   /* MPC 창(시안 World-Play NPC) */
   win: {
-    tabs: { talk: "대화", buy: "사기", sell: "팔기", gift: "선물" } satisfies Record<MpcTab, string>,
+    tabs: { talk: "대화", buy: "사기", sell: "팔기", gift: "선물", quest: QT.mpc.quest, edu: QT.mpc.edu } satisfies Record<MpcTab, string>,
     tabList: "MPC 창의 탭",
     close: "닫기",
     loading: "불러오는 중…",

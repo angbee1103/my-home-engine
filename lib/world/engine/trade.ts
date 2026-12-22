@@ -6,12 +6,13 @@
  * - "남에게 넘겨도 되나"는 passable 하나가 답해요(주기 · 교환 — 뒤에 공동 창고 · 편지 · 대련도 같은 함수를 불러요).
  */
 import { freeOf, giveItem, maxSlots, take, usedSlots } from "./bag";
+import { moveFree } from "./quest";
 import type { BagRow, BagWhy, ClaimRow, ItemDef, Kit, Sheet } from "./types";
 
 type No = { ok: false; why: BagWhy };
 const no = (why: BagWhy): No => ({ ok: false, why });
 
-/** 남에게 넘겨도 되는 물건인가(아이템의 "주고받기" 칸) — 퀘스트 진행 중 물건 잠금은 퀘스트가 생기는 W6-②가 여기에 더해요 */
+/** 남에게 넘겨도 되는 물건인가(아이템의 "주고받기" 칸) — 퀘스트 진행 중 물건의 잠금은 개수라서 pick이 따로 봐요(quest.ts의 moveFree) */
 export const passable = (it: ItemDef): boolean => it.give;
 
 /** 옮겨지는 물건 한 덩어리 — 반쯤 쓴 장비는 남은 횟수(left)를 들고 가요 */
@@ -24,6 +25,7 @@ export function pick(s: Sheet, row: string, n: number, kit: Kit): No | { ok: tru
   if (!b || !it || b.n < n) return no("item_gone");
   if (!passable(it)) return no("item_nogive");
   if (freeOf(s, row) < n) return no("item_held");
+  if (moveFree(s, row, kit) < n) return no("item_quest"); // 진행 중인 퀘스트에 건네야 하는 물건(W6-② · Y96)
   return { ok: true, s: take(s, row, n), p: { item: it.id, grade: b.grade, n, left: b.left }, it };
 }
 

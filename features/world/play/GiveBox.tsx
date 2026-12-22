@@ -10,6 +10,7 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { w_give, w_trade_offer } from "@/lib/world/data";
 import { BAG, TRADE } from "@/lib/world/limits";
+import { QT } from "@/lib/world/textQuest";
 import { TT } from "@/lib/world/textTrade";
 import { BT } from "@/lib/world/textBag";
 import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
@@ -19,8 +20,9 @@ import styles from "./play.module.css";
 import { useBag } from "./useBag";
 
 export type GiveMode = "give" | "trade";
-/** 줄 수 있는 물건의 남은 개수(잠긴 것 빼고) */
-export const freeCount = (i: BagItem): number => Math.max(0, i.c - i.held);
+/** 버리거나 넘길 수 있는 개수 — 교환이 잠근 것 · 퀘스트가 잠근 것(W6-②) 빼고. 쓰기 · 장착은 spendCount를 봐요(퀘스트가 잠가도 쓸 수 있어요) */
+export const freeCount = (i: BagItem): number => Math.max(0, i.c - i.held - i.quest);
+export const spendCount = (i: BagItem): number => Math.max(0, i.c - i.held);
 /** 이 방에서 받을 수 있는 캐릭터 — 주기 = 살아 있는 다른 캐릭터 · 교환 = 그 가운데 다른 사람의 것 */
 export const takersOf = (v: PlayView, room: PlayRoom, me: string, mode: GiveMode): PlayChar[] =>
   room.chars.flatMap((id) => v.chars.filter((c) => c.id === id && c.id !== me && !c.gone && c.body !== "dead" && (mode === "give" || !c.mine)));
@@ -65,6 +67,7 @@ function List({ bag, page, onPage, onPick }: { bag: BagItem[]; page: number; onP
                 <small>
                   {BT.count(i.c)}
                   {i.held ? ` · ${TT.held(i.held)}` : ""}
+                  {i.quest ? ` · ${QT.bag.short(i.quest)}` : ""}
                   {!i.give ? ` · ${TT.noGive}` : ""}
                 </small>
               </span>

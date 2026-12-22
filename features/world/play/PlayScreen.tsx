@@ -15,6 +15,7 @@ import { badgeOf, pickRoom } from "@/lib/world/play";
 import { dayLabel } from "@/lib/world/day";
 import { whyText } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
+import { QT } from "@/lib/world/textQuest";
 import { w_pref_set } from "@/lib/world/data";
 import type { FaceNews, PlayPrefs, PlayRoom, PlayView, PrefPatch } from "@/lib/world/types";
 import { BellButton } from "@/features/notify/BellButton";
@@ -30,10 +31,12 @@ import { MakeRoom } from "./MakeRoom";
 import { MapPane } from "./MapPane";
 import styles from "./play.module.css";
 import { PrefsDialog } from "./PrefsDialog";
-import { RoomList } from "./RoomList";
+import { QuestPane } from "./QuestPane";
+import { RoomList, type ListTab } from "./RoomList";
 import { StatusPane } from "./StatusPane";
 import { Talk } from "./Talk";
 import { useFeed } from "./useFeed";
+import { useInvites } from "./useInvites";
 import { useLive } from "./useLive";
 import { useSeen } from "./useSeen";
 import { usePhoneBox } from "./usePhoneBox";
@@ -82,7 +85,10 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const want = useQueryParam("r");
   const room = pickRoom(v, want);
   const id = room?.id ?? "";
-  const [tab, setTab] = useState<"talk" | "status" | "map">("talk");
+  const invs = useInvites(got, room);
+  const [tab, setTab] = useState<"talk" | "status" | "map" | "sys">("talk");
+  // 왼쪽 칸(PC)의 탭 — 퀘스트 카드의 [퀘스트창에서 보기]가 PC는 여기를, 폰은 아래 탭을 바꿔요(W6-②)
+  const [ltab, setLtab] = useState<ListTab>("rooms");
   const [list, setList] = useState(false);
   const [making, setMaking] = useState(false);
   // 못 보낸 글을 입력 칸에 돌려놓을 때 입력 칸을 새로 그려요
@@ -199,6 +205,11 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     setList(false);
     setTab("talk");
   };
+  const openQuest = useCallback(() => {
+    if (narrow) setTab("sys");
+    else setLtab("sys");
+  }, [narrow]);
+  const freshRoom = () => void (id && fresh(id));
   const peek = async () => {
     const n = await again();
     if (n === null) toast.show(PT.loadFail);
@@ -234,7 +245,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
       </header>
       <GmModeContext.Provider value={gmMode}>
       <div className={styles.cols} data-k="cols">
-        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} />
+        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} tab={ltab} onTab={setLtab} invs={invs} onQuestDone={freshRoom} />
         {room ? (
           <Talk
             key={room.id}
@@ -247,6 +258,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             onFresh={peek}
             onFace={setWho}
             onNews={putFaces}
+            onQuest={openQuest}
             onChanged={async () => {
               await again();
             }}
@@ -267,12 +279,19 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             <MapPane v={v} room={room} onPick={go} onMoved={reload} tick={mapTick} />
           </section>
         ) : null}
+        {/* 폰의 시스템 탭(W6-②) — PC는 왼쪽 칸의 시스템 탭이에요 */}
+        {narrow && tab === "sys" && v.panes.quest ? (
+          <section className={`${styles.fr} ${styles.mapfr}`} data-k="fr" aria-label={PT.tabs.sys} data-testid="sys-tab">
+            <QuestPane v={v} room={room} tick={mapTick} onDone={freshRoom} />
+          </section>
+        ) : null}
       </div>
       </GmModeContext.Provider>
       <nav className={styles.tabbar} data-k="tabbar" aria-label={PT.tabList}>
-        {(["talk", "status", "map"] as const).map((t) => (
+        {(["talk", "status", "map", ...(v.panes.quest ? (["sys"] as const) : [])] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} data-testid={`play-tab-${t}`}>
             {PT.tabs[t]}
+            {t === "sys" && invs ? <i className={lineCss.badge} aria-label={QT.pane.invBadge(invs)} data-testid="sys-tab-badge">{invs}</i> : null}
           </button>
         ))}
       </nav>

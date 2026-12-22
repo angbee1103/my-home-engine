@@ -8,6 +8,7 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop } from "../common";
+import { invitesOf } from "../questView";
 import { loadBoard, lockRun, needsNotice, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
 
@@ -80,7 +81,7 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
     const v = ctx.viewer;
     const gm = gmSide(r.w.t.seat) && worldCan(v, "run.force_end", r.w.t).result === "ok";
     const mine = r.chars.filter((c) => v.id !== null && c.owner === v.id && c.body !== "dead");
-    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [] };
+    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {} };
     if (!gm && !mine.length) return done(empty);
     const x = await loadBoard(ctx, r, false);
     const kit = x.l.w.kit;
@@ -98,6 +99,7 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       day: x.b.day,
       timer: timerFace(x.b),
       votes: myVotes(x.b, mine.map((c) => c.id)),
+      invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
     });
   },
 });

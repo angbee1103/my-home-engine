@@ -4,7 +4,7 @@
  *
  * - 조건 한 줄 = 무엇(열다섯 가지) · 이름(번호) · 상태(켜짐 / 꺼짐 …) 또는 비교(이상 / 같음 / 이하) · 값. 여러 줄이면 **모두** 맞아야 해요.
  * - 지금 실제로 따지는 것: 플래그 · 아이템 보유 · 화폐 · 스탯 · 상태스탯 · 특성 · 대화방 인원.
- *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7) · 호감도와 유대(W6 · W7) · 퀘스트(W6) · 펫(W7)은 그 묶음 전까지 "안 맞음".
+ *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7) · 유대(W7) · 펫(W7)은 그 묶음 전까지 "안 맞음".
  * - 본 엔딩 = 그 행동을 하는 캐릭터가 그 엔딩을 봤나(캐릭터가 없으면 안 맞음 — D11-W4-3 3장).
  * - 캐릭터를 보는 조건인데 캐릭터가 없으면(구경꾼 · GM이 누름) 좁은 쪽 = 안 맞음(D11-W0-4 4-3).
  * - 꺼진 시스템에 기대는 조건도 안 맞음(P15). DB도 시계도 몰라요 — 값은 넘겨받아요.
@@ -34,7 +34,7 @@ export const CHAR_CONDS: readonly CondWhat[] = ["item", "coin", "stat", "bar", "
 /** 그 조건이 기대는 시스템(꺼져 있으면 안 맞음 · 고르기에도 안 나와요) */
 export const COND_SYS: Partial<Record<CondWhat, SysKey>> = { fac: "base", quest: "quest", end: "endings", pet: "pet" };
 /** 지금 엔진이 실제로 따지는 것(나머지는 그 묶음 전까지 안 맞음) */
-export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz", "bond"];
+export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz", "bond", "quest"];
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
@@ -124,8 +124,13 @@ export function check1(c: Cond, x: CondCtx): boolean {
       if (!m) return false;
       return cmpOk(x.kit.loveW !== false && m.loveOn ? (s.favor?.[m.id] ?? 0) : 0, c.cmp, c.val);
     }
+    case "quest": {
+      // 퀘스트 상태(W6-② · Y101) — 받음 = 지금 진행 중 · 완료 = 마지막이 완료(다시 받으면 받음) · 안 받음 = 나머지(포기 · 초대만 받음도)
+      const st = s.quests?.[c.name]?.st;
+      return c.st === "got" ? st === "got" : c.st === "done" ? st === "done" : st !== "got" && st !== "done";
+    }
     default:
-      // 시설 · 유대 · 퀘스트 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
+      // 시설 · 유대 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
       return false;
   }
 }

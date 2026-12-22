@@ -22,12 +22,12 @@ export const BLOCK_KINDS = [
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** 이 엔진이 지금 돌리는 블록(묶음마다 더해요 — 빠짐 검사의 목록은 tests/world/feature/cover.ts) */
-export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift"];
+export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift", "quest", "board", "edu"];
 /**
  * 칸은 읽고 검사하지만 아직 안 돌리는 블록(W4-② — 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요 · D11-W4-2 2장 ①).
  * 흐름에서는 아무 일도 안 하고 지나가요(GM에게만 한 줄).
  */
-export const BLOCKS_LATER: readonly BlockKind[] = ["battle", "quest", "board", "edu", "letter", "draw"];
+export const BLOCKS_LATER: readonly BlockKind[] = ["battle", "letter", "draw"];
 /** 갈림길의 갈래 열쇠(★) — 선택지 · 확률은 번호("0" …) + 확률의 "rest"(나머지) */
 export const ROLL_BRANCHES = ["ok", "fail", "great", "fumble"] as const;
 export type RollBranch = (typeof ROLL_BRANCHES)[number];
@@ -110,7 +110,8 @@ export type MoveV = Common & { place: string; who: (typeof MOVE_WHO)[number] };
 export type QuestV = Common & { mode: "give" | "done"; quest: string } & Target;
 export type ShopV = Common & { shop: string; tab: "buy" | "sell" };
 export type BoardV = Common & { board: string };
-export type MpcV = Common & { mpc: string };
+/** quest = MPC 진입이 끝에 저절로 붙이는 "퀘스트 탭으로 열기"(W6-② — 저장된 블록에는 없는 칸이라 읽을 때 떨어져요) */
+export type MpcV = Common & { mpc: string; quest?: true };
 export type LetterV = Common & { from: string; body: string; item: string; icnt: Amt; wait: number } & Target;
 export type DrawV = Common & { table: string; n: number } & Target;
 export type Branch = { k: string; ch: Block[] };
@@ -207,7 +208,7 @@ export function readAmt(raw: unknown, max: number = H.cnt): Amt | null {
 export const amtText = (a: Amt): string => (a.m ? `${a.n}d${a.m}${a.add ? (a.add > 0 ? `+${a.add}` : String(a.add)) : ""}` : String(a.n));
 const amt = (x: unknown, max: number = H.cnt, d = 1): Amt => readAmt(x, max) ?? { n: d, m: 0, add: 0 };
 /** 효과 줄 — 모양만 봐요(종류 · 크기). 세계의 스탯 · 켠 상태와 맞는지는 엔진이 돌 때 그 세계로 다시 봐요(validEffect) */
-function effects(raw: unknown): Effect[] {
+export function readEffects(raw: unknown): Effect[] {
   if (!Array.isArray(raw)) return [];
   const out: Effect[] = [];
   for (const x of raw.slice(0, H.effects)) {
@@ -261,7 +262,7 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
     case "end":
       return c;
     case "effect":
-      return { ...c, list: effects(v.list), ...target(v, "who") } satisfies EffectBV;
+      return { ...c, list: readEffects(v.list), ...target(v, "who") } satisfies EffectBV;
     case "gain": {
       const kind = one(v.kind, GAIN_KINDS, "item");
       return {

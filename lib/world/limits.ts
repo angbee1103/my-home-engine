@@ -275,3 +275,23 @@ export const FAVOR = { min: 0, max: 999 } as const;
  * - buy = 한 번에 사는 개수(시안 1 ~ 20) · pct = 가격 보정 % 합의 끝(단계 + 효과 · 특성) · rows = 창에 보이는 줄의 끝(분류 전체를 펼친 뒤)
  */
 export const SHOP = { buy: { min: 1, max: 20 }, pct: { min: -90, max: 900 }, rows: 120 } as const;
+
+/* ── 퀘스트 · 게시판 · 교육(W6-② · 기획서 9 · 10장 · 시안 11-3 `KD.qs` · `KD.tr` · `boards` · D11-W6-2) ── */
+
+/**
+ * 퀘스트 한 개의 칸(시안 11-3 › 퀘스트의 끝값 그대로)
+ * - name = 이름 · desc = 설명 · conds = 받는 조건 줄 · goals = 완수 조건 줄(하나는 꼭) · goalN = 건네기 · 처치의 수 · goalT = 완수 조건의 "보일 글"(D11-W6-2 6장 2번)
+ * - items · itemN = 보상 아이템 줄 · 개수 · coin = 화폐 · love · loveV = 호감도 줄 · 값 · bond = 유대 · letT = 나중에 편지의 글
+ * - give = 한 번에 초대하는 수 · per · perMobile = 퀘스트창 · 게시판 창의 한 쪽
+ */
+export const QUEST = {
+  name: 20, desc: 200, conds: 6, goals: 6, goalN: { min: 1, max: 99 }, goalT: 40, items: 6, itemN: { min: 1, max: 99 }, coin: { min: 0, max: 99_999 },
+  love: 4, loveV: { min: 1, max: 50 }, bond: { min: 0, max: 100 }, letT: 300, invite: 20, per: 6, perMobile: 5,
+} as const;
+/** 게시판(목록 설정) — max = 한 세계의 게시판 수 · name = 이름 · n = 무작위로 바뀌는 게시판이 한 번에 보이는 수 · h = 바뀌는 시간(실제 시간) */
+export const BOARDS = { max: 6, name: 10, n: { min: 1, max: 10 }, h: { min: 1, max: 168 } } as const;
+/**
+ * 교육 · 훈련 한 개의 칸(시안 11-3 › 교육 · 훈련)
+ * - say = 문구 · amt = 오르는 양 · coin · itemN = 값 · cv = 판정의 성공수치 · day = 하루에 받는 횟수
+ */
+export const TRAIN = { name: 16, say: 60, amt: { min: 1, max: 10 }, conds: 6, coin: { min: 0, max: 99_999 }, itemN: { min: 1, max: 20 }, cv: { min: 1, max: 100 }, day: { min: 1, max: 10 } } as const;

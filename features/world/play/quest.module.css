@@ -1,0 +1,160 @@
+/* 시스템 탭 · 퀘스트창 · 게시판 창 · MPC 창의 퀘스트 · 교육(W6-② · 시안 World-Sys .xit · .xbar · .xres · .qrow) — 색 · 모서리 · 테두리는 그 세계의 것 */
+
+.pane {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.it {
+  display: grid;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+}
+
+.it[data-ready="1"] {
+  border-color: var(--w-ac);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.head > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.head b {
+  font-size: 14px;
+}
+
+.head small,
+.it small {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--w-ac);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.it p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  position: relative;
+  height: 8px;
+  border: 1px solid var(--ln);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--w-ac);
+}
+
+.kv {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.kv > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kv dt {
+  color: var(--mu);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.kv dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.goal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.goal em {
+  flex: none;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal[data-ok="1"] em {
+  color: var(--w-ac);
+  font-weight: 700;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.why {
+  color: var(--mu);
+  font-size: 12px !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar > i {
+    transition: width 0.3s ease;
+  }
+}

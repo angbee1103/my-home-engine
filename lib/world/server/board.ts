@@ -15,7 +15,8 @@ import { FLOW, ROOM_LIMITS } from "../limits";
 import { placesById } from "./places";
 import { noteFlow } from "./flowNotes";
 import type { BgmOut } from "../engine/happen";
-import { keysFor, newOut, type BChar, type Board, type Card, type Emit, type Moved, type Run } from "../engine/run";
+import { keysFor, newOut, placeSeen, type BChar, type Board, type Card, type Emit, type Moved, type Run } from "../engine/run";
+import { readQuest } from "../quests";
 import { readRoll, readSys } from "../rollRules";
 import { readChoice, readGive, readJudge, type RichCard } from "../runCards";
 import type { FaceNews } from "../types";
@@ -97,8 +98,23 @@ export function itemRefs(list: readonly Block[]): string[] {
   return [...out];
 }
 
+/** [퀘스트] 블록이 가리키는 퀘스트 번호(판에 그 퀘스트의 정의를 같이 실으려고 — W6-②) */
+export function questRefs(list: readonly Block[], mode?: "give" | "done"): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if (b.t === "quest" && b.v.quest && (!mode || b.v.mode === mode)) out.add(b.v.quest);
+  });
+  return [...out];
+}
+/** 그 퀘스트들의 보상 효과를 블록처럼(보상이 세계 범위 해금 플래그를 켜면 열린 방을 모두 먼저 잠가야 해요 — needsNotice · 퀘스트 완료 문) */
+export async function questFx(tx: Tx, ids: readonly string[]): Promise<Block[]> {
+  if (!ids.length) return [];
+  const rows = (await tx`select id, name, data from app.w_list_items where id = any(${[...ids]}) and kind = 'quest'`) as unknown as Raw[];
+  return rows.map((r): Block => ({ id: r.id as string, t: "effect", v: { memo: "", once: "no", list: readQuest(r.id as string, r.name as string, r.data).rewE, who: "presser", tw: "flag", twn: "" }, br: [] }));
+}
+
 /** 방에 든 캐릭터를 잠그고 판을 실어요. 방은 먼저 잠가 둬요(lockRun) */
-export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: { items?: readonly string[] } = {}): Promise<Loaded2> {
+export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: { items?: readonly string[]; /** 더 실을 횟수 열쇠(교육의 하루 횟수 — W6-②) */ counts?: (l: Loaded) => readonly string[] } = {}): Promise<Loaded2> {
   const { tx, now } = ctx;
   const world = r.w.id;
   const ids = r.chars.map((c) => c.id);
@@ -149,13 +165,17 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const [open] = openRows as unknown as Raw[];
   // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
   const [l, places, endings, seen] = await Promise.all([
-    loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
+    loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...questRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
     placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]),
     endingDefs(tx, world, endingRefs(blocks)),
     seenOf(tx, ids),
   ]);
+  // 퀘스트가 가리키는 장소(가 볼 곳의 이름 · 보상 "장소 열기"의 해금 플래그 — W6-②)
+  const qs = [...new Set([...questRefs(blocks), ...(extra.items ?? []), ...[...l.now.values()].flatMap((s) => Object.keys(s.quests ?? {}))])].flatMap((id) => l.w.kit.quest?.(id) ?? []);
+  const far = [...new Set(qs.flatMap((q) => [...q.goals.filter((g) => g.k === "place").map((g) => g.x), ...q.rewE.filter((e) => e.k === "place_open").map((e) => e.pick)]))].filter((id) => id && !places.has(id));
+  if (far.length) for (const [id, p] of await placesById(tx, world, far)) places.set(id, p);
   const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
-  const keys = keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH);
+  const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...(extra.counts?.(l) ?? [])];
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);
@@ -170,6 +190,8 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map((l.w.kit.mpcs ?? []).map((m) => [m.id, m.n])), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
     day, dayRules, timer, endings, seen,
   };
+  // 퀘스트의 "장소 가기"(W6-②) — 이 방이 "지금 있는 방"인 캐릭터는 이 장소에 와 있어요(방 만들기 · 방에 넣기 · 내보내기로 온 것도 여기서 채워져요)
+  for (const c of here) placeSeen(b, l.w.kit, c);
   if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });
   return { r, l, b, entries, rules, day0: day, on0: new Set(on) };
 }
@@ -227,6 +249,8 @@ export async function needsNotice(tx: Tx, room: string, entry: string | null): P
   // 세계 범위 해금 플래그를 켤 수 있는 흐름 — 그 순간 열린 방 모두에 알림 줄(W5-② · D11-W5-2 6장 2번)
   const all = [...blocks, ...(((run?.data as Run | undefined)?.snap) ?? []), ...(((tm?.data as Timer | undefined)?.after) ?? [])];
   if (!all.length) return false;
+  // [퀘스트 · 완료 처리]의 보상도(W6-②)
+  all.push(...(await questFx(tx, questRefs(all, "done"))));
   const [w] = (await tx`select world_id from app.w_rooms where id = ${room}`) as unknown as Raw[];
   return !!w && opensWorldPlace(all, await worldUnlocks(tx, w.world_id as string));
 }

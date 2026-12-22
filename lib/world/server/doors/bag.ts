@@ -87,7 +87,7 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
   return { bag: await outOf(tx, l, me, true), news };
 }
 
-type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift";
+type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift" | "quest.act" | "edu.take";
 /** 그 방에 든 살아 있는 내 캐릭터인가 — 아니면 그대로 돌려줄 거절(남의 캐릭터 = 없는 캐릭터) */
 export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act): Promise<{ id: string } | Fail> {
   const v = ctx.viewer;

@@ -13,7 +13,7 @@ import type { BarKey } from "../keys";
 import { applyEffects, effectLater } from "./apply";
 import { favorOn, favorSay } from "./mpc";
 import { MT } from "../textMpc";
-import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LoseV, type Target, type Tw } from "./blocks";
+import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
 import { validEffect } from "./valid";
 import { effectNameOf, fxLine } from "./happenText";
@@ -25,8 +25,8 @@ import type { GiveCard } from "../runCards";
 export type { GiveCard };
 
 /** 이 파일이 돌리는 블록 */
-export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" }>;
-export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm";
+export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" | "quest" }>;
+export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm" || b.t === "quest";
 
 /** 브금을 바꾼 것(문이 w_room_marks · w_world_state에 적어요) — v = null이면 세계 브금으로 돌아가기(바꾼 값을 지움) */
 export type BgmSet = { yt: string; list: string; title: string; by: string } | { off: true; by: string };
@@ -55,6 +55,9 @@ export type Hand = {
   coin: string;
   /** 효과 "장소 열기"(W5-②): 그 장소의 해금 플래그(해금이 "플래그가 켜지면"인 장소만 — 처음부터 열린 곳 · 없는 곳은 null) */
   placeFlag?: (place: string) => string | null;
+  /** [퀘스트](W6-② — 셈은 questBlock.ts): 정해진 사람들에게 주거나 완료해요 · 카드의 머리 */
+  quest?: (v: QuestV, who: readonly string[], card: GiveCard | null) => void;
+  questName?: (id: string) => string;
 };
 
 const name = (h: Hand, id: string) => h.room().find((c) => c.id === id)?.name ?? h.sheet(id)?.name ?? "";
@@ -129,6 +132,7 @@ export function doFor(h: Hand, kit: Kit, blk: HappenBlock, who: readonly string[
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
   }
+  if (blk.t === "quest") return h.quest?.(blk.v, who, card);
   if (blk.t === "gain") return gainBlock(h, kit, blk.v, who, card);
   if (blk.t === "lose") return loseBlock(h, kit, blk.v, who, card);
   return effectBlock(h, kit, blk.v, who, card);
@@ -138,6 +142,7 @@ export function doFor(h: Hand, kit: Kit, blk: HappenBlock, who: readonly string[
 export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["act"]; head: string } {
   if (blk.t === "gain") return { act: "gain", head: `[얻기] ${gainLabel(h, kit, blk.v)}` };
   if (blk.t === "lose") return { act: "lose", head: `[잃기] ${loseLabel(h, kit, blk.v)}` };
+  if (blk.t === "quest") return { act: "quest", head: `[퀘스트] ${h.questName?.(blk.v.quest) ?? ""}` };
   return { act: "fx", head: "[효과]" };
 }
 
@@ -242,7 +247,7 @@ function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: Gi
 
 /* ── 효과 ── */
 
-function effectBlock(h: Hand, kit: Kit, v: EffectBV, who: readonly string[], card: GiveCard | null): void {
+export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: readonly string[], card: GiveCard | null): void {
   const world = { stats: kit.rules.stats, traits: kit.rules.traits, bars: Object.fromEntries(Object.entries(kit.rules.bars).map(([k, b]) => [k, { on: b.on }])) as Record<BarKey, { on: boolean }> };
   const list: Effect[] = [];
   for (const raw of v.list) {

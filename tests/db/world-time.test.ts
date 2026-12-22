@@ -26,6 +26,8 @@ const { Browser } = browserKit(sql);
 const env = fakeLiveEnv();
 const NONE = { ok: false, error: "notfound" };
 const stop = (reason: string) => ({ ok: false, error: "blocked", reason });
+/** 연습실이 같이 켜 두는 훈련 횟수(교육 — W6-②) · 여기서는 아무도 안 써요 */
+const TRAIN = { k: "train", left: 5, max: 5 };
 let seq = 0;
 const key = () => `t-time-${String(++seq).padStart(14, "0")}`;
 const H = 3_600_000;
@@ -137,8 +139,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     await press("co", dig, P.one);
     await press("co", dig, P.one);
     // 상태 칸: 주인 · GM 쪽만
-    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 0, max: 2 }]);
-    expect((await good<CharBag>("member1", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 0, max: 2 }]);
+    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 0, max: 2 }, TRAIN]);
+    expect((await good<CharBag>("member1", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 0, max: 2 }, TRAIN]);
     for (const who of peopleOf(line("P5-acts"))) {
       const r = await call(who, "w_bag", P.one);
       expect(r.ok, who).toBe(false);
@@ -250,8 +252,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     await press("co2", dig, P.two);
     // 창: GM 쪽만 · 그 밖은 없는 것과 같은 답(남은 수 0)
     const view = await good<ActFillView>("member1", "w_act_view", R.open);
-    expect(view.kinds).toEqual([{ k: "explore", max: 2 }]);
-    expect(view.room.map((c) => [c.name, c.acts])).toEqual([["하나", [{ k: "explore", left: 0, max: 2 }]], ["두울", [{ k: "explore", left: 1, max: 2 }]]]);
+    expect(view.kinds).toEqual([{ k: "explore", max: 2 }, { k: "train", max: 5 }]);
+    expect(view.room.map((c) => [c.name, c.acts])).toEqual([["하나", [{ k: "explore", left: 0, max: 2 }, TRAIN]], ["두울", [{ k: "explore", left: 1, max: 2 }, TRAIN]]]);
     expect(view.world).toBe(2);
     expect((await good<ActFillView>("member2", "w_act_view", R.open)).room.length).toBe(2);
     for (const who of peopleOf(line("Y84"))) {
@@ -379,8 +381,8 @@ describe("시간 연습실", () => {
     const item = async (name: string) => (await sql`select id from app.w_list_items where world_id = ${W.guest} and kind = 'item' and name = ${name}`)[0]!.id as string;
     await sql`insert into app.w_inventory (id, world_id, character_id, item_id, n, ord) values ('b-bar', ${W.guest}, ${P.one}, ${await item("에너지 바")}, 1, 1), ('b-pill', ${W.guest}, ${P.one}, ${await item("각성제")}, 1, 2)`;
     expect((await call("co", "w_item_use", R.open, P.one, "b-bar", null, key())).ok).toBe(true);
-    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 1, max: 3 }]);
+    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 1, max: 3 }, TRAIN]);
     expect((await call("co", "w_item_use", R.open, P.one, "b-pill", null, key())).ok).toBe(true);
-    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 3, max: 3 }]);
+    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toEqual([{ k: "explore", left: 3, max: 3 }, TRAIN]);
   });
 });

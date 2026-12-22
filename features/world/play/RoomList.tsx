@@ -13,7 +13,9 @@ import { useNarrow } from "@/lib/shell/useNarrow";
 import { ROOM_LIMITS } from "@/lib/world/limits";
 import { PT } from "@/lib/world/textPlay";
 import { PLT } from "@/lib/world/textPlace";
+import { QT } from "@/lib/world/textQuest";
 import { MapPane } from "./MapPane";
+import { QuestPane } from "./QuestPane";
 import { RoomTrash } from "./RoomTrash";
 import place from "./place.module.css";
 import { pinned, unreadText } from "@/lib/world/play";
@@ -28,11 +30,17 @@ type Props = {
   onMoved: () => Promise<void>;
   /** 지도를 새로 받을 때(바뀌면 다시 불러요) */
   mapTick?: string;
+  /** 왼쪽 칸의 탭 — 퀘스트 카드의 [퀘스트창에서 보기]가 시스템 탭을 열어요(W6-②) */
+  tab: ListTab; onTab: (t: ListTab) => void;
+  /** 받은 초대의 수(시스템 탭의 딱지) · 대화방의 줄을 새로 */
+  invs: number; onQuestDone: () => void;
 };
+export type ListTab = "rooms" | "map" | "sys";
 
-export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread, onPin, onMoved, mapTick }: Props) {
-  // 왼쪽 칸의 탭(W5-① · 시안 10-13 ltab) — 대화방 · 지도(시스템 탭은 그 시스템의 묶음에서)
-  const [tab, setTab] = useState<"rooms" | "map">("rooms");
+export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread, onPin, onMoved, mapTick, tab: tab0, onTab, invs, onQuestDone }: Props) {
+  // 왼쪽 칸의 탭(W5-① · 시안 10-13 ltab) — 대화방 · 지도 · 시스템(W6-② — 켠 시스템이 있을 때만)
+  const tab = tab0 === "sys" && !v.panes.quest ? "rooms" : tab0;
+  const setTab = onTab;
   const [trash, setTrash] = useState(false);
   const toast = useToast();
   const narrow = useNarrow();
@@ -100,19 +108,21 @@ export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread,
       <div className={styles.shade} data-open={open ? "1" : undefined} onClick={onClose} aria-hidden="true" />
       <aside ref={box} className={`${styles.fr} ${styles.rooms}`} data-k="fr" data-open={open ? "1" : undefined} aria-label={PT.rooms} data-testid="room-list">
         <div className={styles.ph} data-k="ph">
-          <span>{tab === "map" ? PLT.tabs.map : PT.rooms}</span>
+          <span>{tab === "rooms" ? PT.rooms : PLT.tabs[tab]}</span>
           <button type="button" className={`${styles.ib} ${styles.phone}`} aria-label="닫기" onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
         </div>
         <div className={place.tabs} role="tablist" aria-label={PLT.tabList} data-k="ltabs">
-          {(["rooms", "map"] as const).map((t) => (
+          {(["rooms", "map", ...(v.panes.quest ? (["sys"] as const) : [])] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-testid={`play-ltab-${t}`}>
               {PLT.tabs[t]}
+              {t === "sys" && invs ? <i className={lines.badge} aria-label={QT.pane.invBadge(invs)} data-testid="sys-badge">{invs}</i> : null}
             </button>
           ))}
         </div>
         {tab === "map" ? <MapPane v={v} room={v.rooms.find((r) => r.id === now) ?? null} onPick={onPick} onMoved={onMoved} tick={mapTick} /> : null}
+        {tab === "sys" ? <QuestPane v={v} room={v.rooms.find((r) => r.id === now) ?? null} tick={mapTick ?? ""} onDone={onQuestDone} /> : null}
         <div className={styles.lk} hidden={tab !== "rooms"}>
           {rows.length ? (
             <ul>

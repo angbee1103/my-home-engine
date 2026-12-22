@@ -6,6 +6,7 @@ import type { Outer } from "../../engine/sheet";
 import { gmSide, worldCan } from "../../can";
 import { readCharPic, statsOf, traitsOf } from "../../char";
 import { readSysPic } from "../../input";
+import { readSys } from "../../rollRules";
 import type { CharBody, RoomMode } from "../../keys";
 import { GM_MSG_MAX, MSG_MAX, MSG_PAGE, MSG_PHOTOS, ROOM_LIMITS, UNREAD } from "../../limits";
 import { callsIn } from "../../play";
@@ -56,6 +57,9 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.places = got.names;
     // 장소 효과 "머무는 동안"(W5-③-가) — 걸린 효과의 겉에 얹어요(서버 그대로 읽어 넘겨요)
     keep.stay = await stayFaces(ctx.tx, w.id);
+    // 시스템 탭에 나오는 것(W6-②) — 켬/끔 하나뿐(규칙 묶음은 내려가서 못 읽어요)
+    const [sy] = (await ctx.tx`select rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
+    keep.quest = readSys(sy?.sys).quest;
     return got.set;
   },
   run: async (ctx, input) => {
@@ -107,6 +111,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const day: PlayView["day"] = { n: Number(st?.day ?? 1) || 1, rules: readDayRules(st?.rules) };
     return done({
       day,
+      panes: { quest: ctx.pre.quest === true },
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
       joined: chars.some((c) => c.mine),

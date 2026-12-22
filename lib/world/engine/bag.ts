@@ -1,6 +1,7 @@
 /** 가방 · 장비칸(W3-① · 기획서 4장 · D6b 22장 E `give_item`) — 넣기 · 쓰기 · 장착 · 해제 · 버리기. 실패하면 한 벌은 그대로예요 */
 import { BAG } from "../limits";
 import { applyEffects, effectLater, type Cast } from "./apply";
+import { moveFree } from "./quest";
 import { bars0 } from "./sheet";
 import type { BagRow, BagWhy, Change, Effect, ItemDef, Kit, Sheet } from "./types";
 
@@ -145,6 +146,7 @@ export function dropItem(s: Sheet, row: string, n: number, kit: Kit): No | { ok:
   if (!b || b.n < n) return no("item_gone");
   if (it && kit.method(it.cat) === "key") return no("item_key");
   if (freeOf(s, row) < n) return no("item_held");
+  if (moveFree(s, row, kit) < n) return no("item_quest"); // 진행 중인 퀘스트에 건네야 하는 물건(W6-② · Y96)
   return { ok: true, s: take(s, row, n) };
 }
 

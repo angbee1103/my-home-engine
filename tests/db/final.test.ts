@@ -175,6 +175,9 @@ async function readCalls(s: Sql): Promise<Call[]> {
   // MPC 창(W6-①) — 시험 자료의 방 × MPC 번호(없는 번호까지)
   const mpcs = [...(await s`select id from app.w_list_items where kind = 'mpc'`).map((x) => x.id as string), "no-such"];
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const m of mpcs) calls.push(["w_mpc", [r, m, null]]);
+  // 게시판 창 · 퀘스트창(W6-②) — 방 × 게시판 번호 / 캐릭터(방 없이 · 방마다)
+  for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const b of ["labnotice", "no-such"]) calls.push(["w_board", [r, b, null]]);
+  for (const c of await s`select c.id, rc.room_id from app.w_characters c left join app.w_room_chars rc on rc.character_id = c.id`) calls.push(["w_quests", [c.id as string, null]], ["w_quests", [c.id as string, c.room_id as string | null]]);
   for (const r of await s`select id, world_id from app.w_rooms`) calls.push(["w_places", [r.world_id as string, r.id as string]]);
   for (const t of ["A".repeat(32), "no-such"]) calls.push(["w_link_look", [t]]);
   for (const p of posts) calls.push(["get_post", [p]], ["list_comments", [p]], ["list_memo_entries", [p]], ["get_log", [p]], ["get_log_parts", [p, 1, ["m0", "c0"]]]);

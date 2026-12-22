@@ -443,6 +443,16 @@
   border-radius: 0;
 }
 
+/* 퀘스트 한 줄(W6-②) — 다 채웠으면 겹선 */
+.look[data-style] [data-k="qit"] {
+  border-color: var(--k-gl2);
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="qit"][data-ready="1"] {
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--w-ac);
+}
+
 .look[data-style] [data-k="gl"] > li:has([aria-checked="true"]) {
   box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--w-ac);
 }

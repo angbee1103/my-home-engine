@@ -56,11 +56,14 @@ export type Palette = {
   places?: { here: string; other: string; hidden: string; ghost: string; /** 지역 줄 · 그 처음 장소(W5-② — 지역을 고르면 처음 장소로) */ area?: string; inner?: string };
   /** MPC(W6-①) — on = 호감도 · 상점 · 선물을 켠 MPC · off = 호감도를 끈 MPC · ghost = 목록에 없는 번호. 없으면 [상점 열기] · [선물 받기]는 늘 없는 MPC */
   mpc?: { on: string; off: string; ghost: string };
+  /** 퀘스트(W6-②) — on = 건네기 하나짜리(여러 번) · hard = 판정과 장소 · 받는 조건이 있는 것 · ghost = 목록에 없는 번호 / board = 있는 게시판. 없으면 [퀘스트] · [게시판 열기]는 늘 없는 것 */
+  quest?: { on: string; hard: string; ghost: string; board: string };
 };
 export const PALETTE_MEM: Palette = {
   flags: { world: "fw", room: "fr", char: "fc", never: "fz", ghost: "f-none" }, item: "it1", itemGhost: "it-none", ending: "en1", endingGhost: "en-none", stat: "s1", yt: "fuzzFUZZ_01",
   places: { here: "pl-here", other: "pl-other", hidden: "pl-hidden", ghost: "pl-none", area: "pl-area", inner: "pl-in" },
   mpc: { on: "mp-on", off: "mp-off", ghost: "mp-none" },
+  quest: { on: "qs-on", hard: "qs-hard", ghost: "qs-none", board: "bd1" },
 };
 
 /** 겉(참여자가 받는 줄 · 카드)에 절대 실리면 안 되는 표식 낱말 */
@@ -93,7 +96,10 @@ const aim = (c: Ctx): Raw => {
 const anyFlag = (c: Ctx) => c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags.char, c.p.flags.world, c.p.flags.char, c.p.flags.ghost]);
 const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: c.r.pick(["on", "off"]), cmp: "eq", val: 0 });
 const anyMpc = (c: Ctx): string => (c.p.mpc ? c.r.pick([c.p.mpc.on, c.p.mpc.on, c.p.mpc.off, c.p.mpc.ghost]) : "mp1");
+const anyQuest = (c: Ctx): string => (c.p.quest ? c.r.pick([c.p.quest.on, c.p.quest.on, c.p.quest.hard, c.p.quest.ghost]) : "q1");
 function cond(c: Ctx): Raw {
+  // 조건 "퀘스트 상태"(W6-② — 퀘스트가 있는 재료만)
+  if (c.p.quest && c.seq % 11 === 5) return { what: "quest", name: anyQuest(c), st: c.r.pick(["none", "got", "done"]), cmp: "eq", val: 0 };
   // 조건 "호감도"(W6-① — MPC가 있는 재료만 · 옛 씨앗의 흐름은 그대로 두려고 따로 굴려요)
   if (c.p.mpc && c.seq % 7 === 3) return { what: "bond", name: anyMpc(c), st: "", cmp: c.r.pick(["ge", "le"]), val: c.r.int(0, 30) };
   switch (c.r.int(0, 7)) {
@@ -200,11 +206,12 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
     const place = pl ? c.r.pick([pl.here, pl.other, pl.other, pl.hidden, pl.ghost, ...(pl.area ? [pl.area, pl.inner ?? pl.area] : [])]) : "pl-none";
     return { v: { place, who: c.r.pick(["room", "split", "presser", "presser", "branch"]) } };
   },
-  quest: (c) => ({ v: { mode: c.r.pick(["give", "done"]), quest: "q1", to: c.r.pick(WHO5) } }),
+  // [퀘스트] · [게시판 열기] · [교육 열기](W6-②)
+  quest: (c) => ({ v: { mode: c.r.pick(["give", "give", "done"]), quest: anyQuest(c), to: c.r.pick(WHO5), ...aim(c) } }),
   // [상점 열기] · [선물 받기](W6-①) — 켠 MPC · 끈 MPC · 없는 MPC
   shop: (c) => ({ v: { shop: anyMpc(c), tab: c.r.pick(["buy", "sell"]) } }),
-  board: () => ({ v: { board: "bd1" } }),
-  edu: () => ({ v: { mpc: "mp1" } }),
+  board: (c) => ({ v: { board: c.p.quest && c.r.chance(0.8) ? c.p.quest.board : "bd-none" } }),
+  edu: (c) => ({ v: { mpc: anyMpc(c) } }),
   gift: (c) => ({ v: { mpc: anyMpc(c) } }),
   letter: (c) => ({ v: { from: "mp1", body: "편지", item: c.p.item, icnt: "1", wait: 0, to: c.r.pick(WHO5) } }),
   draw: (c) => ({ v: { table: "g1", n: 1, to: c.r.pick(WHO5) } }),
@@ -212,7 +219,7 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
 
 /** 종류를 고르는 무게 — 기다리는 블록 · 갈림길을 넉넉히(이어 붙이기에서만 나오는 버그를 찾으려고) */
 const WEIGHT: Partial<Record<BlockKind, number>> = {
-  text: 7, rand: 2, choice: 6, roll: 6, prob: 3, cond: 4, end: 2, effect: 4, gain: 4, lose: 3, flag: 5, bgm: 1, vote: 5, puzzle: 4, timer: 5, time: 2, ending: 2, pause: 1, move: 4,
+  text: 7, rand: 2, choice: 6, roll: 6, prob: 3, cond: 4, end: 2, effect: 4, gain: 4, lose: 3, flag: 5, bgm: 1, vote: 5, puzzle: 4, timer: 5, time: 2, ending: 2, pause: 1, move: 4, quest: 3, board: 1, edu: 1,
 };
 const POOL: BlockKind[] = [...BLOCKS_ON.flatMap((k) => Array.from({ length: WEIGHT[k] ?? 2 }, () => k)), ...BLOCKS_LATER];
 

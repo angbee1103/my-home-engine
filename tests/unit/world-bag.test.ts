@@ -6,7 +6,7 @@ import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/worl
 
 /** 상태 칸의 "무엇을 보여 줄까"(W3-①) */
 const NOW = Date.UTC(2026, 11, 1);
-const it_ = (id: string, o: Partial<BagItem> = {}): BagItem => ({ id, item: id, n: id, c: 1, cat: "소모품", m: "use", rar: { n: "흔함", c: "gray" }, pic: null, d: "", when: "any", aim: false, slot: "", at: 0, unit: "turn", left: null, until: null, full: 5, grade: null, held: 0, give: true, ...o });
+const it_ = (id: string, o: Partial<BagItem> = {}): BagItem => ({ id, item: id, n: id, c: 1, cat: "소모품", m: "use", rar: { n: "흔함", c: "gray" }, pic: null, d: "", when: "any", aim: false, slot: "", at: 0, unit: "turn", left: null, until: null, full: 5, grade: null, held: 0, quest: 0, questBy: [], give: true, ...o });
 const bag = (n: number, max: number) => ({ bag: Array.from({ length: n }, (_, i) => it_(`b${i}`)), max });
 const view = (o: object = {}) => ({ joined: true, gm: false, chars: [char()], world: { status: "live" }, ...o }) as unknown as PlayView;
 const room = (o: object = {}) => ({ id: "r", chars: ["a"], done_at: null, ...o }) as unknown as PlayRoom;

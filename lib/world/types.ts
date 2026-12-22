@@ -322,6 +322,8 @@ export type PlayView = {
   bgm: { world: BgmNow | null; rooms: Record<string, BgmNow> };
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
+  /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
+  panes: { quest: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -403,6 +405,8 @@ export type BagItem = {
   when: ItemWhen; aim: boolean; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
   /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
   held: number; give: boolean;
+  /** 퀘스트가 잠근 만큼(버리기 · 주기 · 교환 · 팔기 · 선물에서만 빠져요 — W6-②) · 그 퀘스트의 이름 */
+  quest: number; questBy: string[];
 };
 /** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
 export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; good: boolean; on: boolean };
@@ -427,6 +431,8 @@ export type EntryView = {
   day: number;
   timer: TimerFace | null;
   votes: { card: string; char: string; pick: number }[];
+  /** 내 캐릭터가 받은 퀘스트 초대의 수(시스템 탭의 딱지 — W6-②) */
+  invs: Record<string, number>;
 };
 /** 누르기 · 답하기의 답 — settled = 밀린 것(시간 끝 · 빠진 사람)만 계산하고 끝났어요(화면이 새로 받아요) · stuck = 행동할 수 없어 턴만 지남 */
 export type RunDone = { settled: boolean; run: string | null; stuck?: true };
@@ -463,7 +469,7 @@ export type MpcView = {
   id: string; name: string; d: string;
   /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대 · 없으면 평소) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
   lines: string[];
-  tabs: ("talk" | "buy" | "sell" | "gift")[];
+  tabs: ("talk" | "buy" | "sell" | "gift" | "quest" | "edu")[];
   coin: string;
   /** 창을 열 수 있는 내 캐릭터(이 방에 든 살아 있는 것) */
   chars: { id: string; name: string }[];
@@ -482,8 +488,33 @@ export type MpcView = {
   /** 내 가방에서 팔 수 있는 줄 · 줄 수 있는 줄(장착 중 · 잠긴 것 빠짐) */
   sell: { row: string; n: string; count: number; price: number }[];
   gift: { row: string; n: string; count: number }[];
+  /** 이 MPC가 주는 퀘스트(받을 수 있는 것 · 진행 중인 것) · 여는 교육(W6-②) */
+  quests: QuestFace[];
+  edu: EduFace[];
   /** 쓰기가 되나(구경 · GM 모드 · 완료한 방 = false) */
   can: boolean;
 };
+/* ── 퀘스트 · 게시판 · 교육(W6-② · D11-W6-2) ── */
+
+/**
+ * 퀘스트 하나의 겉 — 그 캐릭터의 주인 · GM 쪽에게만(P5-quest). 받는 조건 · 플래그 이름은 어디에도 없어요(Y93)
+ * goals = 완수 조건의 글과 지금 얼마나 · ready = 다 채움 · here = 지금 이 방에서 완료할 수 있나(주는 곳인가) · from = 주는 곳(n = MPC · 게시판 이름)
+ * wait = 내가 보낸 초대 가운데 답을 기다리는 캐릭터 이름 · canInvite = 초대할 수 있는 퀘스트인가(초대를 끔 · 초대받아 온 것 = false)
+ */
+export type QuestFace = {
+  id: string; n: string; d: string; st: "open" | "got" | "done"; via: "give" | "invite";
+  from: { k: "mpc" | "board" | "block"; n: string };
+  goals: { t: string; have: number; need: number }[]; ready: boolean; here: boolean;
+  rew: string[]; rep: { rep: "once" | "again" | "daily"; retake: boolean; invite: boolean }; canInvite: boolean; wait: string[];
+};
+/** 퀘스트창 — 고른 캐릭터의 퀘스트와 받은 초대. can = 여기서 누를 수 있나(내 캐릭터 · 이 방에 살아 있음 · 열린 방) */
+export type QuestsView = { char: { id: string; name: string }; can: boolean; quests: QuestFace[]; invs: { id: string; n: string; d: string; from: string; rew: string[] }[] };
+/** 게시판 창 — 지금 받을 수 있는 것과 이 게시판에서 받아 진행 중인 것만(조건이 안 맞는 것 · 끝낸 것은 없어요 — Y93). rand = 무작위로 바뀌는 게시판이면 몇 시간마다 */
+export type QuestBoardView = { id: string; name: string; rand: number | null; chars: { id: string; name: string }[]; me: string | null; quests: QuestFace[]; can: boolean };
+/** 퀘스트 문의 답 — settled = 밀린 일만 하고 끝났어요(화면이 새로 받아 다시 눌러요) */
+export type QuestDone = { settled: boolean };
+/** 교육 한 줄 — up 오르는 것 · price 값 · left / day 오늘 남은 횟수 · roll 판정이 있으면 그 글 · why 못 받는 까닭 */
+export type EduFace = { id: string; n: string; say: string; up: string; price: string; left: number; day: number; roll: string | null; why: string | null };
+
 /** 사고팔기 · 선물의 답 — 새 창의 겉(밀린 일만 했으면 settled) */
 export type MpcDone = { settled: true } | { settled: false; view: MpcView };

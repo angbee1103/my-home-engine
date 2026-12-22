@@ -1030,7 +1030,9 @@ dialog .people {
   .place[data-tab="status"] .talk,
   .place[data-tab="talk"] .status,
   .place[data-tab="map"] .talk,
-  .place[data-tab="map"] .status {
+  .place[data-tab="map"] .status,
+  .place[data-tab="sys"] .talk,
+  .place[data-tab="sys"] .status {
     display: none;
   }
 

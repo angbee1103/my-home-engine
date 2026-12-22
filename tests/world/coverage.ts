@@ -76,3 +76,34 @@ export const MPC_PARTS: readonly { part: string; bundle: string; key: "mpcEntry"
   { part: "중요 아이템(못 팔고 못 줌)", bundle: "W6-1", key: "keyItem" },
   { part: "사는 물건(팔기)", bundle: "W6-1", key: "sell" },
 ];
+
+/**
+ * W6-②(퀘스트 · 게시판 · 교육 — D11-W6-2 7장)의 연습실 몫 — 장소 연습실의 퀘스트 · 교육 · 게시판 · 진입에 하나씩 있어야 해요.
+ * 블록 [퀘스트] · [게시판 열기] · [교육 열기]와 시스템 "퀘스트"는 위의 목록이 봐요
+ */
+export const QUEST_PARTS: readonly { part: string; bundle: string; key: "give" | "place" | "flag" | "roll" | "fromMpc" | "fromBoard" | "fromBlock" | "daily" | "again" | "conds" | "noRetake" | "noInvite" | "rewItem" | "rewCoin" | "rewLove" | "rewFx" | "rand" | "eduStage" | "eduItem" | "eduRoll" | "done" | "condNone" | "condGot" | "tail" }[] = [
+  { part: "완수 조건 — 건네기", bundle: "W6-2", key: "give" },
+  { part: "완수 조건 — 장소 가기", bundle: "W6-2", key: "place" },
+  { part: "완수 조건 — 플래그(보일 글)", bundle: "W6-2", key: "flag" },
+  { part: "완수 조건 — 판정 성공", bundle: "W6-2", key: "roll" },
+  { part: "주는 곳 — MPC", bundle: "W6-2", key: "fromMpc" },
+  { part: "주는 곳 — 게시판", bundle: "W6-2", key: "fromBoard" },
+  { part: "주는 곳 — 블록", bundle: "W6-2", key: "fromBlock" },
+  { part: "하루마다", bundle: "W6-2", key: "daily" },
+  { part: "여러 번", bundle: "W6-2", key: "again" },
+  { part: "받는 조건", bundle: "W6-2", key: "conds" },
+  { part: "포기하면 다시 못 받음", bundle: "W6-2", key: "noRetake" },
+  { part: "초대 안 됨", bundle: "W6-2", key: "noInvite" },
+  { part: "보상 — 아이템", bundle: "W6-2", key: "rewItem" },
+  { part: "보상 — 화폐", bundle: "W6-2", key: "rewCoin" },
+  { part: "보상 — 호감도", bundle: "W6-2", key: "rewLove" },
+  { part: "보상 — 효과", bundle: "W6-2", key: "rewFx" },
+  { part: "무작위로 바뀌는 게시판", bundle: "W6-2", key: "rand" },
+  { part: "교육 — 호감도 단계부터", bundle: "W6-2", key: "eduStage" },
+  { part: "교육 — 물건 값", bundle: "W6-2", key: "eduItem" },
+  { part: "교육 — 판정", bundle: "W6-2", key: "eduRoll" },
+  { part: "[퀘스트 · 완료 처리]", bundle: "W6-2", key: "done" },
+  { part: "조건 퀘스트 상태 — 안 받음", bundle: "W6-2", key: "condNone" },
+  { part: "조건 퀘스트 상태 — 받음", bundle: "W6-2", key: "condGot" },
+  { part: "MPC 진입의 끝에 퀘스트 창", bundle: "W6-2", key: "tail" },
+];

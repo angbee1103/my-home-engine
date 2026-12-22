@@ -15,7 +15,8 @@ import { w_room_chars, w_room_done, w_room_make, w_room_name } from "./room";
 import { w_move, w_places } from "./place";
 import { w_room_delete, w_room_restore, w_room_trash } from "./roomTrash";
 import { w_act_fill, w_act_view } from "./acts";
-import { w_gift, w_mpc, w_shop_buy, w_shop_sell } from "./mpc";
+import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "./mpc";
+import { w_board, w_quest_answer, w_quest_done, w_quest_invite, w_quest_quit, w_quest_take, w_quests } from "./quest";
 import { w_create, w_delete, w_save, w_status } from "./edit";
 import { w_cogm_set, w_gm_answer, w_gm_offer, w_member_pick, w_owner_close, w_owner_list, w_owner_set_gm } from "./people";
 
@@ -39,6 +40,7 @@ export const WORLD_DOORS = {
   w_entries, w_press, w_answer, w_tick, w_run_end, w_timer_stop,
   w_places, w_move, w_room_delete, w_room_trash, w_room_restore,
   w_act_fill, w_act_view,
-  w_mpc, w_shop_buy, w_shop_sell, w_gift,
+  w_mpc, w_shop_buy, w_shop_sell, w_gift, w_edu,
+  w_quests, w_board, w_quest_take, w_quest_done, w_quest_quit, w_quest_invite, w_quest_answer,
   w_rt_token, w_rt_probe, w_rt_ping,
 };

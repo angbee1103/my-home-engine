@@ -12,7 +12,11 @@ export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret
 export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest", "market"];
 export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin" | "exiled";
 export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger";
-export type LabMpcKey = "gran" | "guard" | "night" | "keeper";
+export type LabMpcKey = "gran" | "guard" | "night" | "keeper" | "medic";
+/** 퀘스트 · 교육 · 게시판 연습(W6-②) */
+export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret";
+export type LabTrainKey = "body" | "aid" | "herb";
+export type LabBoardKey = "notice" | "gossip";
 /** 플래그 — 통행 허가(그 대화방만) · 수배 중(그 캐릭터만) · 연구실 해금(세계) · 튜토리얼 끝(그 캐릭터만) */
 export const LAB_PLACE_FLAGS: readonly { key: LabFlagKey; name: string; scope: "world" | "room" | "char" }[] = [
   { key: "pass", name: "통행 허가", scope: "room" },
@@ -41,7 +45,37 @@ export const LAB_PLACE_ITEMS: readonly { key: LabItemKey; name: string; data: Ra
  * 연습 MPC(W6-① · D11-W6-1 7장) — 상인 할머니(상점 · 선물 · 단계 셋 · 단계 가격) · 경비원(선물만 · 밤에만) · 밤 손님(상점만 · 밤에만) · 벙커 관리인(장면 10 — 호감도로 떠나는 방식이 갈림).
  * 칸은 시안 KD.mp 그대로(lib/world/mpcs.ts). 단계 번호는 MPC 안에서만 쓰는 열쇠예요
  */
-export const LAB_MPC_KEYS: readonly LabMpcKey[] = ["gran", "guard", "night", "keeper"];
+export const LAB_MPC_KEYS: readonly LabMpcKey[] = ["gran", "guard", "night", "keeper", "medic"];
+/** 게시판 둘(목록 설정 `boards` — W6-②): 건 것 모두 / 한 시간마다 하나씩 바뀜 */
+export const LAB_BOARDS: readonly { key: LabBoardKey; id: string; n: string; m: "gm" | "rand"; c: number; h: number }[] = [
+  { key: "notice", id: "labnotice", n: "장터 게시판", m: "gm", c: 3, h: 24 },
+  { key: "gossip", id: "labgossip", n: "소문 게시판", m: "rand", c: 1, h: 1 },
+];
+/** 하루에 받는 훈련(행동 횟수 — 이미 정해 둔 값이 있으면 그대로) */
+export const LAB_TRAIN_DAY = 5;
+/** 교육 셋(W6-② · D11-W6-2 7장): 값만 · 호감도 단골부터(물건 값) · 판정 있음 */
+export function labTrains(x: LabIds): { key: LabTrainKey; name: string; data: Raw }[] {
+  const s = x.stat ?? "s1";
+  return [
+    { key: "body", name: "체력 단련", data: { say: "숨이 턱까지 차오를 때까지.", stat: s, amt: 1, coin: 10, chk: "no", day: 2 } },
+    { key: "aid", name: "응급 처치 요령", data: { say: "붕대 감는 법부터 다시 배우자고.", stat: s, amt: 2, item: x.item("band"), itemN: 1, chk: "no", day: 1 } },
+    { key: "herb", name: "약초 감별", data: { say: "냄새만으로 맞혀 보게.", stat: s, amt: 1, coin: 5, chk: "yes", cs: s, cv: 8, day: 3 } },
+  ];
+}
+/** 퀘스트 일곱(W6-②): 건네기 · 장소 가기 · 플래그 · 판정 성공 · 하루마다 · 블록이 주는 것(중요 아이템 잠금) · 받는 조건이 있는 것(단골만) */
+export function labQuests(x: LabIds): { key: LabQuestKey; name: string; data: Raw }[] {
+  const M = (k: LabMpcKey) => x.mpc?.(k) ?? "";
+  const bd = (k: LabBoardKey) => LAB_BOARDS.find((b) => b.key === k)!.id;
+  return [
+    { key: "band", name: "붕대 배달", data: { d: "의사가 깨끗한 붕대를 급하게 찾는다.", from: "mpc", mpc: M("medic"), goals: [{ k: "give", x: x.item("band"), c: 2 }], rewC: 30, rewL: [{ m: M("medic"), v: 20 }], rep: "again" } },
+    { key: "rest", name: "쉼터 둘러보기", data: { d: "쉼터가 아직 쓸 만한지 보고 와 달라는 쪽지.", from: "board", board: bd("notice"), goals: [{ k: "place", x: x.place("rest") }], rewI: [{ i: x.item("candy"), c: 3 }], rep: "once" } },
+    { key: "rumor", name: "연구실 소문", data: { d: "마당 어딘가에 숨은 문이 있다고 한다.", from: "board", board: bd("notice"), goals: [{ k: "flag", x: x.flag("lab"), t: "숨은 문을 여는 방법 찾기" }], rewE: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 10 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], rep: "once" } },
+    { key: "warm", name: "몸풀기", data: { d: "가볍게 몸을 풀어 보자.", from: "board", board: bd("gossip"), goals: [{ k: "roll", x: x.stat ?? "s1" }], rewC: 10, rep: "again" } },
+    { key: "sweet", name: "오늘의 단것", data: { d: "누군가 매일 사탕을 하나씩 찾는다.", from: "board", board: bd("gossip"), goals: [{ k: "give", x: x.item("candy"), c: 1 }], rewC: 5, rep: "daily" } },
+    { key: "ledger", name: "할머니의 장부", data: { d: "잃어버린 장부를 찾아 돌려주자.", from: "block", goals: [{ k: "give", x: x.item("ledger"), c: 1 }], rewI: [{ i: x.item("bar"), c: 1 }], rewL: [{ m: M("gran"), v: 5 }], rep: "once", retake: false } },
+    { key: "secret", name: "단골만 아는 일", data: { d: "할머니가 믿는 사람에게만 맡기는 일.", from: "board", board: bd("notice"), conds: [bond(M("gran"), "ge", 20)], goals: [{ k: "place", x: x.place("store") }, { k: "roll", x: x.stat ?? "s1" }], rewC: 50, rep: "once", invite: false } },
+  ];
+}
 /** 장면 10의 기준 — 보통(거절 · 몰래 떠나기)부터 · 높음(허락 · 보급품)부터 */
 export const LAB_KEEP = { mid: 10, high: 30 } as const;
 export function labMpcs(x: LabIds): { key: LabMpcKey; name: string; data: Raw }[] {
@@ -76,6 +110,16 @@ export function labMpcs(x: LabIds): { key: LabMpcKey; name: string; data: Raw }[
         likes: [{ i: I("candy"), v: 5 }], other: 1, lines: [{ w: "always", t: "규칙은 규칙이야." }, { w: "st:k3", t: "자네라면 믿을 수 있지." }],
       },
     },
+    // 교육 · 퀘스트를 여는 MPC(W6-②) — 단골이 되면 "응급 처치 요령"이 열려요
+    {
+      key: "medic", name: "떠돌이 의사",
+      data: {
+        d: "낡은 왕진 가방을 든 의사.", place: x.place("market"), cGift: true, cEdu: true, cQuest: true, loveOn: true,
+        stages: [{ id: "m1", n: "낯섦", a: 0 }, { id: "m2", n: "단골", a: 20 }], likes: [{ i: I("band"), v: 5 }], other: 1,
+        lines: [{ w: "always", t: "어디가 아픈가?" }, { w: "st:m2", t: "자네 왔군. 오늘은 뭘 배우고 싶나?" }],
+        edu: [{ t: x.train?.("body") ?? "", s: "" }, { t: x.train?.("aid") ?? "", s: "m2" }, { t: x.train?.("herb") ?? "", s: "" }],
+      },
+    },
   ];
 }
 /** 시간 연습(W5-③-가) — 시간대 둘 · 탐색 하루 2번(연습실을 열면 세계 설정에 놓여요 — 세계 설정에서 바꿀 수 있어요) */
@@ -89,12 +133,12 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
 export const LAB_RUIN_POL = 50;
-export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore" | "mpc" | "shop"; data: Raw };
+export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore" | "mpc" | "shop" | "board"; data: Raw };
 
 const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body: [{ t: body }], ...v } });
 /** MPC가 말하는 글(W6-①) · 효과 "호감도" · 조건 "호감도" */
@@ -268,6 +312,14 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     { key: "ledger", place: "market", name: "낡은 장부를 줍는다", kind: "act", data: { blocks: [{ id: b("gl"), t: "gain", v: { kind: "item", name: I("ledger"), cnt: 1, to: "presser" } }] } },
     { key: "guard", place: "market", name: "경비원", kind: "mpc", data: { blocks: [say(b("wa"), M("guard"), "…늦었어. 조심해."), { id: b("wb"), t: "gift", v: { mpc: M("guard") } }] } },
     { key: "night", place: "market", name: "보따리 상인", kind: "shop", data: { open: M("night"), blocks: [say(b("na"), M("night"), "밤에만 문을 열지.")] } },
+    // ── 퀘스트 · 게시판 · 교육(W6-② · D11-W6-2 7장): [게시판 열기] 둘 · MPC 진입(끝에 퀘스트 창이 저절로) · [교육 열기] · [퀘스트] 주기 / 완료 처리 · 조건 "퀘스트 상태" ──
+    { key: "board", place: "market", name: "장터 게시판", kind: "board", data: { blocks: [{ id: b("qa"), t: "board", v: { board: LAB_BOARDS[0]!.id } }] } },
+    { key: "gossip", place: "market", name: "소문 게시판", kind: "board", data: { blocks: [{ id: b("qb"), t: "board", v: { board: LAB_BOARDS[1]!.id } }] } },
+    { key: "medic", place: "market", name: "떠돌이 의사", kind: "mpc", data: { blocks: [say(b("qc"), M("medic"), "어디가 아픈가? 아니면… 일을 좀 도와주겠나?")] } },
+    { key: "edu", place: "market", name: "의사에게 배운다", kind: "act", data: { blocks: [{ id: b("qd"), t: "edu", v: { mpc: M("medic") } }] } },
+    { key: "warm", place: "market", name: "몸을 푼다", kind: "act", data: { blocks: [{ id: b("qe"), t: "roll", v: { kind: "search", stat, dc: 6, who: "presser" }, br: [{ k: "ok", ch: [T(b("qe-o"), "몸이 한결 가벼워졌다.", { to: "presser" })] }, { k: "fail", ch: [T(b("qe-f"), "발목이 뻐근하다.", { to: "presser" })] }] }] } },
+    { key: "ask", place: "market", name: "할머니의 부탁을 듣는다", kind: "act", data: { conds: [{ what: "quest", name: x.quest?.("ledger") ?? "", st: "none", cmp: "eq", val: 0 }], blocks: [say(b("qf"), M("gran"), "내 장부 못 봤나? 어디 뒀는지…"), { id: b("qf-q"), t: "quest", v: { mode: "give", quest: x.quest?.("ledger") ?? "", to: "presser" } }] } },
+    { key: "back", place: "market", name: "할머니께 장부 이야기를 한다", kind: "act", data: { conds: [{ what: "quest", name: x.quest?.("ledger") ?? "", st: "got", cmp: "eq", val: 0 }], blocks: [say(b("qg"), M("gran"), "아이고, 고맙구먼."), { id: b("qg-q"), t: "quest", v: { mode: "done", quest: x.quest?.("ledger") ?? "", to: "presser" } }] } },
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
     { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },
     { key: "keeper-fight", place: "bunker", name: "관리인과 다툰다", kind: "act", data: { blocks: [{ id: b("kf"), t: "effect", v: { list: [favor(M("keeper"), -10)], who: "presser" } }, say(b("kf-t"), M("keeper"), "말조심해.", { to: "presser" })] } },

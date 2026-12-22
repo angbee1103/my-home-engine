@@ -276,7 +276,7 @@ describe("아이템 · 목록 설정 · 규칙", () => {
   });
   it("목록 설정은 없거나 틀리면 기본 세트", () => {
     expect(readLists(undefined)).toEqual(LISTS_0);
-    expect(readLists({ cats: [{ id: "c1", n: "물약", m: "use" }], rars: "x", coin: "골드" })).toEqual({ cats: [{ id: "c1", n: "물약", m: "use", a: "" }], rars: LISTS_0.rars, coin: "골드", loveW: true });
+    expect(readLists({ cats: [{ id: "c1", n: "물약", m: "use" }], rars: "x", coin: "골드" })).toEqual({ boards: [], cats: [{ id: "c1", n: "물약", m: "use", a: "" }], rars: LISTS_0.rars, coin: "골드", loveW: true });
   });
   it("연습 물건 스물두 가지가 모두 검사를 지나요(처음 세계의 규칙 + 켠 상태 + 그림형 장비칸 · W3-②의 주고받기 끈 도장 · 돌멩이 포함)", () => {
     const eq3 = [...eq, { id: "e3", n: LAB_SLOT }];

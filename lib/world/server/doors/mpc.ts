@@ -10,11 +10,16 @@ import { endOf } from "../../engine/sheet";
 import { condCtx, emit, settle } from "../../engine/run";
 import { tidyTimer } from "../../engine/flow";
 import { buyLines, favorOf, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, sellLines, stageAt, stageBar, unitPrice, type ShopLine } from "../../engine/mpc";
+import { moveFree } from "../../engine/quest";
+import { doEdu, eduKey, eduStat, eduWhy } from "../../engine/edu";
+import { todayOf } from "../../engine/questBlock";
 import type { ItemDef, Sheet } from "../../engine/types";
 import { BAG, SHOP } from "../../limits";
 import { readMpc, type MpcDef } from "../../mpcs";
 import { MT } from "../../textMpc";
-import type { MpcDone, MpcView } from "../../types";
+import { QT } from "../../textQuest";
+import type { EduFace, MpcDone, MpcView } from "../../types";
+import { boardsHere, faceCtx, questIds, windowFaces } from "../questView";
 import { done, isFail, onceDoor, stop, type Raw } from "../common";
 import { loadBoard, lockRun, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
@@ -31,13 +36,13 @@ import { myChar } from "./bag";
  */
 
 /** 이 방에 이 MPC의 카드가 있나(지운 줄 · 글만 남은 줄은 빼요) */
-async function cardHere(tx: Tx, room: string, mpc: string): Promise<boolean> {
+export async function cardHere(tx: Tx, room: string, mpc: string): Promise<boolean> {
   const rows = (await tx`select 1 from app.w_messages where room_id = ${room} and kind = 'mpc' and deleted_at is null and card ->> 'mpc' = ${mpc} limit 1`) as unknown as Raw[];
   return rows.length > 0;
 }
 
 /** MPC 한 명(숨긴 줄 · 다른 세계 · 없는 번호 = 없음) */
-async function mpcOf(tx: Tx, world: string, id: unknown): Promise<MpcDef | null> {
+export async function mpcOf(tx: Tx, world: string, id: unknown): Promise<MpcDef | null> {
   if (!isIdLike(id)) return null;
   const [row] = (await tx`select id, name, data from app.w_list_items where id = ${id} and world_id = ${world} and kind = 'mpc' and not hidden`) as unknown as Raw[];
   return row ? readMpc(row.id as string, row.name as string, row.data) : null;
@@ -79,11 +84,38 @@ function tabsOf(m: MpcDef, x: Loaded2): MpcView["tabs"] {
     "talk",
     ...(x.b.sys.shop && m.cShop ? (["buy", "sell"] as const) : []),
     ...(m.cGift && favorOn(m, kit.loveW) ? (["gift"] as const) : []),
+    ...(x.b.sys.quest && m.cQuest ? (["quest"] as const) : []),
+    ...(x.b.sys.growth && m.cEdu ? (["edu"] as const) : []),
   ];
 }
 
+/** 창이 더 실어야 하는 것 — 그 MPC가 주는 퀘스트 · 여는 교육(켠 것만) */
+async function extraOf(tx: Tx, world: string, m: MpcDef): Promise<string[]> {
+  return [...(m.cQuest ? await questIds(tx, world, "mpc", m.id) : []), ...(m.cEdu ? m.edu.map((e) => e.t) : [])];
+}
+/** 교육의 오늘 받은 횟수 열쇠(이 방의 캐릭터마다) */
+const eduCounts = (m: MpcDef) => (l: Loaded2["l"]): string[] => (m.cEdu ? m.edu.flatMap((e) => [...l.now.keys()].map((c) => eduKey(e.t, c, l.w.kit.today ?? ""))) : []);
+/** 교육 탭의 줄 — 못 받는 것도 보이되 막히고 까닭(시안 "단골부터 받을 수 있어요") */
+function eduFaces(m: MpcDef, x: Loaded2, s: Sheet | undefined): EduFace[] {
+  const kit = x.l.w.kit;
+  return m.edu.flatMap((e): EduFace[] => {
+    const t = kit.train?.(e.t);
+    const of = t && eduStat(t, kit);
+    if (!t || !of) return [];
+    const no = s ? eduWhy(x.b, kit, m, t, e.s, s) : null;
+    const why = no ? QT.mpc.why[no.why] : null;
+    const it = t.item ? kit.item(t.item) : undefined;
+    const price = [t.coin ? QT.pane.coin(t.coin, x.l.w.lists.coin) : "", it ? QT.pane.item(it.n, t.itemN) : ""].filter((y) => y).join(" + ");
+    const cs = [...kit.rules.stats, ...kit.rules.traits].find((y) => y.id === t.cs)?.n ?? "";
+    return [{
+      id: t.id, n: t.n, say: t.say, up: QT.mpc.up(of.n, t.amt), price: price || QT.mpc.free, day: t.day, left: s ? Math.max(0, t.day - (x.b.counts.get(eduKey(t.id, s.id, todayOf(x.b, kit))) ?? 0)) : t.day,
+      roll: t.chk === "yes" ? QT.mpc.roll(cs) : null, why: why === null ? null : typeof why === "function" ? why(no!.arg) : why,
+    }];
+  });
+}
+
 /** 창의 겉(그 캐릭터 몫) */
-function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day: string, mine: { id: string; name: string }[], me: string | null, can: boolean): MpcView {
+function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day: string, mine: { id: string; name: string }[], me: string | null, can: boolean, q: { ids: readonly string[]; boards: ReadonlySet<string> }): MpcView {
   const kit = x.l.w.kit;
   const s = me ? x.b.sheets.get(me) : undefined;
   const tabs = tabsOf(m, x);
@@ -98,6 +130,8 @@ function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day
   const sells = shop ? sellLines(m, items) : [];
   const buys = shop ? buyLines(m, items, kit) : [];
   const tz = x.b.dayRules.tzOn ? x.b.tz : null;
+  const quests = q.ids.flatMap((id) => kit.quest?.(id) ?? []);
+  const boards = q.boards;
   return {
     id: m.id, name: m.n, d: m.d,
     lines: linesNow(m, n, tz, kit.loveW),
@@ -113,30 +147,33 @@ function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day
       const it = items.find((i) => i.id === l.item)!;
       return { item: l.item, n: it.n, d: it.d, price: unitPrice(l.base, pct), base: l.base, left: leftOf(l, st, day), k: l.k };
     }),
-    sell: s ? s.bag.filter((b) => b.slot === null && freeOf(s, b.id) > 0).flatMap((b) => {
+    sell: s ? s.bag.filter((b) => b.slot === null && moveFree(s, b.id, kit) > 0).flatMap((b) => {
       const l = buys.find((y) => y.item === b.item);
       const it = kit.item(b.item);
-      return l && it ? [{ row: b.id, n: it.n, count: freeOf(s, b.id), price: l.base }] : [];
+      return l && it ? [{ row: b.id, n: it.n, count: moveFree(s, b.id, kit), price: l.base }] : [];
     }) : [],
-    gift: s && tabs.includes("gift") ? s.bag.filter((b) => b.slot === null && freeOf(s, b.id) > 0).flatMap((b) => {
+    gift: s && tabs.includes("gift") ? s.bag.filter((b) => b.slot === null && moveFree(s, b.id, kit) > 0).flatMap((b) => {
       const it = kit.item(b.item);
-      return it && kit.method(it.cat) !== "key" ? [{ row: b.id, n: it.n, count: freeOf(s, b.id) }] : [];
+      return it && kit.method(it.cat) !== "key" ? [{ row: b.id, n: it.n, count: moveFree(s, b.id, kit) }] : [];
     }) : [],
+    quests: tabs.includes("quest") ? windowFaces(quests, quests.filter((q) => !q.hidden && q.goals.length), me, x, faceCtx(x, boards)) : [],
+    edu: tabs.includes("edu") ? eduFaces(m, x, s) : [],
     can,
   };
 }
 
 /** 그 MPC로 판을 싣고 · 카드 · 나타나 있나를 봐요 — 공통 앞부분 */
-async function loadMpc(ctx: DoorCtx, r: RoomLock, mpcId: unknown, lock: boolean): Promise<Fail | { m: MpcDef; x: Loaded2; items: ItemDef[] }> {
+async function loadMpc(ctx: DoorCtx, r: RoomLock, mpcId: unknown, lock: boolean): Promise<Fail | { m: MpcDef; x: Loaded2; items: ItemDef[]; more: string[] }> {
   const { tx } = ctx;
   const m = await mpcOf(tx, r.w.id, mpcId);
   if (!m || !(await cardHere(tx, r.id, m.id))) return stop("mpc_gone");
   const ids = await shopItems(tx, r.w.id, m);
-  const x = await loadBoard(ctx, r, lock, { items: ids });
+  const more = await extraOf(tx, r.w.id, m);
+  const x = await loadBoard(ctx, r, lock, { items: [...ids, ...more], counts: eduCounts(m) });
   const kit = x.l.w.kit;
   if (!mpcHere(m, condCtx(x.b, kit, null))) return stop("mpc_gone");
   const items = ids.map((id) => kit.item(id)).filter((i): i is ItemDef => !!i);
-  return { m, x, items };
+  return { m, x, items, more };
 }
 
 /** 창 열기 · 다시 보기 — char = 고른 내 캐릭터(비우면 첫 캐릭터 · 캐릭터가 없는 GM 쪽은 보기만) */
@@ -160,7 +197,7 @@ export const w_mpc = defineDoor<{ room: unknown; mpc: unknown; char: unknown }, 
     const me = mine.find((c) => c.id === char)?.id ?? mine[0]?.id ?? null;
     const can = me !== null && worldCan(v, "shop.trade", { ...r.w.t, done: r.done, own: true, in_room: true, body: "ok" }).result === "ok";
     const day = dayKeyOf(got.x, ctx.now);
-    return done(viewOf(got.m, got.x, got.items, await stockOf(ctx.tx, got.m.id, got.items.map((i) => i.id)), day, mine, me, can));
+    return done(viewOf(got.m, got.x, got.items, await stockOf(ctx.tx, got.m.id, got.items.map((i) => i.id)), day, mine, me, can, { ids: got.more, boards: await boardsHere(ctx.tx, r.id, r.place) }));
   },
 });
 
@@ -168,7 +205,7 @@ type In = { room: unknown; mpc: unknown; char: unknown; key: unknown };
 /**
  * 쓰기 문의 겉: 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 · 판 싣기 → 볼 때 계산(밀린 것만 했으면 settled) → 카드 · MPC가 있나 → 묶임 → 일 → 적기
  */
-function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift", input: In, work: (a: { m: MpcDef; x: Loaded2; items: ItemDef[]; me: string; s: Sheet; day: string }) => Promise<Fail | null>) {
+function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift" | "edu.take", input: In, work: (a: { m: MpcDef; x: Loaded2; items: ItemDef[]; me: string; s: Sheet; day: string }) => Promise<Fail | null>) {
   return onceDoor<MpcDone>(ctx, name, input.key, async () => {
     if (!isIdLike(input.room)) return NOT_FOUND;
     const r = await lockRun(ctx, input.room, false);
@@ -178,7 +215,8 @@ function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift", inp
     const m0 = await mpcOf(ctx.tx, r.w.id, input.mpc);
     if (!m0 || !(await cardHere(ctx.tx, r.id, m0.id))) return stop("mpc_gone");
     const ids = await shopItems(ctx.tx, r.w.id, m0);
-    const x = await loadBoard(ctx, r, true, { items: ids });
+    const more = await extraOf(ctx.tx, r.w.id, m0);
+    const x = await loadBoard(ctx, r, true, { items: [...ids, ...more], counts: eduCounts(m0) });
     const kit = x.l.w.kit;
     // 밀린 것(흐름의 시간 끝 · 제한시간)이 있었으면 그것만 적고 끝 — 화면이 새로 받아 다시 눌러요(진입의 문과 같은 규칙)
     if (settle(x.b, kit)) {
@@ -199,7 +237,7 @@ function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift", inp
     const saved = await saveBoard(ctx, x);
     if (saved) return saved;
     const mine = r.chars.filter((y) => y.owner === ctx.viewer.id && y.body !== "dead").map((y) => ({ id: y.id, name: y.name }));
-    return done({ settled: false as const, view: viewOf(m0, x, items, await stockOf(ctx.tx, m0.id, items.map((i) => i.id)), day, mine, me.id, true) });
+    return done({ settled: false as const, view: viewOf(m0, x, items, await stockOf(ctx.tx, m0.id, items.map((i) => i.id)), day, mine, me.id, true, { ids: more, boards: await boardsHere(ctx.tx, r.id, r.place) }) });
   });
 }
 
@@ -265,6 +303,7 @@ export const w_shop_sell = defineDoor<In & { row: unknown }, MpcDone>({
       const l = it && buyLines(m, items, kit).find((y) => y.item === it.id);
       if (!it || !l) return stop("not_bought");
       if (freeOf(s, b.id) < 1) return stop("item_held");
+      if (moveFree(s, b.id, kit) < 1) return stop("item_quest"); // 진행 중인 퀘스트에 건네야 하는 물건(Y96)
       x.b.sheets.set(me, { ...take(s, b.id, 1), money: Math.min(BAG.moneyMax, s.money + l.base) });
       line(x, MT.line.sell(s.name, m.n, it.n, l.base, x.l.w.lists.coin));
       return null;
@@ -288,12 +327,33 @@ export const w_gift = defineDoor<In & { row: unknown }, MpcDone>({
       if (!it) return stop("item_gone");
       if (kit.method(it.cat) === "key") return stop("gift_no");
       if (freeOf(s, b.id) < 1) return stop("item_held");
+      if (moveFree(s, b.id, kit) < 1) return stop("item_quest");
       const g = giftOf(m, it);
       const after = take(s, b.id, 1);
       const fav = moveFavor(after, m, g.by, kit.loveW);
       x.b.sheets.set(me, fav?.s ?? after);
       line(x, MT.line.gift(s.name, m.n, it.n));
       if (fav) line(x, favorSay(fav.ch, m.n, s.name, g.kind), [me]);
+      return null;
+    }),
+});
+
+/** 교육 받기(W6-② · D11-W6-2 3장 · Y99) — 그 MPC가 여는 교육 하나. 값 · 횟수 · 판정은 서버가 셈해요. 실패해도 값과 횟수를 써요(2장 ④) */
+export const w_edu = defineDoor<In & { train: unknown }, MpcDone>({
+  name: "w_edu",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => (isIdLike(args[3]) ? { ok: true, value: { room: args[0], mpc: args[1], char: args[2], train: args[3], key: args[4] } } : { ok: false, fail: invalid("train") }),
+  run: (ctx, input) =>
+    mpcDoor(ctx, "w_edu", "edu.take", input, async ({ m, x, me, s }) => {
+      const kit = x.l.w.kit;
+      if (!x.b.sys.growth) return stop("edu_off");
+      const e = m.cEdu ? m.edu.find((y) => y.t === input.train) : undefined;
+      const t = e && kit.train?.(e.t);
+      if (!t || !eduStat(t, kit)) return stop("edu_gone");
+      const no = eduWhy(x.b, kit, m, t, e.s, s);
+      if (no) return stop(no.why);
+      doEdu(x.b, kit, m, t, me);
       return null;
     }),
 });

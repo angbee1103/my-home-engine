@@ -153,7 +153,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(JSON.stringify(await inner(who, "select body from app.w_messages")).includes("CANARY-FLAG"), `${who} 표 직접`).toBe(false);
     }
     const g = (await texts("member1")).slice(-3);
-    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(board)", "아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(quest)"]);
+    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "목록 설정에 없는 게시판이라 열지 않고 건너뛰었어요", "목록에 없는 퀘스트라 건너뛰었어요"]);
     expect((await texts("member2")).slice(-3)).toEqual(g);
     if (live) for (const s of await sentAll(sql)) if (!s.topic.endsWith(":g")) expect(JSON.stringify(s.payload).includes("CANARY-FLAG"), s.topic).toBe(false);
   },

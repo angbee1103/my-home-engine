@@ -418,6 +418,7 @@ export const SEEDERS: Seeder[] = [
   { table: "app.w_place_links", rows: () => [], none: "〃 — 연결도 장소 시험이" },
   { table: "app.w_favor", rows: () => [], none: "〃 — 호감도 · 상점 재고는 상점 시험이 문 · 장소 연습실로 만들어요(tests/db/world-shop.test.ts · W6-①)" },
   { table: "app.w_shop_stock", rows: () => [], none: "〃" },
+  { table: "app.w_quests", rows: () => [], none: "〃 — 퀘스트는 퀘스트 시험이 문 · 장소 연습실로 만들어요(tests/db/world-quest.test.ts · W6-②)" },
   { table: "app.w_message_gm", rows: () => [], none: "〃" },
   { table: "app.w_world_state", rows: () => [], none: "〃 — 블록이 바꾼 브금은 블록 시험이 문으로 만들어요(tests/db/world-happen.test.ts)" },
   { table: "app.w_room_marks", rows: () => [], none: "〃" },

@@ -7,7 +7,7 @@
 import { remote } from "@/lib/data/server/remote";
 import type { Result } from "@/lib/data/types";
 import type { ImageRef } from "@/lib/media/refs";
-import type { BagDone, CharBag, MpcDone, MpcView, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
+import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, MpcView, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
@@ -139,6 +139,16 @@ export const w_mpc = remote<(room: string, mpc: string, char: string | null) => 
 export const w_shop_buy = write<[string, string, string, string, number], MpcDone>("w_shop_buy");
 export const w_shop_sell = write<[string, string, string, string], MpcDone>("w_shop_sell");
 export const w_gift = write<[string, string, string, string], MpcDone>("w_gift");
+/** 교육(W6-②) — 방 · MPC · 내 캐릭터 · 교육 */
+export const w_edu = write<[string, string, string, string], MpcDone>("w_edu");
+/** 퀘스트 · 게시판(W6-②) — 창: 캐릭터 · 지금 보는 방 / 방 · 게시판 · 캐릭터. 하기: 방 · 내 캐릭터 · 퀘스트(진행도는 안 보내요 — 서버가 셈해요) */
+export const w_quests = remote<(char: string, room: string | null) => Promise<Result<QuestsView>>>("w_quests");
+export const w_board = remote<(room: string, board: string, char: string | null) => Promise<Result<QuestBoardView>>>("w_board");
+export const w_quest_take = write<[string, string, string], QuestDone>("w_quest_take");
+export const w_quest_done = write<[string, string, string], QuestDone>("w_quest_done");
+export const w_quest_quit = write<[string, string, string], QuestDone>("w_quest_quit");
+export const w_quest_invite = write<[string, string, string, string[]], QuestDone>("w_quest_invite");
+export const w_quest_answer = write<[string, string, string, boolean], QuestDone>("w_quest_answer");
 
 /* ── 실시간(W2-②) ── */
 /** 방의 출입증(5분) — 들을 채널과 서명한 표시 */

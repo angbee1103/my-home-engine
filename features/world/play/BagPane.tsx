@@ -9,12 +9,13 @@ import { BAR } from "@/lib/world/limits";
 import { barsOn } from "@/lib/world/rules";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
+import { QT } from "@/lib/world/textQuest";
 import { TT } from "@/lib/world/textTrade";
 import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
 import { Icon } from "@/components/icons/Icon";
 import bagCss from "./bag.module.css";
 import { ClaimBox } from "./ClaimBox";
-import { GiveBox, freeCount, type GiveMode } from "./GiveBox";
+import { GiveBox, freeCount, spendCount, type GiveMode } from "./GiveBox";
 import styles from "./play.module.css";
 import type { useBag } from "./useBag";
 
@@ -251,7 +252,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
       ) : (
         <>
           {todo.kind ? (
-            <Button data-k="btn pri" className={bagCss.main} tone="solid" disabled={api.busy || todo.why !== null || free < 1} onClick={go} data-testid="item-go">
+            <Button data-k="btn pri" className={bagCss.main} tone="solid" disabled={api.busy || todo.why !== null || spendCount(i) < 1} onClick={go} data-testid="item-go">
               {todo.kind === "use" ? BT.use : old ? BT.swap(old.n) : BT.wear}
             </Button>
           ) : null}
@@ -278,6 +279,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
       )}
       {todo.why ? <p className={bagCss.hint}>{todo.why}</p> : null}
       {c.mine && !i.give ? <p className={bagCss.hint}>{TT.noGive}</p> : null}
+      {i.quest ? <p className={bagCss.hint} data-testid="quest-lock">{QT.bag.lock(i.quest, i.questBy)}</p> : null}
       {i.held ? (
         <div className={bagCss.held} data-testid="held">
           <p className={bagCss.hint}>{TT.heldNote(i.held)}</p>

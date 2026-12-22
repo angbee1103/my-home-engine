@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_KINDS, readBlocks, walk, type BlockKind } from "@/lib/world/engine/blocks";
+import { BLOCK_KINDS, readBlocks, walk, type Block, type BlockKind } from "@/lib/world/engine/blocks";
 import { readEntry } from "@/lib/world/engine/blocks";
 import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
 import { LAB_OPS } from "@/lib/world/lab";
@@ -7,8 +7,10 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BLOCK_BUNDLE, BLOCK_SYS, MPC_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
-import { LAB_PLACE_ITEMS, labMpcs } from "@/lib/world/labPlaces";
+import { BLOCK_BUNDLE, BLOCK_SYS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
+import { readLists } from "@/lib/world/items";
+import { readQuest, readTrain } from "@/lib/world/quests";
 import { readMpc } from "@/lib/world/mpcs";
 import { entryMpc } from "@/lib/world/engine/mpc";
 
@@ -16,7 +18,7 @@ import { entryMpc } from "@/lib/world/engine/mpc";
  * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
  * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
  */
-const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}` };
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}` };
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
 const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
@@ -106,6 +108,28 @@ describe("빠짐 검사", () => {
       tzMpc: mpcs.some((m) => m.conds.some((c) => c.what === "tz")), keyItem: items.some((d) => d.cat === "c4"), sell: mpcs.some((m) => m.buy.length > 0),
     };
     for (const p of MPC_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W6-②의 칸(퀘스트 · 게시판 · 교육)은 장소 연습실에 하나씩 있어요", () => {
+    const qs = labQuests(ids).map((q) => readQuest(ids.quest(q.key), q.name, q.data));
+    const ts = labTrains(ids).map((t) => readTrain(ids.train(t.key), t.name, t.data));
+    const mpcs = labMpcs(ids).map((m) => readMpc(ids.mpc(m.key), m.name, m.data));
+    const boards = readLists({ boards: LAB_BOARDS.map(({ id, n, m, c, h }) => ({ id, n, m, c, h })) }).boards;
+    const goal = (k: string) => qs.some((q) => q.goals.some((g) => g.k === k));
+    const conds = read.flatMap((e) => e.conds.filter((c) => c.what === "quest").map((c) => c.st));
+    const blocks: Block[] = [];
+    for (const e of read) walk(e.blocks, (b) => void blocks.push(b));
+    const has: Record<(typeof QUEST_PARTS)[number]["key"], boolean> = {
+      give: goal("give"), place: goal("place"), flag: qs.some((q) => q.goals.some((g) => g.k === "flag" && g.t)), roll: goal("roll"),
+      fromMpc: qs.some((q) => mpcs.some((m) => m.id === q.mpc && m.cQuest)), fromBoard: qs.some((q) => boards.some((b) => b.id === q.board)), fromBlock: qs.some((q) => q.from === "block"),
+      daily: qs.some((q) => q.rep === "daily"), again: qs.some((q) => q.rep === "again"), conds: qs.some((q) => q.conds.length > 0), noRetake: qs.some((q) => !q.retake), noInvite: qs.some((q) => !q.invite),
+      rewItem: qs.some((q) => q.rewI.length > 0), rewCoin: qs.some((q) => q.rewC > 0), rewLove: qs.some((q) => q.rewL.length > 0), rewFx: qs.some((q) => q.rewE.length > 0),
+      rand: boards.some((b) => b.m === "rand" && qs.filter((q) => q.board === b.id).length > b.c),
+      eduStage: mpcs.some((m) => m.edu.some((e) => e.s && ts.some((t) => t.id === e.t))), eduItem: ts.some((t) => t.item !== ""), eduRoll: ts.some((t) => t.chk === "yes"),
+      done: blocks.some((b) => b.t === "quest" && b.v.mode === "done"), condNone: conds.includes("none"), condGot: conds.includes("got"),
+      tail: read.some((e) => e.kind === "mpc" && mpcs.some((m) => m.cQuest && m.id === entryMpc(e, mpcs)) && !e.blocks.some((b) => ["shop", "gift", "edu"].includes(b.t))),
+    };
+    for (const p of QUEST_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

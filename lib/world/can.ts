@@ -70,6 +70,23 @@ export type WorldReason =
   | "item_worn" /** 장착 중인 물건 — 먼저 벗어요 */
   | "bad_count" /** 개수가 틀림(0개 · 너무 많이 — Y89) */
   | "gift_no" /** 줄 수 없는 물건(중요 아이템 — Y88) */
+  /* ── 퀘스트 · 게시판 · 교육(W6-② · D11-W6-2) ── */
+  | "quest_off" /** 퀘스트 시스템을 끈 세계 */
+  | "quest_gone" /** 지금 여기서 받을 수 없는 퀘스트(창이 없음 · 주는 곳이 아님 · 받는 조건이 안 맞음 — 모두 같은 답 · Y93 · Y94) */
+  | "quest_have" /** 이미 받은 퀘스트 */
+  | "quest_once" /** 한 번만 할 수 있는 퀘스트를 이미 끝냄 */
+  | "quest_quit" /** 포기하면 다시 받을 수 없는 퀘스트 */
+  | "quest_day" /** 하루마다 퀘스트를 오늘 이미 끝냄 */
+  | "quest_none" /** 받지 않은 퀘스트 */
+  | "quest_short" /** 완수 조건을 아직 다 못 채움(Y95) */
+  | "quest_away" /** 주는 곳이 아님 — 거기서 완료해요 */
+  | "invite_no" /** 초대할 수 없는 캐릭터(다른 방 · 이미 받음 · 이미 초대함 …) */
+  | "invite_off" /** 초대할 수 없는 퀘스트(초대를 끔 · 초대받아 온 것) */
+  | "invite_gone" /** 이미 답했거나 없어진 초대 */
+  | "board_gone" /** 이 방에서 열린 그 게시판이 없음 */
+  | "edu_off" /** 성장 시스템을 끈 세계 */
+  | "edu_gone" /** 그 MPC가 안 여는 교육 */
+  | "edu_stage" | "edu_cond" | "edu_max" | "edu_item" | "edu_day" /** 호감도 단계 · 기본 조건 · 더 못 올림 · 물건 모자람 · 하루 횟수(Y99) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -174,6 +191,9 @@ type WorldTargets = {
   /** 상점 사고팔기 · MPC에게 선물(W6-① · D6b 10장 — 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 · 카드 · MPC가 있는지는 문이 봐요) */
   "shop.trade": ItemTarget;
   "mpc.gift": ItemTarget;
+  /** 퀘스트(받기 · 완료 · 포기 · 초대 · 답하기) · 교육(W6-② — 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 · 창과 주는 곳은 문이 봐요) */
+  "quest.act": ItemTarget;
+  "edu.take": ItemTarget;
   /** 교환 수락 · 거절(받는 쪽) / 취소(보낸 쪽) — side = 이 사람이 그 교환의 어느 쪽 캐릭터의 주인인가(GM 쪽은 봐도 못 눌러요) */
   "trade.answer": ItemTarget & { side: "from" | "to" | null; act: "ok" | "no" | "cancel" };
   /** 〈받을 것〉 받기 · 버리기 — 그 캐릭터의 주인만 · 어느 방에 있든(다른 방 잠금에 안 걸림 — D6b 10장) */
@@ -335,7 +355,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "item.give":
     case "trade.offer":
     case "shop.trade":
-    case "mpc.gift": {
+    case "mpc.gift":
+    case "quest.act":
+    case "edu.take": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

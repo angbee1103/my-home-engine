@@ -2,6 +2,7 @@
 import { actsView, type ActKind } from "./engine/acts";
 import { effectsOf, fullLeft, needsTarget, usedSlots } from "./engine/bag";
 import { condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
+import { lockedBy, moveFree } from "./engine/quest";
 import type { BagRow, Kit, Sheet } from "./engine/types";
 import { BARS, type BarKey } from "./keys";
 import type { Lists } from "./items";
@@ -42,21 +43,22 @@ export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
   return outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle);
 }
 
-function itemView(b: BagRow, kit: Kit, lists: Lists, held: number): BagItem | null {
+function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): BagItem | null {
   const it = kit.item(b.item);
   if (!it) return null;
   const cat = lists.cats.find((c) => c.id === it.cat);
   const rar = lists.rars.find((r) => r.id === it.rar);
+  const q = b.slot === null ? Math.max(0, b.n - held - moveFree(s, b.id, kit)) : 0;
   return {
     id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, when: it.when,
     aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, slot: b.slot ?? it.slot, at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
-    held, give: it.give,
+    held, give: it.give, ...(q > 0 ? { quest: q, questBy: lockedBy(s, b.item, kit) } : { quest: 0, questBy: [] }),
   };
 }
 
 /** 캐릭터의 안 — 주인 · GM 쪽에게만(부르는 쪽이 먼저 봐요). trades = 이 캐릭터가 걸어 둔 교환(서버가 교환 표에서 읽어 줘요) */
 export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: boolean, trades: readonly MyTrade[] = [], actOn: (k: ActKind) => boolean = () => false): CharBag {
-  const view = (rows: BagRow[]) => rows.flatMap((b) => itemView(b, kit, lists, s.held[b.id] ?? 0) ?? []);
+  const view = (rows: BagRow[]) => rows.flatMap((b) => itemView(b, kit, lists, s.held[b.id] ?? 0, s) ?? []);
   const claims = [...s.claims].sort((a, b) => a.ord - b.ord).flatMap((c): ClaimItem[] => {
     const it = kit.item(c.item);
     if (!it) return [];

@@ -306,6 +306,8 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   // 호감도 · 상점 재고(W6-①) — 이번에 들인 캐릭터 · MPC · 아이템만
   await put("w_favor", plan.w_favor.filter((x) => here(x) && items.has(x.mpc_id as string)), "nothing");
   await put("w_shop_stock", plan.w_shop_stock.filter((x) => ids.has(x.world_id as string) && items.has(x.mpc_id as string) && items.has(x.item_id as string)), "nothing");
+  // 퀘스트(W6-②) — 이번에 들인 캐릭터 · 퀘스트만
+  await put("w_quests", plan.w_quests.filter((x) => here(x) && items.has(x.quest_id as string)), "nothing");
   // 방과 글: 새로 들인 세계의, **이 홈에 없던** 방만 — 손으로 고친 파일이 이미 있는 방에 글이나 사람을 끼워 넣지 못하게
   const want = plan.w_rooms.filter((x) => ids.has(x.world_id as string)).map((x) => x.id as string);
   const old = new Set(((await tx`select id from app.w_rooms where id = any(${want})`) as unknown as Raw[]).map((r) => r.id as string));

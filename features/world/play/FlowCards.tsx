@@ -10,8 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
-import type { EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import type { BoardCard, QuestCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
 import { MT } from "@/lib/world/textMpc";
+import { QT } from "@/lib/world/textQuest";
 import { PLT } from "@/lib/world/textPlace";
 import { FLOW } from "@/lib/world/limits";
 import type { GmNote } from "@/lib/world/runCards";
@@ -307,7 +308,7 @@ export function MpcCardView({ c, who, onOpen }: { c: MpcCard; who: CardWho; onOp
   return (
     <div className={styles.rcard} data-k="rcard" data-testid="mpc-card">
       <div className={styles.rhead}>
-        <Icon name={c.what === "shop" ? "tag" : "sparkle"} size={18} />
+        <Icon name={c.what === "shop" ? "tag" : c.what === "edu" ? "pencil" : c.what === "quest" ? "wTodo" : "sparkle"} size={18} />
         <b>{MT.card.head(c.what, c.name)}</b>
       </div>
       <p className={styles.rmu}>{MT.card.sub(c.tab)}</p>
@@ -319,6 +320,64 @@ export function MpcCardView({ c, who, onOpen }: { c: MpcCard; who: CardWho; onOp
         </div>
       ) : (
         <p className={styles.rmu}>{MT.card.watch}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 퀘스트를 받음 · 완료(W6-② · 시안 World-Cards sQuest) — 방 모두가 보는 것만(이름 · 받은 캐릭터 · 완수 조건의 글 · 보상).
+ * [퀘스트창에서 보기]는 이 방에 내 캐릭터가 있는 사람 · GM 쪽에게만
+ */
+export function QuestCardView({ c, who, onSee }: { c: QuestCard; who: CardWho; onSee: () => void }) {
+  const T = QT.card;
+  const rows = [
+    { l: c.st === "done" ? T.whoDone : T.who, v: c.who.map((w) => w.n) },
+    ...(c.goals.length ? [{ l: T.goals, v: c.goals }] : []),
+    ...(c.rew.length ? [{ l: T.rew, v: c.rew }] : []),
+  ];
+  return (
+    <div className={styles.rcard} data-k="rcard" data-st="done" data-testid="quest-card" data-quest={c.st}>
+      <div className={styles.rhead}>
+        <Icon name={c.st === "done" ? "check" : "wTodo"} size={18} />
+        <b>{c.st === "done" ? T.done(c.name) : T.got(c.name)}</b>
+      </div>
+      <ul className={styles.rrolls}>
+        {rows.map((r) => (
+          <li key={r.l}>
+            <b>{r.l}</b>
+            <span>{r.v.join(" · ")}</span>
+          </li>
+        ))}
+      </ul>
+      {who.mine.length > 0 || who.gm ? (
+        <div className={styles.racts}>
+          <Button data-k="btn" onClick={onSee} data-testid="quest-see">
+            {T.see}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** 게시판 카드(W6-② · 시안 World-Cards sMpc) — 〈[게시판] ○○〉 + [게시판 열기] */
+export function BoardCardView({ c, who, onOpen }: { c: BoardCard; who: CardWho; onOpen: (c: BoardCard) => void }) {
+  return (
+    <div className={styles.rcard} data-k="rcard" data-testid="board-card">
+      <div className={styles.rhead}>
+        <Icon name="stack" size={18} />
+        <b>{QT.card.board(c.name)}</b>
+      </div>
+      <p className={styles.rmu}>{QT.card.boardSub}</p>
+      {who.mine.length > 0 || who.gm ? (
+        <div className={styles.racts}>
+          <Button data-k="btn pri" tone="solid" onClick={() => onOpen(c)} data-testid="board-open">
+            {QT.card.boardOpen}
+          </Button>
+        </div>
+      ) : (
+        <p className={styles.rmu}>{QT.card.boardWatch}</p>
       )}
     </div>
   );

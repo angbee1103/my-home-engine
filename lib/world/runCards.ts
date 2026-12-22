@@ -119,7 +119,7 @@ export function readGmNote(raw: unknown): GmNote | null {
  * rows = 받은 사람마다 한 줄(개수 · 바뀐 수치 — 화폐 잔액 · 가방 칸 수는 안 실어요 · Y53) · cands = 받을 사람 정하기에서 고를 수 있는 캐릭터(받는 전원)
  */
 export type GiveCard = {
-  v: 1; run: string; block: string; act: "gain" | "lose" | "fx";
+  v: 1; run: string; block: string; act: "gain" | "lose" | "fx" | "quest";
   head: string;
   rows: { id: string; n: string; t: string }[];
   cands: { id: string; n: string }[];
@@ -129,7 +129,7 @@ export function readGive(raw: unknown): GiveCard | null {
   const c = obj(raw);
   if (!c || c.v !== 1 || !Array.isArray(c.rows)) return null;
   return {
-    v: 1, run: str(c.run, 80), block: str(c.block, 80), act: c.act === "lose" || c.act === "fx" ? c.act : "gain", head: str(c.head, 120),
+    v: 1, run: str(c.run, 80), block: str(c.block, 80), act: c.act === "lose" || c.act === "fx" || c.act === "quest" ? c.act : "gain", head: str(c.head, 120),
     rows: c.rows.slice(0, 60).map((x) => obj(x)).filter((x): x is Record<string, unknown> => !!x && typeof x.id === "string").map((x) => ({ id: str(x.id, 80), n: str(x.n, 40), t: str(x.t, 200) })),
     cands: list(c.cands), st: c.st === "wait" || c.st === "done" ? c.st : "void",
   };

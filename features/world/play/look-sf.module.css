@@ -416,6 +416,17 @@
   clip-path: var(--k-cut6);
 }
 
+/* 퀘스트 한 줄(W6-②) — 잘린 모서리 · 다 채웠으면 강조색 테두리 */
+.look[data-style] [data-k="qit"] {
+  border-color: color-mix(in srgb, var(--w-ac) 24%, var(--w-bg));
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="qit"][data-ready="1"] {
+  border-color: var(--w-ac);
+}
+
 .look[data-style] [data-k="gl"] > li:has([aria-checked="true"]) {
   border-color: var(--w-ac);
 }

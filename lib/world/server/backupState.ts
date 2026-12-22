@@ -15,7 +15,7 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests"] as const;
 export type StateTable = (typeof STATE_TABLES)[number];
 export type StateRows = Record<StateTable, Raw[]>;
 
@@ -50,6 +50,12 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   // 호감도 · 상점 재고(W6-① · 0035의 검사와 같은 끝)
   w_favor: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.mpc_id) && int(r.n, FAVOR.min, FAVOR.max),
   w_shop_stock: (r) => okId(r.world_id) && okId(r.mpc_id) && okId(r.item_id) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && int(r.sold, 0, 1_000_000),
+  // 퀘스트(W6-② · 0036의 검사와 같은 끝)
+  w_quests: (r) =>
+    okId(r.world_id) && okId(r.character_id) && okId(r.quest_id) && ["none", "got", "done", "quit"].includes(r.st as string) && ["give", "invite"].includes((r.via ?? "give") as string) &&
+    Array.isArray(r.prog ?? []) && ((r.prog ?? []) as unknown[]).length <= 12 && ((r.prog ?? []) as unknown[]).every((x) => typeof x === "string" && /^[a-z]{1,8}:[A-Za-z0-9_-]{1,64}$/.test(x)) &&
+    int(r.n ?? 0, 0, 1_000_000) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && orNull(r.got_at, isTime) &&
+    orNull(r.inv, (x) => !!x && typeof x === "object" && !Array.isArray(x) && okId((x as Raw).from) && JSON.stringify(x).length <= 300),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -86,6 +92,10 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_shop_stock: uniqBy(
       rows.w_shop_stock.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.mpc_id as string) === `${r.world_id}\u0000mpc` && item.get(r.item_id as string) === r.world_id),
       (r) => `${r.mpc_id}\u0000${r.item_id}`,
+    ),
+    // 퀘스트(W6-②)는 주인이 이어진 캐릭터 · 같은 세계의 퀘스트만 · 캐릭터 × 퀘스트마다 하나. 보낸 사람이 같은 세계에 없는 초대는 비워요
+    w_quests: uniqBy(rows.w_quests.filter((r) => mine(r) && kindOf.get(r.quest_id as string) === `${r.world_id}\u0000quest`), (r) => `${r.character_id}\u0000${r.quest_id}`).map((r) =>
+      r.inv && char.get((r.inv as Raw).from as string) !== r.world_id ? { ...r, inv: null } : r,
     ),
   };
 }

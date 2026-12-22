@@ -5,7 +5,7 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
 
@@ -60,8 +60,15 @@ export type SendCard = { v: 1; t: "send"; run: string; block: string; place: str
  * what = 상점 / 선물 · tab = 처음 보일 탭 · by = 블록을 누른 캐릭터(그 사람 화면에서 창이 바로 열려요 — 없으면 GM이 누름).
  * 카드에는 겉만(가격 · 재고 · 호감도는 창을 여는 문이 그 사람 몫만 — Y86 · Y90). 누가 · 언제까지 쓰나는 서버가 사고팔 때마다 봐요(D11-W6-1 2장 ③)
  */
-export type MpcCard = { v: 1; t: "mpc"; mpc: string; name: string; what: "shop" | "gift"; tab: "buy" | "sell" | "gift"; by: string | null };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard;
+export type MpcCard = { v: 1; t: "mpc"; mpc: string; name: string; what: "shop" | "gift" | "edu" | "quest"; tab: "buy" | "sell" | "gift" | "edu" | "quest"; by: string | null };
+/**
+ * 퀘스트를 받음 · 완료(W6-② · 시안 World-Cards `sQuest`) — 방 모두가 보는 것만: 이름 · 받은 캐릭터 · 완수 조건의 글 · 보상(물건 · 화폐 · 효과).
+ * 진행도 · 호감도 보상 · 초대는 안 실어요(그 캐릭터의 주인 · GM 쪽만 — P5 · Y100)
+ */
+export type QuestCard = { v: 1; t: "quest"; st: "got" | "done"; name: string; who: Who[]; goals: string[]; rew: string[] };
+/** 게시판을 여는 카드([게시판 열기] — W6-②) — place = 카드가 생긴 때의 방의 장소(방이 떠나면 이 카드로는 못 받아요 — Y94) · by = 블록을 누른 캐릭터 */
+export type BoardCard = { v: 1; t: "board"; board: string; name: string; place: string; by: string | null };
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -108,7 +115,13 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
     case "send":
       return { v: 1, t: "send", run: str(c.run, 80), block: str(c.block, 80), place: str(c.place, 40), cands: whos(c.cands), sent: whos(c.sent), st: one(c.st, ["wait", "done", "void"] as const, "void") };
     case "mpc":
-      return { v: 1, t: "mpc", mpc: str(c.mpc, 80), name: str(c.name, 40), what: c.what === "gift" ? "gift" : "shop", tab: one(c.tab, ["buy", "sell", "gift"] as const, "buy"), by: typeof c.by === "string" ? str(c.by, 80) : null };
+      return { v: 1, t: "mpc", mpc: str(c.mpc, 80), name: str(c.name, 40), what: one(c.what, ["shop", "gift", "edu", "quest"] as const, "shop"), tab: one(c.tab, ["buy", "sell", "gift", "edu", "quest"] as const, "buy"), by: typeof c.by === "string" ? str(c.by, 80) : null };
+    case "quest": {
+      const texts = (x: unknown): string[] => (Array.isArray(x) ? x.slice(0, 40).map((y) => str(y, 80)).filter((y) => y) : []);
+      return { v: 1, t: "quest", st: c.st === "done" ? "done" : "got", name: str(c.name, 40), who: whos(c.who), goals: texts(c.goals), rew: texts(c.rew) };
+    }
+    case "board":
+      return { v: 1, t: "board", board: str(c.board, 80), name: str(c.name, 20), place: str(c.place, 80), by: typeof c.by === "string" ? str(c.by, 80) : null };
     default:
       return null;
   }

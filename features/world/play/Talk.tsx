@@ -33,6 +33,7 @@ import { Line, PendingLine, type Acts } from "./Line";
 import { PhotoSay } from "./PhotoSay";
 import { GiveBox } from "./GiveBox";
 import { TradePick } from "./TradePick";
+import { BoardBox } from "./BoardBox";
 import { MpcBox } from "./MpcBox";
 import type { MpcTab } from "@/lib/world/textMpc";
 import styles from "./play.module.css";
@@ -46,7 +47,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -55,11 +56,13 @@ type Props = {
   v: PlayView; room: PlayRoom; feed: ReturnType<typeof useFeed>; live: ReturnType<typeof useLive>; rev: number; onList: () => void; onFresh: () => Promise<void>; /** 프로필 사진을 눌렀어요 */ onFace: (id: string) => void; onChanged: () => Promise<void>;
   /** 주기 · 교환으로 바뀐 캐릭터의 겉(W3-②) */
   onNews: (n: FaceNews[]) => void;
+  /** 퀘스트창 열기(시스템 탭 — W6-②) */
+  onQuest: () => void;
 };
 /** 맨 아래에 붙어 있다고 볼 거리(px) */
 const STICK = 24;
 
-export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews }: Props) {
+export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest }: Props) {
   const f = feed.feeds[room.id];
   const got = useMemo(() => f?.lines ?? [], [f?.lines]);
   // 한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 보여요(진입 버튼 줄이 새로 받는 표시는 받은 줄 그대로 — got)
@@ -86,6 +89,8 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [speaker, setSpeaker] = useState<string | null>(null);
   // MPC 창(W6-①) — 카드의 [상점 열기] · 내가 누른 블록이 연 카드가 새로 오면 바로
   const [mpc, setMpc] = useState<{ id: string; tab: MpcTab } | null>(null);
+  // 게시판 창(W6-②)
+  const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const toast = useToast();
 
   // 말할 이 — 이 방에 든 살아 있는 내 캐릭터 · GM이면 시스템 계정도(모두에게 한 줄 쓸 때 — 시안의 "관측자")
@@ -157,8 +162,10 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       tick: () => void w_tick(id).then(() => fresh(id)).catch(() => undefined),
       nums: () => void fresh(id),
       mpc: (c) => setMpc({ id: c.mpc, tab: c.tab }),
+      board: (c) => setBoard({ id: c.board, name: c.name }),
+      quest: onQuest,
     };
-  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc]);
+  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest]);
   const roll = async (as: SpeakAs, ask: DiceAsk, secret: boolean): Promise<boolean> => {
     live.sent();
     const r = await feed.roll(room.id, as, ask, secret);
@@ -187,11 +194,14 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   // 내 캐릭터가 누른 블록이 연 MPC 카드가 **새로** 오면 창을 바로 열어요(처음 받은 줄 · 지난 줄은 안 열어요 — 시안 "블록이 끝나면 그 창이 열려요")
   const [mpcSeen, setMpcSeen] = useState<{ of: MsgLine[]; ids: ReadonlySet<string> } | null>(null);
   if (f?.state === "ok" && mpcSeen?.of !== got) {
-    const cards = got.filter((l) => l.kind === "mpc" && l.flow?.t === "mpc");
+    const cards = got.filter((l) => l.flow?.t === "mpc" || l.flow?.t === "board");
     const news = mpcSeen ? cards.filter((l) => !mpcSeen.ids.has(l.id)) : [];
     setMpcSeen({ of: got, ids: new Set([...(mpcSeen?.ids ?? []), ...cards.map((l) => l.id)]) });
-    const mine = news.map((l) => (l.flow?.t === "mpc" ? l.flow : null)).filter((c) => c?.by && v.chars.some((x) => x.id === c.by && x.mine)).at(-1);
-    if (mine) setMpc({ id: mine.mpc, tab: mine.tab });
+    const mine = news.map((l) => (l.flow?.t === "mpc" || l.flow?.t === "board" ? l.flow : null)).filter((c) => c?.by && v.chars.some((x) => x.id === c.by && x.mine)).at(-1);
+    if (mine) {
+      setMpc(mine.t === "mpc" ? { id: mine.mpc, tab: mine.tab } : null);
+      setBoard(mine.t === "board" ? { id: mine.board, name: mine.name } : null);
+    }
   }
   const cardWho = useMemo<CardWho>(() => {
     const here = v.chars.filter((c) => room.chars.includes(c.id) && c.body !== "dead" && !c.gone);
@@ -393,7 +403,8 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         const ch = v.chars.find((c) => give.as.t === "char" && c.id === give.as.id);
         return ch ? <GiveBox v={v} room={room} char={ch} init={null} onClose={() => setGive(null)} onNews={onNews} /> : null;
       })() : null}
-      {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} /> : null}
+      {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} onDone={() => void fresh(room.id)} /> : null}
+      {board ? <BoardBox room={room} board={board.id} name={board.name} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setBoard(null)} onDone={() => void fresh(room.id)} /> : null}
       {accept?.trade ? (
         <TradePick
           l={accept}

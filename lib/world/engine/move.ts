@@ -5,6 +5,7 @@
 import type { SendCard } from "../flowCards";
 import type { Block, Rich } from "./blocks";
 import { costText, moveCheck, payCost, startOf, type Lack, type MoveWhy, type PlaceDef, type PlaceLink } from "./places";
+import { markPlace } from "./quest";
 import { alive, blockOf, branchWho, condCtx, emit, gmNote, go, josaOf, next, presserOf, sys1, type Board, type Run, type Wait } from "./run";
 import { endOf, passTurn, stunned } from "./sheet";
 import type { Kit } from "./types";
@@ -182,7 +183,8 @@ export function arrive(b: Board, kit: Kit, room: string, to: PlaceDef, first: bo
     const s = b.sheets.get(id);
     if (!s) continue;
     const got = list.length ? placeOn(to, list, s, kit) : { s, text: "" };
-    const t = hourOn(to, got.s, kit, false).s;
+    // 퀘스트의 "장소 가기"도 여기서 채워요(W6-②)
+    const t = markPlace(hourOn(to, got.s, kit, false).s, kit, to.id, to.area);
     if (t !== s) b.sheets.set(id, t);
     if (got.text) texts.push(got.text);
   }

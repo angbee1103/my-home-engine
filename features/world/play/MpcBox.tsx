@@ -13,7 +13,8 @@ import { Dialog } from "@/components/common/Dialog";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import type { Result } from "@/lib/data/types";
 import { useDoor } from "@/lib/data/useDoor";
-import { w_gift, w_mpc, w_shop_buy, w_shop_sell } from "@/lib/world/data";
+import { QT } from "@/lib/world/textQuest";
+import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "@/lib/world/data";
 import { SHOP } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { MT, type MpcTab } from "@/lib/world/textMpc";
@@ -21,10 +22,11 @@ import type { MpcDone, MpcView, PlayRoom, PlayView } from "@/lib/world/types";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
 import styles from "./play.module.css";
+import { QuestWindow } from "./QuestParts";
 
-type Props = { v: PlayView; room: PlayRoom; mpc: string; tab: MpcTab; char: string | null; onClose: () => void };
+type Props = { v: PlayView; room: PlayRoom; mpc: string; tab: MpcTab; char: string | null; onClose: () => void; /** 퀘스트를 받거나 완료한 뒤 대화방의 줄을 새로 */ onDone?: () => void };
 
-export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose }: Props) {
+export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: Props) {
   const [char, setChar] = useState<string | null>(char0);
   const q = useDoor("w_mpc", [room.id, mpc, char], () => w_mpc(room.id, mpc, char), true, true);
   const client = useQueryClient();
@@ -158,6 +160,37 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose }: Props) {
                 </ul>
               ) : (
                 <p className={world.small}>{MT.win.giftNone}</p>
+              )}
+            </>
+          ) : null}
+
+          {now === "quest" ? <QuestWindow key={me?.char ?? ""} room={room.id} char={me?.char ?? null} can={v.can} quests={v.quests} none={QT.mpc.questNone} onDone={onDone} /> : null}
+
+          {now === "edu" ? (
+            <>
+              <p className={world.small}>{QT.mpc.eduNote}</p>
+              {v.edu.length ? (
+                <ul className={bagCss.gl} data-k="gl" data-testid="mpc-edu">
+                  {v.edu.map((x) => (
+                    <li key={x.id}>
+                      <span>
+                        <b>{x.n}</b>
+                        {x.say ? <small>{x.say}</small> : null}
+                        <small>
+                          {x.up} · {QT.mpc.left(x.left, x.day)}
+                        </small>
+                        {x.roll ? <small>{x.roll}</small> : null}
+                        {x.why ? <small data-testid="edu-why">{x.why}</small> : null}
+                      </span>
+                      <span className={bagCss.pr}>{x.price}</span>
+                      <Button data-k="btn" disabled={busy || !v.can || x.why !== null} onClick={() => void run(() => w_edu(room.id, mpc, me!.char, x.id), QT.mpc.took(x.n))} aria-label={`${x.n} ${QT.mpc.take}`} data-testid="edu-go">
+                        {QT.mpc.take}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={world.small}>{QT.mpc.eduNone}</p>
               )}
             </>
           ) : null}

@@ -806,3 +806,39 @@ describe("세계를 보는 차례 — DB의 함수와 화면의 권한 함수가
     }
   });
 });
+
+describe("홈 백업 — 퀘스트(W6-②)", () => {
+  const def = (o: object = {}) => sql.json({ from: "block", goals: [{ k: "give", x: I.band, c: 1 }], ...o } as never);
+  beforeEach(async () => {
+    await seedPlay(sql);
+    await seedState(sql);
+    await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values ('q-1', ${W.guest}, 'quest', '심부름', '심부름', ${def()}), ('q-2', ${W.guest}, 'quest', '순찰', '순찰', ${def()})`;
+    await sql`insert into app.w_quests (world_id, character_id, quest_id, st, prog, n, day_key, via, inv, got_at) values
+      (${W.guest}, ${P.one}, 'q-1', 'got', ${["place:pl-1"]}, 2, 'r:2026-12-22', 'give', null, now()),
+      (${W.guest}, ${P.two}, 'q-1', 'none', '{}', 0, '', 'give', ${sql.json({ from: P.one, n: "하나" })}, null)`;
+  });
+  it("받은 퀘스트 · 진행도 · 초대가 들어가고 되돌아와요 · 손으로 고친 줄은 건너뛰어요", async () => {
+    const s = await take();
+    expect(s.data.w_quests!.length).toBe(2);
+    const before = await rolledBack(sql, (tx) => rows(tx, "w_quests"));
+    await apply(s.data, "replace", true, async (tx) => expect(await rows(tx, "w_quests")).toEqual(before), async (tx) => void (await tx`delete from app.w_quests`));
+    // 범위 밖 · 모르는 상태 · 끝없는 진행도 = 건너뜀
+    const bad = await take();
+    const r = bad.data.w_quests![0]!;
+    bad.data.w_quests!.push({ ...r, quest_id: "q-2", st: "won" }, { ...r, quest_id: "q-2", n: -1 }, { ...r, quest_id: "q-2", prog: Array.from({ length: 13 }, (_, i) => `place:${i}`) });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(3);
+    // 가리키는 것이 틀린 줄(퀘스트 아닌 번호 · 다른 세계의 캐릭터 · 같은 캐릭터 × 퀘스트 두 줄) = 안 들어와요
+    const t = await take();
+    const g = t.data.w_quests!.find((x) => x.character_id === P.one)!;
+    t.data.w_quests!.push({ ...g, quest_id: I.band }, { ...g, character_id: P.shut }, { ...g, n: 7 });
+    await apply(t.data, "replace", true, async (tx) => expect(await rows(tx, "w_quests")).toEqual(before));
+  });
+  it("캐릭터 · 세계를 지우면 같이 지워져요", async () => {
+    await rolledBack(sql, async (tx) => {
+      await tx`delete from app.w_characters where id = ${P.one}`;
+      expect((await rows(tx, "w_quests")).length).toBe(1);
+      await tx`delete from app.w_worlds where id = ${W.guest}`;
+      expect((await rows(tx, "w_quests")).length).toBe(0);
+    });
+  });
+});

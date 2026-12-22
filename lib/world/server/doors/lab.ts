@@ -14,7 +14,7 @@ import { LAB_BAG, LAB_CLAIM, LAB_FILL, LAB_MONEY, LAB_OPS, LAB_SLOT, labItems } 
 import { grant } from "../../engine/trade";
 import { TT } from "../../textTrade";
 import { addLine } from "../lines";
-import { BAG, HAPPEN } from "../../limits";
+import { BAG, BOARDS, HAPPEN } from "../../limits";
 import { readRules, ruleId, type CharRules } from "../../rules";
 import { bgmSource } from "@/lib/media/youtube";
 import type { LabOp } from "../../types";
@@ -24,7 +24,7 @@ import { sendFaces, sendRoomNews } from "../live";
 import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
-import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, labMpcs, labPlaceEntries, labPlaces, type LabIds, type LabPlaceKey } from "../../labPlaces";
+import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, LAB_BOARDS, LAB_TRAIN_DAY, labMpcs, labPlaceEntries, labPlaces, labQuests, labTrains, type LabIds, type LabPlaceKey } from "../../labPlaces";
 import { placeData, readPlace } from "../../engine/places";
 import { LAB_BIG, LAB_BIG_300, LAB_BIG_300_ARG, LAB_BIG_ENTRY, LAB_BIG_FLAG, LAB_BIG_KEY, LAB_BIG_LAB, bigWorld } from "../../labBig";
 import { dropStates, loadSheets, saveSheets } from "../sheet";
@@ -277,19 +277,31 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   const ids = new Map<LabPlaceKey, string>();
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
   const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1" };
+  // 목록 한 줄을 놓아요 — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로)
+  const putList = async (kind: "mpc" | "training" | "quest", name: string, data: Raw, ord: number): Promise<string> => {
+    await tx`
+      insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
+      values (${newId()}, ${world}, ${kind}, ${name}, ${worldNameKey(name)}, ${tx.json(data as never)}, ${ord}, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id, kind, name_key) where owner_char is null do update set data = excluded.data, hidden = false, updated_at = excluded.updated_at`;
+    const [row] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = ${kind} and name_key = ${worldNameKey(name)}`) as unknown as Raw[];
+    return (row?.id as string | undefined) ?? "";
+  };
+  // 교육(W6-②) — MPC가 가리켜서 먼저
+  const trains = new Map<string, string>();
+  for (const [i, t] of labTrains(x).entries()) trains.set(t.key, await putList("training", t.name, { ...t.data, lab_key: t.key }, 100 + i));
+  x.train = (k) => trains.get(k) ?? "";
   // 연습 MPC(W6-①) — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로 — 호감도가 이어져요) · 재고는 처음으로
   const mpcs = new Map<string, string>();
   for (const [i, m] of labMpcs(x).entries()) {
-    const data = { ...m.data, lab_key: m.key };
-    await tx`
-      insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
-      values (${newId()}, ${world}, 'mpc', ${m.name}, ${worldNameKey(m.name)}, ${tx.json(data as never)}, ${100 + i}, ${now}::timestamptz, ${now}::timestamptz)
-      on conflict (world_id, kind, name_key) where owner_char is null do update set data = excluded.data, hidden = false, updated_at = excluded.updated_at`;
-    const [row] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = 'mpc' and name_key = ${worldNameKey(m.name)}`) as unknown as Raw[];
-    if (row) mpcs.set(m.key, row.id as string);
+    const id = await putList("mpc", m.name, { ...m.data, lab_key: m.key }, 100 + i);
+    if (id) mpcs.set(m.key, id);
   }
   if (mpcs.size) await tx`delete from app.w_shop_stock where mpc_id = any(${[...mpcs.values()]})`;
   x.mpc = (k) => mpcs.get(k) ?? "";
+  // 퀘스트(W6-②) — MPC · 물건 · 장소 · 플래그 · 게시판을 가리켜서 맨 뒤에. 받은 기록은 그대로 둬요(처음 상태로는 [처음 상태로] 단추가)
+  const quests = new Map<string, string>();
+  for (const [i, q] of labQuests(x).entries()) quests.set(q.key, await putList("quest", q.name, { ...q.data, lab_key: q.key }, 100 + i));
+  x.quest = (k) => quests.get(k) ?? "";
   const made = labPlaces(x);
   // 지역 줄 먼저(안쪽 장소가 가리키는 바깥 열쇠 — W5-②)
   const order = [...made.places.entries()].sort(([, a], [, b]) => Number(b.isArea === true) - Number(a.isArea === true));
@@ -316,11 +328,15 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   // 연결된 곳만 갈 수 있음(연결을 연습하려고 — 세계 설정 › 지도에서 끌 수 있어요)
   const map = { ...((raw.map as Raw | undefined) ?? {}), start: x.place(LAB_START), link_only: true };
   // 시간 연습(W5-③-가): 탐색 시스템 · 시간대 낮 · 밤 · 탐색 하루 2번(이미 정해 둔 값이 있으면 그대로)
-  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true };
+  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true };
   const bars = { ...was.bars, pol: { ...was.bars.pol, on: true } };
   const time = raw.tzOn === true ? {} : { tzOn: true, tzN: [...LAB_TZ] };
-  const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE };
-  await tx`update app.w_world_private set rules = ${tx.json({ ...raw, map, sys, bars, ...time, acts } as never)} where world_id = ${world}`;
+  const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE, train: was.acts.train || LAB_TRAIN_DAY };
+  // 게시판 둘(W6-② — 목록 설정). 세계가 만들어 둔 게시판은 그대로 두고 연습 것만 이번 모습으로
+  const had = readLists(raw.lists);
+  const boards = [...had.boards.filter((b) => !LAB_BOARDS.some((l) => l.id === b.id || l.n === b.n)), ...LAB_BOARDS.map(({ id, n, m, c, h }) => ({ id, n, m, c, h }))].slice(0, BOARDS.max);
+  const lists = { ...((raw.lists as Raw | undefined) ?? {}), boards };
+  await tx`update app.w_world_private set rules = ${tx.json({ ...raw, map, sys, bars, ...time, acts, lists } as never)} where world_id = ${world}`;
   if (room && !place) {
     await tx`update app.w_rooms set place_id = ${x.place(LAB_START)} where id = ${room}`;
     await tx`insert into app.w_room_marks (room_id, world_id, visited, updated_at) values (${room}, ${world}, ${[x.place(LAB_START)]}, ${now}::timestamptz)

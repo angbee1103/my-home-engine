@@ -462,7 +462,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     const g = await view("member1");
     expect(g.gm!.map((c) => [c.name, c.cond, c.hide])).toEqual([["CANARY-HIDE 진입", true, "hide"], ["문 열기", false, "hide"]]);
     expect((await view("co")).chips[P.one]!.map((c) => c.name)).toEqual(["문 열기"]);
-    expect(await view("guest")).toEqual({ chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [] });
+    expect(await view("guest")).toEqual({ chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {} });
   });
 
   it("플레이 화면이 받는 세계에도 진입 표가 생긴 뒤의 모습이 그대로예요", async () => {

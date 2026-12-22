@@ -6,15 +6,18 @@ import { durationsOf } from "./engine/effects";
 import type { Effect, ItemDef } from "./engine/types";
 import { validEffect, type EffectWorld } from "./engine/valid";
 import { GRADES, ITEM_UNITS, ITEM_WHEN, METHODS, RAR_COLORS, type Method, type RarColor } from "./keys";
-import { ITEM_LIMITS as L } from "./limits";
+import { BOARDS, ITEM_LIMITS as L } from "./limits";
 import { lineText, bodyText } from "./text-clean";
 
 export type CatDef = { id: string; n: string; m: Method; /** 장착 분류의 공격 스탯(주스탯 번호 · 빈 값 = 세계 기본) */ a: string };
 export type RarDef = { id: string; n: string; c: RarColor; w: number };
-export type Lists = { cats: CatDef[]; rars: RarDef[]; coin: string; /** MPC 호감도 쓰기(목록 설정 › MPC 공통 — 시안 `CF.mp.loveW` · 처음 값 켬 · W6-①) */ loveW: boolean };
+/** 게시판(목록 설정 › 퀘스트 — 시안 `boards` · W6-②): m = gm 건 것 모두 / rand 무작위로 바뀜 · c = 한 번에 보이는 수 · h = 바뀌는 시간(실제 시간) */
+export type BoardDef = { id: string; n: string; m: "gm" | "rand"; c: number; h: number };
+export type Lists = { boards: BoardDef[]; cats: CatDef[]; rars: RarDef[]; coin: string; /** MPC 호감도 쓰기(목록 설정 › MPC 공통 — 시안 `CF.mp.loveW` · 처음 값 켬 · W6-①) */ loveW: boolean };
 
 /** 기본 세트의 분류 다섯 · 희귀도 넷 · 화폐(시안 `DATA_BASE`) — 목록 설정을 고치는 화면은 W9-② */
 export const LISTS_0: Lists = {
+  boards: [],
   cats: [
     { id: "c1", n: "소모품", m: "use", a: "" },
     { id: "c2", n: "장비", m: "equip", a: "" },
@@ -54,6 +57,11 @@ function list<T extends { id: string; n: string }>(raw: unknown, lim: { min: num
 export function readLists(raw: unknown): Lists {
   const r = obj(raw);
   return {
+    boards: list<BoardDef>(r.boards, { min: 0, max: BOARDS.max }, BOARDS.name, (x, id, n) => {
+      const c = int(x.c ?? 3, BOARDS.n);
+      const h = int(x.h ?? 24, BOARDS.h);
+      return c !== null && h !== null && (x.m === "gm" || x.m === "rand") ? { id, n, m: x.m, c, h } : null;
+    }) ?? LISTS_0.boards,
     cats: list<CatDef>(r.cats, L.cats, L.catName, (x, id, n) => ((METHODS as readonly unknown[]).includes(x.m) ? { id, n, m: x.m as Method, a: typeof x.a === "string" && ID.test(x.a) ? x.a : "" } : null)) ?? LISTS_0.cats,
     rars: list<RarDef>(r.rars, L.rars, L.rarName, (x, id, n) => {
       const w = int(x.w, L.weight);

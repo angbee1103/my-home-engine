@@ -85,6 +85,8 @@ describe("블록 무작위 조합", () => {
       "tz", "act",
       // 상점 · 호감도 · 선물(W6-①): MPC 카드 · 호감도가 바뀜
       "mpc:card", "favor",
+      // 퀘스트 · 게시판(W6-②): 받음 · 완료 카드 · 게시판 카드 · 진행도가 채워짐
+      "quest:got", "quest:done", "board:card", "q:got", "q:done", "q:prog",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

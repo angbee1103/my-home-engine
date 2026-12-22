@@ -12,13 +12,16 @@ import { ENTRY_SYS, ROLL_SYS, type RollKind } from "../keys";
 export const josaOf = (pair: "이/가" | "을/를" | "으로/로", w: string) => josa(w, pair);
 import { DAY_EDGE } from "../limits";
 import { DAY_RULES_0, type DayRules } from "../day";
-import type { FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import type { BoardCard, FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import { QT } from "../textQuest";
+import { questBlock } from "./questBlock";
+import { markPlace, markRoll } from "./quest";
 import { MT } from "../textMpc";
 import { entryMpc, favorOn, mpcHere } from "./mpc";
 import { castVote, gmVote, guess, passTime, pause, settleTimer, showEnding, startPuzzle, startTimer, startVote, tallyVote, type Timer } from "./flow";
 import { dieOf, dieText, type RollRules, type SysRules } from "../rollRules";
 import type { ChoiceCard, GmNote, JudgeCard, JudgeGm, JudgeRoll, RollRes } from "../runCards";
-import { BLOCKS_LATER, PROB_REST, richText, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Speak, type Tw } from "./blocks";
+import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Speak, type Tw } from "./blocks";
 import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock } from "./happen";
 import { check, check1, type CondCtx } from "./cond";
 import type { PlaceDef } from "./places";
@@ -125,7 +128,7 @@ export type Out = {
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -184,8 +187,8 @@ export function keysFor(entries: readonly Entry[], blocks: readonly Block[], cha
   walk(blocks);
   return [...out];
 }
-const countOf = (b: Board, k: string) => b.counts.get(k) ?? 0;
-function bump(b: Board, k: string): void {
+export const countOf = (b: Board, k: string) => b.counts.get(k) ?? 0;
+export function bump(b: Board, k: string): void {
   if (!b.bump.has(k)) b.bump.set(k, countOf(b, k));
   b.counts.set(k, countOf(b, k) + 1);
 }
@@ -322,6 +325,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     const n = b.chars.find((x) => x.id === char)!.name;
     // 진입을 누른 방이 그 캐릭터의 "지금 있는 방"(D11 6장)
     b.out.at.set(char, b.room);
+    placeSeen(b, kit, char);
     sys1(b, kit, "room", `${n}${josaOf("이/가", n)} "${e.name}"${josaOf("을/를", e.name)} 눌렀어요.`);
     // 남은 행동 횟수는 주인 · GM 쪽만 보는 값이라 누른 캐릭터에게만(D11-W5-3 9장 5번 · P5)
     if (used) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [char], by: null, name: "", text: TT.actUsed(used.k, used.n, used.left, used.max) });
@@ -329,12 +333,24 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     turnPlace(b, kit, char);
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
-  const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : e.blocks;
+  const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : questTail(b, kit, e) ?? e.blocks;
   const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day };
   b.run = run;
   b.out.runChanged = true;
   go(b, kit);
   return { ok: true, run: b.run ? b.run.id : null };
+}
+
+/**
+ * MPC 진입(W6-② · D11-W6-2 6장 11번) — 퀘스트를 주는 MPC인데 블록에 그 MPC의 창을 여는 것이 하나도 없으면, 끝에 MPC 카드(퀘스트 탭)를 하나 이어 붙여요.
+ * 퀘스트 탭만 켠 MPC는 창을 열 블록이 없어서예요(상점 진입의 끝에 상점 창이 열리는 것과 같은 방식)
+ */
+function questTail(b: Board, kit: Kit, e: Entry): Block[] | null {
+  const m = e.kind === "mpc" && b.sys.quest ? kit.mpc?.(entryMpc(e, kit.mpcs ?? [])) : undefined;
+  if (!m?.cQuest) return null;
+  let opens = false;
+  walk(e.blocks, (x) => void (opens ||= (x.t === "shop" && x.v.shop === m.id) || ((x.t === "gift" || x.t === "edu") && x.v.mpc === m.id)));
+  return opens ? null : [...e.blocks, { id: `${e.id}~quest`, t: "edu", v: { memo: "", once: "no", mpc: m.id, quest: true }, br: [] }];
 }
 
 /* ── 사슬 ── */
@@ -435,6 +451,15 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
     case "flag":
     case "bgm":
       return happenStep(b, kit, run, blk);
+    case "quest":
+      if (!questOk(b, kit, run, blk)) return next(run);
+      return happenStep(b, kit, run, blk);
+    case "board":
+      openBoard(b, kit, run, blk.id, blk.v.board);
+      return next(run);
+    case "edu":
+      openMpc(b, kit, run, blk.id, blk.v.mpc, blk.v.quest ? "quest" : "edu", blk.v.quest ? "quest" : "edu");
+      return next(run);
     case "vote":
       return startVote(b, kit, run, blk);
     case "puzzle":
@@ -472,19 +497,44 @@ export function mpcEntryHere(b: Board, kit: Kit, e: Entry): boolean {
  * 대화방에 MPC 카드를 남겨요(〈[상점] ○○의 상점〉 + [상점 열기]) — 누른 캐릭터의 화면에서는 창이 바로 열려요. 흐름은 안 멈춰요(기다리는 블록 아님).
  * 못 여는 때(목록에 없음 · 상점 · 선물을 끔 · 그 장소에 없음)는 GM에게만 한 줄 남기고 지나가요(D6b 8-2)
  */
-function openMpc(b: Board, kit: Kit, run: Run, block: string, id: string, what: "shop" | "gift", tab: MpcCard["tab"]): void {
+function openMpc(b: Board, kit: Kit, run: Run, block: string, id: string, what: MpcCard["what"], tab: MpcCard["tab"]): void {
   const m = kit.mpc?.(id);
   if (!m) return gmNote(b, kit, run, block, MT.gm.gone);
   if (what === "shop" && (!b.sys.shop || !m.cShop)) return gmNote(b, kit, run, block, MT.gm.shopOff(m.n));
   if (what === "gift" && (!m.cGift || !favorOn(m, kit.loveW))) return gmNote(b, kit, run, block, MT.gm.giftOff(m.n));
+  if (what === "edu" && (!b.sys.growth || !m.cEdu)) return gmNote(b, kit, run, block, QT.gm.eduOff(m.n));
+  if (what === "quest" && (!b.sys.quest || !m.cQuest)) return;
   if (!mpcHere(m, condCtx(b, kit, null))) return gmNote(b, kit, run, block, MT.gm.away(m.n));
   const card: MpcCard = { v: 1, t: "mpc", mpc: m.id, name: m.n, what, tab, by: presserOf(run) };
   emit(b, kit, { room: b.room, kind: "mpc", scope: "room", to: [], by: null, name: "", text: MT.card.head(what, m.n), card });
 }
 
+/** [게시판 열기](W6-②) — 대화방에 게시판 카드를 남겨요. 어느 퀘스트가 걸리는지는 퀘스트의 "주는 곳"이 정해요 */
+function openBoard(b: Board, kit: Kit, run: Run, block: string, id: string): void {
+  if (!b.sys.quest) return gmNote(b, kit, run, block, QT.gm.boardOff);
+  const d = kit.board?.(id);
+  if (!d) return gmNote(b, kit, run, block, QT.gm.boardGone);
+  const card: BoardCard = { v: 1, t: "board", board: d.id, name: d.n, place: b.place ?? "", by: presserOf(run) };
+  emit(b, kit, { room: b.room, kind: "board", scope: "room", to: [], by: null, name: "", text: QT.card.board(d.n), card });
+}
+/** [퀘스트]가 돌 수 있나 — 꺼진 시스템 · 목록에 없는 퀘스트면 GM에게만 한 줄(받을 사람을 묻기 전에 봐요) */
+function questOk(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "quest" }>): boolean {
+  if (!b.sys.quest) return gmNote(b, kit, run, blk.id, QT.gm.off), false;
+  if (!kit.quest?.(blk.v.quest)) return gmNote(b, kit, run, blk.id, QT.gm.gone), false;
+  return true;
+}
+/** 그 캐릭터가 이 방의 장소에 있어요 — 퀘스트의 "장소 가기"를 채워요(W6-②) */
+export function placeSeen(b: Board, kit: Kit, char: string): void {
+  const s = b.sheets.get(char);
+  const t = s && markPlace(s, kit, b.place, (b.place ? b.places.get(b.place)?.area : null) ?? null);
+  if (t && t !== s) b.sheets.set(char, t);
+}
+
 /* ── 일어나는 일(W4-② — 블록의 일은 happen.ts) ── */
 
-function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
+/** 흐름 없이 일어나는 일(퀘스트 창의 [완료하기])의 자리 — name = 줄에 적히는 "어디서"(효과의 출처 이름) */
+export const noRun = (name: string, presser: string | null, now: number): Run => ({ id: "", entry: "", name, presser, snap: [], rev: 0, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: now, day: 0 });
+export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
   return {
     room: () => alive(b).map((c) => ({ id: c.id, name: c.name })),
     presser: run.presser,
@@ -513,6 +563,8 @@ function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
       const p = b.places.get(id);
       return p && p.unlock === "flag" ? p.unlockFlag : null;
     },
+    quest: (v, who, card) => questBlock(b, kit, run, block, v, who, card),
+    questName: (id) => kit.quest?.(id)?.n ?? "",
   };
 }
 function happenStep(b: Board, kit: Kit, run: Run, blk: HappenBlock): void {
@@ -651,7 +703,7 @@ function statOf(kit: Kit, s: Sheet | null, stat: string): { label: string; v: nu
   return { label: "", v: 0 };
 }
 /** 한 사람이 굴려요 — 보정은 그 판정 종류의 보너스 + 그 스탯의 보너스(D11 7장). "다음 한 번"으로 걸린 것은 여기서 써서 없어져요 */
-function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name: string): JRoll {
+export function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name: string): JRoll {
   const s = char ? (b.sheets.get(char) ?? null) : null;
   const die = dieOf(b.roll, v.kind, v.dice);
   const throwIt = () => Array.from({ length: die.n }, () => kit.roll(1, die.m));
@@ -680,9 +732,9 @@ function resOf(r: RollRules, dice: number, pass: boolean): RollRes {
   if (r.critOn && dice <= r.fumLo) return "fumble";
   return pass ? "ok" : "fail";
 }
-const passed = (r: RollRes) => r === "great" || r === "ok";
+export const passed = (r: RollRes) => r === "great" || r === "ok";
 
-function judgeCard(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<Wait, { t: "roll" }> | null, rolls: JRoll[], res: RollRes | null, st: JudgeCard["st"]): { card: JudgeCard; gm: GmNote } {
+export function judgeCard(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<Wait, { t: "roll" }> | null, rolls: JRoll[], res: RollRes | null, st: JudgeCard["st"]): { card: JudgeCard; gm: GmNote } {
   const calc = b.roll.show === "calc" && !v.hide;
   const die = dieText(dieOf(b.roll, v.kind, v.dice));
   const name = (c: string) => ({ id: c, n: b.chars.find((x) => x.id === c)?.name ?? "" });
@@ -697,7 +749,7 @@ function judgeCard(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extrac
   const gm: GmNote = { t: "judge", entry: run.name, block: id, judge: { entry: run.name, block: id, dc: v.dc, die, rolls: rolls.map((r) => ({ ...r })), res } satisfies JudgeGm };
   return { card, gm };
 }
-function cardText(b: Board, kit: Kit, v: RollV, rolls: JRoll[], res: RollRes | null, st: JudgeCard["st"]): string {
+export function cardText(b: Board, kit: Kit, v: RollV, rolls: JRoll[], res: RollRes | null, st: JudgeCard["st"]): string {
   const label = statOf(kit, null, v.stat).label;
   const who = rolls.map((r) => r.n).join(" · ") || (st === "wait" ? "" : "");
   const kind = `${label ? `${label} ` : ""}판정`;
@@ -745,6 +797,15 @@ function judged(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<W
   else emit(b, kit, { room: b.room, kind: "judge", scope: "room", to: [], by: null, name: "", text, card, gm });
   const rollers = inRoom(b, rolls.flatMap((r) => r.id.split(",")).filter((x) => x));
   if (v.hide && v.hmsg && rollers.length) emit(b, kit, { room: b.room, kind: "acct", scope: "chars", to: rollers, by: "acct", name: b.sysName, text: v.hmsg, rich: [{ t: v.hmsg }] });
+  // 퀘스트의 "판정 성공"(W6-②) — 숨긴 판정은 안 세요(진행도로 결과가 새지 않게)
+  if (!v.hide)
+    for (const r of rolls)
+      if (passed(r.res))
+        for (const c of r.id.split(",")) {
+          const s = b.sheets.get(c);
+          const t = s && markRoll(s, kit, v.stat);
+          if (t && t !== s) b.sheets.set(c, t);
+        }
   run.rollers = rollers;
   run.wait = null;
   run.bound = [];

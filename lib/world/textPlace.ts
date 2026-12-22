@@ -15,7 +15,7 @@ export const PLACE_KIND_MEAN: Record<PlaceKind, string> = {
 
 export const PLT = {
   /* 왼쪽 칸의 탭 */
-  tabs: { rooms: "대화방", map: "지도" } as const,
+  tabs: { rooms: "대화방", map: "지도", sys: "시스템" } as const,
   tabList: "대화목록 · 지도",
 
   /* 지도 탭 */

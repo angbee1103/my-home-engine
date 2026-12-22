@@ -1,6 +1,8 @@
 /** 규칙 엔진이 주고받는 모양(W3-①) — DB의 줄과 화면 사이의 가운데. 시험 플레이(W9-⑤)도 같은 모양을 메모리에 둬요 */
 import type { BarKey, ItemUnit, ItemWhen, Method } from "../keys";
 import type { MpcDef } from "../mpcs";
+import type { QuestDef, TrainDef } from "../quests";
+import type { BoardDef } from "../items";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -101,7 +103,15 @@ export type Sheet = {
   pat?: { p: string; t: number; l: number; c: number[] } | null;
   /** 호감도(W6-① — MPC 번호 → 0 ~ 999 · 없으면 0 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5 · Y86) */
   favor?: Readonly<Record<string, number>>;
+  /** 퀘스트(W6-② — 퀘스트 번호 → 한 줄 · 없으면 안 받음 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5) */
+  quests?: Readonly<Record<string, QRow>>;
 };
+/**
+ * 캐릭터의 퀘스트 한 줄 — st: none(초대만 받음) · got 진행 중 · done 완료 · quit 포기.
+ * prog = 받은 뒤에 채운 완수 조건(장소 가기 · 판정 성공 — "종류:무엇") · n = 지금까지 완료한 수 · day = 마지막으로 완료한 날("하루마다"의 열쇠) ·
+ * via = 어떻게 받았나(give 받음 · invite 초대받음 — 초대받아 온 퀘스트는 다시 초대 못 함) · inv = 받은 초대(누가)
+ */
+export type QRow = { st: "none" | "got" | "done" | "quit"; prog: readonly string[]; n: number; day: string; via: "give" | "invite"; inv: { from: string; n: string } | null; at: number };
 
 /** 엔진에 넘기는 바깥 — 시계 · 주사위 · 번호 만들기는 부르는 쪽 것이에요 */
 export type Kit = {
@@ -129,6 +139,15 @@ export type Kit = {
   mpc?: (id: string) => MpcDef | undefined;
   mpcs?: readonly MpcDef[];
   loveW?: boolean;
+  /**
+   * 퀘스트 · 교육 · 게시판(W6-②) — 실은 것만 알아요(받은 것 · 블록과 창이 가리키는 것). questOn = 퀘스트 시스템을 켰나(끄면 물건 잠금도 없어요)
+   * today = 오늘의 열쇠("하루마다" 퀘스트 · 교육의 하루 횟수 — 세계 설정의 채우는 기준: "r:2026-12-22" / "d:3")
+   */
+  quest?: (id: string) => QuestDef | undefined;
+  train?: (id: string) => TrainDef | undefined;
+  board?: (id: string) => BoardDef | undefined;
+  questOn?: boolean;
+  today?: string;
 };
 /** 엔진이 보는 세계 설정(CharRules의 일부) */
 export type EngineRules = {
@@ -165,6 +184,7 @@ export type BagWhy =
   | "bag_full" /** 가방이 가득 */
   | "no_slot" /** 맞는 장비칸이 없음 */
   | "item_held" /** 교환을 기다리는 물건(그 개수만큼 잠김 — W3-②) */
+  | "item_quest" /** 진행 중인 퀘스트에 건네야 하는 물건(그 개수만큼 잠김 — W6-② · Y96) */
   | "item_nogive" /** 주고받을 수 없는 물건(아이템의 "주고받기" 칸 — D11 8-7) */
   | "to_full" /** 받는 쪽 가방에 다 안 들어가요 */
   | "no_room"; /** 내 가방에 자리가 없어요(받을 것 · 교환에서 되돌려 받는 것) */
