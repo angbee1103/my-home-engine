@@ -80,10 +80,10 @@ export type FlowKind = (typeof FLOW_KINDS)[number];
 export const MSG_SCOPES = ["room", "chars", "gm"] as const;
 export type MsgScope = (typeof MSG_SCOPES)[number];
 
-/* ── 세계 알림(W2-③ · D11 13-6) ── 세계마다 켜고 끄는 종류. 나머지 여섯(스토리 · 전투 · 투표 · 핸드아웃 · 완성 · 추적자)은 그 일이 생기는 묶음이 더해요 */
+/* ── 세계 알림(W2-③ · D11 13-6) ── 세계마다 켜고 끄는 종류. 나머지(전투 · 핸드아웃 · 추적자)는 그 일이 생기는 묶음이 더해요 */
 
-/** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) */
-export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story"] as const;
+/** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) / 제작 완성 · 수확(W7-① · D11-W7-1 2장 ③) */
+export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done"] as const;
 export type WorldNotify = (typeof W_NOTIFY)[number];
 /** 대화에 올리는 것: 사진 / 영상 */
 export const MEDIA_KINDS = ["img", "video"] as const;
@@ -122,8 +122,8 @@ export type EqKind = (typeof EQ_KINDS)[number];
 /** 희귀도의 색 */
 export const RAR_COLORS = ["gray", "green", "blue", "purple", "gold"] as const;
 export type RarColor = (typeof RAR_COLORS)[number];
-/** 제작 등급(등급마다 효과가 다른 아이템 — 등급은 제작이 생기는 W7이 붙여요) */
-export const GRADES = [0, 1, 2] as const;
+/** 제작 등급의 번호(등급마다 효과가 다른 아이템 — 낮은 것부터 · 세계 등급이 다섯까지라 다섯 · W7-①) */
+export const GRADES = [0, 1, 2, 3, 4] as const;
 
 /* ── 시스템 · 진입 · 판정(W4-① · D6b 22장 C · 시안 World-Set `SYSG`) ── */
 

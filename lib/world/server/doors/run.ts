@@ -1,5 +1,6 @@
 import "server-only";
 import type { Fail } from "@/lib/data/types";
+import { dueOf } from "../../engine/farm";
 import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/server/door";
 import { isIdLike } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
@@ -81,12 +82,15 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
     const v = ctx.viewer;
     const gm = gmSide(r.w.t.seat) && worldCan(v, "run.force_end", r.w.t).result === "ok";
     const mine = r.chars.filter((c) => v.id !== null && c.owner === v.id && c.body !== "dead");
-    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {} };
+    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {}, due: {}, dueNext: null };
     if (!gm && !mine.length) return done(empty);
     const x = await loadBoard(ctx, r, false);
     const kit = x.l.w.kit;
     const chips = Object.fromEntries(mine.map((c) => [c.id, chipsFor(x.b, kit, x.entries, c.id)]));
     const run = x.b.run;
+    // 다 된 제작 · 거둘 칸(W7-①) — 내 캐릭터 것만(시스템 탭의 딱지)
+    const due = mine.map((c) => ({ id: c.id, ...dueOf(x.b.sheets.get(c.id), kit.now, x.b.sys) }));
+    const nexts = due.flatMap((d) => (d.next === null ? [] : [d.next]));
     // 진행 중인 방: 이름은 그 사람에게 보이는 진입일 때만(숨긴 진입의 이름이 새지 않게)
     const seen = run ? Object.values(chips).flat().find((c) => c.id === run.entry) : undefined;
     return done({
@@ -100,6 +104,8 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       timer: timerFace(x.b),
       votes: myVotes(x.b, mine.map((c) => c.id)),
       invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
+      due: Object.fromEntries(due.filter((d) => d.craft + d.farm > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm }])),
+      dueNext: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
     });
   },
 });

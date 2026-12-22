@@ -199,7 +199,7 @@ describe("가방", () => {
     expect(a.ok && [a.all.get("a")!.bars.hp, a.all.get("a")!.bag[0]!.n]).toEqual([60, 1]);
     const c = eat("b1");
     expect(c.ok && [c.changes, c.all.get("a")!.bag.length], "효과가 없는 물건은 그냥 먹어져요").toEqual([[], 4]);
-    expect([eat("b2"), eat("b3"), eat("zz")].map((r) => !r.ok && r.why)).toEqual(["effect_later", "item_bat", "item_gone"]);
+    expect([eat("b2"), eat("b3"), eat("zz")].map((r) => !r.ok && r.why)).toEqual(["no_change", "item_bat", "item_gone"]); // 없는 레시피의 책은 바뀔 것이 없어서 안 사라져요(W7-①)
     // 플래그 켜기 · 장소 열기는 문이 범위대로 켜요(W5-② · D11-W5-2 6장 5번) — 물건은 쓰이고 켤 것을 돌려줘요
     const mix = eat("b4");
     expect(mix.ok && [mix.flags, mix.all.get("a")!.bars.hp]).toEqual([[{ k: "flag_on", pick: "x", who: ["a"] }], 55]);

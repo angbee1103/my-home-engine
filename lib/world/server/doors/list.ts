@@ -20,6 +20,7 @@ import type { ApplyState, GmOffer, MyChar, WaitingChar, WorldCard, WorldDetail, 
 import { charStats } from "../chars";
 import { WORLD_OFF, done, iso, readWorldHome, type Raw } from "../common";
 import { keepsPrefs, noticeMark } from "./prefs";
+import { craftSetOf, farmSetOf } from "../../crafts";
 import { shopOf } from "../../items";
 
 /**
@@ -195,6 +196,8 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         time: readDayRules(p?.rules),
         map: mapFieldsOf(p?.rules),
         shop: shopOf(p?.rules),
+        craftSet: craftSetOf(p?.rules),
+        farmSet: farmSetOf(p?.rules),
         locked: stats.any,
         held: Number(((await tx`select app.w_bag_held(${id}) as n`) as unknown as Raw[])[0]?.n ?? 0),
         waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at) })),

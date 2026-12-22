@@ -4,11 +4,12 @@ import type { BarKey } from "../keys";
 import { classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
+import { learn } from "./know";
 import { moveFavor } from "./mpc";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
-/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor"];
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-①) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe"];
 export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "bond", "foes"].includes(p.kind));
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
@@ -88,6 +89,16 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
           if (!got) continue;
           t = got.s;
           changes.push(got.ch);
+          now.set(id, t);
+          continue;
+        }
+        if (e.k === "learn_recipe") {
+          // 레시피 배우기(W7-①) — 없는 레시피 · 이미 아는 것이면 바뀐 것 없음(책은 안 사라져요 — Y110)
+          const r = kit.recipe?.(e.pick);
+          const next = r && learn(t, r);
+          if (!r || !next) continue;
+          t = next;
+          changes.push({ t: "recipe", who: id, id: r.id, n: r.n });
           now.set(id, t);
           continue;
         }

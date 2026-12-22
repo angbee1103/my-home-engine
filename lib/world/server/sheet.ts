@@ -7,17 +7,18 @@ import { begin } from "../engine/bag";
 import { bars0, tidy } from "../engine/sheet";
 import { realDay, refillActs, refillKey } from "../engine/acts";
 import { ACTS } from "../engine/effects";
-import type { BagRow, ClaimRow, FxRow, ItemDef, Kit, QRow, Sheet } from "../engine/types";
+import type { BagRow, ClaimRow, FxRow, ItemDef, JobRow, Kit, PlotRow, QRow, Sheet } from "../engine/types";
 import type { EffectWorld } from "../engine/valid";
 import { methodOf, readItem, readLists, type Lists } from "../items";
 import type { CharBody } from "../keys";
 import { readRules, type CharRules } from "../rules";
 import { readDayRules, tzFit, type DayRules } from "../day";
-import { readSys, type SysRules } from "../rollRules";
+import { readRoll, readSys, type RollRules, type SysRules } from "../rollRules";
 import { stayRows } from "../engine/placeFx";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
 import { readQuest, readTrain } from "../quests";
+import { craftSetOf, farmItems, farmSetOf, readFarm, readRecipe, recipeItems, type FarmDef, type RecipeDef } from "../crafts";
 import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
 import { voidTrades } from "./trades";
@@ -27,7 +28,7 @@ import { voidRuns } from "./board";
  * 캐릭터의 놀이 상태를 DB에서 한 벌로 읽고 · 바뀐 것만 적는 곳(W3-①). 규칙은 lib/world/engine이 알고, 여기는 표만 알아요.
  * 부르기 전에 그 캐릭터 줄을 잠가 둬요(lockInOrder의 chars) — 두 기기에서 같이 눌러도 하나씩.
  */
-export type WorldKit = { world: string; rules: CharRules; lists: Lists; kit: Kit; /** 일차 · 시간대 규칙 · 켠 시스템(W5-③-가 — 행동 횟수를 셀 시스템) */ dayRules: DayRules; sys: SysRules };
+export type WorldKit = { world: string; rules: CharRules; lists: Lists; kit: Kit; /** 일차 · 시간대 규칙 · 켠 시스템(W5-③-가 — 행동 횟수를 셀 시스템) */ dayRules: DayRules; sys: SysRules; /** 판정 · 주사위(제작창의 "판정" 줄 — W7-①) */ roll: RollRules };
 
 /**
  * 시험만: 서버의 주사위를 바꿔 끼워요(n개의 m면 합) — 무작위 조합 시험이 같은 씨앗의 주사위로 메모리 판과 진짜 문의 답을 견줘요(28 문서 8-3 ④ · tests/db/world-fuzz.test.ts).
@@ -48,11 +49,12 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     tx`select day from app.w_world_state where world_id = ${world}`,
     // MPC(W6-①) — 숨기지 않은 줄 전부(호감도 효과 · 조건 · 진입 잇기 · [상점 열기]가 번호로 찾아요)
     tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'mpc' and not hidden order by ord, name, id`,
-    // 퀘스트 · 교육(W6-②) — 받은 것(진행 중 · 끝낸 것 · 초대)과 부르는 쪽이 고른 것만. 숨긴 퀘스트도 읽어요(이미 받은 사람은 끝까지)
+    // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지)
     tx`
       select id, name, kind, data, hidden from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training')
-         and (id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]})))
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm')
+         and (id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
+              or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]})))
        order by ord, name, id`,
   ]);
   const [p] = pRows as unknown as Raw[];
@@ -66,25 +68,34 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const lq = qRows as unknown as Raw[];
   const quests = new Map(lq.filter((r) => r.kind === "quest").map((r) => [r.id as string, readQuest(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const trains = new Map(lq.filter((r) => r.kind === "training" && r.hidden !== true).map((r) => [r.id as string, readTrain(r.id as string, r.name as string, r.data)]));
-  // 퀘스트가 건네받고 주는 물건 · 교육의 값도 같이 읽어요
-  const qItems = [...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
+  const recipes = new Map(lq.filter((r) => r.kind === "recipe").map((r) => [r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true)]));
+  const farms = new Map(lq.filter((r) => r.kind === "farm").map((r) => [r.id as string, readFarm(r.id as string, r.name as string, r.data, r.hidden === true)]));
+  // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
+  const qItems = [...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
   const rows = (await tx`
     select id, name, data from app.w_list_items
      where world_id = ${world} and kind = 'item'
        and (id = any(${[...rules.items.map((x) => x.item), ...extra, ...qItems]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
-            or id in (select item_id from app.w_claims where character_id = any(${[...need]})))`) as unknown as Raw[];
+            or id in (select item_id from app.w_claims where character_id = any(${[...need]})) or id in (select item_id from app.w_crafting where character_id = any(${[...need]})))`) as unknown as Raw[];
   const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
+  // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①). 가리키는 것이 있을 때만 한 번 더 물어요
+  const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => (e.k === "learn_recipe" && e.pick && !recipes.has(e.pick) ? [e.pick] : []))))];
+  if (books.length)
+    for (const r of (await tx`select id, name, data, hidden from app.w_list_items where world_id = ${world} and kind = 'recipe' and id = any(${books})`) as unknown as Raw[])
+      recipes.set(r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true));
   const mpcs = (mpcRows as unknown as Raw[]).map((r) => readMpc(r.id as string, r.name as string, r.data));
   const mpcBy = new Map(mpcs.map((m) => [m.id, m]));
   const sys = readSys(raw.sys);
   return {
-    world, rules, lists, dayRules: readDayRules(raw), sys,
+    world, rules, lists, dayRules: readDayRules(raw), sys, roll: readRoll(raw),
     kit: {
       rules, item: (id) => items.get(id), method: (cat) => methodOf(lists, cat), now: now.getTime(),
       roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId, battle: false,
       actAt, dayH: rules.refillH,
       mpc: (id) => mpcBy.get(id), mpcs, loveW: lists.loveW,
       quest: (id) => quests.get(id), train: (id) => trains.get(id), board: (id) => lists.boards.find((b) => b.id === id), questOn: sys.quest,
+      // 제작을 끈 세계에서는 레시피를 못 배워요(책도 안 사라져요 — 바뀔 것이 없어요)
+      recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw),
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
     },
   };
@@ -108,8 +119,12 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select character_id, mpc_id, n from app.w_favor where character_id = any(${list})`,
     // 퀘스트(W6-② — 캐릭터 × 퀘스트 · 받은 초대까지)
     tx`select character_id, quest_id, st, prog, n, day_key, via, inv, got_at, team from app.w_quests where character_id = any(${list})`,
+    // 배운 레시피 · 만드는 중 · 심은 칸(W7-①)
+    tx`select character_id, recipe_id from app.w_recipes where character_id = any(${list}) order by at, recipe_id`,
+    tx`select id, character_id, recipe_id, recipe_name, item_id, grade, grade_name, n, at, ends_at from app.w_crafting where character_id = any(${list}) order by at, id`,
+    tx`select id, character_id, place_id, kind, slot, farm_id, from_at, ends_at, fast, care, care_at, got from app.w_farm_slots where character_id = any(${list}) order by kind, slot, id`,
   ]);
-  const [chars, states, bags, fxs, claims, held, favors, qs] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -131,6 +146,14 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       pat: patOf(s?.place_at),
       favor: Object.fromEntries(favors.filter((f) => f.character_id === id).map((f) => [f.mpc_id as string, clampFavor(Number(f.n))])),
       quests: Object.fromEntries(qs.filter((q) => q.character_id === id).map((q) => [q.quest_id as string, qrowOf(q)])),
+      know: known.filter((k) => k.character_id === id).map((k) => k.recipe_id as string),
+      jobs: jobs.filter((j) => j.character_id === id).map((j): JobRow => ({
+        id: j.id as string, recipe: (j.recipe_id as string | null) ?? null, rn: j.recipe_name as string, item: j.item_id as string, grade: num(j.grade), gn: j.grade_name as string, n: Number(j.n), at: ms(j.at)!, ends: ms(j.ends_at)!,
+      })),
+      farm: plots.filter((p) => p.character_id === id).map((p): PlotRow => ({
+        id: p.id as string, farm: p.farm_id as string, place: (p.place_id as string | null) ?? "", k: p.kind as PlotRow["k"], at: Number(p.slot), from: ms(p.from_at)!, ends: ms(p.ends_at)!, fast: Number(p.fast), care: Number(p.care),
+        careAt: ms(p.care_at), got: Number(p.got),
+      })),
     });
   }
   const at = now.getTime();
@@ -264,6 +287,31 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
         on conflict (character_id, quest_id) do update set st = excluded.st, prog = excluded.prog, n = excluded.n, day_key = excluded.day_key, via = excluded.via, inv = excluded.inv, got_at = excluded.got_at, team = excluded.team, updated_at = excluded.updated_at`;
     }
 
+    // 배운 레시피 · 만드는 중 · 심은 칸(W7-①) — 바뀐 줄만. 만드는 중은 생기거나 빠지기만 해요 · 칸은 다시 자라면 끝난 알림을 새로(noted = false)
+    const knew = new Set(was?.know ?? []);
+    for (const r of (s.know ?? []).filter((x) => !knew.has(x)))
+      await tx`insert into app.w_recipes (world_id, character_id, recipe_id, at) values (${world}, ${id}, ${r}, ${now}::timestamptz) on conflict do nothing`;
+    const goneOf = (a: readonly { id: string }[] | undefined, b: readonly { id: string }[] | undefined) => (a ?? []).filter((x) => !(b ?? []).some((y) => y.id === x.id)).map((x) => x.id);
+    const goneJobs = goneOf(was?.jobs, s.jobs);
+    if (goneJobs.length) await tx`delete from app.w_crafting where id = any(${goneJobs})`;
+    for (const j of (s.jobs ?? []).filter((x) => !(was?.jobs ?? []).some((y) => y.id === x.id)))
+      await tx`
+        insert into app.w_crafting (id, world_id, character_id, recipe_id, recipe_name, item_id, grade, grade_name, n, at, ends_at)
+        values (${j.id}, ${world}, ${id}, ${j.recipe}, ${j.rn}, ${j.item}, ${j.grade}, ${j.gn}, ${j.n}, ${new Date(j.at)}, ${new Date(j.ends)})`;
+    const gonePlots = goneOf(was?.farm, s.farm);
+    if (gonePlots.length) await tx`delete from app.w_farm_slots where id = any(${gonePlots})`;
+    for (const p of s.farm ?? []) {
+      const o = (was?.farm ?? []).find((x) => x.id === p.id);
+      if (o === p || (o && same(o, p))) continue;
+      if (o)
+        await tx`
+          update app.w_farm_slots set from_at = ${new Date(p.from)}, ends_at = ${new Date(p.ends)}, care = ${p.care}, care_at = ${at(p.careAt)}, got = ${p.got}, noted = noted and ${o.ends === p.ends} where id = ${p.id}`;
+      else
+        await tx`
+          insert into app.w_farm_slots (id, world_id, character_id, place_id, kind, slot, farm_id, from_at, ends_at, fast, care, care_at, got)
+          values (${p.id}, ${world}, ${id}, ${p.place || null}, ${p.k}, ${p.at}, ${p.farm}, ${new Date(p.from)}, ${new Date(p.ends)}, ${p.fast}, ${p.care}, ${at(p.careAt)}, ${p.got})`;
+    }
+
     // 받을 것(W3-②) — 줄마다 새로 생기거나 · 빠지거나(받기 · 버리기)
     const oldCl = new Map((was?.claims ?? []).map((c) => [c.id, c]));
     const keepCl = new Set(s.claims.map((c) => c.id));
@@ -311,6 +359,10 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   // 퀘스트(W6-②) — 그 캐릭터 것 · 그 캐릭터가 보낸 초대(받은 사람의 줄에서 초대만 비워요)
   await tx`delete from app.w_quests where character_id = any(${[...ids]})`;
   await tx`update app.w_quests set inv = null, updated_at = ${now}::timestamptz where inv ->> 'from' = any(${[...ids]})`;
+  // 배운 레시피 · 만드는 중 · 심은 칸(W7-①)도 같은 길
+  await tx`delete from app.w_recipes where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_crafting where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_farm_slots where character_id = any(${[...ids]})`;
   // 본 엔딩(W4-③)도 같은 길
   await tx`delete from app.w_endings where character_id = any(${[...ids]})`;
 }

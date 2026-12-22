@@ -11,7 +11,9 @@ import { withJosa } from "@/lib/text/josa";
 import { BAR, BAG, DAY_EDGE } from "../limits";
 import type { BarKey } from "../keys";
 import { applyEffects, effectLater } from "./apply";
+import { learn } from "./know";
 import { favorOn, favorSay } from "./mpc";
+import { KT } from "../textCraft";
 import { MT } from "../textMpc";
 import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
@@ -58,6 +60,8 @@ export type Hand = {
   /** [퀘스트](W6-② — 셈은 questBlock.ts): 정해진 사람들에게 주거나 완료해요 · 카드의 머리 */
   quest?: (v: QuestV, who: readonly string[], card: GiveCard | null) => void;
   questName?: (id: string) => string;
+  /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
+  craftOn?: boolean;
 };
 
 const name = (h: Hand, id: string) => h.room().find((c) => c.id === id)?.name ?? h.sheet(id)?.name ?? "";
@@ -150,12 +154,14 @@ export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["
 
 function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
+  if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
   const it = kit.item(v.name);
   return `${it?.n ?? ""} ×${amtText(v.cnt)}`;
 }
 function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
+  if (v.kind === "recipe") return recipeGain(h, kit, v, who, card);
   if (v.kind !== "item" && v.kind !== "coin") {
-    // 탐색 표(W5-①) · 레시피(W7-①) · 정보 · 핸드아웃(W10-①) · 펫(W7-④)은 그 묶음에서
+    // 탐색 표(W5-①) · 정보 · 핸드아웃(W10-①) · 펫(W7-④)은 그 묶음에서
     h.note(`아직 이 세계에서 줄 수 없는 것이라 건너뛰었어요(얻기 · ${v.kind})`);
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
@@ -189,6 +195,31 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   const head = card?.head ?? `[얻기] ${gainLabel(h, kit, v)}`;
   const text = rows.length === 1 ? `${withJosa(rows[0]!.n, "이/가")} ${withJosa(v.kind === "coin" ? rows[0]!.t : `${it!.n} ${rows[0]!.t}`, "을/를")} 받았어요.` : `${head} — ${rows.map((r) => `${r.n} ${r.t}`).join(" · ")}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, text);
+}
+
+/**
+ * [얻기 · 레시피](W7-① — 시안 World-Cards "[얻기 · 레시피] 버섯 수프를 배웠어요") — 배운 사람이 제작창에서 바로 만들 수 있어요.
+ * 제작을 끈 세계 · 없는 레시피는 GM에게만 한 줄 · 이미 아는 사람은 건너뛰어요(D6b 8-2)
+ */
+function recipeGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
+  const r = kit.recipe?.(v.name);
+  const end = () => (card ? h.card({ ...card, st: "done", cands: [] }, card.head) : undefined);
+  if (h.craftOn === false || !r) return h.note(h.craftOn === false ? KT.gm.off : KT.gm.gone), end();
+  const rows: GiveCard["rows"] = [];
+  for (const id of who) {
+    const s = h.sheet(id);
+    const next = s && learn(s, r);
+    if (!s) continue;
+    if (!next) {
+      h.note(KT.gm.had(s.name, r.n));
+      continue;
+    }
+    h.setSheet(id, next);
+    rows.push({ id, n: s.name, t: KT.gain(r.n) });
+  }
+  if (!rows.length) return end();
+  const head = card?.head ?? `[얻기] ${KT.gain(r.n)}`;
+  h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => withJosa(x.n, "이/가")).join(" · ")} 레시피 ${KT.learn(`"${r.n}"`)}.`);
 }
 
 /* ── 잃기 ── */
@@ -315,6 +346,7 @@ export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
   return cs
     .map((c) => {
       if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
+      if (c.t === "recipe") return KT.learn(c.n);
       if (c.t === "bar") return `${kit.rules.bars[c.k].n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "act") return `${effectNameOf("act_refill", kit)} (${ACT_NAME[c.k as ActKind] ?? c.k} ${c.to} / ${c.max})`;
       if (c.t === "score") {

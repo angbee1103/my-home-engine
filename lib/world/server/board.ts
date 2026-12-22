@@ -102,6 +102,15 @@ export function itemRefs(list: readonly Block[]): string[] {
   return [...out];
 }
 
+/** 블록이 가르치는 레시피 번호([얻기 · 레시피] · 효과 "레시피 배우기" — W7-①) */
+export function recipeRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if (b.t === "gain" && b.v.kind === "recipe" && b.v.name) out.add(b.v.name);
+    if (b.t === "effect") for (const e of b.v.list) if ((e as { k?: unknown }).k === "learn_recipe" && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
+  });
+  return [...out];
+}
 /** [퀘스트] 블록이 가리키는 퀘스트 번호(판에 그 퀘스트의 정의를 같이 실으려고 — W6-②) */
 export function questRefs(list: readonly Block[], mode?: "give" | "done"): string[] {
   const out = new Set<string>();
@@ -174,7 +183,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const [open] = openRows as unknown as Raw[];
   // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
   const [l, places, endings, seen, mateFlags] = await Promise.all([
-    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
+    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...recipeRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
     placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]),
     endingDefs(tx, world, endingRefs(blocks)),
     seenOf(tx, ids),

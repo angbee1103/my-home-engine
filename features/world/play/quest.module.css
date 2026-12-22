@@ -147,6 +147,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* 하나뿐인 큰 단추(시안 .xfull) — 만들기 · 심기 */
+.acts[data-full] > button {
+  flex: 1 1 100%;
+}
 
 .why {
   color: var(--mu);
@@ -157,4 +161,38 @@
   .bar > i {
     transition: width 0.3s ease;
   }
+}
+
+/* 시스템 목록 · 제작창 · 키우기창(W7-①) */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.head[data-still="1"] {
+  cursor: default;
+}
+
+.res {
+  padding: 6px 8px;
+  border-left: 3px solid var(--mu);
+  background: var(--w-bg);
+}
+
+.res[data-ok="1"] {
+  border-left-color: var(--w-ac);
+}
+
+.pickRow {
+  display: grid;
+  gap: 4px;
 }

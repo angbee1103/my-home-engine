@@ -1,5 +1,6 @@
 /** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
 import type { WorldReason } from "./can";
+import type { CraftSet, FarmSet } from "./crafts";
 import type { ActKind } from "./engine/acts";
 import type { RollRules, SysRules } from "./rollRules";
 import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
@@ -77,7 +78,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -174,6 +175,9 @@ export type WorldFields = {
   map: MapFields;
   /** 세계 설정 › 시스템 › 상점(W6-① — 화폐 이름 · MPC 호감도 쓰기 · 규칙 묶음의 lists에 적어요 · D11-W6-1 2장 ①) */
   shop: ShopFields;
+  /** 세계 설정 › 시스템 › 제작 · 키우기(W7-① — 제작 등급 한 벌 · 기본 칸 수 · 규칙 묶음의 craftOn craftN craftHow craft craftSc · farm에 적어요) */
+  craftSet: CraftSet;
+  farmSet: FarmSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
@@ -323,7 +327,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean };
+  panes: { quest: boolean; craft: boolean; farm: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -415,7 +419,7 @@ export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간�
 /** (GM) 세계 설정에서 고르는 아이템 한 줄 */
 export type ItemPick = { id: string; n: string; cat: string };
 /** places = 장소 연습실 열기(W5-①) */
-export type LabOp = "give" | "turn" | "hour" | "reset" | "claim" | "blocks" | "flag" | "places" | "bigworld";
+export type LabOp = "give" | "turn" | "hour" | "reset" | "claim" | "blocks" | "flag" | "places" | "bigworld" | "ripe";
 
 /**
  * 방의 진입 버튼 줄(W4-① · w_entries) — chips = 내 캐릭터마다 누를 수 있는 겉(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구뿐 — P2) ·
@@ -433,6 +437,8 @@ export type EntryView = {
   votes: { card: string; char: string; pick: number }[];
   /** 내 캐릭터가 받은 퀘스트 초대의 수(시스템 탭의 딱지 — W6-②) */
   invs: Record<string, number>;
+  /** 받을 완성품 · 거둘 칸의 수(내 캐릭터마다 — 시스템 탭의 딱지 · 0이면 없음)와 다음에 끝나는 때(W7-①) */
+  due: Record<string, { craft: number; farm: number }>; dueNext: string | null;
 };
 /** 누르기 · 답하기의 답 — settled = 밀린 것(시간 끝 · 빠진 사람)만 계산하고 끝났어요(화면이 새로 받아요) · stuck = 행동할 수 없어 턴만 지남 */
 export type RunDone = { settled: boolean; run: string | null; stuck?: true };
@@ -520,3 +526,27 @@ export type EduFace = { id: string; n: string; say: string; up: string; price: s
 
 /** 사고팔기 · 선물의 답 — 새 창의 겉(밀린 일만 했으면 settled) */
 export type MpcDone = { settled: true } | { settled: false; view: MpcView };
+
+/* ── 제작 · 키우기(W7-① · D11-W7-1) ── 그 캐릭터의 주인 · GM 쪽에게만(P5-craft · P5-farm) */
+
+/**
+ * 아는 레시피 하나의 겉 — 안 배운 레시피는 이름도 수도 안 와요 · "실패하면 나오는 것"도 안 보내요(Y104).
+ * out = 나올 수 있는 결과의 이름(개수까지) · grade = 등급 줄(p = 확률 % 또는 성공수치 + — 지금 걸린 효과까지) · why = 지금 못 만드는 까닭
+ */
+export type RecipeFace = {
+  id: string; n: string; mats: { n: string; have: number; need: number }[]; out: string; fac: { n: string; lv: number } | null; stat: string; dc: number;
+  grade: { how: "prob" | "score"; rows: { n: string; p: number }[] } | null; mins: number; learned: boolean; ready: boolean; why: string | null;
+};
+export type JobFace = { id: string; n: string; c: number; grade: string; ends: string; /** 다 됐나(서버의 시계로) */ done: boolean };
+export type CraftView = { char: { id: string; name: string }; can: boolean; /** 행동 횟수를 쓰는 세계인가 */ act: boolean; die: string; recipes: RecipeFace[]; jobs: JobFace[] };
+/** 심은 것 하나의 겉 — 시각은 서버의 것(화면은 남은 시간만 셈해요) */
+export type PlotFace = {
+  id: string; n: string; stages: string[]; stage: number; say: string; fac: string | null; from: string; ends: string; next: string; ripe: boolean; making: boolean;
+  care: { n: string; h: number; b: "chk" | "amt"; v: number; done: number; from: string | null; /** 지금 돌볼 수 있나(서버의 시계로) */ ok: boolean } | null; roll: { stat: string; dc: number; half: boolean } | null;
+  out: { n: string; a: number; b: number }[]; one: boolean; after: "gone" | "regrow" | "prod"; again: number; prodH: number;
+};
+export type SeedFace = { id: string; n: string; seed: string; have: number; fac: string | null };
+export type FarmSide = { slots: number; base: number; plots: { at: number; p: PlotFace | null }[]; seeds: SeedFace[] };
+export type FarmView = { char: { id: string; name: string }; can: boolean; act: boolean; /** 지금 남은 행동 횟수가 있나 */ left: boolean; die: string; crop: FarmSide; ani: FarmSide };
+/** 만들기 · 거두기의 답 — res = 누른 사람에게만 보이는 결과 글(판정의 셈) */
+export type MakeDone = { settled: boolean; res?: { win: boolean; text: string } };

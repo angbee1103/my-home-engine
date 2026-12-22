@@ -15,7 +15,7 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots"] as const;
 export type StateTable = (typeof STATE_TABLES)[number];
 export type StateRows = Record<StateTable, Raw[]>;
 
@@ -56,6 +56,14 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     Array.isArray(r.prog ?? []) && ((r.prog ?? []) as unknown[]).length <= 12 && ((r.prog ?? []) as unknown[]).every((x) => typeof x === "string" && /^[a-z]{1,8}:[A-Za-z0-9_-]{1,64}$/.test(x)) &&
     int(r.n ?? 0, 0, 1_000_000) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && orNull(r.got_at, isTime) && /^[A-Za-z0-9_-]{0,64}$/.test(String(r.team ?? "")) &&
     orNull(r.inv, (x) => !!x && typeof x === "object" && !Array.isArray(x) && okId((x as Raw).from) && JSON.stringify(x).length <= 300),
+  // 배운 레시피 · 만드는 중 · 심은 칸(W7-① · 0038의 검사와 같은 끝)
+  w_recipes: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.recipe_id) && orNull(r.at, isTime),
+  w_crafting: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && orNull(r.recipe_id, okId) && okId(r.item_id) && !!lineText(r.recipe_name, 60) && orNull(r.grade, (x) => int(x, 0, 9)) && lineText(r.grade_name ?? "", 20) !== null &&
+    int(r.n, 1, 999) && isTime(r.at) && isTime(r.ends_at) && ["boolean", "undefined"].includes(typeof r.noted),
+  w_farm_slots: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && orNull(r.place_id, okId) && ["crop", "ani"].includes(r.kind as string) && int(r.slot, 0, 99) && okId(r.farm_id) && isTime(r.from_at) && isTime(r.ends_at) &&
+    Number(r.fast ?? 0) >= 0 && Number(r.fast ?? 0) <= 99 && int(r.care ?? 0, 0, 999) && orNull(r.care_at, isTime) && int(r.got ?? 0, 0, 1_000_000) && ["boolean", "undefined"].includes(typeof r.noted),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -97,5 +105,9 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_quests: uniqBy(rows.w_quests.filter((r) => mine(r) && kindOf.get(r.quest_id as string) === `${r.world_id}\u0000quest`), (r) => `${r.character_id}\u0000${r.quest_id}`).map((r) =>
       r.inv && char.get((r.inv as Raw).from as string) !== r.world_id ? { ...r, inv: null } : r,
     ),
+    // 제작 · 키우기(W7-①)는 주인이 이어진 캐릭터 · 같은 세계의 레시피 / 아이템 / 키울 것만. 레시피가 없어진 만드는 중은 그 칸만 비워요 · 칸 하나에 하나
+    w_recipes: uniqBy(rows.w_recipes.filter((r) => mine(r) && kindOf.get(r.recipe_id as string) === `${r.world_id}\u0000recipe`), (r) => `${r.character_id}\u0000${r.recipe_id}`),
+    w_crafting: uniqBy(rows.w_crafting.filter((r) => mine(r) && kindOf.get(r.item_id as string) === `${r.world_id}\u0000item`), (r) => r.id as string).map((r) => (r.recipe_id && kindOf.get(r.recipe_id as string) !== `${r.world_id}\u0000recipe` ? { ...r, recipe_id: null } : r)),
+    w_farm_slots: uniqBy(uniqBy(rows.w_farm_slots.filter((r) => mine(r) && kindOf.get(r.farm_id as string) === `${r.world_id}\u0000farm`), (r) => r.id as string), (r) => `${r.character_id}\u0000${r.place_id ?? ""}\u0000${r.kind}\u0000${r.slot}`),
   };
 }

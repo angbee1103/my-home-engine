@@ -52,4 +52,9 @@ export const R: Line[] = [
   { id: "R13", who: ["co", "co2"], seat: "in_room", action: "w_shop_buy", target: "item:재고 1개 남은 물건", via: ["api"], expect: "ok", say: "재고 1개 남은 물건을 두 사람이 동시에 삼 / 같은 번호표로 두 번 — 한 사람만 · 늦은 쪽은 '방금 다 나갔어요' · 화폐 · 가방 · 재고가 한 번만 바뀜", since: "W6-1" },
   { id: "R29", who: ["co"], seat: "in_room", action: "w_quest_done", target: "quest:같은 퀘스트를 두 번 완료", via: ["api"], expect: "ok", say: "같은 퀘스트 [완료하기]를 두 기기에서 동시에 / 같은 번호표로 두 번 — 보상 · 건네기 · 호감도가 한 번만(늦은 쪽은 '받지 않은 퀘스트')", since: "W6-2" },
   { id: "R30", who: ["co", "co2"], seat: "in_room", action: "w_quest_done", target: "quest:같이 하는 퀘스트를 두 방에서", via: ["api"], expect: "ok", say: "같이 하는 두 사람이 서로 다른 방에서 [완료하기]를 동시에 — 한 번만 끝나고 물건은 필요한 만큼만 나가고 보상은 한 사람에 한 번씩", since: "W6-2" },
+  // ── W7-① 제작 · 키우기(D11-W7-1 6장) — 해 보는 일은 tests/db/world-craft.test.ts ──
+  { id: "R31", who: "co", seat: "in_room", action: "w_craft_make", target: "recipe:재료가 한 번 치", via: ["api"], expect: "ok", say: "재료가 한 번 치만 있을 때 두 기기에서 동시에 [만들기] — 한 번만(늦은 쪽은 재료가 모자람) · 재료 · 완성품 · 행동 횟수가 한 번만 바뀜", since: "W7-1" },
+  { id: "R32", who: "co", seat: "in_room", action: "w_farm_reap", target: "plot:같은 칸을 동시에", via: ["api"], expect: "ok", say: "같은 칸을 동시에 [거두기] · 빈 칸 하나에 동시에 [심기] — 한 번만 · 수확물 · 씨앗이 한 번만 바뀜", since: "W7-1" },
+  { id: "R15-craft", who: "co", seat: "in_room", action: "w_craft_take", target: "job:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "제작 · 완성품 받기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 제작 몫)", since: "W7-1" },
+  { id: "R15-reap", who: "co", seat: "in_room", action: "w_farm_reap", target: "plot:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "심기 · 거두기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 수확 몫)", since: "W7-1" },
 ];

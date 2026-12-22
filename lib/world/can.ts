@@ -87,6 +87,15 @@ export type WorldReason =
   | "edu_off" /** 성장 시스템을 끈 세계 */
   | "edu_gone" /** 그 MPC가 안 여는 교육 */
   | "edu_stage" | "edu_cond" | "edu_max" | "edu_item" | "edu_day" /** 호감도 단계 · 기본 조건 · 더 못 올림 · 물건 모자람 · 하루 횟수(Y99) */
+  /* ── 제작 · 키우기(W7-① · D11-W7-1) ── */
+  | "craft_off" | "farm_off" /** 그 시스템을 끈 세계 */
+  | "craft_gone" /** 만들 수 없는 레시피(없음 · 안 배움 · 숨김 — 모두 같은 답 · Y104) */
+  | "craft_mats" /** 재료가 모자람(장착 중 · 교환 · 퀘스트가 잠근 것은 안 셈 — Y111) */
+  | "craft_fac" | "farm_fac" /** 시설이 있는 베이스캠프에서만(W7-②) */
+  | "craft_full" /** 만드는 중인 것이 너무 많음 */
+  | "job_gone" | "job_wait" /** 받을 완성품이 없음 · 아직 덜 됨(Y107) */
+  | "farm_gone" | "farm_slot" | "farm_full" | "farm_seed" /** 키울 수 없는 것 · 없는 칸 · 찬 칸 · 씨앗 없음(Y108) */
+  | "farm_empty" | "farm_wait" | "farm_grown" | "farm_young" /** 빈 칸 · 돌볼 때가 아님 · 다 자라 돌볼 것이 없음 · 덜 자람(Y109) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -194,6 +203,9 @@ type WorldTargets = {
   /** 퀘스트(받기 · 완료 · 포기 · 초대 · 답하기) · 교육(W6-② — 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 · 창과 주는 곳은 문이 봐요) */
   "quest.act": ItemTarget;
   "edu.take": ItemTarget;
+  /** 제작(만들기 · 받기) · 키우기(심기 · 돌보기 · 거두기 · 비우기) — W7-① · 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 */
+  "craft.act": ItemTarget;
+  "farm.act": ItemTarget;
   /** 교환 수락 · 거절(받는 쪽) / 취소(보낸 쪽) — side = 이 사람이 그 교환의 어느 쪽 캐릭터의 주인인가(GM 쪽은 봐도 못 눌러요) */
   "trade.answer": ItemTarget & { side: "from" | "to" | null; act: "ok" | "no" | "cancel" };
   /** 〈받을 것〉 받기 · 버리기 — 그 캐릭터의 주인만 · 어느 방에 있든(다른 방 잠금에 안 걸림 — D6b 10장) */
@@ -357,7 +369,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "shop.trade":
     case "mpc.gift":
     case "quest.act":
-    case "edu.take": {
+    case "edu.take":
+    case "craft.act":
+    case "farm.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

@@ -3,6 +3,7 @@ import type { BarKey, ItemUnit, ItemWhen, Method } from "../keys";
 import type { MpcDef } from "../mpcs";
 import type { QuestDef, TrainDef } from "../quests";
 import type { BoardDef } from "../items";
+import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -105,7 +106,18 @@ export type Sheet = {
   favor?: Readonly<Record<string, number>>;
   /** 퀘스트(W6-② — 퀘스트 번호 → 한 줄 · 없으면 안 받음 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5) */
   quests?: Readonly<Record<string, QRow>>;
+  /** 배운 레시피(W7-① — 처음부터 아는 것은 안 적어요) · 만드는 중(완성돼도 [받기] 전까지) · 심은 칸(그 캐릭터의 주인 · GM 쪽만 봐요 — P5) */
+  know?: readonly string[];
+  jobs?: readonly JobRow[];
+  farm?: readonly PlotRow[];
 };
+/** 만드는 중 한 줄 — 결과 · 등급은 시작할 때 정해졌어요. rn = 레시피 이름(그때의) · gn = 등급 이름 · ends = 완성되는 때(밀리초) */
+export type JobRow = { id: string; recipe: string | null; rn: string; item: string; grade: number | null; gn: string; n: number; at: number; ends: number };
+/**
+ * 심은 칸 하나 — place = 그 칸이 붙은 베이스캠프("" = 캐릭터가 데리고 다니는 칸 — D11-W7-1 2장 ①) · k · at = 작물 / 가축의 몇 번째 칸.
+ * from ~ ends = 이번에 자라는(생산하는) 동안 · fast = 심을 때 정해진 "성장 시간 줄이기" % · care · careAt = 이번에 돌본 수와 마지막 때 · got = 지금까지 거둔 수
+ */
+export type PlotRow = { id: string; farm: string; place: string; k: FarmKind; at: number; from: number; ends: number; fast: number; care: number; careAt: number | null; got: number };
 /**
  * 캐릭터의 퀘스트 한 줄 — st: none(초대만 받음) · got 진행 중 · done 완료 · quit 포기.
  * prog = 받은 뒤에 채운 완수 조건(장소 가기 · 판정 성공 — "종류:무엇") · n = 지금까지 완료한 수 · day = 마지막으로 완료한 날("하루마다"의 열쇠) ·
@@ -148,6 +160,11 @@ export type Kit = {
   board?: (id: string) => BoardDef | undefined;
   questOn?: boolean;
   today?: string;
+  /** 레시피 · 키울 것(W7-① — 실은 것만 알아요: 효과 · 블록 · 창이 가리키는 것) · 세계의 제작 등급 · 키우기 칸 수(없으면 등급 없음 · 처음 값) */
+  recipe?: (id: string) => RecipeDef | undefined;
+  farm?: (id: string) => FarmDef | undefined;
+  craft?: CraftSet;
+  plots?: FarmSet;
 };
 /** 엔진이 보는 세계 설정(CharRules의 일부) */
 export type EngineRules = {
@@ -169,6 +186,8 @@ export type Change =
   | { t: "act"; who: string; k: string; to: number; max: number }
   | { t: "score"; who: string; k: "stat" | "trait"; id: string; by: number; to: number }
   | { t: "fx"; who: string; k: EffectKey }
+  /** 레시피를 배움(W7-①) — n = 이름 */
+  | { t: "recipe"; who: string; id: string; n: string }
   /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */
   | { t: "favor"; who: string; mpc: string; by: number; to: number; stage: { from: string; to: string; up: boolean } | null };
 /** 못 하는 까닭 */

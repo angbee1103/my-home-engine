@@ -22,6 +22,8 @@ export const openItem = (s: Pick<Sheet, "bag" | "held">, item: string): number =
 /** 진행 중인 퀘스트가 잠근 그 물건의 수 — 완수 조건 "건네기"의 수를 모두 더한 것(D11-W6-2 2장 ③) · 퀘스트를 끈 세계는 0 */
 export const questNeed = (s: Pick<Sheet, "quests">, item: string, kit: Pick<Kit, "quest" | "questOn">): number =>
   kit.questOn === false ? 0 : activeOf(s, kit).reduce((a, q) => a + q.goals.filter((g) => g.k === "give" && g.x === item).reduce((x, g) => x + g.c, 0), 0);
+/** 값 · 재료 · 씨앗으로 쓸 수 있는 그 물건의 수 — 장착 중 · 걸어 둔 교환 · 퀘스트가 잠근 만큼은 빼요(교육의 값 · 제작 · 심기 — Y99 · Y111) */
+export const payable = (s: Sheet, item: string, kit: Pick<Kit, "quest" | "questOn">): number => Math.max(0, openItem(s, item) - questNeed(s, item, kit));
 /**
  * 그 줄에서 남에게 넘기거나 버릴 수 있는 개수(버리기 · 주기 · 교환 · 팔기 · 선물이 모두 이 함수 하나 — Y96). 쓰기 · 장착은 안 막아요.
  * 퀘스트는 물건의 **수**를 잠그니까, 여러 줄로 나뉘어 있으면 다 합쳐서 필요한 만큼만 남으면 돼요
@@ -114,7 +116,7 @@ export const allMet = (list: readonly GoalNow[]): boolean => list.length > 0 && 
 export function takeOpen(s: Sheet, item: string, n: number): Sheet {
   let left = n;
   const less = new Map<string, number>();
-  for (const b of s.bag.filter((x) => x.item === item && x.slot === null).sort((x, y) => (x.left ?? Infinity) - (y.left ?? Infinity) || x.ord - y.ord)) {
+  for (const b of s.bag.filter((x) => x.item === item && x.slot === null).sort((x, y) => (x.left ?? Infinity) - (y.left ?? Infinity) || (x.grade ?? -1) - (y.grade ?? -1) || x.ord - y.ord)) {
     const got = Math.min(left, Math.max(0, b.n - (s.held[b.id] ?? 0)));
     if (got > 0) less.set(b.id, b.n - got);
     left -= got;

@@ -15,7 +15,7 @@ import { badgeOf, pickRoom } from "@/lib/world/play";
 import { dayLabel } from "@/lib/world/day";
 import { whyText } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
-import { QT } from "@/lib/world/textQuest";
+import { KT } from "@/lib/world/textCraft";
 import { w_pref_set } from "@/lib/world/data";
 import type { FaceNews, PlayPrefs, PlayRoom, PlayView, PrefPatch } from "@/lib/world/types";
 import { BellButton } from "@/features/notify/BellButton";
@@ -31,12 +31,13 @@ import { MakeRoom } from "./MakeRoom";
 import { MapPane } from "./MapPane";
 import styles from "./play.module.css";
 import { PrefsDialog } from "./PrefsDialog";
-import { QuestPane } from "./QuestPane";
+import { SysPane, anySys, type SysAt } from "./SysPane";
+import { useDue } from "./useDue";
 import { RoomList, type ListTab } from "./RoomList";
 import { StatusPane } from "./StatusPane";
 import { Talk } from "./Talk";
 import { useFeed } from "./useFeed";
-import { useInvites } from "./useInvites";
+import { useSysBadge } from "./useSysBadge";
 import { useLive } from "./useLive";
 import { useSeen } from "./useSeen";
 import { usePhoneBox } from "./usePhoneBox";
@@ -85,7 +86,10 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const want = useQueryParam("r");
   const room = pickRoom(v, want);
   const id = room?.id ?? "";
-  const invs = useInvites(got, room);
+  const badge = useSysBadge(got, room);
+  useDue(v.prefs !== null && (v.panes.craft || v.panes.farm), v.world.id);
+  // 시스템 탭에서 지금 연 시스템(빈 글 = 목록 — W7-①). PC의 왼쪽 칸과 폰의 아래 탭이 같이 써요
+  const [sysAt, setSysAt] = useState<SysAt>("");
   const [tab, setTab] = useState<"talk" | "status" | "map" | "sys">("talk");
   // 왼쪽 칸(PC)의 탭 — 퀘스트 카드의 [퀘스트창에서 보기]가 PC는 여기를, 폰은 아래 탭을 바꿔요(W6-②)
   const [ltab, setLtab] = useState<ListTab>("rooms");
@@ -206,6 +210,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     setTab("talk");
   };
   const openQuest = useCallback(() => {
+    setSysAt("quest");
     if (narrow) setTab("sys");
     else setLtab("sys");
   }, [narrow]);
@@ -245,7 +250,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
       </header>
       <GmModeContext.Provider value={gmMode}>
       <div className={styles.cols} data-k="cols">
-        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} tab={ltab} onTab={setLtab} invs={invs} onQuestDone={freshRoom} />
+        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} tab={ltab} onTab={setLtab} badge={badge} sysAt={sysAt} onSysAt={setSysAt} onQuestDone={freshRoom} />
         {room ? (
           <Talk
             key={room.id}
@@ -280,18 +285,18 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
           </section>
         ) : null}
         {/* 폰의 시스템 탭(W6-②) — PC는 왼쪽 칸의 시스템 탭이에요 */}
-        {narrow && tab === "sys" && v.panes.quest ? (
+        {narrow && tab === "sys" && anySys(v) ? (
           <section className={`${styles.fr} ${styles.mapfr}`} data-k="fr" aria-label={PT.tabs.sys} data-testid="sys-tab">
-            <QuestPane v={v} room={room} tick={mapTick} onDone={freshRoom} />
+            <SysPane v={v} room={room} tick={mapTick} onDone={freshRoom} at={sysAt} onAt={setSysAt} badge={badge} />
           </section>
         ) : null}
       </div>
       </GmModeContext.Provider>
       <nav className={styles.tabbar} data-k="tabbar" aria-label={PT.tabList}>
-        {(["talk", "status", "map", ...(v.panes.quest ? (["sys"] as const) : [])] as const).map((t) => (
+        {(["talk", "status", "map", ...(anySys(v) ? (["sys"] as const) : [])] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} data-testid={`play-tab-${t}`}>
             {PT.tabs[t]}
-            {t === "sys" && invs ? <i className={lineCss.badge} aria-label={QT.pane.invBadge(invs)} data-testid="sys-tab-badge">{invs}</i> : null}
+            {t === "sys" && badge.all ? <i className={lineCss.badge} aria-label={KT.sys.all(badge.all)} data-testid="sys-tab-badge">{badge.all}</i> : null}
           </button>
         ))}
       </nav>

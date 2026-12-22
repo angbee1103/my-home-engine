@@ -50,4 +50,7 @@ export const P: Line[] = [
   { id: "P23", who: "co", seat: "in_room", action: "w_move", target: "place:나갈 수 있음이 아닌 안쪽 장소", via: ["api"], expect: "blocked", say: "'나갈 수 있음'이 아닌 안쪽 장소에서 바깥으로 = 거절(area_exit · 나갈 수 있는 곳 이름만) · 비용 · 턴 0", since: "W5-2" },
   { id: "P24", who: "co", seat: "in_room", action: "w_move", target: "place:다른 겹끼리의 연결", via: ["api"], expect: "blocked", say: "다른 겹끼리의 연결 줄이 표에 있어도 읽을 때 버림 — 그 줄로 지역 안에 바로 못 들어감 · 지도 · 나갈 길 점검에도 안 씀(붙여넣기 · 파일 꼬리표는 W9-② · W10-③)", since: "W5-2" },
   { id: "P25", who: "co", seat: "in_room", action: "w_move", target: "place:지역 조건이 안 맞는 캐릭터", via: ["api"], expect: "blocked", say: "지역 조건이 안 맞는 캐릭터가 바깥에서 들어오기 = 거절(그 지역의 막혔을 때 문구) / 안에 있는 캐릭터는 그대로 · 안에서 옮기기 됨", since: "W5-2" },
+  // ── W7-① 제작 · 키우기(D11-W7-1 6장) — 해 보는 일은 tests/db/world-craft.test.ts ──
+  { id: "P5-craft", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_craft", target: "char:남의 제작창", via: ["api"], expect: "absent", say: "남의 아는 레시피 · 만드는 중 · 재료 수 = 다른 참여자 · 구경꾼 · 홈 주인에게 0(그 캐릭터의 주인 · GM 쪽만 · P5의 제작 몫)", since: "W7-1" },
+  { id: "P5-farm", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_farm", target: "char:남의 키우는 칸", via: ["api"], expect: "absent", say: "남의 키우는 칸 · 가진 씨앗 = 다른 참여자 · 구경꾼 · 홈 주인에게 0(그 캐릭터의 주인 · GM 쪽만 · P5의 키우기 몫)", since: "W7-1" },
 ];

@@ -180,6 +180,9 @@ export function planWorlds(rows: WorldRows, boardOk: (id: string) => boolean, ma
   const rooms = planRooms(rows, ids, chars, map);
   rooms.w_rooms = rooms.w_rooms.map(keep);
   const state = planState(rows, ids, chars);
+  // 심은 칸(W7-①) — 붙은 베이스캠프가 같은 세계의 장소일 때만
+  const placeWorld = new Map(places.w_places.map((x) => [x.id as string, x.world_id]));
+  state.w_farm_slots = state.w_farm_slots.filter((x) => !x.place_id || placeWorld.get(x.place_id as string) === x.world_id);
   const play = planPlay(rows, ids, rooms.w_rooms, chars, rooms.w_messages, state.w_list_items);
   play.w_entries = play.w_entries.map(keep);
   return {
@@ -255,7 +258,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   await put("w_characters", plan.w_characters, ["id"]);
   // 목록 · 상태 · 가방 · 효과 · 받을 것도 통째로(가방이 목록을 가리켜서 지울 때는 거꾸로 · 걸려 있던 교환은 가방 · 방과 같이 지워져요)
   for (const t of [...STATE_TABLES].reverse()) await tx`delete from ${tx(`app.${t}`)}`;
-  for (const t of STATE_TABLES) await put(t, plan[t], "none");
+  for (const t of STATE_TABLES) if (t !== "w_farm_slots") await put(t, plan[t], "none"); // 심은 칸은 장소(베이스캠프)를 가리켜서 장소 뒤에
   // 방과 글은 통째로 백업의 모습으로(든 사람 · 글 · 받는 이는 방을 지우면 같이 지워져요).
   // 장소(W5-①)는 방 · 진입이 가리켜서: 방 · 진입을 먼저 지우고 → 장소 · 연결을 백업의 모습으로 → 방
   await tx`delete from app.w_rooms`;
@@ -263,6 +266,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   await tx`delete from app.w_place_links`;
   await tx`delete from app.w_places`;
   for (const t of PLACE_TABLES) await put(t, plan[t], "none");
+  await put("w_farm_slots", plan.w_farm_slots, "none");
   for (const t of ROOM_TABLES) await put(t, plan[t], "none");
   await tx`delete from app.w_gm_log`;
   await put("w_gm_log", plan.w_gm_log, "none");
@@ -308,6 +312,9 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_shop_stock", plan.w_shop_stock.filter((x) => ids.has(x.world_id as string) && items.has(x.mpc_id as string) && items.has(x.item_id as string)), "nothing");
   // 퀘스트(W6-②) — 이번에 들인 캐릭터 · 퀘스트만
   await put("w_quests", plan.w_quests.filter((x) => here(x) && items.has(x.quest_id as string)), "nothing");
+  // 배운 레시피 · 만드는 중(W7-①) — 이번에 들인 캐릭터 · 레시피 · 아이템만(심은 칸은 장소를 가리켜서 장소 뒤에)
+  await put("w_recipes", plan.w_recipes.filter((x) => here(x) && items.has(x.recipe_id as string)), "nothing");
+  await put("w_crafting", plan.w_crafting.filter((x) => here(x) && items.has(x.item_id as string)).map((x) => ({ ...x, recipe_id: items.has(x.recipe_id as string) ? x.recipe_id : null })), "nothing");
   // 방과 글: 새로 들인 세계의, **이 홈에 없던** 방만 — 손으로 고친 파일이 이미 있는 방에 글이나 사람을 끼워 넣지 못하게
   const want = plan.w_rooms.filter((x) => ids.has(x.world_id as string)).map((x) => x.id as string);
   const old = new Set(((await tx`select id from app.w_rooms where id = any(${want})`) as unknown as Raw[]).map((r) => r.id as string));
@@ -318,6 +325,8 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_places", plan.w_places.filter((x) => ids.has(x.world_id as string)), "nothing");
   const placeIds = new Set(((await tx`select id from app.w_places where world_id = any(${[...ids]})`) as unknown as Raw[]).map((r) => r.id as string));
   await put("w_place_links", plan.w_place_links.filter((x) => ids.has(x.world_id as string) && placeIds.has(x.a as string) && placeIds.has(x.b as string)), "nothing");
+  // 심은 칸(W7-①) — 붙은 베이스캠프가 안 들어갔으면 그 칸은 안 들여요
+  await put("w_farm_slots", plan.w_farm_slots.filter((x) => here(x) && items.has(x.farm_id as string) && (!x.place_id || placeIds.has(x.place_id as string))), "nothing");
   const placed = (x: Raw): Raw => (x.place_id && !placeIds.has(x.place_id as string) ? { ...x, place_id: null } : x);
   await put("w_rooms", plan.w_rooms.filter((x) => rooms.has(x.id as string)).map(placed), "nothing");
   await put("w_messages", msgs, "nothing");

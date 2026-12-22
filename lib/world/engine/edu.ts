@@ -13,7 +13,7 @@ import type { RollV } from "./blocks";
 import { check } from "./cond";
 import { dayEnd } from "./happen";
 import { favorOf, favorOn } from "./mpc";
-import { markRoll, openItem, questNeed, takeOpen } from "./quest";
+import { markRoll, payable, takeOpen } from "./quest";
 import { todayOf } from "./questBlock";
 import { bump, cardText, condCtx, countOf, emit, judgeCard, noRun, passed, rollOne, sys1, type Board } from "./run";
 import type { Kit, Sheet } from "./types";
@@ -27,8 +27,6 @@ export const eduStat = (t: TrainDef, kit: Pick<Kit, "rules">): { k: "stat" | "tr
   const tr = kit.rules.traits.find((x) => x.id === t.stat);
   return s ? { k: "stat", n: s.n } : tr ? { k: "trait", n: tr.n } : null;
 };
-/** 낼 수 있는 그 물건의 수 — 걸어 둔 교환 · 퀘스트가 잠근 만큼은 빼요 */
-const payable = (s: Sheet, item: string, kit: Kit): number => Math.max(0, openItem(s, item) - questNeed(s, item, kit));
 
 /** 그 MPC에게 이 교육을 지금 받을 수 있나(stage = 필요한 단계 번호 · 비면 누구나) */
 export function eduWhy(b: Board, kit: Kit, m: MpcDef, t: TrainDef, stage: string, s: Sheet): { why: EduWhy; arg: string } | null {

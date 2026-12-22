@@ -109,7 +109,8 @@ export function checkItem(id: string, raw: unknown, lists: Lists, world: EffectW
   };
   const byG = acts && m !== "learn" && Array.isArray(r.effG);
   const eff = acts && !byG ? readAll(r.eff ?? []) : [];
-  const effG = byG ? GRADES.map((g) => readAll((r.effG as unknown[])[g] ?? [])) : null;
+  // 적힌 등급만큼(세계 등급은 다섯까지 — 그보다 높은 등급의 물건은 마지막 줄을 써요 · bag.ts effectsOf)
+  const effG = byG ? GRADES.slice(0, Math.max(1, (r.effG as unknown[]).length)).map((g) => readAll((r.effG as unknown[])[g] ?? [])) : null;
   const slot = m === "equip" ? (eq.find((e) => e.id === r.slot)?.id ?? null) : "";
   if (slot === null) why.add("slot");
   const left = m === "equip" ? int(r.left ?? L.left0, L.left) : L.left0;

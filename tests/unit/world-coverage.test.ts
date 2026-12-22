@@ -7,8 +7,12 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BLOCK_BUNDLE, BLOCK_SYS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
+import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
+import { farmWhole, readFarm, readRecipe, recipeWhole } from "@/lib/world/crafts";
+import { labItems } from "@/lib/world/lab";
+import { RULES_0 } from "@/lib/world/rules";
 import { readLists } from "@/lib/world/items";
 import { readQuest, readTrain } from "@/lib/world/quests";
 import { readMpc } from "@/lib/world/mpcs";
@@ -18,7 +22,10 @@ import { entryMpc } from "@/lib/world/engine/mpc";
  * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
  * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
  */
-const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}` };
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}`, recipe: (k: string) => `rc-${k}` };
+const made = { item: ids.item, stat: "s1", look: "s3", fac: "fac-1" };
+const recipes = labRecipes(made).map((r) => readRecipe(ids.recipe(r.key), r.name, r.data));
+const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
 const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
@@ -69,6 +76,9 @@ describe("빠짐 검사", () => {
     }
     // 지도(W5-①): 장소 연습실의 장소 · 연결이 지도 탭에 떠요
     if (labPlaces(ids).places.length && labPlaces(ids).links.length) used.add("map");
+    // 제작 · 키우기(W7-①): 장소 연습실의 레시피 · 키울 것이 시스템 탭에 떠요
+    if (recipes.length && recipes.every(recipeWhole)) used.add("craft");
+    if (farms.length && farms.every(farmWhole)) used.add("farm");
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -130,6 +140,22 @@ describe("빠짐 검사", () => {
       tail: read.some((e) => e.kind === "mpc" && mpcs.some((m) => m.cQuest && m.id === entryMpc(e, mpcs)) && !e.blocks.some((b) => ["shop", "gift", "edu"].includes(b.t))),
     };
     for (const p of QUEST_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W7-①의 칸(제작 · 키우기)은 연습실에 하나씩 있어요", () => {
+    const books = labItems(RULES_0, { arm: "e1", body: "e2", ring: "e3" }).flatMap((i) => (i.data.eff as { k: string }[] | undefined) ?? []);
+    const fxs = LAB_CRAFT_ITEMS.flatMap((i) => ((i.data.eff as { k: string }[] | undefined) ?? []).map((e) => e.k));
+    const gains: string[] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "gain" && b.v.kind === "recipe" && gains.push(b.v.name)));
+    const has: Record<(typeof CRAFT_PARTS)[number]["key"], boolean> = {
+      world: recipes.some((r) => r.gm === "world"), own: recipes.some((r) => r.gm === "own"), none: recipes.some((r) => r.gm === "none"), learn: recipes.some((r) => r.know === "learn"), start: recipes.some((r) => r.know === "start"),
+      mins: recipes.some((r) => r.mins > 0), fac: recipes.some((r) => r.where === "fac"), fail: recipes.some((r) => r.fail !== ""), byGrade: LAB_CRAFT_ITEMS.some((i) => Array.isArray(i.data.effG)),
+      book: books.some((e) => e.k === "learn_recipe"), gain: gains.some((id) => recipes.some((r) => r.id === id && r.know === "learn")),
+      crop: farms.some((f) => f.fk === "crop"), ani: farms.some((f) => f.fk === "ani"), careAmt: farms.some((f) => f.care && f.careB === "amt"), careChk: farms.some((f) => f.care && f.careB === "chk" && f.hchk),
+      check: farms.some((f) => f.hchk), one: farms.some((f) => f.ymode === "one" && f.yield.length > 1), regrow: farms.some((f) => f.after === "regrow"), prod: farms.some((f) => f.after === "prod"), gone: farms.some((f) => f.after === "gone"),
+      half: farms.some((f) => f.failY === "half"), fx: ["craft_rate", "grade_prob", "farm_slots", "grow_fast"].every((k) => fxs.includes(k)), ripe: LAB_OPS.includes("ripe"),
+    };
+    for (const p of CRAFT_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

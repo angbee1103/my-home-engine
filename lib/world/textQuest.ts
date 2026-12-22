@@ -88,7 +88,6 @@ export const QT = {
     fail: "퀘스트를 불러오지 못했어요",
     retry: "다시",
     noChar: "이 세계에 승인된 내 캐릭터가 없어요",
-    invBadge: (n: number) => `받은 초대 ${num(n)}개`,
     from: "주는 곳",
     fromNone: "이야기",
     goals: "완수 조건",

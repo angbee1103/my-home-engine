@@ -69,6 +69,13 @@ const questOf = async (at: ReturnType<Page["getByTestId"]>, name: string) => {
 };
 /** 시스템 탭 — PC는 왼쪽 칸 · 폰은 아래 탭 */
 const sysTab = (page: Page) => page.locator('[data-testid="play-ltab-sys"]:visible, [data-testid="play-tab-sys"]:visible').first();
+/** 시스템 탭 → (켠 시스템이 여럿이면 목록에서) 퀘스트 — W7-①부터 */
+const goQuest = async (page: Page) => {
+  await sysTab(page).click();
+  const go = page.getByTestId("sys-go-quest").filter({ visible: true });
+  await expect(pane(page).or(go).first()).toBeVisible();
+  if (await go.count()) await go.click();
+};
 
 test("준비: 세계 · 두 캐릭터 · 방 · 장소 연습실 · 방을 장터로", async ({ browser }) => {
   const o = await person(browser, OWNER);
@@ -132,7 +139,7 @@ test("게시판 → 받기 → 퀘스트창(진행도 · 초대) → 다른 사�
   await shot(m.page, "02-pane");
   // 새벽의 주인(처음부터 열어 둔 화면): 새로 고침 없이 딱지 1 · 초대 탭 · 수락 / 이슬의 진행도는 어디에도 없어요
   await expect(c.page.getByTestId("sys-badge")).toHaveText("1");
-  await sysTab(c.page).click();
+  await goQuest(c.page);
   await expect(pane(c.page).getByTestId("quest-list")).toHaveCount(0);
   await pane(c.page).getByTestId("quest-tab-inv").click();
   await expect(pane(c.page).getByTestId("quest-inv")).toContainText("쉼터 둘러보기");
@@ -214,13 +221,13 @@ test("같이 하는 퀘스트: 따로 받은 뒤 초대 → 한 명이 장부를
   await expect(log(m.page).getByTestId("quest-card").last()).toContainText("할머니의 장부");
   await pressChip(c.page, "할머니의 부탁을 듣는다");
   await expect(log(c.page).getByTestId("quest-card").last()).toContainText("새벽");
-  await sysTab(m.page).click();
+  await goQuest(m.page);
   const mine = await questOf(pane(m.page), "할머니의 장부");
   await expect(mine.getByTestId("quest-mates")).toHaveCount(0);
   await mine.getByTestId("quest-mate").filter({ hasText: "새벽" }).click();
   await mine.getByTestId("quest-invite").click();
   await expect(c.page.getByTestId("sys-badge")).toHaveText("1");
-  await sysTab(c.page).click();
+  await goQuest(c.page);
   await pane(c.page).getByTestId("quest-tab-inv").click();
   await expect(pane(c.page).getByTestId("quest-inv")).toContainText("한 명이 완료하면 모두 보상");
   await shot(c.page, "10-team-invite-phone");
@@ -242,7 +249,7 @@ test("같이 하는 퀘스트: 따로 받은 뒤 초대 → 한 명이 장부를
     await expect(card(p)).toContainText("에너지 바");
   }
   await shot(c.page, "12-team-done-phone");
-  await sysTab(c.page).click();
+  await goQuest(c.page);
   await pane(c.page).getByTestId("quest-tab-done").click();
   await expect(pane(c.page)).toContainText("할머니의 장부");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
@@ -271,7 +278,7 @@ test("테마 넷: 게시판 창 · 퀘스트창 · 교육 탭이 PC와 폰에서
       expect(await over('[data-testid="mpc-box"]'), `${at} 교육`).toEqual([]);
       await p.keyboard.press("Escape");
       expect(await over('[data-testid="quest-card"]'), `${at} 카드`).toEqual([]);
-      await sysTab(p).click();
+      await goQuest(p);
       await questOf(pane(p), "쉼터 둘러보기");
       await shot(p, `09-${style}-${where}-pane`);
       expect(await over('[data-testid="quest-pane"]'), `${at} 퀘스트창`).toEqual([]);

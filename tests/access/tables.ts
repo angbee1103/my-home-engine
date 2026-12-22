@@ -94,6 +94,9 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_favor", readers: "그 캐릭터의 주인 · GM 쪽(호감도 — 문으로만 · MPC 창의 내 몫 · W6-①)", direct: false, inner: false, since: "W6-1" },
   { name: "app.w_quests", readers: "그 캐릭터의 주인 · GM 쪽(퀘스트 상태 · 진행도 · 받은 초대 · 같이 하는 표시 — 문으로만 · W6-②)", direct: false, inner: false, since: "W6-2" },
   { name: "app.w_shop_stock", readers: "아무도(상점 재고의 판 수 — 서버만 · 겉은 MPC 창이 남은 수만 · W6-①)", direct: false, inner: false, since: "W6-1" },
+  { name: "app.w_recipes", readers: "그 캐릭터의 주인 · GM 쪽(배운 레시피 — 문으로만 · 제작창 · W7-①)", direct: false, inner: false, since: "W7-1" },
+  { name: "app.w_crafting", readers: "그 캐릭터의 주인 · GM 쪽(만드는 중 — 문으로만 · 제작창 · W7-①)", direct: false, inner: false, since: "W7-1" },
+  { name: "app.w_farm_slots", readers: "그 캐릭터의 주인 · GM 쪽(심은 칸 — 문으로만 · 키우기창 · W7-①)", direct: false, inner: false, since: "W7-1" },
 ];
 
 /**

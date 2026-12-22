@@ -295,3 +295,30 @@ export const BOARDS = { max: 6, name: 10, n: { min: 1, max: 10 }, h: { min: 1, m
  * - say = 문구 · amt = 오르는 양 · coin · itemN = 값 · cv = 판정의 성공수치 · day = 하루에 받는 횟수
  */
 export const TRAIN = { name: 16, say: 60, amt: { min: 1, max: 10 }, conds: 6, coin: { min: 0, max: 99_999 }, itemN: { min: 1, max: 20 }, cv: { min: 1, max: 100 }, day: { min: 1, max: 10 } } as const;
+
+/* ── 제작 · 키우기(W7-① · 기획서 F장 · 10장 · 시안 11-3 `KD.rc` · `KD.fm` · World-Set `craft*` · `farm` · D11-W7-1) ── */
+
+/**
+ * 레시피 한 개 · 세계 설정 › 제작(시안의 끝값 그대로)
+ * - name = 이름 · own = "이 레시피만 따로" 등급 줄 수 · ownN = 그 이름 글자 · p = 확률 % 또는 성공수치 + · mats · matN = 재료 줄 · 개수 · out = 결과 개수
+ * - lv = 시설 레벨 · dc = 성공수치 · mins = 걸리는 시간(분) · say = 성공 · 실패 문구
+ * - grades · gradeN = 세계 등급 수 · 이름 글자 · sc = 점수 구간(+N)
+ * - jobs = 한 캐릭터가 같이 만들 수 있는 수(안전 끝 — D11-W7-1 7장 11번) · per · perMobile = 제작창의 한 쪽
+ */
+export const CRAFT = {
+  name: 20, own: { min: 2, max: 5 }, ownN: 6, p: { min: 0, max: 100 }, mats: 6, matN: { min: 1, max: 20 }, out: { min: 1, max: 20 }, lv: { min: 1, max: 10 }, dc: { min: 1, max: 100 },
+  mins: { min: 1, max: 1440 }, say: 60, grades: { min: 2, max: 5 }, gradeN: 6, sc: { min: 1, max: 50 }, jobs: 20, per: 6, perMobile: 5,
+} as const;
+/**
+ * 키울 것 한 개 · 세계 설정 › 키우기(시안의 끝값 그대로)
+ * - stages · stageN · stageH · stageT = 단계 줄 · 이름 · 걸리는 시간(실제 시간 · 반 시간씩) · 그때 글 · careN · careH · careV = 돌봄 이름 · 간격(시간) · 한 번의 보너스 · hv = 수확 성공수치
+ * - yield · amt · w = 수확물 줄 · 개수 · 가중치 · regN = 다시 자라는 수 · prodH = 생산 간격(시간) · crop · ani = 기본 칸 수(처음 값 crop0 · ani0)
+ * - slots = 효과까지 더한 작물 칸의 안전 끝 · most = 한 번에 거두는 한 가지의 안전 끝 · fast = "성장 시간 줄이기"의 끝(%) · per = 키우기창의 한 쪽
+ */
+export const FARM = {
+  name: 12, stages: 6, stageN: 8, stageH: { min: 0.5, max: 168 }, stageT: 40, careN: 8, careH: { min: 1, max: 48 }, careV: { min: 1, max: 20 }, hv: { min: 1, max: 100 },
+  yield: 6, amt: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, regN: { min: 1, max: 20 }, prodH: { min: 1, max: 168 }, crop: { min: 1, max: 20 }, ani: { min: 0, max: 10 }, crop0: 3, ani0: 2,
+  slots: 40, most: 999, fast: 90, per: 4,
+} as const;
+/** 끝난 제작 · 수확의 알림(w_due) — 세계를 보고 있는 동안 이만큼(분)마다 한 번 더 봐요(D11-W7-1 2장 ③) */
+export const DUE = { everyMin: 5 } as const;

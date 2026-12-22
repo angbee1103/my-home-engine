@@ -5,6 +5,7 @@ import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf } from "@/lib/world/items";
 import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
 import { readMpc } from "@/lib/world/mpcs";
+import { readRecipe } from "@/lib/world/crafts";
 import { readQuest } from "@/lib/world/quests";
 import { QROW_0 } from "@/lib/world/engine/quest";
 import { ROLL_0, readSys } from "@/lib/world/rollRules";
@@ -145,9 +146,12 @@ export class Sim {
           readQuest(p.quest.hard, "탐험", { from: "block", conds: [{ what: "coin", name: "", st: "", cmp: "ge", val: 10 }], goals: [{ k: "roll", x: p.stat }, ...(p.places ? [{ k: "place", x: p.places.other }] : []), { k: "flag", x: p.flags.world }], rewB: 5, rep: "once", retake: false }),
         ]
       : [];
+    // 레시피(W7-①): 배워야 아는 것 · 처음부터 아는 것
+    const recipes = p.recipe ? [readRecipe(p.recipe.on, "죽 끓이기", { know: "learn", gm: "none", res: p.item, mats: [{ i: p.item, c: 1 }] }), readRecipe(p.recipe.start, "묶기", { gm: "none", res: p.item, mats: [{ i: p.item, c: 1 }] })] : [];
     this.kitBase = kit ?? {
       rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
+      recipe: (id) => recipes.find((r) => r.id === id),
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
@@ -377,6 +381,12 @@ export class Sim {
         if (m !== this.p.mpc?.on) bad("3-모양", `호감도를 안 쓰는 MPC의 호감도가 생겼어요(${m})`);
         this.seen.add("favor");
       }
+    // 배운 레시피(W7-①): 목록에 있고 배워야 아는 것만 · 겹치지 않아요
+    for (const s of b.sheets.values()) {
+      const know = s.know ?? [];
+      if (know.some((id) => this.kitBase.recipe?.(id)?.know !== "learn") || new Set(know).size !== know.length) bad("3-모양", `배운 레시피가 이상해요(${s.id} · ${know.join(",")})`);
+      if (know.length) this.seen.add("know");
+    }
     // 퀘스트(W6-②): 아는 퀘스트만 · 한 번짜리는 한 번만 · 진행도는 그 퀘스트의 완수 조건만 · 끝낸 뒤에는 비어 있어요
     for (const s of b.sheets.values())
       for (const [id, r] of Object.entries(s.quests ?? {})) {

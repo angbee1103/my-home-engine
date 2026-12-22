@@ -2,6 +2,7 @@
  * 세계 쪽 값 검사(화면과 서버가 같은 함수) — 화면의 칸 길이만 믿지 않아요(D7 L7).
  * 통과하면 다듬은 값, 아니면 null. 글 칸은 글자로만 다뤄요(서식 · 링크 없음).
  */
+import { checkCraftSet, checkFarmSet } from "./crafts";
 import { ROLL_KEYS, checkRoll, checkSys, type RollKey } from "./rollRules";
 import { DAY_KEYS, checkDay, type DayKey } from "./day";
 import { toImageRef, type ImageRef } from "@/lib/media/refs";
@@ -57,6 +58,12 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
     if (!coin || [...coin].length > ITEM_LIMITS.coin) return null;
     return { value: { coin, loveW: m.loveW } as WorldFields[K] };
   }
+  // 세계 설정 › 시스템 › 제작 · 키우기(W7-①)
+  if (key === "craftSet") {
+    const got = checkCraftSet(raw);
+    return got.ok ? { value: got.value as WorldFields[K] } : null;
+  }
+  if (key === "farmSet") return wrap(checkFarmSet(raw));
   // 세계 설정 › 지도(W5-①) — 켬/끔 · 장소 번호 모양(있는 장소인지는 저장하는 문이 봐요)
   if (key === "map") {
     const m = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
@@ -156,7 +163,7 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
   "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
-  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet",
 ];
 
 /** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */

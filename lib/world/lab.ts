@@ -12,7 +12,9 @@ const num = (v: number): Part => ({ sign: v < 0 ? -1 : 1, kind: "num", v: Math.a
 const eff = (k: EffectKey, parts: Part[], o: Partial<Effect> = {}): Effect => ({ k, pick: "", tg: "me", parts, min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
 export type LabItem = { n: string; give: number; data: Record<string, unknown> };
 /** 연습 단추(서버 문 w_lab의 op) — 빠짐 검사가 이 목록을 봐요 */
-export const LAB_OPS = ["give", "turn", "hour", "reset", "claim", "blocks", "flag", "places", "bigworld"] as const satisfies readonly LabOp[];
+export const LAB_OPS = ["give", "turn", "hour", "reset", "claim", "blocks", "flag", "places", "bigworld", "ripe"] as const satisfies readonly LabOp[];
+/** 효과 "레시피 배우기"가 든 연습 책의 이름 — 장소 연습실의 레시피를 가리키게 이어요(W7-①) */
+export const LAB_BOOK = "응급처치 교본";
 /** 연습 화폐 · 연습용 그림형 장비칸의 이름 */
 export const LAB_MONEY = 100;
 export const LAB_SLOT = "장신구";
@@ -56,7 +58,7 @@ export function labItems(r: Pick<CharRules, "stats" | "traits">, slots: { arm: s
     gear("은반지", "장신구 · 두 번째 주스탯 +10% · 9턴.", [eff("stat", [num(10)], { pick: s2, unit: "p", ...on })], { slot: slots.ring, left: 9, rar: "r4" }),
     { n: "약초", give: 15, data: { cat: "c3", rar: "r1", d: "재료예요. 직접 쓸 수 없어요.", sell: 4 } },
     { n: "낡은 열쇠", give: 1, data: { cat: "c4", rar: "r3", d: "중요 아이템이에요. 버릴 수 없어요.", stack: 1 } },
-    { n: "응급처치 교본", give: 1, data: { cat: "c5", rar: "r2", d: "읽으면 배워요. 제작이 생기면 쓸 수 있어요.", eff: [eff("learn_recipe", [], { pick: "lab" })], stack: 1 } },
+    { n: LAB_BOOK, give: 1, data: { cat: "c5", rar: "r2", d: "읽으면 레시피 \"붕대 감기\"를 배워요(장소 연습실을 열어 둔 세계에서).", eff: [eff("learn_recipe", [], { pick: "lab" })], stack: 1 } },
     // W3-② — 주고받기를 끈 물건(재료라 쓸 수도 없어요) · 가방 채우기용(한 칸에 하나 · 처음에는 안 줘요)
     { n: "입김 확인 도장", give: 1, data: { cat: "c3", rar: "r3", d: "주고받을 수 없어요. 갖고 있으면 검문을 지나요.", stack: 1, noSell: true, give: false } },
     { n: LAB_FILL, give: 0, data: { cat: "c3", rar: "r1", d: "가방을 채우는 연습용 재료예요.", stack: 1, sell: 1 } },

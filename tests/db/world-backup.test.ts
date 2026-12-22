@@ -842,3 +842,56 @@ describe("홈 백업 — 퀘스트(W6-②)", () => {
     });
   });
 });
+
+describe("홈 백업 — 제작 · 키우기(W7-①)", () => {
+  const T = ["w_recipes", "w_crafting", "w_farm_slots"] as const;
+  const all = (tx: Parameters<typeof rows>[0]) => Promise.all(T.map((t) => rows(tx, t)));
+  beforeEach(async () => {
+    await seedPlay(sql);
+    await seedState(sql);
+    await sql`insert into app.w_places (id, world_id, name) values ('pl-b7', ${W.guest}, '베이스')`;
+    await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values
+      ('rc-1', ${W.guest}, 'recipe', '수프', '수프', ${sql.json({ gm: "none", res: I.band, mats: [{ i: I.herb, c: 1 }], know: "learn" })}),
+      ('rc-2', ${W.guest}, 'recipe', '죽', '죽', ${sql.json({ gm: "none", res: I.band, mats: [{ i: I.herb, c: 1 }], know: "learn" })}),
+      ('fm-1', ${W.guest}, 'farm', '감자', '감자', ${sql.json({ fk: "crop", seed: I.herb, stages: [{ n: "싹", h: 1 }], yield: [{ i: I.herb, a: 1, b: 1, w: 1 }] })})`;
+    await sql`insert into app.w_recipes (world_id, character_id, recipe_id) values (${W.guest}, ${P.one}, 'rc-1')`;
+    await sql`insert into app.w_crafting (id, world_id, character_id, recipe_id, recipe_name, item_id, grade, grade_name, n, at, ends_at, noted) values
+      ('cr-1', ${W.guest}, ${P.one}, 'rc-1', '수프', ${I.band}, 1, '좋음', 2, now(), now() + interval '1 hour', false), ('cr-2', ${W.guest}, ${P.two}, null, '지운 레시피', ${I.band}, null, '', 1, now(), now(), true)`;
+    await sql`insert into app.w_farm_slots (id, world_id, character_id, place_id, kind, slot, farm_id, from_at, ends_at, fast, care, care_at, got, noted) values
+      ('fs-1', ${W.guest}, ${P.one}, null, 'crop', 0, 'fm-1', now(), now() + interval '1 hour', 12.5, 2, now(), 1, false), ('fs-2', ${W.guest}, ${P.one}, 'pl-b7', 'crop', 0, 'fm-1', now(), now(), 0, 0, null, 0, true)`;
+  });
+  it("배운 레시피 · 만드는 중 · 심은 칸이 들어가고 되돌아와요 · 손으로 고친 줄은 건너뛰어요", async () => {
+    const s = await take();
+    expect(T.map((t) => s.data[t]!.length)).toEqual([1, 2, 2]);
+    const before = await rolledBack(sql, all);
+    await apply(s.data, "replace", true, async (tx) => expect(await all(tx)).toEqual(before), async (tx) => {
+      for (const t of T) await tx.unsafe(`delete from app.${t}`);
+    });
+    // 범위 밖 · 모르는 종류 = 건너뜀
+    const bad = await take();
+    const [c, f] = [bad.data.w_crafting![0]!, bad.data.w_farm_slots!.find((x) => x.id === "fs-1")!];
+    bad.data.w_crafting!.push({ ...c, id: "x1", n: 0 }, { ...c, id: "x2", grade: 10 }, { ...c, id: "x3", recipe_name: "가".repeat(61) });
+    bad.data.w_farm_slots!.push({ ...f, id: "y1", slot: 100 }, { ...f, id: "y2", slot: 1, kind: "fish" }, { ...f, id: "y3", slot: 1, fast: 100 });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(6);
+    // 가리키는 것이 틀린 줄(레시피 아닌 번호 · 다른 세계의 캐릭터 · 같은 칸에 두 번) = 안 들어와요
+    const t = await take();
+    const [r, j, p] = [t.data.w_recipes![0]!, t.data.w_crafting!.find((x) => x.id === "cr-1")!, t.data.w_farm_slots!.find((x) => x.id === "fs-1")!];
+    t.data.w_recipes!.push({ ...r, recipe_id: I.band }, { ...r, character_id: P.shut, recipe_id: "rc-2" }, { ...r });
+    t.data.w_crafting!.push({ ...j, id: "x4", character_id: P.shut }, { ...j, id: "x5", item_id: "rc-1" });
+    t.data.w_farm_slots!.push({ ...p, id: "y4" }, { ...p, id: "y5", slot: 1, farm_id: "rc-1" }, { ...p, id: "y6", slot: 2, character_id: P.shut });
+    await apply(t.data, "replace", true, async (tx) => expect(await all(tx)).toEqual(before));
+  });
+  it("캐릭터를 지우면 셋 다 · 장소를 지우면 그곳의 칸만 · 레시피를 지우면 만들던 것은 남아요", async () => {
+    const n = async (tx: Parameters<typeof rows>[0]) => (await all(tx)).map((x) => x.length);
+    await rolledBack(sql, async (tx) => {
+      await tx`delete from app.w_places where id = 'pl-b7'`;
+      expect(await n(tx)).toEqual([1, 2, 1]);
+      await tx`delete from app.w_list_items where id = 'rc-1'`;
+      expect(await n(tx)).toEqual([0, 2, 1]);
+      await tx`delete from app.w_characters where id = ${P.one}`;
+      expect(await n(tx)).toEqual([0, 1, 0]);
+      await tx`delete from app.w_worlds where id = ${W.guest}`;
+      expect(await n(tx)).toEqual([0, 0, 0]);
+    });
+  });
+});

@@ -59,7 +59,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.stay = await stayFaces(ctx.tx, w.id);
     // 시스템 탭에 나오는 것(W6-②) — 켬/끔 하나뿐(규칙 묶음은 내려가서 못 읽어요)
     const [sy] = (await ctx.tx`select rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
-    keep.quest = readSys(sy?.sys).quest;
+    const on = readSys(sy?.sys);
+    keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm };
     return got.set;
   },
   run: async (ctx, input) => {
@@ -111,7 +112,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const day: PlayView["day"] = { n: Number(st?.day ?? 1) || 1, rules: readDayRules(st?.rules) };
     return done({
       day,
-      panes: { quest: ctx.pre.quest === true },
+      panes: (ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false },
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
       joined: chars.some((c) => c.mine),

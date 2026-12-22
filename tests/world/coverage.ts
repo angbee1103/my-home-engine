@@ -107,3 +107,32 @@ export const QUEST_PARTS: readonly { part: string; bundle: string; key: "give" |
   { part: "조건 퀘스트 상태 — 받음", bundle: "W6-2", key: "condGot" },
   { part: "MPC 진입의 끝에 퀘스트 창", bundle: "W6-2", key: "tail" },
 ];
+
+/**
+ * W7-①(제작 · 키우기 — D11-W7-1 8장)의 연습실 몫 — 장소 연습실의 레시피 · 키울 것 · 물건 · 진입에 하나씩 있어야 해요(시스템 "제작" · "키우기"도 여기로 채워요)
+ */
+export const CRAFT_PARTS: readonly { part: string; bundle: string; key: "world" | "own" | "none" | "learn" | "start" | "mins" | "fac" | "fail" | "byGrade" | "book" | "gain" | "crop" | "ani" | "careAmt" | "careChk" | "check" | "one" | "regrow" | "prod" | "gone" | "half" | "fx" | "ripe" }[] = [
+  { part: "등급 — 세계 기본", bundle: "W7-1", key: "world" },
+  { part: "등급 — 이 레시피만 따로", bundle: "W7-1", key: "own" },
+  { part: "등급 — 성공/실패만", bundle: "W7-1", key: "none" },
+  { part: "배워야 아는 레시피", bundle: "W7-1", key: "learn" },
+  { part: "처음부터 아는 레시피", bundle: "W7-1", key: "start" },
+  { part: "시간이 걸리는 제작", bundle: "W7-1", key: "mins" },
+  { part: "시설이 있어야 되는 레시피", bundle: "W7-1", key: "fac" },
+  { part: "실패하면 나오는 것", bundle: "W7-1", key: "fail" },
+  { part: "등급마다 효과가 다른 아이템", bundle: "W7-1", key: "byGrade" },
+  { part: "효과 — 레시피 배우기(책)", bundle: "W7-1", key: "book" },
+  { part: "[얻기 · 레시피]", bundle: "W7-1", key: "gain" },
+  { part: "작물", bundle: "W7-1", key: "crop" },
+  { part: "가축", bundle: "W7-1", key: "ani" },
+  { part: "돌봄 — 수확량", bundle: "W7-1", key: "careAmt" },
+  { part: "돌봄 — 수확 판정", bundle: "W7-1", key: "careChk" },
+  { part: "수확 판정", bundle: "W7-1", key: "check" },
+  { part: "수확물 하나만", bundle: "W7-1", key: "one" },
+  { part: "다시 자람", bundle: "W7-1", key: "regrow" },
+  { part: "N시간마다 생산", bundle: "W7-1", key: "prod" },
+  { part: "거두면 사라짐", bundle: "W7-1", key: "gone" },
+  { part: "판정에 실패하면 절반", bundle: "W7-1", key: "half" },
+  { part: "제작 · 키우기의 효과", bundle: "W7-1", key: "fx" },
+  { part: "연습 단추 — 시간 당기기", bundle: "W7-1", key: "ripe" },
+];

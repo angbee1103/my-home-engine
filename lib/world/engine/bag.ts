@@ -11,8 +11,8 @@ export const maxSlots = (bag: number): number => bag || BAG.safe;
 const nextOrd = (s: Sheet): number => s.bag.reduce((a, b) => Math.max(a, b.ord), 0) + 1;
 /** 시간제 장비의 남은 횟수는 초로 적어요(해제했다 다시 껴도 안 늘어나게) */
 export const fullLeft = (it: ItemDef): number => (it.unit === "hour" ? it.left * 3600 : it.left);
-/** 이 아이템이 지금 내는 효과(등급마다 따로면 그 등급 것) */
-export const effectsOf = (it: ItemDef, grade: number | null): Effect[] => (it.effG && grade !== null ? (it.effG[grade] ?? []) : it.eff);
+/** 이 아이템이 지금 내는 효과(등급마다 따로면 그 등급 것 · 등급 없이 얻은 것은 첫 등급 — 시안 11-3 · 적힌 것보다 높은 등급이면 마지막 줄) */
+export const effectsOf = (it: ItemDef, grade: number | null): Effect[] => (it.effG ? (it.effG[Math.min(grade ?? 0, it.effG.length - 1)] ?? []) : it.eff);
 
 /**
  * 아이템 넣기는 이 함수 하나로만:
@@ -152,7 +152,8 @@ export function dropItem(s: Sheet, row: string, n: number, kit: Kit): No | { ok:
 
 /** 승인되는 순간의 처음 상태 — 시작값 · 시작 화폐 · 시작 아이템(지워진 아이템은 건너뛰어요) */
 export function begin(s: Pick<Sheet, "id" | "name" | "stats" | "traits">, kit: Kit): Sheet {
-  let out: Sheet = { ...s, alive: true, bars: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [] };
+  // 네 칸만 이어받아요 — 호감도 · 퀘스트 · 배운 레시피 · 심은 것은 처음 상태에 없어요([처음 상태로]가 되살리지 않게 · W7-①)
+  let out: Sheet = { id: s.id, name: s.name, stats: s.stats, traits: s.traits, alive: true, bars: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [] };
   for (const x of kit.rules.items) {
     const it = kit.item(x.item);
     if (it) out = giveItem(out, it, x.n, kit, "force").s;

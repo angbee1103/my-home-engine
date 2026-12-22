@@ -193,7 +193,8 @@ test("연습 물건을 받아서 쓰기 · 장착 · 해제 · 버리기 — 보
   // 아직 못 쓰는 것 — 물건은 그대로
   await choose(a.page, "응급처치 교본");
   await a.page.getByTestId("item-go").click();
-  await expect(toast(a.page)).toContainText("아직");
+  // 레시피가 아직 없는 세계라(장소 연습실을 안 엶) 배울 것이 없어요 — 책은 안 사라져요(W7-①)
+  await expect(toast(a.page)).toContainText("바뀌는 것이 없어요");
   await expect(slot(a.page, "응급처치 교본")).toBeVisible();
 
   // 구경꾼에게 온 것 전부에 가방 속 · 돈 0

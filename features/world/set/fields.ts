@@ -17,11 +17,13 @@ import { CT, TRAIT_MODE_NAME } from "@/lib/world/textChar";
 import type { WorldDetail, WorldFieldKey, WorldFields } from "@/lib/world/types";
 import { PLT } from "@/lib/world/textPlace";
 import { ACTS } from "@/lib/world/engine/effects";
+import { CRAFT_SET_0, FARM_SET_0, checkCraftSet } from "@/lib/world/crafts";
 import { shopOf } from "@/lib/world/items";
+import { KT } from "@/lib/world/textCraft";
 import { MT } from "@/lib/world/textMpc";
 import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
 
-export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "shop"], design: ["theme", "font", "bgm"] } as const;
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "shop", "craft", "farm"], design: ["theme", "font", "bgm"] } as const;
 export type Sec = keyof typeof SECS;
 export type Sub = (typeof SECS)[Sec][number];
 export const SEC_KEYS = Object.keys(SECS) as Sec[];
@@ -37,7 +39,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"],
   dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
   critOn: ["dice", "crit"], critHi: ["dice", "crit"], fumLo: ["dice", "crit"], coop: ["dice", "crit"],
-  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"],
+  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"],
 };
 
 /** w_get이 준 세계 → 설정 칸 값(서버의 fieldsNow와 같은 모양 — "내가 본 값"으로 다시 보내요) */
@@ -48,7 +50,7 @@ export function fieldsOf(d: WorldDetail): WorldFields {
     allow_copy: g?.allow_copy ?? false, allow_reexport: g?.allow_reexport ?? false, join: d.join, max: d.max, per_char: d.per_char, spec: d.spec, sys_name: d.sys_name, sys_pic: d.sys_pic,
     style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
     bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
-    ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null), shop: g?.shop ?? shopOf(null),
+    ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null), shop: g?.shop ?? shopOf(null), craftSet: g?.craftSet ?? CRAFT_SET_0, farmSet: g?.farmSet ?? FARM_SET_0,
   };
 }
 
@@ -146,6 +148,14 @@ export function say(key: WorldFieldKey, v: unknown): string {
       const s = v as WorldFields["shop"];
       return `${s.coin} · ${s.loveW ? MT.set.loveOn : MT.set.loveOff}`;
     }
+    case "craftSet": {
+      const c = v as WorldFields["craftSet"];
+      return short(KT.set.say(c.craftOn, c.craftN.map((n, i) => KT.set.nth(n, i + 1)), c.craftHow));
+    }
+    case "farmSet": {
+      const f = v as WorldFields["farmSet"];
+      return KT.set.farmSay(f.crop, f.ani);
+    }
     case "sys":
       return short(SYSTEMS.filter((k) => (v as WorldFields["sys"])[k]).map((k) => SYS_NAME[k][0]).join(" · ")) || WT.set.none;
     case "bgmYt":
@@ -184,6 +194,11 @@ export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Pa
   if (out.tzN) out.tzN = TT.set.tzErr;
   if (out.acts) out.acts = TT.set.actErr;
   if (out.shop) out.shop = MT.set.coinErr;
+  if (out.craftSet) {
+    const got = checkCraftSet(f.craftSet);
+    out.craftSet = !got.ok && got.why ? KT.set.err[got.why] : KT.set.errAny;
+  }
+  if (out.farmSet) out.farmSet = KT.set.farmErr;
   for (const k of ["stats", "pf"] as const) if (out[k]) out[k] = k === "stats" ? CT.set.stat.err : CT.set.pf.err;
   if ((edits.stats || edits.total) && !out.stats && !rulesFit(f)) out.total = CT.set.make.totalErr;
   if (taken !== null && f.name.trim() === taken) out.name = WT.nameDup;

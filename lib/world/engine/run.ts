@@ -556,6 +556,7 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
       if (w && w.t === "pick" && w.block === block) b.out.fixes.push({ room: b.room, id: w.card, card, text });
       else emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text, card });
     },
+    craftOn: b.sys.craft,
     flags: { ...b.flags, out: b.out.flags },
     bgm: (x) => b.out.bgm.push({ ...x, room: b.room }),
     runId: run.id,
