@@ -100,6 +100,9 @@ test("준비: 세계 · 두 캐릭터 · 방 · 장소 연습실 · 방을 장�
 
 test("게시판 → 받기 → 퀘스트창(진행도 · 초대) → 다른 사람의 딱지 · 수락 → 포기", async ({ browser }) => {
   const m = await person(browser, M2);
+  const c = await person(browser, CO);
+  await open(c.page);
+  await expect(c.page.getByTestId("sys-badge")).toHaveCount(0);
   await open(m.page);
   await pressChip(m.page, "장터 게시판");
   const b = boardBox(m.page);
@@ -127,9 +130,7 @@ test("게시판 → 받기 → 퀘스트창(진행도 · 초대) → 다른 사�
   // 초대할 사람이 더 없으면 [초대하기]도 없어요
   await expect(mine.getByTestId("quest-invite")).toHaveCount(0);
   await shot(m.page, "02-pane");
-  // 새벽의 주인: 딱지 1 · 초대 탭 · 수락 / 이슬의 진행도는 어디에도 없어요
-  const c = await person(browser, CO);
-  await open(c.page);
+  // 새벽의 주인(처음부터 열어 둔 화면): 새로 고침 없이 딱지 1 · 초대 탭 · 수락 / 이슬의 진행도는 어디에도 없어요
   await expect(c.page.getByTestId("sys-badge")).toHaveText("1");
   await sysTab(c.page).click();
   await expect(pane(c.page).getByTestId("quest-list")).toHaveCount(0);

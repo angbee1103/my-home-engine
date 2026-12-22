@@ -94,7 +94,7 @@ export const QT = {
     goals: "완수 조건",
     bar: "완수 조건 진행도",
     ready: "조건 다 채움",
-    readyAt: { mpc: (n: string) => `조건을 다 채웠어요 — ${n}에게 가서 완료해요`, board: (n: string) => `조건을 다 채웠어요 — ${n} 게시판에서 완료해요`, block: "조건을 다 채웠어요 — 여기서 완료해요" },
+    readyAt: { mpc: (n: string) => `조건을 다 채웠어요 — ${n}에게 가서 완료해요`, board: (n: string) => `조건을 다 채웠어요 — ${n}에서 완료해요`, block: "조건을 다 채웠어요 — 여기서 완료해요" },
     rew: "보상",
     rep: "반복 · 포기 · 초대",
     repText: (q: Pick<QuestDef, "rep" | "retake" | "invite">) =>
