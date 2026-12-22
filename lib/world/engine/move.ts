@@ -141,6 +141,13 @@ function moveChars(b: Board, kit: Kit, run: Run, block: string, to: PlaceDef, wh
   sys1(b, kit, "room", `${names}${josaOf("이/가", names)} "${to.name}"${josaOf("으로/로", to.name)} 떠났어요.`);
   for (const c of movers) b.out.at.set(c.id, room);
   const follow = run.presser !== null && movers.some((c) => c.id === run.presser);
+  // 갈라진 사람이 지금 있는 방 — 같이 하는 퀘스트가 이 흐름 뒤에서 끝나면 그 방에도 알려요(D11-W6-2 11장 · 무작위 조합 씨앗 568에서 찾음)
+  b.away = new Map(b.away);
+  for (const c of b.chars) {
+    const went = ids.includes(c.id);
+    if (went === follow) b.away.delete(c.id);
+    else b.away.set(c.id, went ? room : b.room);
+  }
   if (follow) {
     // 흐름이 누른 사람을 따라 새 방으로 — 이 방의 "방" 플래그 · 제한시간은 이 방에 남아요.
     // 남는 캐릭터의 "그 캐릭터만" 플래그도 판에서 내려요(새 방의 판을 새로 실은 모습과 같게 — 적을 값은 out에 그대로 · W5-③-가 무작위 조합 씨앗 231에서 찾음)

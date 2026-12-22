@@ -244,6 +244,18 @@ describe("같이 하는 퀘스트(D11-W6-2 11장)", () => {
     const hpLines = b.out.lines.filter((l) => l.scope === "room" && l.text.includes("체력 +10"));
     expect(hpLines.map((l) => [l.room, l.text.includes("두리")])).toEqual([["r1", false], ["r2", true]]);
   });
+  it("흐름 가운데 [이동]으로 갈라져도 — 남은 사람(따라간 사람)의 방에 완료 카드와 줄이 가요", () => {
+    const split = (who: string) => {
+      const b = with3({ roomsLeft: 3 });
+      b.sheets.delete("c");
+      press(b, kitOf(), entry([{ id: "m", t: "move", v: { place: "pl-b", who } }, { id: "d", t: "quest", v: { mode: "done", quest: "q-band", to: "presser" } }]), "a");
+      const at = (id: string) => b.out.lines.filter((l) => l.scope === "chars" && l.to[0] === id && l.text.includes("호감도")).map((l) => l.room);
+      return { b, a: at("a"), two: at("b"), cards: b.out.lines.filter((l) => l.kind === "quest").map((l) => l.room) };
+    };
+    const x = split("presser");
+    expect(x.b.room).not.toBe("r1");
+    expect([x.a, x.two, x.cards]).toEqual([[x.b.room], ["r1"], [x.b.room, "r1"]]);
+  });
   it("[퀘스트 · 주기]로 한 번에 여러 명이 받으면 한 팀 · 한 명이면 혼자 · 완료하거나 다시 받으면 표시가 지워져요", () => {
     const b = boardOf();
     giveQuest(b, kitOf(), band, ["a", "b"]);
