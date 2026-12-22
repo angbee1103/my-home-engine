@@ -54,7 +54,7 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_quests: (r) =>
     okId(r.world_id) && okId(r.character_id) && okId(r.quest_id) && ["none", "got", "done", "quit"].includes(r.st as string) && ["give", "invite"].includes((r.via ?? "give") as string) &&
     Array.isArray(r.prog ?? []) && ((r.prog ?? []) as unknown[]).length <= 12 && ((r.prog ?? []) as unknown[]).every((x) => typeof x === "string" && /^[a-z]{1,8}:[A-Za-z0-9_-]{1,64}$/.test(x)) &&
-    int(r.n ?? 0, 0, 1_000_000) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && orNull(r.got_at, isTime) &&
+    int(r.n ?? 0, 0, 1_000_000) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && orNull(r.got_at, isTime) && /^[A-Za-z0-9_-]{0,64}$/.test(String(r.team ?? "")) &&
     orNull(r.inv, (x) => !!x && typeof x === "object" && !Array.isArray(x) && okId((x as Raw).from) && JSON.stringify(x).length <= 300),
 };
 

@@ -56,10 +56,12 @@ export const LAB_TRAIN_DAY = 5;
 /** 교육 셋(W6-② · D11-W6-2 7장): 값만 · 호감도 단골부터(물건 값) · 판정 있음 */
 export function labTrains(x: LabIds): { key: LabTrainKey; name: string; data: Raw }[] {
   const s = x.stat ?? "s1";
+  // 약초 감별은 "관찰"로(없는 세계면 둘째 주스탯) — 체력 단련으로 첫 주스탯이 끝까지 올라도 막히지 않게(D11-W6-2 11장)
+  const look = x.look ?? s;
   return [
     { key: "body", name: "체력 단련", data: { say: "숨이 턱까지 차오를 때까지.", stat: s, amt: 1, coin: 10, chk: "no", day: 2 } },
     { key: "aid", name: "응급 처치 요령", data: { say: "붕대 감는 법부터 다시 배우자고.", stat: s, amt: 2, item: x.item("band"), itemN: 1, chk: "no", day: 1 } },
-    { key: "herb", name: "약초 감별", data: { say: "냄새만으로 맞혀 보게.", stat: s, amt: 1, coin: 5, chk: "yes", cs: s, cv: 8, day: 3 } },
+    { key: "herb", name: "약초 감별", data: { say: "냄새만으로 맞혀 보게.", stat: look, amt: 1, coin: 5, chk: "yes", cs: look, cv: 8, day: 3 } },
   ];
 }
 /** 퀘스트 일곱(W6-②): 건네기 · 장소 가기 · 플래그 · 판정 성공 · 하루마다 · 블록이 주는 것(중요 아이템 잠금) · 받는 조건이 있는 것(단골만) */
@@ -133,7 +135,7 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */

@@ -99,6 +99,11 @@ async function setup(seed: number): Promise<void> {
   await sql`update app.w_world_private set rules = rules || jsonb_build_object('lists', coalesce(rules -> 'lists', '{}'::jsonb) || ${sql.json({ boards: [{ id: q.board, n: "알림판", m: "gm", c: 3, h: 24 }] } as never)}) where world_id = ${W.guest}`;
   // 절반은 하나가 두 퀘스트를 이미 받은 채로(완료 처리 · 진행도 · 물건 잠금이 밟히게)
   if (seed % 2) await sql`insert into app.w_quests (world_id, character_id, quest_id, st, got_at) values (${W.guest}, ${P.one}, ${q.on}, 'got', now()), (${W.guest}, ${P.one}, ${q.hard}, 'got', now())`;
+  // 넷에 하나는 두울과 같이(D11-W6-2 11장 — 물건을 합쳐 세고 같이 끝나요)
+  if (seed % 4 === 1) {
+    await sql`insert into app.w_quests (world_id, character_id, quest_id, st, got_at) values (${W.guest}, ${P.two}, ${q.on}, 'got', now())`;
+    await sql`update app.w_quests set team = 'tm-1' where quest_id = ${q.on}`;
+  }
   // 장소 — 지역 줄을 먼저(안쪽 장소의 바깥 열쇠). 해금 · 내보내기는 서버만의 일이라 안 써요(메모리 판에는 없어요)
   const pl = PAL.places!;
   for (const [id, name, kind, data, isArea, area] of [
@@ -181,7 +186,7 @@ function digest(b: Board): Rec {
     sheets: [...b.sheets.values()].filter((s) => b.chars.some((c) => c.id === s.id)).map((s) => ({
       id: s.id, alive: s.alive, money: s.money, bars: s.bars, stats: s.stats,
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
-      quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via])),
+      quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
     })),
     seen: [...b.seen].filter((k) => b.chars.some((c) => k.startsWith(`${c.id}:`))).sort(),
   };

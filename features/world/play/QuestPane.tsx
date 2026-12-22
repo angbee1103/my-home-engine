@@ -144,7 +144,7 @@ function Detail({ v, room, me, q, can, act }: { v: PlayView; room: PlayRoom | nu
   const [sel, setSel] = useState<string[]>([]);
   const [ask, setAsk] = useState(false);
   const at = room?.id ?? "";
-  const mates = q.canInvite && can ? v.chars.filter((c) => c.id !== me && !c.gone && c.body !== "dead" && room?.chars.includes(c.id) && !q.wait.includes(c.name)) : [];
+  const mates = q.canInvite && can ? v.chars.filter((c) => c.id !== me && !c.gone && c.body !== "dead" && room?.chars.includes(c.id) && !q.wait.includes(c.name) && !q.mates.some((m) => m.id === c.id)) : [];
   const picked = sel.filter((id) => mates.some((m) => m.id === id));
   return (
     <>
@@ -157,6 +157,12 @@ function Detail({ v, room, me, q, can, act }: { v: PlayView; room: PlayRoom | nu
           <dt>{T.rep}</dt>
           <dd>{T.repText(q.rep)}</dd>
         </div>
+        {q.mates.length ? (
+          <div>
+            <dt>{T.mates}</dt>
+            <dd data-testid="quest-mates">{q.mates.map((m) => m.n).join(" · ")}</dd>
+          </div>
+        ) : null}
         {q.wait.length ? (
           <div>
             <dt>{T.waitHead}</dt>
@@ -168,6 +174,7 @@ function Detail({ v, room, me, q, can, act }: { v: PlayView; room: PlayRoom | nu
           </div>
         ) : null}
       </dl>
+      {q.mates.length ? <p className={styles.why}>{T.matesNote}</p> : null}
       {q.ready ? <p className={styles.why} data-testid="quest-ready">{q.from.k === "block" ? T.readyAt.block : T.readyAt[q.from.k](q.from.n)}</p> : null}
       {q.st !== "got" ? null : ask ? (
         <>

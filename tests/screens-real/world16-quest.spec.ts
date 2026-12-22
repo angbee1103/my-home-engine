@@ -205,6 +205,49 @@ test("떠돌이 의사: 퀘스트 탭이 바로 열림 · 붕대 배달(잠금 �
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
+test("같이 하는 퀘스트: 따로 받은 뒤 초대 → 한 명이 장부를 주우면 둘 다 채워지고 · 한 명이 완료하면 둘 다 보상", async ({ browser }) => {
+  const m = await person(browser, M2);
+  const c = await person(browser, CO, phone);
+  await open(c.page);
+  await open(m.page);
+  await pressChip(m.page, "할머니의 부탁을 듣는다");
+  await expect(log(m.page).getByTestId("quest-card").last()).toContainText("할머니의 장부");
+  await pressChip(c.page, "할머니의 부탁을 듣는다");
+  await expect(log(c.page).getByTestId("quest-card").last()).toContainText("새벽");
+  await sysTab(m.page).click();
+  const mine = await questOf(pane(m.page), "할머니의 장부");
+  await expect(mine.getByTestId("quest-mates")).toHaveCount(0);
+  await mine.getByTestId("quest-mate").filter({ hasText: "새벽" }).click();
+  await mine.getByTestId("quest-invite").click();
+  await expect(c.page.getByTestId("sys-badge")).toHaveText("1");
+  await sysTab(c.page).click();
+  await pane(c.page).getByTestId("quest-tab-inv").click();
+  await expect(pane(c.page).getByTestId("quest-inv")).toContainText("한 명이 완료하면 모두 보상");
+  await shot(c.page, "10-team-invite-phone");
+  await pane(c.page).getByTestId("quest-inv-yes").click();
+  // 이슬의 화면(열어 둔 채)에도 같이 하는 사람이 떠요 · 새벽은 더 초대할 사람이 아니에요
+  await expect(mine.getByTestId("quest-mates")).toHaveText("새벽");
+  await expect(mine.getByTestId("quest-mate")).toHaveCount(0);
+  await expect(mine.getByTestId("quest-goal")).toContainText("0/1");
+  // 새벽이 장부를 주우면 이슬의 창에서도 채워져요
+  await c.page.locator('[data-testid="play-tab-talk"]:visible').click();
+  await pressChip(c.page, "낡은 장부를 줍는다");
+  await expect(mine.getByTestId("quest-goal")).toContainText("1/1");
+  await shot(m.page, "11-team-pane");
+  await mine.getByTestId("quest-done").click();
+  const card = (p: Page) => log(p).getByTestId("quest-card").last();
+  for (const p of [m.page, c.page]) {
+    await expect(card(p)).toContainText("이슬");
+    await expect(card(p)).toContainText("새벽");
+    await expect(card(p)).toContainText("에너지 바");
+  }
+  await shot(c.page, "12-team-done-phone");
+  await sysTab(c.page).click();
+  await pane(c.page).getByTestId("quest-tab-done").click();
+  await expect(pane(c.page)).toContainText("할머니의 장부");
+  for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
+});
+
 test("테마 넷: 게시판 창 · 퀘스트창 · 교육 탭이 PC와 폰에서 안 넘쳐요 · 폰 탭 넷", async ({ browser }) => {
   test.setTimeout(300_000);
   const [g, a, p2] = [await person(browser, GM), await person(browser, M2), await person(browser, M2, phone)];

@@ -7,7 +7,7 @@ import { condCtx, emit, noRun, settle } from "../../engine/run";
 import { tidyTimer } from "../../engine/flow";
 import { mpcHere } from "../../engine/mpc";
 import { finishQuest, giveQuest, namesOf, todayOf } from "../../engine/questBlock";
-import { allMet, boardQuests, goalsNow, rowOf, rowWhy, setRow, startQuest, takeWhy, markPlace } from "../../engine/quest";
+import { allMet, boardQuests, goalsNow, rowOf, rowWhy, setRow, startQuest, takeWhy, markPlace, teamOf } from "../../engine/quest";
 import { areaOf } from "../../engine/questBlock";
 import type { Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
@@ -20,6 +20,7 @@ import { loadBoard, lockRun, questFx, saveBoard, type Loaded2 } from "../board";
 import { placesById } from "../places";
 import { boardsHere, faceCtx, invitesOf, questFace, questIds, windowFaces, type FaceCtx } from "../questView";
 import { peekRoom, type RoomLock } from "../rooms";
+import { matesOf } from "../team";
 import { loadSheets } from "../sheet";
 import { opensWorldPlace, worldUnlocks } from "../unlock";
 import { cardHere } from "./mpc";
@@ -64,17 +65,19 @@ export const w_quests = defineDoor<{ char: unknown; room: unknown }, QuestsView>
       fx = faceCtx(x, await boardsHere(tx, at.id, at.place), own ? await waiting(ctx, w.id, id) : undefined);
     } else {
       // 이 방에 없는 캐릭터 — 보기만. 플래그 조건은 세계 · 그 캐릭터 것까지(방의 플래그는 그 방에서 봐요)
-      const l = await loadSheets(tx, w.id, [id], now);
+      const mates = await matesOf(tx, w.id, [id]);
+      const all = [id, ...mates.map((m) => m.id)];
+      const l = await loadSheets(tx, w.id, all, now);
       if (!l.w.sys.quest) return stop("quest_off");
       s = l.now.get(id);
       const qs = Object.keys(s?.quests ?? {}).flatMap((q) => l.w.kit.quest?.(q) ?? []);
       const flags = qs.flatMap((q) => q.goals.filter((g) => g.k === "flag").map((g) => g.x));
       const [places, on] = await Promise.all([
         placesById(tx, w.id, qs.flatMap((q) => q.goals.filter((g) => g.k === "place").map((g) => g.x))),
-        flags.length ? tx`select flag_id from app.w_flag_values where world_id = ${w.id} and flag_id = any(${flags}) and room_id is null and (character_id is null or character_id = ${id})` : Promise.resolve([]),
+        flags.length ? tx`select flag_id, character_id from app.w_flag_values where world_id = ${w.id} and flag_id = any(${flags}) and room_id is null and (character_id is null or character_id = any(${all}::text[]))` : Promise.resolve([]),
       ]);
-      const lit = new Set((on as unknown as Raw[]).map((f) => f.flag_id as string));
-      fx = { kit: l.w.kit, coin: l.w.lists.coin, names: namesOf(places, l.w.kit), goal: { flagOn: (f) => lit.has(f), place: null, area: null }, here: () => false };
+      const lit = new Set((on as unknown as Raw[]).map((f) => `${f.flag_id}@${f.character_id ?? ""}`));
+      fx = { kit: l.w.kit, coin: l.w.lists.coin, names: namesOf(places, l.w.kit), goal: { flagOn: (f, c) => lit.has(`${f}@`) || lit.has(`${f}@${c}`), place: null, area: null }, here: () => false, all: () => l.now.values() };
     }
     const quests = Object.keys(s?.quests ?? {}).flatMap((q) => {
       const d = fx.kit.quest?.(q);
@@ -94,7 +97,7 @@ export const w_quests = defineDoor<{ char: unknown; room: unknown }, QuestsView>
 async function waiting(ctx: DoorCtx, world: string, char: string): Promise<Map<string, string[]>> {
   const rows = (await ctx.tx`
     select q.quest_id, c.name from app.w_quests q join app.w_characters c on c.id = q.character_id
-     where q.world_id = ${world} and q.inv ->> 'from' = ${char} and q.st <> 'got' order by c.name, c.id`) as unknown as Raw[];
+     where q.world_id = ${world} and q.inv ->> 'from' = ${char} order by c.name, c.id`) as unknown as Raw[];
   const out = new Map<string, string[]>();
   for (const r of rows) out.set(r.quest_id as string, [...(out.get(r.quest_id as string) ?? []), r.name as string]);
   return out;
@@ -208,7 +211,7 @@ export const w_quest_take = defineDoor<In, QuestDone>({
     }),
 });
 
-/** 완료하기 — 완수 조건을 다 채우고, 주는 곳에서(블록이 준 것은 어느 방에서나) */
+/** 완료하기 — 완수 조건을 다 채우고(같이 하는 사람의 것을 합쳐서 — D11-W6-2 11장), 주는 곳에서(블록이 준 것은 어느 방에서나). 한 명이 누르면 같이 하는 사람 모두 끝나요 */
 export const w_quest_done = defineDoor<In, QuestDone>({
   ...io,
   name: "w_quest_done",
@@ -218,14 +221,17 @@ export const w_quest_done = defineDoor<In, QuestDone>({
       const kit = x.l.w.kit;
       if (rowOf(s, q.id).st !== "got") return stop("quest_none");
       const fx = faceCtx(x, boards);
-      if (!allMet(goalsNow(q, s, fx.goal))) return stop("quest_short");
+      const team = teamOf(x.b.sheets.values(), q.id, s);
+      // 잠그는 사이에 누가 막 들어왔으면 한 번 더(그 사람을 빠뜨린 채 끝내지 않게)
+      if ((await matesOf(ctx.tx, x.r.w.id, x.b.chars.map((c) => c.id))).some((m) => !x.b.sheets.has(m.id))) return stop("late");
+      if (!allMet(goalsNow(q, s, fx.goal, team))) return stop("quest_short");
       if (!fx.here(q)) return stop("quest_away");
       finishQuest(x.b, kit, noRun(q.n, me, kit.now), "", q, [me]);
       return null;
     }, { fx: true }),
 });
 
-/** 포기 — 진행이 사라지고 물건 잠금이 풀려요. 다시 받기는 퀘스트의 칸(retake)을 따라요 */
+/** 포기 — 나만 빠져요(같이 하던 사람은 그대로). 진행이 사라지고 물건 잠금이 풀려요. 다시 받기는 퀘스트의 칸(retake)을 따라요 */
 export const w_quest_quit = defineDoor<In, QuestDone>({
   ...io,
   name: "w_quest_quit",
@@ -234,11 +240,17 @@ export const w_quest_quit = defineDoor<In, QuestDone>({
     questDoor(ctx, "w_quest_quit", input, async ({ q, x, me, s }) => {
       const r = rowOf(s, q.id);
       if (r.st !== "got") return stop("quest_none");
-      x.b.sheets.set(me, setRow(s, q.id, { ...r, st: "quit", prog: [] }));
+      x.b.sheets.set(me, setRow(s, q.id, { ...r, st: "quit", prog: [], team: "" }));
       say(x, QT.line.quit(s.name, q.n), [me]);
       return null;
     }),
 });
+
+/** 초대받을 수 있나 — 아직 안 받았거나(한 번짜리를 끝냄 · 오늘 이미 함은 안 됨), 혼자 하고 있거나 */
+function canJoin(x: Loaded2, q: QuestDef, t: Sheet, today: string): boolean {
+  const r = rowOf(t, q.id);
+  return r.st === "got" ? teamOf(x.b.sheets.values(), q.id, t).length === 1 : !rowWhy(q, r, today);
+}
 
 /** 초대 — 같은 방의 살아 있는 다른 캐릭터에게(여럿 한꺼번에). 하나라도 안 되면 아무에게도 안 보내요(Y97) */
 export const w_quest_invite = defineDoor<In & { to: string[] }, QuestDone>({
@@ -259,12 +271,16 @@ export const w_quest_invite = defineDoor<In & { to: string[] }, QuestDone>({
       for (const id of input.to) {
         const t = b.sheets.get(id);
         const c = b.chars.find((y) => y.id === id);
-        // 이미 받았거나 끝낸 사람 · 이미 초대가 와 있는 사람 — 까닭은 안 알려 줘요(남의 퀘스트라서 — P5-quest)
-        if (id === me || !c?.alive || c.owner === null || !t || rowOf(t, q.id).inv || rowWhy(q, rowOf(t, q.id), today)) return stop("invite_no");
+        // 끝낸 사람 · 이미 누구와 같이 하는 사람 · 이미 초대가 와 있는 사람 — 까닭은 안 알려 줘요(남의 퀘스트라서 — P5-quest).
+        // 혼자 받아서 하고 있는 사람은 초대할 수 있어요(수락하면 하던 것을 이어서 같이 — D11-W6-2 11장)
+        if (id === me || !c?.alive || c.owner === null || !t || rowOf(t, q.id).inv || !canJoin(x, q, t, today)) return stop("invite_no");
       }
+      // 보낸 사람에게 팀 표시 — 있으면 그대로(같은 팀에 더 부르기)
+      const team = r.team || x.l.w.kit.id();
+      if (!r.team) b.sheets.set(me, setRow(s, q.id, { ...r, team }));
       for (const id of input.to) {
         const t = b.sheets.get(id)!;
-        b.sheets.set(id, setRow(t, q.id, { ...rowOf(t, q.id), inv: { from: me, n: s.name } }));
+        b.sheets.set(id, setRow(t, q.id, { ...rowOf(t, q.id), inv: { from: me, n: s.name, team } }));
       }
       const names = input.to.map((id) => b.sheets.get(id)!.name);
       // 초대한 사람과 받은 사람마다 따로 한 줄 — 여럿에게 보내도 누가 또 초대받았는지는 서로 모르게(초대는 두 사람에게만)
@@ -273,7 +289,7 @@ export const w_quest_invite = defineDoor<In & { to: string[] }, QuestDone>({
     }),
 });
 
-/** 초대에 답하기 — 받은 캐릭터의 주인만. 수락하면 받는 조건을 안 보고 받아요(6장 4번) */
+/** 초대에 답하기 — 받은 캐릭터의 주인만. 수락하면 받는 조건을 안 보고 받아서 보낸 사람과 같이 해요(6장 4번 · 11장). 혼자 하던 것이면 채운 것을 그대로 가지고 들어가요 */
 export const w_quest_answer = defineDoor<In & { ok: boolean }, QuestDone>({
   ...io,
   name: "w_quest_answer",
@@ -283,13 +299,18 @@ export const w_quest_answer = defineDoor<In & { ok: boolean }, QuestDone>({
       const { b } = x;
       const kit = x.l.w.kit;
       const r = rowOf(s, q.id);
-      if (!r.inv || r.st === "got") return stop("invite_gone");
+      if (!r.inv) return stop("invite_gone");
       const to = [me, r.inv.from];
       if (input.ok) {
         if (q.hidden || !q.goals.length) return stop("invite_gone");
-        const why = rowWhy(q, r, todayOf(b, kit));
+        const why = r.st === "got" ? null : rowWhy(q, r, todayOf(b, kit));
         if (why) return stop(why);
-        b.sheets.set(me, markPlace(startQuest(s, q, "invite", kit.now), kit, b.place, areaOf(b)));
+        // 그사이 다른 사람과 같이 하게 됐으면 두 팀에 들 수 없어요
+        if (!canJoin(x, q, s, todayOf(b, kit))) return stop("invite_gone");
+        // 부른 쪽이 그사이 모두 끝냈거나 포기했으면 혼자 해요
+        const team = r.inv.team && (await ctx.tx`select 1 from app.w_quests where world_id = ${x.r.w.id} and quest_id = ${q.id} and team = ${r.inv.team} and st = 'got' limit 1`).length ? r.inv.team : "";
+        if (r.st === "got") b.sheets.set(me, setRow(s, q.id, { ...r, inv: null, team }));
+        else b.sheets.set(me, markPlace(startQuest(s, q, "invite", kit.now, team), kit, b.place, areaOf(b)));
       } else b.sheets.set(me, setRow(s, q.id, { ...r, inv: null }));
       say(x, input.ok ? QT.line.yes(s.name, q.n) : QT.line.no(s.name, q.n), to);
       return null;

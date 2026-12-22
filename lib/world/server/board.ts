@@ -28,7 +28,8 @@ import { voidTrades } from "./trades";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
 import { loadSheets, saveSheets, type Loaded } from "./sheet";
-import { applyKicks, changedChars, kickRoomsFor, noteLocked } from "./kick";
+import { applyKicks, changedChars, kickRoomsFor, lockedRooms, noteLocked } from "./kick";
+import { matesOf } from "./team";
 import { opensWorldPlace, unlockLines, worldUnlocks } from "./unlock";
 
 /**
@@ -52,8 +53,11 @@ export async function lockRun(ctx: DoorCtx, room: string, notice: boolean): Prom
   const rooms = notice ? ((await tx`select id from app.w_rooms where world_id = ${world} and done_at is null`) as unknown as Raw[]).map((r) => r.id as string) : [];
   // 내보내기(W5-② · D11-W5-2 6장 3번): 이 방에 든 캐릭터가 함께 든, 내보내기를 켠 장소의 다른 열린 방도 같이(번호 차례) — 잠그기 전에 읽고, 잠근 뒤 다시 봐요
   const inRoom = async () => ((await tx`select character_id from app.w_room_chars where room_id = ${room}`) as unknown as Raw[]).map((r) => r.character_id as string);
-  const kick = await kickRoomsFor(tx, world, await inRoom());
-  const got = await lockInOrder(tx, { rooms: [...new Set([room, ...rooms, ...kick])] });
+  // 퀘스트를 같이 하는, 다른 방에 있는 캐릭터(D11-W6-2 11장) — 완료 카드를 그 방에도 적고 · 건넨 물건이 줄어 내보내질 수 있어서 그 사람들의 방도 같이
+  const first = await inRoom();
+  const mates = await matesOf(tx, world, first);
+  const kick = await kickRoomsFor(tx, world, [...first, ...mates.map((m) => m.id)]);
+  const got = await lockInOrder(tx, { rooms: [...new Set([room, ...rooms, ...kick, ...mates.flatMap((m) => m.room ?? [])])] });
   if (!got.rooms.includes(room)) return { ok: false, error: "notfound" };
   noteLocked(ctx, got.rooms);
   const again = await kickRoomsFor(tx, world, await inRoom());
@@ -118,7 +122,9 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const { tx, now } = ctx;
   const world = r.w.id;
   const ids = r.chars.map((c) => c.id);
-  if (lock && ids.length) await lockInOrder(tx, { chars: ids });
+  // 퀘스트를 같이 하는, 이 방에 없는 캐릭터도 같이 잠그고 실어요(D11-W6-2 11장). 잠그는 문은 잠그기 전에, 읽기만 하는 문은 아래에서 한꺼번에
+  let mates = lock ? await matesOf(tx, world, ids) : [];
+  if (lock && ids.length) await lockInOrder(tx, { chars: [...ids, ...mates.map((m) => m.id)] });
   // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 · D11-W5-3 15장 — 같은 연결에서 줄지어 보내 오가는 횟수를 줄임 · 차례 · 결과는 그대로)
   const busyQ = ids.length
     ? Promise.all([
@@ -129,7 +135,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
            where t.world_id = ${world} and t.room_id <> ${r.id} and t.ends > ${now}::timestamptz and rc.character_id = any(${ids}::text[])`,
       ])
     : Promise.resolve([[], []]);
-  const [entries, runRows, tmRows, wsRows, pRows, busyRows, defsRows, valsRows, mkRows, openRows, here] = await Promise.all([
+  const [entries, runRows, tmRows, wsRows, pRows, busyRows, defsRows, valsRows, mkRows, openRows, here, mates1] = await Promise.all([
     entriesOf(tx, world, r.place),
     tx`select data from app.w_runs where room_id = ${r.id}`,
     tx`select data from app.w_timers where room_id = ${r.id}`,
@@ -145,7 +151,10 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     tx`select visited from app.w_room_marks where room_id = ${r.id}`,
     tx`select count(*)::int as n from app.w_rooms where world_id = ${world} and done_at is null`,
     hereChars(tx, r.id, ids),
+    lock ? Promise.resolve(mates) : matesOf(tx, world, ids),
   ]);
+  mates = mates1;
+  const all = [...ids, ...mates.map((m) => m.id)];
   const [run] = runRows as unknown as Raw[];
   const runNow = (run?.data as Run | undefined) ?? null;
   if (runNow && typeof runNow.day !== "number") runNow.day = 0; // 일차를 모르던 흐름(W4-③ 앞) — 일차 +1은 안 맞음으로
@@ -164,12 +173,15 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const [mk] = mkRows as unknown as Raw[];
   const [open] = openRows as unknown as Raw[];
   // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
-  const [l, places, endings, seen] = await Promise.all([
-    loadSheets(tx, world, ids, now, [...itemRefs(blocks), ...questRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
+  const [l, places, endings, seen, mateFlags] = await Promise.all([
+    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
     placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]),
     endingDefs(tx, world, endingRefs(blocks)),
     seenOf(tx, ids),
+    // 같이 하는 사람의 "그 캐릭터만" 플래그(완수 조건 "플래그"를 한 명이라도 채웠나)
+    mates.length ? tx`select flag_id, character_id from app.w_flag_values where world_id = ${world} and character_id = any(${mates.map((m) => m.id)}::text[])` : Promise.resolve([]),
   ]);
+  for (const f of mateFlags as unknown as Raw[]) on.add(`${f.flag_id}@${f.character_id}`);
   // 퀘스트가 가리키는 장소(가 볼 곳의 이름 · 보상 "장소 열기"의 해금 플래그 — W6-②)
   const qs = [...new Set([...questRefs(blocks), ...(extra.items ?? []), ...[...l.now.values()].flatMap((s) => Object.keys(s.quests ?? {}))])].flatMap((id) => l.w.kit.quest?.(id) ?? []);
   const far = [...new Set(qs.flatMap((q) => [...q.goals.filter((g) => g.k === "place").map((g) => g.x), ...q.rewE.filter((e) => e.k === "place_open").map((e) => e.pick)]))].filter((id) => id && !places.has(id));
@@ -188,6 +200,8 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     room: r.id, sysName: (r.w.row.sys_name as string) || "", chars, sheets,
     flags: { scope: new Map(defs.map((d) => [d.id as string, d.scope as "world" | "room" | "char"])), names: new Map(defs.map((d) => [d.id as string, d.name as string])), on },
     coin: l.w.lists.coin, counts, bump: new Map(), mpcs: new Map((l.w.kit.mpcs ?? []).map((m) => [m.id, m.n])), run: runNow, roll: readRoll(rules), sys: readSys(rules.sys), out: newOut(),
+    // 줄은 잠근 방에만 적어요(잠금의 차례 — locked.ts)
+    away: new Map(mates.map((m) => [m.id, m.room && lockedRooms(ctx).has(m.room) ? m.room : null])),
     day, dayRules, timer, endings, seen,
   };
   // 퀘스트의 "장소 가기"(W6-②) — 이 방이 "지금 있는 방"인 캐릭터는 이 장소에 와 있어요(방 만들기 · 방에 넣기 · 내보내기로 온 것도 여기서 채워져요)

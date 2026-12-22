@@ -124,6 +124,16 @@ afterAll(async () => {
   await restoreDb(sql, snap);
   await sql.end();
 });
+/** 하나 · 두울이 "붕대 배달"을 저마다 받고 붕대를 하나씩 — joined면 초대해서 같이 하게 */
+async function team(joined: boolean): Promise<void> {
+  await open("떠돌이 의사");
+  expect([await act("take", "붕대 배달"), await act("take", "붕대 배달", "co2", P.two)]).toEqual([OK, OK]);
+  await sql`delete from app.w_inventory where character_id in (${P.one}, ${P.two})`;
+  const band = await itemOf("깨끗한 붕대");
+  await addBag(sql, "b-one", P.one, band, { n: 1, ord: 9 });
+  await addBag(sql, "b-two", P.two, band, { n: 1, ord: 9 });
+  if (joined) expect([await invite("붕대 배달", [P.two]), await answer("붕대 배달", true)]).toEqual([OK, OK]);
+}
 const PROBES: Record<string, () => Promise<void>> = {
   "P5-quest": async () => {
     await open("떠돌이 의사");
@@ -453,6 +463,58 @@ const PROBES: Record<string, () => Promise<void>> = {
     await sql`update app.w_quests set st = 'done', n = 1, prog = '{}', inv = ${sql.json({ from: P.one, n: "하나" })} where character_id = ${P.two}`;
     await still(async () => expect(await answer("쉼터 둘러보기", true)).toEqual(stop("quest_once")));
   },
+  Y103: async () => {
+    const band = await itemOf("깨끗한 붕대");
+    await team(false);
+    const none = async (why: string) => still(async () => {
+      expect((await mine()).quests[0]!.goals[0], why).toMatchObject({ have: 1, need: 2 });
+      expect(await act("done", "붕대 배달"), why).toEqual(stop("quest_short"));
+    });
+    // 같은 퀘스트를 따로 하는 사람의 붕대는 안 세요(초대만 보내고 아직 수락 안 한 것도)
+    await none("따로");
+    expect(await invite("붕대 배달", [P.two])).toEqual(OK);
+    await none("수락 전");
+    expect(await answer("붕대 배달", true)).toEqual(OK);
+    // 이제 합쳐서 셈 — 서로 이름과 합친 진행도만(누가 몇 개인지는 없어요)
+    const [a, b] = [(await mine()).quests[0]!, (await mine(P.two, "co2")).quests[0]!];
+    expect([a.goals[0]!.have, a.mates, a.ready, b.goals[0]!.have, b.mates, b.ready]).toEqual([2, [{ id: P.two, n: "두울" }], true, 2, [{ id: P.one, n: "하나" }], true]);
+    // 포기한 사람 · 사망한 사람은 빠져요(남은 사람은 그대로)
+    expect(await act("quit", "붕대 배달", "co2", P.two)).toEqual(OK);
+    await none("포기");
+    await act("take", "붕대 배달", "co2", P.two);
+    await none("다시 받음 = 따로");
+    await invite("붕대 배달", [P.two]);
+    await answer("붕대 배달", true);
+    await sql`update app.w_characters set body = 'dead' where id = ${P.two}`;
+    await none("사망");
+    await sql`update app.w_characters set body = 'ok' where id = ${P.two}`;
+    // 두울이 다른 방으로 가도 합쳐 세고 · 그 방에도 완료 카드
+    await sql`delete from app.w_room_chars where room_id = ${R.open} and character_id = ${P.two}`;
+    expect((await mine()).quests[0]).toMatchObject({ ready: true, mates: [{ id: P.two }] });
+    expect((await mine(P.two, "co2", null)).quests[0]).toMatchObject({ ready: true, mates: [{ id: P.one }] });
+    expect(await act("done", "붕대 배달")).toEqual(OK);
+    expect([await countOf(P.one, band), await countOf(P.two, band), await moneyOf(P.one), await moneyOf(P.two)]).toEqual([0, 0, 80, 80]);
+    expect([(await qrow(P.one, "붕대 배달"))!.st, (await qrow(P.two, "붕대 배달"))!.st]).toEqual(["done", "done"]);
+    const card = (await good<MsgPage>("co2", "w_msgs", R.gm, null)).lines.filter((l) => l.kind === "quest").at(-1)!.flow;
+    expect(card).toMatchObject({ st: "done", name: "붕대 배달", who: [{ n: "하나" }, { n: "두울" }] });
+    // 호감도 줄은 저마다 자기 방에서 자기에게만
+    expect([(await texts("co2", R.gm)).filter((t) => t.includes("호감도")).length, (await texts("co")).filter((t) => t.includes("호감도")).length]).toEqual([1, 1]);
+  },
+  R30: async () => {
+    const [band, med, q] = [await itemOf("깨끗한 붕대"), await mpcOf("떠돌이 의사"), await questOf("붕대 배달")];
+    await team(true);
+    await sql`update app.w_inventory set n = 3 where item_id = ${band}`;
+    // 하나는 이 방 · 두울은 다른 방(같은 장터 — 의사가 있는 곳)
+    await sql`delete from app.w_room_chars where room_id = ${R.open} and character_id = ${P.two}`;
+    await putAt(R.gm, await placeOf("market"));
+    await open("떠돌이 의사", "co2", P.two, R.gm);
+    const both = await Promise.all([act("done", "붕대 배달"), act("done", "붕대 배달", "co2", P.two, R.gm)]);
+    expect(both.filter((r) => r.ok), JSON.stringify(both)).toHaveLength(1);
+    expect(both.filter((r) => !r.ok)).toEqual([stop("quest_none")]);
+    expect((await countOf(P.one, band)) + (await countOf(P.two, band))).toBe(4);
+    expect([await moneyOf(P.one), await moneyOf(P.two), await favorOf(P.one, med), await favorOf(P.two, med)]).toEqual([80, 80, 20, 20]);
+    expect((await sql`select n from app.w_quests where quest_id = ${q}`).map((r) => r.n)).toEqual([1, 1]);
+  },
   R29: async () => {
     await open("떠돌이 의사");
     const [band, med, q] = [await itemOf("깨끗한 붕대"), await mpcOf("떠돌이 의사"), await questOf("붕대 배달")];
@@ -535,6 +597,60 @@ describe("퀘스트 · 교육 연습실", () => {
     await putAt(R.open, await placeOf("yard"));
     expect(await act("done", "할머니의 장부")).toEqual(OK);
     expect([await countOf(P.one, await itemOf("낡은 장부")), await countOf(P.one, await itemOf("에너지 바")), await favorOf(P.one, await mpcOf("상인 할머니"))]).toEqual([0, 1, 5]);
+  });
+  it("같이 하는 퀘스트 — 장부를 한 명이 주우면 둘 다 완료(따로 받은 뒤 초대) · 완료 처리 블록도 같이", async () => {
+    await open("할머니의 부탁을 듣는다");
+    await open("할머니의 부탁을 듣는다", "co2", P.two);
+    expect([await invite("할머니의 장부", [P.two]), await answer("할머니의 장부", true)]).toEqual([OK, OK]);
+    // 이미 같이 하는 사람은 다시 못 불러요
+    await still(async () => expect(await invite("할머니의 장부", [P.two])).toEqual(stop("invite_no")));
+    await open("낡은 장부를 줍는다", "co2", P.two);
+    expect((await mine()).quests[0]).toMatchObject({ ready: true, goals: [{ have: 1, need: 1 }] });
+    const ledger = await itemOf("낡은 장부");
+    await open("할머니께 장부 이야기를 한다");
+    const bar = await itemOf("에너지 바");
+    expect([await countOf(P.two, ledger), await countOf(P.one, bar), await countOf(P.two, bar)]).toEqual([0, 1, 1]);
+    expect([(await qrow(P.one, "할머니의 장부"))!.st, (await qrow(P.two, "할머니의 장부"))!.st]).toEqual(["done", "done"]);
+  });
+  it("부른 쪽이 먼저 끝냈거나 포기했으면 수락해도 혼자 해요 · 0037 앞에 보낸 초대(표시 없음)도", async () => {
+    await open("장터 게시판");
+    await act("take", "쉼터 둘러보기");
+    await invite("쉼터 둘러보기", [P.two]);
+    await act("quit", "쉼터 둘러보기");
+    expect(await answer("쉼터 둘러보기", true)).toEqual(OK);
+    expect((await mine(P.two, "co2")).quests[0]!.mates).toEqual([]);
+    // 포기한 사람 · 없는 팀에 수락한 사람 — 표시가 안 남아요
+    expect((await sql`select team from app.w_quests`).map((r) => r.team)).toEqual(["", ""]);
+    await act("quit", "쉼터 둘러보기", "co2", P.two);
+    await act("take", "쉼터 둘러보기");
+    await sql`update app.w_quests set inv = ${sql.json({ from: P.one, n: "하나" })} where character_id = ${P.two}`;
+    expect(await answer("쉼터 둘러보기", true)).toEqual(OK);
+    expect((await mine(P.two, "co2")).quests[0]!.mates).toEqual([]);
+  });
+  it("다른 방에 있는 같이 하는 사람도 잠그고 읽어요 — 그 사람이 막 물건을 버리면 완료가 안 돼요", async () => {
+    await team(true);
+    await sql`delete from app.w_room_chars where room_id = ${R.open} and character_id = ${P.two}`;
+    let done: Promise<unknown> | null = null;
+    await sql.begin(async (tx) => {
+      await tx`select 1 from app.w_characters where id = ${P.two} for update`;
+      done = act("done", "붕대 배달");
+      await new Promise((r) => setTimeout(r, 500));
+      await tx`delete from app.w_inventory where character_id = ${P.two}`;
+    });
+    expect(await done).toEqual(stop("quest_short"));
+    expect([await moneyOf(P.one), await moneyOf(P.two), await countOf(P.one, await itemOf("깨끗한 붕대"))]).toEqual([50, 50, 1]);
+  });
+  it("약초 감별은 관찰을 올리고 관찰로 판정해요 — 첫 주스탯이 끝까지 올라도 안 막혀요", async () => {
+    await open("떠돌이 의사");
+    const [t] = await sql`select data from app.w_list_items where id = ${await trainOf("약초 감별")}`;
+    const look = ((await rules()).stats as { id: string; n: string }[] | undefined)?.find((s) => s.n === "관찰")?.id ?? "s3";
+    expect(t!.data).toMatchObject({ stat: look, cs: look });
+    expect((await doc()).edu.map((e) => e.n)).toContain("약초 감별");
+    _setRollForTests((_a, max) => max);
+    const before = JSON.parse(await statOf(P.one)) as Record<string, number>;
+    expect((await edu("약초 감별")).ok).toBe(true);
+    const after = JSON.parse(await statOf(P.one)) as Record<string, number>;
+    expect(after[look]).toBe((before[look] ?? 0) + 1);
   });
   it("캐릭터 없이 여는 창(GM 쪽은 보기만) · 방에 없는 캐릭터의 퀘스트창은 보기만", async () => {
     await open("떠돌이 의사");

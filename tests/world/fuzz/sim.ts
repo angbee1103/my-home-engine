@@ -153,7 +153,7 @@ export class Sim {
     this.board = board ?? {
       room: "r-fuzz", sysName: "시스템",
       chars: world.chars.map((c): BChar => ({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: c.busy ? "r-other" : null })),
-      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const } } } : {}) }])),
+      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const, team: world.got.length > 1 ? "tm-1" : "" } } } : {}) }])),
       flags: {
         scope: new Map([[p.flags.world, "world"], [p.flags.room, "room"], [p.flags.char, "char"], [p.flags.never, "world"]]),
         names: new Map([[p.flags.world, `${CANARY.flag}-w`], [p.flags.room, `${CANARY.flag}-r`], [p.flags.char, `${CANARY.flag}-c`], [p.flags.never, `${CANARY.flag}-z`]]),
@@ -384,6 +384,9 @@ export class Sim {
         if (!q) return bad("3-모양", `목록에 없는 퀘스트를 받았어요(${s.id} · ${id})`);
         if (q.rep === "once" && r.n > 1) bad("3-모양", `한 번짜리 퀘스트를 여러 번 끝냈어요(${s.id} · ${id} · ${r.n})`);
         if (r.prog.some((k) => !q.goals.some((g) => `${g.k}:${g.x}` === k)) || new Set(r.prog).size !== r.prog.length || (r.st !== "got" && r.prog.length)) bad("3-모양", `진행도가 이상해요(${s.id} · ${id} · ${r.st} · ${r.prog.join(",")})`);
+        // 같이 하는 표시는 진행 중일 때만(D11-W6-2 11장)
+        if (r.st !== "got" && r.team) bad("3-모양", `끝난 퀘스트에 같이 하는 표시가 남았어요(${s.id} · ${id})`);
+        if (r.team) this.seen.add("q:team");
         this.seen.add(`q:${r.st}`);
         if (r.prog.length) this.seen.add("q:prog");
       }

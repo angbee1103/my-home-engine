@@ -141,4 +141,5 @@ export const Y: Line[] = [
   { id: "Y100", who: ["co2", "guest"], seat: ["in_room", "watcher"], action: "w_msgs", target: "card:퀘스트 · 교육의 줄", via: ["api"], expect: "absent", say: "퀘스트 카드 · 줄에서 남의 진행도 · 호감도 보상 · 초대 · 포기 · 화폐 잔액 · 남은 훈련 횟수 = 다른 참여자 · 구경꾼에게 0", since: "W6-2" },
   { id: "Y101", who: "co", seat: "in_room", action: "w_press", target: "entry:조건 '퀘스트 상태'", via: ["api"], expect: "ok", say: "조건 '퀘스트 상태'(안 받음 · 받음 · 완료)가 붙은 진입 = 상태대로 보이고 숨음 · 퀘스트 시스템을 끈 세계면 안 맞음", since: "W6-2" },
   { id: "Y102", who: ["co", "member1", "guest"], seat: ["in_room", "gm", "watcher"], action: "w_quest_answer", target: "quest:남에게 온 초대", via: ["api"], expect: "blocked", say: "퀘스트 초대에 답하기: 남에게 온 초대 · 없는 초대 · 이미 받은 뒤 · 숨긴 퀘스트 · 손님 · 구경꾼 · GM 모드 = 거절 / 수락하면 받는 조건은 안 보지만 한 번짜리를 끝낸 뒤면 거절", since: "W6-2" },
+  { id: "Y103", who: "co", seat: "in_room", action: "w_quest_done", target: "quest:같이 하지 않는 사람의 몫", via: ["api"], expect: "blocked", say: "퀘스트 완료 — 같이 하는 사람: 같은 퀘스트를 따로 하는 사람 · 포기한 사람 · 사망한 사람의 물건과 진행도는 안 세고 안 나감 · 보상 0 / 같이 하는 사람이면 다른 방에 있어도 합쳐 세고 모두 끝남", since: "W6-2" },
 ];

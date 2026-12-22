@@ -67,8 +67,10 @@ export type Board = {
   /** 시스템 계정 이름(말하는 이 = 시스템 계정) */
   sysName: string;
   chars: BChar[];
-  /** 방에 든 캐릭터의 놀이 상태(조건 · 판정 · 턴) */
+  /** 방에 든 캐릭터의 놀이 상태(조건 · 판정 · 턴) + 그 캐릭터와 퀘스트를 같이 하는, 이 방에 없는 캐릭터(away) */
   sheets: Map<string, Sheet>;
+  /** 이 방에 없는데 같이 실은 캐릭터 → 지금 있는 방(그 방에 줄을 적을 수 있을 때만 · 없으면 null) — W6-② 같이 하는 퀘스트 */
+  away?: Map<string, string | null>;
   /** 플래그 정의(범위 · 이름)와 켜진 값 — 열쇠: 세계 = 플래그 / 방 = 플래그@r / 캐릭터 = 플래그@캐릭터 */
   flags: { scope: Map<string, "world" | "room" | "char">; names: Map<string, string>; on: Set<string> };
   /** 화폐 이름(목록 설정) */

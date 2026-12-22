@@ -111,7 +111,7 @@ export type Sheet = {
  * prog = 받은 뒤에 채운 완수 조건(장소 가기 · 판정 성공 — "종류:무엇") · n = 지금까지 완료한 수 · day = 마지막으로 완료한 날("하루마다"의 열쇠) ·
  * via = 어떻게 받았나(give 받음 · invite 초대받음 — 초대받아 온 퀘스트는 다시 초대 못 함) · inv = 받은 초대(누가)
  */
-export type QRow = { st: "none" | "got" | "done" | "quit"; prog: readonly string[]; n: number; day: string; via: "give" | "invite"; inv: { from: string; n: string } | null; at: number };
+export type QRow = { st: "none" | "got" | "done" | "quit"; prog: readonly string[]; n: number; day: string; via: "give" | "invite"; inv: { from: string; n: string; /** 수락하면 들어갈 팀(0037 앞에 보낸 초대에는 없어요) */ team?: string } | null; at: number; /** 같이 하는 사람들의 표시 — 같은 퀘스트를 진행 중이고 표시가 같으면 한 팀 · 혼자면 빈 글(D11-W6-2 11장) */ team: string };
 
 /** 엔진에 넘기는 바깥 — 시계 · 주사위 · 번호 만들기는 부르는 쪽 것이에요 */
 export type Kit = {

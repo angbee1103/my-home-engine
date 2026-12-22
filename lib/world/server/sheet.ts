@@ -107,7 +107,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     // 호감도(W6-① — 캐릭터 × MPC)
     tx`select character_id, mpc_id, n from app.w_favor where character_id = any(${list})`,
     // 퀘스트(W6-② — 캐릭터 × 퀘스트 · 받은 초대까지)
-    tx`select character_id, quest_id, st, prog, n, day_key, via, inv, got_at from app.w_quests where character_id = any(${list})`,
+    tx`select character_id, quest_id, st, prog, n, day_key, via, inv, got_at, team from app.w_quests where character_id = any(${list})`,
   ]);
   const [chars, states, bags, fxs, claims, held, favors, qs] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
   const before = new Map<string, Sheet>();
@@ -178,7 +178,7 @@ function qrowOf(r: Raw): QRow {
   const inv = r.inv && typeof r.inv === "object" ? (r.inv as Record<string, unknown>) : null;
   return {
     st: r.st as QRow["st"], prog: (r.prog as string[] | null) ?? [], n: Number(r.n), day: r.day_key as string, via: r.via === "invite" ? "invite" : "give",
-    inv: inv && typeof inv.from === "string" ? { from: inv.from, n: typeof inv.n === "string" ? inv.n : "" } : null, at: ms(r.got_at) ?? 0,
+    inv: inv && typeof inv.from === "string" ? { from: inv.from, n: typeof inv.n === "string" ? inv.n : "", ...(typeof inv.team === "string" ? { team: inv.team } : {}) } : null, at: ms(r.got_at) ?? 0, team: (r.team as string | null) ?? "",
   };
 }
 /** DB의 쓴 수(종류 → 0 이상의 정수 · 모르는 값은 버려요) */
@@ -259,9 +259,9 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
       const o = was?.quests?.[q];
       if (o === r || (o && same(o, r))) continue;
       await tx`
-        insert into app.w_quests (world_id, character_id, quest_id, st, prog, n, day_key, via, inv, got_at, updated_at)
-        values (${world}, ${id}, ${q}, ${r.st}, ${[...r.prog]}, ${r.n}, ${r.day}, ${r.via}, ${r.inv ? tx.json(r.inv as never) : null}, ${r.at ? new Date(r.at) : null}, ${now}::timestamptz)
-        on conflict (character_id, quest_id) do update set st = excluded.st, prog = excluded.prog, n = excluded.n, day_key = excluded.day_key, via = excluded.via, inv = excluded.inv, got_at = excluded.got_at, updated_at = excluded.updated_at`;
+        insert into app.w_quests (world_id, character_id, quest_id, st, prog, n, day_key, via, inv, got_at, team, updated_at)
+        values (${world}, ${id}, ${q}, ${r.st}, ${[...r.prog]}, ${r.n}, ${r.day}, ${r.via}, ${r.inv ? tx.json(r.inv as never) : null}, ${r.at ? new Date(r.at) : null}, ${r.team}, ${now}::timestamptz)
+        on conflict (character_id, quest_id) do update set st = excluded.st, prog = excluded.prog, n = excluded.n, day_key = excluded.day_key, via = excluded.via, inv = excluded.inv, got_at = excluded.got_at, team = excluded.team, updated_at = excluded.updated_at`;
     }
 
     // 받을 것(W3-②) — 줄마다 새로 생기거나 · 빠지거나(받기 · 버리기)

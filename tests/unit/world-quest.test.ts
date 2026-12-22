@@ -3,7 +3,7 @@ import { dropItem, useItem } from "@/lib/world/engine/bag";
 import { readEntry, type Entry } from "@/lib/world/engine/blocks";
 import { check1, type Cond } from "@/lib/world/engine/cond";
 import { doEdu, eduKey, eduWhy } from "@/lib/world/engine/edu";
-import { QROW_0, allMet, boardQuests, goalsNow, lockedBy, markPlace, moveFree, questNeed, rowOf, rowWhy, takeWhy } from "@/lib/world/engine/quest";
+import { QROW_0, allMet, boardQuests, goalsNow, lockedBy, markPlace, moveFree, questNeed, rowOf, rowWhy, takeWhy, teamOf } from "@/lib/world/engine/quest";
 import { finishQuest, giveQuest } from "@/lib/world/engine/questBlock";
 import { boardBase, condCtx, mapMove, newOut, noRun, press, type BChar, type Board } from "@/lib/world/engine/run";
 import { readPlace } from "@/lib/world/engine/places";
@@ -195,6 +195,65 @@ describe("받기 · 진행도 · 완료", () => {
     expect([at("got", { st: "got" }), at("done", { st: "done" }), at("got", { st: "done" }), at("done")]).toEqual([true, true, false, false]);
     b.sys = { ...b.sys, quest: false };
     expect([at("none"), at("got", { st: "got" })]).toEqual([false, false]);
+  });
+});
+
+describe("같이 하는 퀘스트(D11-W6-2 11장)", () => {
+  const off = { flagOn: () => false, place: null, area: null };
+  const [band, go] = QUESTS as [QuestDef, QuestDef];
+  const with3 = (o: Partial<Board> = {}) => {
+    const b = boardOf({ quests: { "q-band": got({ team: "t", at: 2 }) }, bag: [row("a1", "band", 2)] }, o);
+    b.sheets.set("b", sheet("b", { quests: { "q-band": got({ team: "t", at: 1 }) }, bag: [row("b1", "band", 5)] }));
+    b.sheets.set("c", { ...sheet("c", { quests: { "q-band": got({ team: "t", at: 3 }) } }), name: "세엣" });
+    return b;
+  };
+  it("한 팀 = 같은 퀘스트를 진행 중이고 표시가 같은 살아 있는 사람 — 혼자 · 끝낸 사람 · 다른 퀘스트의 같은 표시 · 사망은 빠져요", () => {
+    const a = sheet("a", { quests: { "q-band": got({ team: "t" }), "q-go": got() } });
+    const others = [
+      sheet("b", { quests: { "q-band": got({ team: "t" }) } }), sheet("c", { quests: { "q-band": got({ team: "u" }) } }), sheet("d", { quests: { "q-go": got({ team: "t" }) } }),
+      sheet("e", { alive: false, quests: { "q-band": got({ team: "t" }) } }), sheet("f", { quests: { "q-band": got({ team: "t", st: "quit" }) } }), sheet("g", { quests: { "q-band": got(), "q-go": got() } }),
+    ];
+    const ids = (q: string, me = a) => teamOf([a, ...others], q, me).map((s) => s.id);
+    expect([ids("q-band"), ids("q-go"), ids("q-band", others[4]), ids("none")]).toEqual([["a", "b"], ["a"], ["f"], ["a"]]);
+  });
+  it("완수 조건 — 건네기는 더하고 · 장소 · 판정 · 플래그는 한 명이라도", () => {
+    const b = with3();
+    const a = b.sheets.get("a")!;
+    expect(goalsNow(band, a, off).map((g) => g.have)).toEqual([2]);
+    expect(goalsNow(band, a, off, teamOf(b.sheets.values(), "q-band", a)).map((g) => g.have)).toEqual([3]);
+    const x = sheet("a", { quests: { "q-go": got({ team: "t", prog: ["place:pl-b"] }) } });
+    const y = sheet("b", { quests: { "q-go": got({ team: "t", prog: ["roll:s1"] }) } });
+    expect(goalsNow(go, x, { ...off, flagOn: (_f, c) => c === "b" }, [x, y]).map((g) => g.have)).toEqual([1, 1, 1]);
+    expect(goalsNow(go, x, { ...off, flagOn: (_f, c) => c === "b" }).map((g) => g.have)).toEqual([1, 0, 0]);
+  });
+  it("한 명이 완료하면 모두 끝 — 누른 사람의 물건부터 필요한 만큼만 · 보상은 모두에게 · 카드 하나에 모두", () => {
+    const b = with3();
+    finishQuest(b, kitOf(), noRun(band.n, "a", NOW), "", band, ["a", "b"]);
+    const bags = ["a", "b", "c"].map((id) => b.sheets.get(id)!.bag.map((x) => [x.item, x.n]));
+    expect(bags).toEqual([[["candy", 2]], [["band", 4], ["candy", 2]], [["candy", 2]]]);
+    expect(["a", "b", "c"].map((id) => { const s = b.sheets.get(id)!; return [s.money, s.bars.hp, s.favor!.doc, rowOf(s, "q-band").st, rowOf(s, "q-band").n, rowOf(s, "q-band").team]; })).toEqual(Array(3).fill([130, 60, 20, "done", 1, ""]));
+    expect(cards(b, "quest")).toHaveLength(1);
+    expect(cards(b, "quest")[0]).toMatchObject({ st: "done", who: [{ id: "a" }, { id: "b" }, { id: "c" }] });
+  });
+  it("다른 방에 있는 사람 — 그 방에도 완료 카드 · 그 사람에게만 가는 줄 · 효과 줄은 그 방에 / 방을 모르면 이 방에만", () => {
+    const b = with3({ away: new Map([["b", "r2"], ["c", null]]) });
+    finishQuest(b, kitOf(), noRun(band.n, "a", NOW), "", band, ["a"]);
+    expect(b.out.lines.filter((l) => l.kind === "quest").map((l) => l.room)).toEqual(["r1", "r2"]);
+    const fav = b.out.lines.filter((l) => l.scope === "chars" && l.text.includes("호감도")).map((l) => [l.room, l.to]);
+    expect(fav).toEqual([["r1", ["a"]], ["r2", ["b"]], ["r1", ["c"]]]);
+    const hpLines = b.out.lines.filter((l) => l.scope === "room" && l.text.includes("체력 +10"));
+    expect(hpLines.map((l) => [l.room, l.text.includes("두리")])).toEqual([["r1", false], ["r2", true]]);
+  });
+  it("[퀘스트 · 주기]로 한 번에 여러 명이 받으면 한 팀 · 한 명이면 혼자 · 완료하거나 다시 받으면 표시가 지워져요", () => {
+    const b = boardOf();
+    giveQuest(b, kitOf(), band, ["a", "b"]);
+    const team = (id: string) => rowOf(b.sheets.get(id)!, "q-band").team;
+    expect(team("a")).not.toBe("");
+    expect(team("a")).toBe(team("b"));
+    finishQuest(b, kitOf(), noRun(band.n, "a", NOW), "", band, ["b"]);
+    expect([team("a"), team("b"), rowOf(b.sheets.get("a")!, "q-band").st]).toEqual(["", "", "done"]);
+    giveQuest(b, kitOf(), band, ["a"]);
+    expect(team("a")).toBe("");
   });
 });
 

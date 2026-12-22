@@ -7,7 +7,7 @@ import type { Goal, QuestDef } from "../quests";
 import { check, type CondCtx } from "./cond";
 import type { Kit, QRow, Sheet } from "./types";
 
-export const QROW_0: QRow = { st: "none", prog: [], n: 0, day: "", via: "give", inv: null, at: 0 };
+export const QROW_0: QRow = { st: "none", prog: [], n: 0, day: "", via: "give", inv: null, at: 0, team: "" };
 export const rowOf = (s: Pick<Sheet, "quests">, q: string): QRow => s.quests?.[q] ?? QROW_0;
 export const setRow = (s: Sheet, q: string, r: QRow): Sheet => ({ ...s, quests: { ...(s.quests ?? {}), [q]: r } });
 export const goalKey = (g: Pick<Goal, "k" | "x">): string => `${g.k}:${g.x}`;
@@ -54,7 +54,21 @@ export function takeWhy(q: QuestDef | undefined, s: Sheet, x: CondCtx, today: st
   return rowWhy(q, rowOf(s, q.id), today);
 }
 /** 받아요 — 진행도는 처음부터(받을 때 이미 그 장소면 부르는 쪽이 markPlace로 바로 채워요) */
-export const startQuest = (s: Sheet, q: QuestDef, via: QRow["via"], now: number): Sheet => setRow(s, q.id, { ...rowOf(s, q.id), st: "got", prog: [], via, inv: null, at: now });
+export const startQuest = (s: Sheet, q: QuestDef, via: QRow["via"], now: number, team = ""): Sheet => setRow(s, q.id, { ...rowOf(s, q.id), st: "got", prog: [], via, inv: null, at: now, team });
+
+/* ── 같이 하는 사람(D11-W6-2 11장) ── */
+
+/**
+ * 그 퀘스트를 같이 하는 사람들 — 나 먼저, 그다음은 받은 차례. 살아 있고 진행 중인 사람만.
+ * all = 판에 실은 한 벌들(다른 방에 있는 같이 하는 사람도 서버가 같이 실어요). 혼자거나 진행 중이 아니면 나만
+ */
+export function teamOf(all: Iterable<Sheet>, q: string, me: Sheet): Sheet[] {
+  const r = rowOf(me, q);
+  if (r.st !== "got" || !r.team) return [me];
+  const at = (s: Sheet) => rowOf(s, q);
+  const mates = [...all].filter((s) => s.id !== me.id && s.alive && at(s).st === "got" && at(s).team === r.team);
+  return [me, ...mates.sort((a, b) => at(a).at - at(b).at || (a.id < b.id ? -1 : 1))];
+}
 
 /* ── 진행도 ── */
 
@@ -78,14 +92,16 @@ export const markRoll = (s: Sheet, kit: Pick<Kit, "quest" | "questOn">, stat: st
 /** 진행도를 볼 때 필요한 것 — 플래그가 켜져 있나 · 지금 있는 장소 · 그 지역 */
 export type GoalCtx = { flagOn: (flag: string, char: string | null) => boolean; place: string | null; area: string | null };
 export type GoalNow = { g: Goal; have: number; need: number };
-/** 완수 조건마다 지금 얼마나 — 건네기 · 플래그는 지금 셈 · 장소 · 판정은 받은 뒤에 한 것 · 처치는 W8-①부터 */
-export function goalsNow(q: QuestDef, s: Sheet, x: GoalCtx): GoalNow[] {
-  const r = rowOf(s, q.id);
+/**
+ * 완수 조건마다 지금 얼마나 — 건네기 · 플래그는 지금 셈 · 장소 · 판정은 받은 뒤에 한 것 · 처치는 W8-①부터.
+ * team = 같이 하는 사람들(나 포함 — teamOf): 건네기는 모두의 것을 더하고, 나머지는 한 명이라도 했으면 채운 것(D11-W6-2 11장)
+ */
+export function goalsNow(q: QuestDef, s: Sheet, x: GoalCtx, team: readonly Sheet[] = [s]): GoalNow[] {
   return q.goals.map((g) => {
-    const done = r.prog.includes(goalKey(g));
+    const done = team.some((t) => rowOf(t, q.id).prog.includes(goalKey(g)));
     const have =
-      g.k === "give" ? Math.min(g.c, openItem(s, g.x))
-      : g.k === "flag" ? Number(x.flagOn(g.x, s.id))
+      g.k === "give" ? Math.min(g.c, team.reduce((a, t) => a + openItem(t, g.x), 0))
+      : g.k === "flag" ? Number(team.some((t) => x.flagOn(g.x, t.id)))
       : g.k === "place" ? Number(done || g.x === x.place || (x.area !== null && g.x === x.area))
       : g.k === "roll" ? Number(done)
       : 0;
@@ -105,10 +121,22 @@ export function takeOpen(s: Sheet, item: string, n: number): Sheet {
   }
   return less.size ? { ...s, bag: s.bag.flatMap((b) => (!less.has(b.id) ? [b] : less.get(b.id)! > 0 ? [{ ...b, n: less.get(b.id)! }] : [])) } : s;
 }
-/** 건네기 물건을 빼요 — 모자라면 가진 만큼(완료 처리 블록) */
-export const payGoals = (s: Sheet, q: QuestDef): Sheet => q.goals.reduce((a, g) => (g.k === "give" ? takeOpen(a, g.x, g.c) : a), s);
+/** 건네기 물건을 빼요 — 앞사람(완료를 누른 사람)의 것부터 필요한 만큼만 · 다 합쳐도 모자라면 가진 만큼(완료 처리 블록) */
+export function payGoals(team: readonly Sheet[], q: QuestDef): Sheet[] {
+  let out = [...team];
+  for (const g of q.goals) {
+    if (g.k !== "give") continue;
+    let left = g.c;
+    out = out.map((s) => {
+      const n = Math.min(left, openItem(s, g.x));
+      left -= n;
+      return n > 0 ? takeOpen(s, g.x, n) : s;
+    });
+  }
+  return out;
+}
 /** 완료로 적어요 */
-export const closeRow = (s: Sheet, q: string, today: string): Sheet => setRow(s, q, { ...rowOf(s, q), st: "done", prog: [], n: rowOf(s, q).n + 1, day: today });
+export const closeRow = (s: Sheet, q: string, today: string): Sheet => setRow(s, q, { ...rowOf(s, q), st: "done", prog: [], team: "", n: rowOf(s, q).n + 1, day: today });
 
 /* ── 게시판 ── */
 

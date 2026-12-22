@@ -92,7 +92,7 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_places", readers: "아무도(장소 — 서버만 · 겉은 장소 문이 보이는 장소만 · 해금 전은 이름 없는 '?' · Y65 · Y66 · W5-①)", direct: false, inner: false, since: "W5-1" },
   { name: "app.w_place_links", readers: "아무도(장소 연결 — 서버만 · 겉은 장소 문이 '갈 수 있나'만 · W5-①)", direct: false, inner: false, since: "W5-1" },
   { name: "app.w_favor", readers: "그 캐릭터의 주인 · GM 쪽(호감도 — 문으로만 · MPC 창의 내 몫 · W6-①)", direct: false, inner: false, since: "W6-1" },
-  { name: "app.w_quests", readers: "그 캐릭터의 주인 · GM 쪽(퀘스트 상태 · 진행도 · 받은 초대 — 문으로만 · W6-②)", direct: false, inner: false, since: "W6-2" },
+  { name: "app.w_quests", readers: "그 캐릭터의 주인 · GM 쪽(퀘스트 상태 · 진행도 · 받은 초대 · 같이 하는 표시 — 문으로만 · W6-②)", direct: false, inner: false, since: "W6-2" },
   { name: "app.w_shop_stock", readers: "아무도(상점 재고의 판 수 — 서버만 · 겉은 MPC 창이 남은 수만 · W6-①)", direct: false, inner: false, since: "W6-1" },
 ];
 

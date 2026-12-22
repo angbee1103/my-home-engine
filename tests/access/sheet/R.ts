@@ -51,4 +51,5 @@ export const R: Line[] = [
   { id: "R27", who: "co", seat: "in_room", action: "w_press", target: "run:내보내기와 진입 누름 · 방 들어가기가 겹침", via: ["api"], expect: "ok", say: "내보내기와 그 방의 진입 누름 · 방 들어가기가 동시에 — 차례대로(내보내기 장소의 방을 같이 잠금) · 결과가 한 가지(내보내진 캐릭터는 그 장소의 방에 없음)", since: "W5-2" },
   { id: "R13", who: ["co", "co2"], seat: "in_room", action: "w_shop_buy", target: "item:재고 1개 남은 물건", via: ["api"], expect: "ok", say: "재고 1개 남은 물건을 두 사람이 동시에 삼 / 같은 번호표로 두 번 — 한 사람만 · 늦은 쪽은 '방금 다 나갔어요' · 화폐 · 가방 · 재고가 한 번만 바뀜", since: "W6-1" },
   { id: "R29", who: ["co"], seat: "in_room", action: "w_quest_done", target: "quest:같은 퀘스트를 두 번 완료", via: ["api"], expect: "ok", say: "같은 퀘스트 [완료하기]를 두 기기에서 동시에 / 같은 번호표로 두 번 — 보상 · 건네기 · 호감도가 한 번만(늦은 쪽은 '받지 않은 퀘스트')", since: "W6-2" },
+  { id: "R30", who: ["co", "co2"], seat: "in_room", action: "w_quest_done", target: "quest:같이 하는 퀘스트를 두 방에서", via: ["api"], expect: "ok", say: "같이 하는 두 사람이 서로 다른 방에서 [완료하기]를 동시에 — 한 번만 끝나고 물건은 필요한 만큼만 나가고 보상은 한 사람에 한 번씩", since: "W6-2" },
 ];

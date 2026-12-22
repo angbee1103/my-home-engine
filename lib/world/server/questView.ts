@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { mpcHere } from "../engine/mpc";
-import { allMet, goalsNow, rowOf, takeWhy, type GoalCtx } from "../engine/quest";
+import { allMet, goalsNow, rowOf, takeWhy, teamOf, type GoalCtx } from "../engine/quest";
 import { allRewards, areaOf, namesOf, todayOf } from "../engine/questBlock";
 import { condCtx, flagOn, type Board } from "../engine/run";
 import type { Kit, Sheet } from "../engine/types";
@@ -39,26 +39,27 @@ export function giverHere(q: QuestDef, b: Board, kit: Kit, boards: ReadonlySet<s
   return q.from !== "board" || !kit.board?.(q.board) || boards.has(q.board);
 }
 
-export type FaceCtx = { kit: Kit; coin: string; names: NameOf; goal: GoalCtx; here: (q: QuestDef) => boolean; /** 내가 보낸, 답을 기다리는 초대(퀘스트 → 이름) */ wait?: ReadonlyMap<string, string[]> };
+export type FaceCtx = { kit: Kit; coin: string; names: NameOf; goal: GoalCtx; here: (q: QuestDef) => boolean; /** 내가 보낸, 답을 기다리는 초대(퀘스트 → 이름) */ wait?: ReadonlyMap<string, string[]>; /** 판에 실은 한 벌들(같이 하는 사람 찾기) */ all: () => Iterable<Sheet> };
 export function faceCtx(x: Loaded2, boards: ReadonlySet<string>, wait?: FaceCtx["wait"]): FaceCtx {
   const { b } = x;
   const kit = x.l.w.kit;
   return {
     kit, coin: b.coin, names: namesOf(b.places, kit), goal: { flagOn: (f, c) => flagOn(b, f, c), place: b.place, area: areaOf(b) },
-    here: (q) => giverHere(q, b, kit, boards), ...(wait ? { wait } : {}),
+    here: (q) => giverHere(q, b, kit, boards), all: () => b.sheets.values(), ...(wait ? { wait } : {}),
   };
 }
 /** 퀘스트 하나의 겉(s = 없으면 GM이 보기만 — 진행도 0) */
 export function questFace(q: QuestDef, s: Sheet | null, x: FaceCtx): QuestFace {
   const r = s ? rowOf(s, q.id) : null;
   const st = r?.st === "got" ? "got" : r?.st === "done" ? "done" : "open";
-  const now = s && st !== "done" ? goalsNow(q, s, x.goal) : q.goals.map((g) => ({ g, have: st === "done" ? g.c : 0, need: g.c }));
+  const team = s && st === "got" ? teamOf(x.all(), q.id, s) : [];
+  const now = s && st !== "done" ? goalsNow(q, s, x.goal, team.length ? team : [s]) : q.goals.map((g) => ({ g, have: st === "done" ? g.c : 0, need: g.c }));
   const from = q.from === "mpc" ? (x.kit.mpc?.(q.mpc)?.n ?? "") : q.from === "board" ? (x.kit.board?.(q.board)?.n ?? "") : "";
   const ready = st === "got" && allMet(now);
   return {
     id: q.id, n: q.n, d: q.d, st, via: r?.via ?? "give", from: { k: from ? q.from : "block", n: from },
     goals: now.map((g) => ({ t: goalText(g.g, x.names), have: Math.min(g.have, g.need), need: g.need })), ready, here: st === "got" && x.here(q),
-    rew: allRewards(x.coin, x.kit, q), rep: { rep: q.rep, retake: q.retake, invite: q.invite }, canInvite: st === "got" && q.invite && r?.via !== "invite", wait: [...(x.wait?.get(q.id) ?? [])],
+    rew: allRewards(x.coin, x.kit, q), rep: { rep: q.rep, retake: q.retake, invite: q.invite }, canInvite: st === "got" && q.invite && r?.via !== "invite", wait: [...(x.wait?.get(q.id) ?? [])], mates: team.slice(1).map((t) => ({ id: t.id, n: t.name })),
   };
 }
 /** 창에 뜨는 것 — 지금 받을 수 있는 것(보이는 목록 안에서) + 여기서 받아 진행 중인 것. 다시 받을 수 있는 퀘스트는 "받기"로 보여요 */
@@ -74,4 +75,4 @@ export function windowFaces(all: readonly QuestDef[], shown: readonly QuestDef[]
 }
 /** 받은 초대(정의를 아는 퀘스트만 — 지워진 퀘스트의 초대는 안 보여요) */
 export const invitesOf = (s: Sheet | undefined, kit: Kit): { q: QuestDef; from: string }[] =>
-  Object.entries(s?.quests ?? {}).flatMap(([id, r]) => { const q = r.inv && r.st !== "got" ? kit.quest?.(id) : undefined; return q && !q.hidden ? [{ q, from: r.inv!.n }] : []; });
+  Object.entries(s?.quests ?? {}).flatMap(([id, r]) => { const q = r.inv ? kit.quest?.(id) : undefined; return q && !q.hidden ? [{ q, from: r.inv!.n }] : []; });

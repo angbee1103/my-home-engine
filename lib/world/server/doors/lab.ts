@@ -276,7 +276,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   const old = new Map(((await tx`select id, data ->> 'lab_key' as k from app.w_places where world_id = ${world} and data ? 'lab_key'`) as unknown as Raw[]).map((r) => [r.k as string, r.id as string]));
   const ids = new Map<LabPlaceKey, string>();
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
-  const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1" };
+  const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1", look: ([...was.stats, ...was.traits].find((s) => s.n.trim() === "관찰") ?? was.stats[1] ?? was.stats[0])?.id ?? "s1" };
   // 목록 한 줄을 놓아요 — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로)
   const putList = async (kind: "mpc" | "training" | "quest", name: string, data: Raw, ord: number): Promise<string> => {
     await tx`

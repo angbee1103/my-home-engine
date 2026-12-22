@@ -22,7 +22,7 @@ export const REQ_TICKET = { keyMin: 16, keyMax: 64, keepHours: 48, resultBytes: 
  * - rooms: "모든 대화방 공지" · 일차 +1 · 세계 전체 엔딩이 든 흐름은 그 세계의 **열린 방을 모두** 잠가요 → 한 세계의 열린 방 수(ROOM_LIMITS.open 100)보다 커야 해요.
  *   16이던 때는 열린 방이 17개째가 되는 세계에서 그런 진입이 모두 오류로 멈췄어요(D11-review-4 3장 ⑤ — 시험 world-review4가 두 값을 견줘요)
  */
-export const LOCK_MAX = { rooms: 128, chars: 64, extra: 64 } as const;
+export const LOCK_MAX = { rooms: 128, chars: 128, extra: 64 } as const;
 
 /**
  * 실시간 표시(브라우저가 대화방 채널에 붙을 때 내는 짧은 표시 — D11-W0-3 3장).

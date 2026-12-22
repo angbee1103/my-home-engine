@@ -506,6 +506,8 @@ export type QuestFace = {
   from: { k: "mpc" | "board" | "block"; n: string };
   goals: { t: string; have: number; need: number }[]; ready: boolean; here: boolean;
   rew: string[]; rep: { rep: "once" | "again" | "daily"; retake: boolean; invite: boolean }; canInvite: boolean; wait: string[];
+  /** 같이 하는 사람(나 빼고 · 어느 방에 있든 — 그 팀과 GM 쪽에게만) */
+  mates: { id: string; n: string }[];
 };
 /** 퀘스트창 — 고른 캐릭터의 퀘스트와 받은 초대. can = 여기서 누를 수 있나(내 캐릭터 · 이 방에 살아 있음 · 열린 방) */
 export type QuestsView = { char: { id: string; name: string }; can: boolean; quests: QuestFace[]; invs: { id: string; n: string; d: string; from: string; rew: string[] }[] };

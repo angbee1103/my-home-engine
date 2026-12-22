@@ -813,9 +813,9 @@ describe("홈 백업 — 퀘스트(W6-②)", () => {
     await seedPlay(sql);
     await seedState(sql);
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values ('q-1', ${W.guest}, 'quest', '심부름', '심부름', ${def()}), ('q-2', ${W.guest}, 'quest', '순찰', '순찰', ${def()})`;
-    await sql`insert into app.w_quests (world_id, character_id, quest_id, st, prog, n, day_key, via, inv, got_at) values
-      (${W.guest}, ${P.one}, 'q-1', 'got', ${["place:pl-1"]}, 2, 'r:2026-12-22', 'give', null, now()),
-      (${W.guest}, ${P.two}, 'q-1', 'none', '{}', 0, '', 'give', ${sql.json({ from: P.one, n: "하나" })}, null)`;
+    await sql`insert into app.w_quests (world_id, character_id, quest_id, st, prog, n, day_key, via, inv, got_at, team) values
+      (${W.guest}, ${P.one}, 'q-1', 'got', ${["place:pl-1"]}, 2, 'r:2026-12-22', 'give', null, now(), 'tm-1'),
+      (${W.guest}, ${P.two}, 'q-1', 'none', '{}', 0, '', 'give', ${sql.json({ from: P.one, n: "하나", team: "tm-1" })}, null, '')`;
   });
   it("받은 퀘스트 · 진행도 · 초대가 들어가고 되돌아와요 · 손으로 고친 줄은 건너뛰어요", async () => {
     const s = await take();
@@ -825,8 +825,8 @@ describe("홈 백업 — 퀘스트(W6-②)", () => {
     // 범위 밖 · 모르는 상태 · 끝없는 진행도 = 건너뜀
     const bad = await take();
     const r = bad.data.w_quests![0]!;
-    bad.data.w_quests!.push({ ...r, quest_id: "q-2", st: "won" }, { ...r, quest_id: "q-2", n: -1 }, { ...r, quest_id: "q-2", prog: Array.from({ length: 13 }, (_, i) => `place:${i}`) });
-    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(3);
+    bad.data.w_quests!.push({ ...r, quest_id: "q-2", st: "won" }, { ...r, quest_id: "q-2", n: -1 }, { ...r, quest_id: "q-2", prog: Array.from({ length: 13 }, (_, i) => `place:${i}`) }, { ...r, quest_id: "q-2", team: "띄어 쓴 표시" });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(4);
     // 가리키는 것이 틀린 줄(퀘스트 아닌 번호 · 다른 세계의 캐릭터 · 같은 캐릭터 × 퀘스트 두 줄) = 안 들어와요
     const t = await take();
     const g = t.data.w_quests!.find((x) => x.character_id === P.one)!;

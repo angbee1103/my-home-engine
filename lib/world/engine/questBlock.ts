@@ -15,8 +15,8 @@ import { rewFx } from "./questText";
 import type { QuestV } from "./blocks";
 import { effectBlock, type GiveCard, type Hand } from "./happen";
 import { favorOn, favorSay, moveFavor } from "./mpc";
-import { closeRow, markPlace, payGoals, rowOf, startQuest, takeWhy } from "./quest";
-import { condCtx, emit, gmNote, hand, sys1, type Board, type Run } from "./run";
+import { closeRow, markPlace, payGoals, rowOf, startQuest, takeWhy, teamOf } from "./quest";
+import { condCtx, emit, gmNote, hand, type Board, type Run } from "./run";
 import { grant } from "./trade";
 import type { Kit } from "./types";
 
@@ -47,48 +47,72 @@ function card(b: Board, kit: Kit, q: QuestDef, st: QuestCard["st"], who: readonl
   const c: QuestCard = {
     v: 1, t: "quest", st, name: q.n, who: who.map((id) => ({ id, n: nameOf(b, id) })), goals: st === "got" ? q.goals.map((g) => goalText(g, namesOf(b.places, kit))) : [], rew: openRewards(b.coin, kit, q),
   };
-  emit(b, kit, { room: b.room, kind: "quest", scope: "room", to: [], by: null, name: "", text: st === "got" ? QT.card.got(q.n) : QT.card.done(q.n), card: c });
+  const put = (room: string) => emit(b, kit, { room, kind: "quest", scope: "room", to: [], by: null, name: "", text: st === "got" ? QT.card.got(q.n) : QT.card.done(q.n), card: c });
+  put(b.room);
+  // 다른 방에 있는 같이 하는 사람에게도 완료가 뜨게 — 그 사람이 지금 있는 방에 같은 카드를
+  for (const room of new Set(who.flatMap((id) => b.away?.get(id) ?? []))) if (room !== b.room) put(room);
 }
+/** 그 캐릭터에게만 가는 줄 — 다른 방에 있으면 그 방에 */
+const tell = (b: Board, kit: Kit, id: string, text: string): void =>
+  void emit(b, kit, { room: b.away?.get(id) ?? b.room, kind: "sys", scope: "chars", to: [id], by: null, name: "", text });
 
-/** 받아요(받을 수 있는지는 부르는 쪽이 먼저) — 이미 그 장소에 있으면 "장소 가기"는 바로 채워져요 · 카드 하나에 받은 사람 모두 */
+/** 받아요(받을 수 있는지는 부르는 쪽이 먼저) — 이미 그 장소에 있으면 "장소 가기"는 바로 채워져요 · 카드 하나에 받은 사람 모두 · 한 번에 여러 명이 받으면 그 사람들이 같이 해요 */
 export function giveQuest(b: Board, kit: Kit, q: QuestDef, who: readonly string[]): void {
+  const team = who.length > 1 ? kit.id() : "";
   for (const id of who) {
     const s = b.sheets.get(id);
-    if (s) b.sheets.set(id, markPlace(startQuest(s, q, "give", kit.now), kit, b.place, areaOf(b)));
+    if (s) b.sheets.set(id, markPlace(startQuest(s, q, "give", kit.now, team), kit, b.place, areaOf(b)));
   }
   if (who.length) card(b, kit, q, "got", who);
 }
 
-/** 완료해요 — 건네기 물건을 빼고(모자라면 가진 만큼) 보상을 줘요. 완수 조건은 부르는 쪽이 먼저 봐요(완료 처리 블록은 안 봐요) */
-export function finishQuest(b: Board, kit: Kit, run: Run, block: string, q: QuestDef, who: readonly string[]): void {
-  if (!who.length) return;
+/**
+ * 완료해요 — 건네기 물건을 빼고(모자라면 가진 만큼) 보상을 줘요. 완수 조건은 부르는 쪽이 먼저 봐요(완료 처리 블록은 안 봐요).
+ * 같이 하는 사람은 어느 방에 있든 같이 끝나고, 물건은 모두의 것에서 합쳐 필요한 만큼만 · 보상은 한 명 한 명 다 받아요(D11-W6-2 11장)
+ */
+export function finishQuest(b: Board, kit: Kit, run: Run, block: string, q: QuestDef, pressed: readonly string[]): void {
   const today = todayOf(b, kit);
+  const who: string[] = [];
+  for (const id of pressed) {
+    const s = b.sheets.get(id);
+    if (!s || who.includes(id)) continue;
+    for (const t of payGoals(teamOf(b.sheets.values(), q.id, s), q)) {
+      b.sheets.set(t.id, closeRow(t, q.id, today));
+      who.push(t.id);
+    }
+  }
+  if (!who.length) return;
   card(b, kit, q, "done", who);
   // 효과 줄의 "어디서"는 퀘스트 이름
   const h: Hand = { ...hand(b, kit, run, block), runName: q.n };
+  let gone = false;
   for (const id of who) {
-    const s0 = b.sheets.get(id);
-    if (!s0) continue;
-    let s = closeRow(payGoals(s0, q), q.id, today);
+    let s = b.sheets.get(id)!;
     if (q.rewC) s = { ...s, money: Math.min(BAG.moneyMax, s.money + q.rewC) };
     for (const r of q.rewI) {
       const it = kit.item(r.i);
       if (!it) continue;
       const got = grant(s, it, r.c, kit, "reward");
       s = got.s;
-      if (got.kept) sys1(b, kit, "chars", TT.line.kept(s.name, it.n, got.kept), [id]);
+      if (got.kept) tell(b, kit, id, TT.line.kept(s.name, it.n, got.kept));
     }
     for (const r of q.rewL) {
       const m = kit.mpc?.(r.m);
       const got = m ? moveFavor(s, m, r.v, kit.loveW) : null;
       if (got) {
         s = got.s;
-        sys1(b, kit, "chars", favorSay(got.ch, m!.n, s.name), [id]);
-      } else if (!m) gmNote(b, kit, run, block, MT.gm.favorGone);
+        tell(b, kit, id, favorSay(got.ch, m!.n, s.name));
+      } else if (!m) gone = true;
     }
     b.sheets.set(id, s);
   }
-  if (q.rewE.length) effectBlock(h, kit, { list: q.rewE }, who, null);
+  if (gone) gmNote(b, kit, run, block, MT.gm.favorGone);
+  // 효과 — 바뀐 것을 알리는 줄은 그 사람이 있는 방에(방마다 한 번)
+  if (q.rewE.length)
+    for (const room of new Set(who.map((id) => b.away?.get(id) ?? b.room))) {
+      const say: Hand["say"] = (text, to) => void emit(b, kit, { room, kind: "sys", scope: to?.length ? "chars" : "room", to: to ?? [], by: null, name: "", text });
+      effectBlock(room === b.room ? h : { ...h, say }, kit, { list: q.rewE }, who.filter((id) => (b.away?.get(id) ?? b.room) === room), null);
+    }
   if (q.rewB || q.letter) gmNote(b, kit, run, block, QT.gm.later(q.n));
 }
 
