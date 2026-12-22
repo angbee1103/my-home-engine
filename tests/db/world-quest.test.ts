@@ -381,6 +381,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 행동 횟수(훈련)
     await setRules({ acts: { ...((await rules()).acts as object), train: 3 } });
     await no("act_none", "약초 감별");
+    // MPC가 "교육"을 껐으면(교육 줄은 남아 있어도)
+    const cEdu = (on: boolean) => sql`update app.w_list_items set data = data || ${sql.json({ cEdu: on })} where kind = 'mpc' and name = '떠돌이 의사' and world_id = ${W.guest}`;
+    await cEdu(false);
+    await no("edu_gone", "약초 감별");
+    await cEdu(true);
     // 성장을 끈 세계
     await setSys({ growth: false });
     await no("edu_off", "약초 감별");
