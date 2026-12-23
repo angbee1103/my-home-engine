@@ -24,6 +24,6 @@ export const SCENES: readonly SceneDef[] = [
   { n: 12, title: "[플래그] 대상: 그 캐릭터만 + 같은 방 전원 — 그 순간 방에 있던 캐릭터만 · 새 방에서도 남음 · 끄기도 같음", bundle: "W4-2", real: "tests/db/world-happen.test.ts", src: "장면 12 · R28" },
   { n: 13, title: "추적자: 이동만 해도 나타남 · 여럿이면 하나만 · 흐름 중에는 안 끼어듦 · 쫓아오기", bundle: "W8-2", src: "장면 13 · R24" },
   { n: 14, title: "펫: 이미 있으면 못 받음 · 체력 0이면 사라짐 · 배고픔 · 주인 사망이면 멈춤 · 놓아주기", bundle: "W7-4", src: "10 문서 3장 G 펫 시험 · Y11" },
-  { n: 15, title: "베이스캠프마다 시설 레벨이 따로 · 시스템 탭은 지금 보는 방의 것만 · 공동 창고는 어디서나", bundle: "W7-2", src: "10 문서 3장 G 베이스캠프 시험" },
+  { n: 15, title: "베이스캠프마다 시설 레벨이 따로 · 시스템 탭은 지금 보는 방의 것만 · 공동 창고는 어디서나", bundle: "W7-2", real: "tests/db/world-base.test.ts", src: "10 문서 3장 G 베이스캠프 시험" },
   { n: 16, title: "말하는 캐릭터를 바꿔 눌러도 진행 중인 방은 잠김 · 누른 캐릭터 이름이 맞음 · 다른 방에서는 그 캐릭터만 막힘", bundle: "W4-1", real: "tests/db/world-run.test.ts", src: "V2-mockup-bugs 1장 · R10" },
 ];

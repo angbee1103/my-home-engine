@@ -14,7 +14,7 @@ import { cut } from "../live";
 import { sysLine } from "../lines";
 import { dropAllRoomNotes } from "../roomNotes";
 import { lockRoom } from "../rooms";
-import { voidTrades } from "../trades";
+import { voidWaits } from "../asks";
 import { lockInOrder } from "../once";
 
 /**
@@ -43,7 +43,7 @@ export const w_room_delete = defineDoor<{ room: unknown; key: unknown }, { done:
       const [run] = (await tx`select 1 from app.w_runs where room_id = ${r.id}`) as unknown as Raw[];
       const [timer] = (await tx`select 1 from app.w_timers where room_id = ${r.id}`) as unknown as Raw[];
       if (run || timer) return stop("room_running");
-      await voidTrades(tx, { room: r.id }, now); // 기다리던 교환 카드는 저절로 취소(완료와 같음)
+      await voidWaits(tx, { room: r.id }, now); // 기다리던 교환 카드는 저절로 취소(완료와 같음)
       await tx`update app.w_char_state set at_room = null where at_room = ${r.id}`;
       await tx`update app.w_rooms set done_at = coalesce(done_at, ${now}::timestamptz), deleted_at = ${now}::timestamptz, deleted_by = ${v.id} where id = ${r.id}`;
       await dropAllRoomNotes(tx, r.id);

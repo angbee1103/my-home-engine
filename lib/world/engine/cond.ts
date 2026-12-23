@@ -4,13 +4,14 @@
  *
  * - 조건 한 줄 = 무엇(열다섯 가지) · 이름(번호) · 상태(켜짐 / 꺼짐 …) 또는 비교(이상 / 같음 / 이하) · 값. 여러 줄이면 **모두** 맞아야 해요.
  * - 지금 실제로 따지는 것: 플래그 · 아이템 보유 · 화폐 · 스탯 · 상태스탯 · 특성 · 대화방 인원.
- *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7) · 유대(W7) · 펫(W7)은 그 묶음 전까지 "안 맞음".
+ *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7-②) · 유대(W7) · 펫(W7)은 그 묶음 전까지 "안 맞음".
  * - 본 엔딩 = 그 행동을 하는 캐릭터가 그 엔딩을 봤나(캐릭터가 없으면 안 맞음 — D11-W4-3 3장).
  * - 캐릭터를 보는 조건인데 캐릭터가 없으면(구경꾼 · GM이 누름) 좁은 쪽 = 안 맞음(D11-W0-4 4-3).
  * - 꺼진 시스템에 기대는 조건도 안 맞음(P15). DB도 시계도 몰라요 — 값은 넘겨받아요.
  */
 import { BARS, type BarKey, type SysKey } from "../keys";
 import { ENTRY_LIMITS as L } from "../limits";
+import { facLv } from "./facLv";
 import { scoreOf } from "./sheet";
 import type { Kit, Sheet } from "./types";
 
@@ -34,7 +35,7 @@ export const CHAR_CONDS: readonly CondWhat[] = ["item", "coin", "stat", "bar", "
 /** 그 조건이 기대는 시스템(꺼져 있으면 안 맞음 · 고르기에도 안 나와요) */
 export const COND_SYS: Partial<Record<CondWhat, SysKey>> = { fac: "base", quest: "quest", end: "endings", pet: "pet" };
 /** 지금 엔진이 실제로 따지는 것(나머지는 그 묶음 전까지 안 맞음) */
-export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz", "bond", "quest"];
+export const COND_NOW: readonly CondWhat[] = ["flag", "room", "item", "coin", "stat", "bar", "trait", "day", "end", "place", "tz", "bond", "quest", "fac"];
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
@@ -70,8 +71,8 @@ export type CondCtx = {
   roomN: number;
   /** 켠 시스템 */
   sysOn: (k: SysKey) => boolean;
-  /** mpc · loveW = 조건 "호감도"(W6-① — 없으면 MPC를 모름 → 안 맞음) */
-  kit: Pick<Kit, "rules" | "battle" | "mpc" | "loveW">;
+  /** mpc · loveW = 조건 "호감도"(W6-① — 없으면 MPC를 모름 → 안 맞음) · base = 조건 "시설 레벨"(W7-② — 없으면 모두 0) */
+  kit: Pick<Kit, "rules" | "battle" | "mpc" | "loveW" | "base">;
   /** 세계의 일차(W4-③ — 없으면 1) · 그 캐릭터가 본 엔딩인가 */
   day?: number;
   seen?: (ending: string, char: string) => boolean;
@@ -129,8 +130,11 @@ export function check1(c: Cond, x: CondCtx): boolean {
       const st = s.quests?.[c.name]?.st;
       return c.st === "got" ? st === "got" : c.st === "done" ? st === "done" : st !== "got" && st !== "done";
     }
+    case "fac":
+      // 시설 레벨(W7-② · D11 8-6) — at: here = 지금 이 방의 장소(베이스캠프가 아니면 0) · 고른 베이스캠프. 거점을 끈 세계는 위에서 이미 안 맞음
+      return cmpOk(facLv(x.kit, c.name, !c.at || c.at === "here" ? x.place : c.at), c.cmp, c.val);
     default:
-      // 시설 · 유대 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
+      // 유대 · 펫 — 그 값이 생기는 묶음까지 "안 맞음"
       return false;
   }
 }

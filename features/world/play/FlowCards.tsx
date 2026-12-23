@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
-import type { BoardCard, QuestCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import type { AskCard, BaseCard, BoardCard, QuestCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import { ET } from "@/lib/world/textBase";
 import { MT } from "@/lib/world/textMpc";
 import { QT } from "@/lib/world/textQuest";
 import { PLT } from "@/lib/world/textPlace";
@@ -379,6 +380,78 @@ export function BoardCardView({ c, who, onOpen }: { c: BoardCard; who: CardWho; 
       ) : (
         <p className={styles.rmu}>{QT.card.boardWatch}</p>
       )}
+    </div>
+  );
+}
+
+/** 시설 카드(W7-② · 진입 종류 "시설") — 〈[시설] 부엌 · 2레벨〉 + 그 시설의 창 열기(제작 / 키우기 / 거점). 구경꾼은 글만 */
+export function BaseCardView({ c, who, onOpen }: { c: BaseCard; who: CardWho; onOpen: (c: BaseCard) => void }) {
+  const T = ET.card;
+  return (
+    <div className={styles.rcard} data-k="rcard" data-testid="base-card">
+      <div className={styles.rhead} data-long="1">
+        <Icon name="home" size={18} />
+        <b>{T.head(c.name, c.lv)}</b>
+      </div>
+      <p className={styles.rmu}>{T.sub[c.what]}</p>
+      {who.mine.length > 0 || who.gm ? (
+        <div className={styles.racts}>
+          <Button data-k="btn pri" tone="solid" onClick={() => onOpen(c)} data-testid="base-open">
+            {T.open[c.what]}
+          </Button>
+        </div>
+      ) : (
+        <p className={styles.rmu}>{T.watch}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * GM의 승인을 기다리는 부탁(W7-② · D11-W7-2 2장 ②) — GM 쪽에는 [승인] · [거절], 부탁한 사람에게는 [부탁 취소]. 비용은 GM 덧칸으로 GM 쪽에게만 와요.
+ * 비용 · 물건은 승인하는 순간 나가요(모자라면 까닭이 뜨고 부탁은 그대로)
+ */
+export function AskCardView({ c, gm, who, can, onAnswer }: { c: AskCard; gm: GmNote | null | undefined; who: CardWho; can: boolean; onAnswer: (act: "ok" | "no" | "cancel") => Promise<void> }) {
+  const T = ET.ask;
+  const [busy, setBusy] = useState(false);
+  const wait = c.st === "wait";
+  const mine = who.mine.some((m) => m.id === c.who.id);
+  const go = async (act: "ok" | "no" | "cancel") => {
+    setBusy(true);
+    await onAnswer(act);
+    setBusy(false);
+  };
+  return (
+    <div className={styles.rcard} data-k="rcard" data-st={wait ? "wait" : c.st === "ok" ? "done" : "void"} data-testid="ask-card" data-ask={c.st}>
+      <div className={styles.rhead} data-long="1">
+        <Icon name="lock" size={18} />
+        <b>{T.head(c.what, c.who.n, c.name, c.n)}</b>
+        <em data-testid="ask-st">{T.st[c.st]}</em>
+      </div>
+      {gm && gm.t === "note" && gm.text ? (
+        <p className={styles.rmu} data-testid="ask-gm">
+          {gm.text} · {RT.gmOnly}
+        </p>
+      ) : null}
+      {wait ? <p className={styles.rmu}>{who.gm ? T.note : T.wait}</p> : null}
+      {wait && can && (who.gm || mine) ? (
+        <div className={styles.racts}>
+          {who.gm ? (
+            <>
+              <Button data-k="btn pri" tone="solid" disabled={busy} onClick={() => void go("ok")} data-testid="ask-ok">
+                {T.ok}
+              </Button>
+              <Button data-k="btn" disabled={busy} onClick={() => void go("no")} data-testid="ask-no">
+                {T.no}
+              </Button>
+            </>
+          ) : (
+            <Button data-k="btn" disabled={busy} onClick={() => void go("cancel")} data-testid="ask-cancel">
+              {T.cancel}
+            </Button>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

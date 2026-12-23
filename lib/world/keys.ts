@@ -71,10 +71,10 @@ export const SPEAKERS = ["char", "acct", "mpc", "name", "gm"] as const;
 export type SpeakerKind = (typeof SPEAKERS)[number];
 /**
  * 메시지 종류(글자 값 — 늘어나요): 대화 · 시스템 계정 글(지문) · 시스템 줄 · 주사위. 모르는 종류는 화면이 글만 보여 줘요.
- * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②)
+ * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②) · 시설 `base` · GM 승인을 기다리는 부탁 `ask`(W7-②)
  */
 export const MSG_KINDS = ["chat", "acct", "sys", "dice"] as const;
-export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board"] as const;
+export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
 /** 보이는 범위: 방 전체 / 고른 캐릭터에게만 / GM만 */
 export const MSG_SCOPES = ["room", "chars", "gm"] as const;
@@ -82,8 +82,8 @@ export type MsgScope = (typeof MSG_SCOPES)[number];
 
 /* ── 세계 알림(W2-③ · D11 13-6) ── 세계마다 켜고 끄는 종류. 나머지(전투 · 핸드아웃 · 추적자)는 그 일이 생기는 묶음이 더해요 */
 
-/** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) / 제작 완성 · 수확(W7-① · D11-W7-1 2장 ③) */
-export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done"] as const;
+/** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) / 제작 완성 · 수확(W7-① · D11-W7-1 2장 ③) / 승인을 기다리는 부탁(W7-② — 그 세계의 GM 쪽에게만) */
+export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask"] as const;
 export type WorldNotify = (typeof W_NOTIFY)[number];
 /** 대화에 올리는 것: 사진 / 영상 */
 export const MEDIA_KINDS = ["img", "video"] as const;

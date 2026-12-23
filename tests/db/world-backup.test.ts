@@ -895,3 +895,63 @@ describe("홈 백업 — 제작 · 키우기(W7-①)", () => {
     });
   });
 });
+
+describe("홈 백업 — 거점 · 공동 창고(W7-②)", () => {
+  const T = ["w_facility_levels", "w_storage", "w_storage_log"] as const;
+  const all = (tx: Parameters<typeof rows>[0]) => Promise.all(T.map((t) => rows(tx, t)));
+  const ask = { v: 1, t: "ask", what: "build", name: "작업대", n: 2, who: { id: P.one, n: "하나" }, st: "wait" };
+  beforeEach(async () => {
+    await seedPlay(sql);
+    await seedState(sql);
+    await sql`insert into app.w_places (id, world_id, name, kind) values ('pl-c1', ${W.guest}, '장터', 'camp'), ('pl-c2', ${W.guest}, '쉼터', 'camp'), ('pl-shut', ${W.closed}, '남의 곳', 'camp')`;
+    await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values ('fc-1', ${W.guest}, 'facility', '작업대', '작업대', ${sql.json({ maxLv: 3 })})`;
+    await sql`insert into app.w_facility_levels (world_id, facility_id, place_id, lv) values (${W.guest}, 'fc-1', 'pl-c1', 2), (${W.guest}, 'fc-1', 'pl-c2', 1)`;
+    await sql`insert into app.w_storage (id, world_id, item_id, grade, n, left_n, ord) values ('st-1', ${W.guest}, ${I.band}, 1, 4, null, 1), ('st-2', ${W.guest}, ${I.herb}, null, 1, 3, 2)`;
+    await sql`insert into app.w_storage_log (id, world_id, at, day, char_name, kind, items, fac_name) values
+      ('sl-1', ${W.guest}, now(), 1, '하나', 'put', ${sql.json([{ n: "붕대", c: 4 }])}, ''), ('sl-2', ${W.guest}, now(), 2, '나간이', 'pay', ${sql.json([{ n: "지운 물건", c: 1 }])}, '작업대')`;
+    const m = await addMsg(sql, R.open, "부탁", { kind: "ask", by: null, char: null, name: "", author: null });
+    await sql`update app.w_messages set card = ${sql.json(ask)} where id = ${m}`;
+    await sql`insert into app.w_asks (id, world_id, room_id, message_id, character_id, kind, facility_id, place_id, lv, pay) values ('ak-1', ${W.guest}, ${R.open}, ${m}, ${P.one}, 'build', 'fc-1', 'pl-c1', 3, 'inv')`;
+  });
+  it("시설 레벨 · 창고 · 기록이 들어가고 되돌아와요 · 부탁은 안 넣고 그 카드는 저절로 취소 · 손으로 고친 줄은 건너뛰어요", async () => {
+    const s = await take();
+    expect(T.map((t) => s.data[t]!.length)).toEqual([2, 2, 2]);
+    expect(Object.keys(s.data)).not.toContain("w_asks");
+    const before = await rolledBack(sql, all);
+    await apply(s.data, "replace", true, async (tx) => {
+      expect(await all(tx)).toEqual(before);
+      expect((await tx`select card ->> 'st' as st from app.w_messages where kind = 'ask'`).map((r) => r.st)).toEqual(["void"]);
+      expect((await tx`select count(*)::int as n from app.w_asks`)[0]!.n).toBe(0);
+    }, async (tx) => {
+      for (const t of T) await tx.unsafe(`delete from app.${t}`);
+      await tx`delete from app.w_messages where kind = 'ask'`; // 있는 줄은 안 덮어써서 지운 뒤에 되살려 봐요
+    });
+    // 범위 밖 · 모르는 종류 = 건너뜀
+    const bad = await take();
+    const [f, b, l] = [bad.data.w_facility_levels![0]!, bad.data.w_storage![0]!, bad.data.w_storage_log![0]!];
+    bad.data.w_facility_levels!.push({ ...f, place_id: "pl-x", lv: 0 }, { ...f, place_id: "pl-y", lv: 11 });
+    bad.data.w_storage!.push({ ...b, id: "x1", n: 0 }, { ...b, id: "x2", grade: 10 }, { ...b, id: "x3", left_n: 0 });
+    bad.data.w_storage_log!.push({ ...l, id: "y1", kind: "steal" }, { ...l, id: "y2", char_name: "가".repeat(61) }, { ...l, id: "y3", day: 0 });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(8);
+    // 가리키는 것이 틀린 줄(시설 아닌 번호 · 다른 세계의 장소 · 다른 세계의 물건 · 같은 짝 두 번) = 안 들어와요
+    const t = await take();
+    const [f2, b2] = [t.data.w_facility_levels!.find((x) => x.place_id === "pl-c1")!, t.data.w_storage!.find((x) => x.id === "st-1")!];
+    t.data.w_facility_levels!.push({ ...f2, facility_id: I.band }, { ...f2, place_id: "pl-shut" }, { ...f2, lv: 3 });
+    t.data.w_storage!.push({ ...b2, id: "x4", item_id: "fc-1" }, { ...b2, id: "x5", world_id: W.closed });
+    await apply(t.data, "replace", true, async (tx) => expect(await all(tx)).toEqual(before));
+  });
+  it("장소를 지우면 그곳의 레벨만 · 시설을 지우면 레벨만(기록은 남아요) · 물건을 지우면 그 칸만 · 세계를 지우면 다", async () => {
+    const n = async (tx: Parameters<typeof rows>[0]) => (await all(tx)).map((x) => x.length);
+    await rolledBack(sql, async (tx) => {
+      await tx`delete from app.w_places where id = 'pl-c2'`;
+      expect(await n(tx)).toEqual([1, 2, 2]);
+      await tx`delete from app.w_list_items where id = 'fc-1'`;
+      expect([await n(tx), (await tx`select 1 from app.w_asks`).length]).toEqual([[0, 2, 2], 0]);
+      await tx`delete from app.w_inventory where item_id = ${I.band}`; // 가방에 든 물건은 못 지워요(0026)
+      await tx`delete from app.w_list_items where id = ${I.band}`;
+      expect(await n(tx)).toEqual([0, 1, 2]);
+      await tx`delete from app.w_worlds where id = ${W.guest}`;
+      expect(await n(tx)).toEqual([0, 0, 0]);
+    });
+  });
+});

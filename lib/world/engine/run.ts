@@ -12,7 +12,9 @@ import { ENTRY_SYS, ROLL_SYS, type RollKind } from "../keys";
 export const josaOf = (pair: "이/가" | "을/를" | "으로/로", w: string) => josa(w, pair);
 import { DAY_EDGE } from "../limits";
 import { DAY_RULES_0, type DayRules } from "../day";
-import type { BoardCard, FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import type { BaseCard, BoardCard, FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import { ET } from "../textBase";
+import { facLv, facName } from "./facLv";
 import { QT } from "../textQuest";
 import { questBlock } from "./questBlock";
 import { markPlace, markRoll } from "./quest";
@@ -119,7 +121,7 @@ export type Moved =
 export type Out = {
   lines: Emit[]; fixes: Fix[]; turned: Set<string>; runChanged: boolean; flags: Map<string, boolean>; bgm: BgmOut[];
   /** W4-③: 새 일차 · 제한시간이 바뀜 · 본 엔딩(받는 캐릭터 또는 세계 전체) · 알림(투표 · 스토리 진행 — 받는 범위) */
-  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world" }[]; notes: { kind: "w_vote" | "w_story"; to: "room" | "world" | "gm" }[];
+  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world" }[]; notes: { kind: "w_vote" | "w_story" | "w_ask"; to: "room" | "world" | "gm" }[];
   /** 이 요청에서 돌린 블록의 발자국(흐름 번호 · 블록 번호 · 차례대로) — 저장하지 않아요. 무작위 조합 시험이 "길이 맞나"를 봐요(D11-review-4 2장 ⑤) */
   trace: { run: string; block: string }[];
   /** W5-①: 방 · 장소가 바뀐 것 · 캐릭터의 지금 있는 방(마지막으로 행동한 방 — D11 6장) · 흐름이 다른 방으로 옮겨 가기 전 방의 제한시간 */
@@ -130,7 +132,7 @@ export type Out = {
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -222,6 +224,15 @@ export const todOk = (b: Board, e: Entry): boolean => !b.dayRules.tzOn || !e.tod
 export function actOf(b: Board, e: Entry): { k: ActKind; n: number } | null {
   return isAct(e.act) && b.sys[ACT_SYS[e.act]] ? { k: e.act, n: e.actN } : null;
 }
+/**
+ * 진입 종류 "시설"(W7-② · 확정 2026-11-27) — 조건을 안 적어도 그 시설을 **이 방의 장소에** 안 지었으면 안 맞아요(숨김 / 잠김은 진입의 칸대로).
+ * 돌려주는 값 = 잠긴 글이 비었을 때 쓸 글(안 막히면 null) · 숨긴 시설의 이름은 안 적어요(Y114 · Y118)
+ */
+function facShut(b: Board, kit: Kit, e: Entry): string | null {
+  if (e.kind !== "facility" || !e.open || facLv(kit, e.open, b.place) >= 1) return null;
+  const n = facName(kit, e.open, "");
+  return n ? ET.entry.none(n) : ET.entry.off;
+}
 /** 그 캐릭터의 턴이 지났어요 — 이 방 장소의 "턴마다" 효과를 그 캐릭터에게(D11-W5-3 9장 12번). 줄은 방 전체에 */
 export function turnPlace(b: Board, kit: Kit, char: string): void {
   const p = b.place ? b.places.get(b.place) : undefined;
@@ -253,13 +264,14 @@ export function chipsFor(b: Board, kit: Kit, entries: readonly Entry[], char: st
     if (!todOk(b, e)) continue;
     // MPC가 안 나타나 있는 장소의 MPC · 상점 진입은 숨겨요(Y92 · GM의 진입 칩은 그대로)
     if (!mpcEntryHere(b, kit, e)) continue;
-    const ok = check(e.conds, condCtx(b, kit, char));
+    const shut = facShut(b, kit, e);
+    const ok = shut === null && check(e.conds, condCtx(b, kit, char));
     if (!ok && e.hide === "hide") continue;
     const k = char ? entryKey(e, char, b.room, kit.now, b.day, kit.dayH) : null;
     const act = actOf(b, e);
     const s = char ? b.sheets.get(char) : undefined;
     const left = act && s ? actLeft(s, kit, act.k) : null;
-    const lock = !ok ? e.lock || null : act && left !== null && left < act.n ? TT.actNone(act.k) : null;
+    const lock = !ok ? e.lock || shut : act && left !== null && left < act.n ? TT.actNone(act.k) : null;
     out.push({ id: e.id, name: e.name, kind: e.kind, left: k ? Math.max(0, e.cntN - countOf(b, k)) : null, daily: e.cnt === "daily", lock, ...(act ? { act } : {}) });
   }
   return out;
@@ -288,7 +300,8 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     const c = b.chars.find((x) => x.id === char);
     if (!c) return { ok: false, why: "not_in_room" };
     if (!c.alive) return { ok: false, why: "char_dead" };
-    if (!check(e.conds, condCtx(b, kit, char))) return e.hide === "hide" ? { ok: false, why: "entry_gone" } : { ok: false, why: "locked", msg: e.lock };
+    const shut = facShut(b, kit, e);
+    if (shut !== null || !check(e.conds, condCtx(b, kit, char))) return e.hide === "hide" ? { ok: false, why: "entry_gone" } : { ok: false, why: "locked", msg: e.lock || (shut ?? "") };
     key = entryKey(e, char, b.room, kit.now, b.day, kit.dayH);
     if (key && countOf(b, key) >= e.cntN) return { ok: false, why: "count_end" };
     // 행동 횟수(W5-③-가 · Y77) — 모자라면 막힘(횟수 · 턴 · 줄 0)
@@ -335,7 +348,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     turnPlace(b, kit, char);
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
-  const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : questTail(b, kit, e) ?? e.blocks;
+  const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : facTail(e) ?? questTail(b, kit, e) ?? e.blocks;
   const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day };
   b.run = run;
   b.out.runChanged = true;
@@ -343,6 +356,8 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
   return { ok: true, run: b.run ? b.run.id : null };
 }
 
+/** 시설 진입(W7-② · D11-W7-2 7장 1번) — 블록이 끝나면 그 시설의 창: 흐름 끝에 시설 카드를 하나 이어 붙여요(상점 진입과 같은 방식) */
+const facTail = (e: Entry): Block[] | null => (e.kind === "facility" && e.open ? [...e.blocks, { id: `${e.id}~fac`, t: "board", v: { memo: "", once: "no", board: "", fac: e.open }, br: [] }] : null);
 /**
  * MPC 진입(W6-② · D11-W6-2 6장 11번) — 퀘스트를 주는 MPC인데 블록에 그 MPC의 창을 여는 것이 하나도 없으면, 끝에 MPC 카드(퀘스트 탭)를 하나 이어 붙여요.
  * 퀘스트 탭만 켠 MPC는 창을 열 블록이 없어서예요(상점 진입의 끝에 상점 창이 열리는 것과 같은 방식)
@@ -457,7 +472,8 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       if (!questOk(b, kit, run, blk)) return next(run);
       return happenStep(b, kit, run, blk);
     case "board":
-      openBoard(b, kit, run, blk.id, blk.v.board);
+      if (blk.v.fac) openFac(b, kit, run, blk.id, blk.v.fac);
+      else openBoard(b, kit, run, blk.id, blk.v.board);
       return next(run);
     case "edu":
       openMpc(b, kit, run, blk.id, blk.v.mpc, blk.v.quest ? "quest" : "edu", blk.v.quest ? "quest" : "edu");
@@ -518,6 +534,19 @@ function openBoard(b: Board, kit: Kit, run: Run, block: string, id: string): voi
   if (!d) return gmNote(b, kit, run, block, QT.gm.boardGone);
   const card: BoardCard = { v: 1, t: "board", board: d.id, name: d.n, place: b.place ?? "", by: presserOf(run) };
   emit(b, kit, { room: b.room, kind: "board", scope: "room", to: [], by: null, name: "", text: QT.card.board(d.n), card });
+}
+/**
+ * 시설 카드(W7-②) — 〈[시설] 부엌 · 2레벨〉. what = 누르면 열리는 창: 그 시설에서 만드는 레시피가 있으면 제작 · 거기서만 키우는 것이 있으면 키우기 · 둘 다 아니면 거점(D11-W7-2 7장 1번).
+ * 안 지은 시설(GM이 눌렀을 때)이면 GM에게만 한 줄
+ */
+function openFac(b: Board, kit: Kit, run: Run, block: string, id: string): void {
+  if (!b.sys.base) return gmNote(b, kit, run, block, ET.gm.off);
+  const lv = facLv(kit, id, b.place);
+  const n = facName(kit, id, "");
+  if (!n || lv < 1) return gmNote(b, kit, run, block, n ? ET.gm.none(n) : ET.gm.gone);
+  const what = b.sys.craft && kit.base!.craftFacs.has(id) ? "craft" : b.sys.farm && kit.base!.farmFacs.has(id) ? "farm" : "base";
+  const card: BaseCard = { v: 1, t: "base", fac: id, name: n, lv, what, by: presserOf(run) };
+  emit(b, kit, { room: b.room, kind: "base", scope: "room", to: [], by: null, name: "", text: ET.card.head(n, lv), card });
 }
 /** [퀘스트]가 돌 수 있나 — 꺼진 시스템 · 목록에 없는 퀘스트면 GM에게만 한 줄(받을 사람을 묻기 전에 봐요) */
 function questOk(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "quest" }>): boolean {

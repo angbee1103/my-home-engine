@@ -96,6 +96,14 @@ export type WorldReason =
   | "job_gone" | "job_wait" /** 받을 완성품이 없음 · 아직 덜 됨(Y107) */
   | "farm_gone" | "farm_slot" | "farm_full" | "farm_seed" /** 키울 수 없는 것 · 없는 칸 · 찬 칸 · 씨앗 없음(Y108) */
   | "farm_empty" | "farm_wait" | "farm_grown" | "farm_young" /** 빈 칸 · 돌볼 때가 아님 · 다 자라 돌볼 것이 없음 · 덜 자람(Y109) */
+  /* ── 거점 · 공동 창고(W7-② · D11-W7-2) ── */
+  | "farm_away" /** 다른 베이스캠프에 심은 칸(Y117) */
+  | "base_off" | "store_off" /** 그 시스템을 끈 세계 */
+  | "base_gone" /** 지을 수 없는 시설(없음 · 숨김 · 여기 못 지음 — 모두 같은 답 · Y114) */
+  | "base_place" /** 베이스캠프가 아님 */
+  | "base_max" | "base_cond" | "base_pay" | "base_cost" /** 최대 레벨 · 짓는 조건 · 못 내는 곳 · 비용 모자람(Y115) */
+  | "ask_wait" | "ask_many" | "ask_gone" /** 이미 부탁이 걸려 있음 · 기다리는 부탁이 너무 많음 · 이미 끝난 부탁(Y121) */
+  | "store_gone" | "store_full" | "store_camp" /** 창고에 그만큼 없음 · 창고에 자리 없음 · 베이스캠프에서만 쓰는 창고(Y119 · Y120) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -206,6 +214,11 @@ type WorldTargets = {
   /** 제작(만들기 · 받기) · 키우기(심기 · 돌보기 · 거두기 · 비우기) — W7-① · 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 */
   "craft.act": ItemTarget;
   "farm.act": ItemTarget;
+  /** 거점(짓기 · 올리기) · 공동 창고(넣기 · 꺼내기) — W7-② · 위와 같은 자격(창은 "bag.see"로 봐요 — 구경꾼 0 · Y113) */
+  "base.act": ItemTarget;
+  "store.act": ItemTarget;
+  /** 승인 부탁에 답하기 — 승인 · 거절 = GM 쪽 / 취소 = 부탁한 캐릭터의 주인 */
+  "ask.answer": WorldTarget & { act: "ok" | "no" | "cancel"; own: boolean; done: boolean };
   /** 교환 수락 · 거절(받는 쪽) / 취소(보낸 쪽) — side = 이 사람이 그 교환의 어느 쪽 캐릭터의 주인인가(GM 쪽은 봐도 못 눌러요) */
   "trade.answer": ItemTarget & { side: "from" | "to" | null; act: "ok" | "no" | "cancel" };
   /** 〈받을 것〉 받기 · 버리기 — 그 캐릭터의 주인만 · 어느 방에 있든(다른 방 잠금에 안 걸림 — D6b 10장) */
@@ -354,6 +367,12 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
       if (m.act === "cancel") return OK;
       return !m.in_room ? stop("not_in_room") : m.body === "dead" ? stop("char_dead") : OK;
     }
+    case "ask.answer": {
+      const m = target as WorldTargets["ask.answer"];
+      const gm = gmSide(w.seat) && memberish(v);
+      if (w.status === "prep" || !(m.act === "cancel" ? m.own && (gm || player(v, w)) : gm)) return HIDDEN;
+      return !playing(w) ? stop("world_done") : m.done ? stop("room_done") : OK;
+    }
     case "claim.take":
     case "claim.drop": {
       const m = target as ClaimTarget;
@@ -371,7 +390,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "quest.act":
     case "edu.take":
     case "craft.act":
-    case "farm.act": {
+    case "farm.act":
+    case "base.act":
+    case "store.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

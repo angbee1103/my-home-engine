@@ -186,7 +186,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     for (const [who, char] of [["co", P.one], ["co2", P.two]] as const) {
       const v = await cv(who, char);
       const json = JSON.stringify(v);
-      expect(v.recipes.map((r) => r.n).sort(), who).toEqual(["만두 빚기", "버섯 말리기", "철판 두드리기"].sort());
+      expect(v.recipes.map((r) => r.n).sort(), who).toEqual(["만두 빚기", "버섯 말리기", "철판 두드리기", "칼날 갈기"].sort());
       expect(json).not.toMatch(/CANARY|탄 반죽|수프|붕대|횃불|"fail"|hidden/);
       for (const n of ["버섯 수프 끓이기", "붕대 감기", "횃불 묶기"]) expect(json).not.toContain(all[n]!);
     }

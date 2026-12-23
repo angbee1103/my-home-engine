@@ -2,7 +2,7 @@ import "server-only";
 import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
 import { LIST_KINDS } from "../keys";
-import { BAG, BAR, EFFECT, FAVOR } from "../limits";
+import { BAG, BAR, BASE, EFFECT, FAVOR } from "../limits";
 import { lineText } from "../text-clean";
 import type { Raw } from "./common";
 
@@ -15,7 +15,9 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log"] as const;
+/** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
+export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
 export type StateTable = (typeof STATE_TABLES)[number];
 export type StateRows = Record<StateTable, Raw[]>;
 
@@ -64,6 +66,12 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_farm_slots: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && orNull(r.place_id, okId) && ["crop", "ani"].includes(r.kind as string) && int(r.slot, 0, 99) && okId(r.farm_id) && isTime(r.from_at) && isTime(r.ends_at) &&
     Number(r.fast ?? 0) >= 0 && Number(r.fast ?? 0) <= 99 && int(r.care ?? 0, 0, 999) && orNull(r.care_at, isTime) && int(r.got ?? 0, 0, 1_000_000) && ["boolean", "undefined"].includes(typeof r.noted),
+  // 시설 레벨 · 공동 창고 · 기록(W7-② · 0039의 검사와 같은 끝)
+  w_facility_levels: (r) => okId(r.world_id) && okId(r.facility_id) && okId(r.place_id) && int(r.lv, BASE.lv.min, BASE.lv.max) && orNull(r.updated_at, isTime),
+  w_storage: (r) => okId(r.id) && okId(r.world_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) && int(r.ord ?? 0, 0, 2_000_000_000),
+  w_storage_log: (r) =>
+    okId(r.id) && okId(r.world_id) && isTime(r.at) && int(r.day, 1, 1_000_000) && lineText(r.char_name, 60) !== null && ["put", "take", "pay"].includes(r.kind as string) && lineText(r.fac_name ?? "", 60) !== null &&
+    Array.isArray(r.items) && r.items.length <= 12 && r.items.every((x: Raw) => !!x && typeof x === "object" && lineText(x.n, 60) !== null && int(x.c, 1, 100_000) && Object.keys(x).length === 2),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -109,5 +117,9 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_recipes: uniqBy(rows.w_recipes.filter((r) => mine(r) && kindOf.get(r.recipe_id as string) === `${r.world_id}\u0000recipe`), (r) => `${r.character_id}\u0000${r.recipe_id}`),
     w_crafting: uniqBy(rows.w_crafting.filter((r) => mine(r) && kindOf.get(r.item_id as string) === `${r.world_id}\u0000item`), (r) => r.id as string).map((r) => (r.recipe_id && kindOf.get(r.recipe_id as string) !== `${r.world_id}\u0000recipe` ? { ...r, recipe_id: null } : r)),
     w_farm_slots: uniqBy(uniqBy(rows.w_farm_slots.filter((r) => mine(r) && kindOf.get(r.farm_id as string) === `${r.world_id}\u0000farm`), (r) => r.id as string), (r) => `${r.character_id}\u0000${r.place_id ?? ""}\u0000${r.kind}\u0000${r.slot}`),
+    // 거점 · 공동 창고(W7-②)는 들이는 세계의 것만 · 같은 세계의 시설 / 아이템만 · 시설 × 장소마다 하나(장소가 같은 세계인지는 backup.ts가 봐요)
+    w_facility_levels: uniqBy(rows.w_facility_levels.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.facility_id as string) === `${r.world_id}\u0000facility`), (r) => `${r.facility_id}\u0000${r.place_id}`),
+    w_storage: uniqBy(rows.w_storage.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.item_id as string) === `${r.world_id}\u0000item`), (r) => r.id as string),
+    w_storage_log: uniqBy(rows.w_storage_log.filter((r) => worlds.has(r.world_id as string)), (r) => r.id as string),
   };
 }

@@ -11,7 +11,7 @@ import { typingText } from "@/lib/world/live";
 import { PT } from "@/lib/world/textPlay";
 import { PLT } from "@/lib/world/textPlace";
 import place from "./place.module.css";
-import { w_answer, w_dice_open, w_entries, w_msg_delete, w_msg_edit, w_tick, w_trade_answer } from "@/lib/world/data";
+import { w_answer, w_ask_answer, w_dice_open, w_entries, w_msg_delete, w_msg_edit, w_tick, w_trade_answer } from "@/lib/world/data";
 import { useDoor } from "@/lib/data/useDoor";
 import { useQueryClient } from "@tanstack/react-query";
 import { TimerHead } from "./TimerHead";
@@ -21,6 +21,8 @@ import { EntryBar } from "./EntryBar";
 import { useStagger } from "./useStagger";
 import type { CardWho } from "./RunCards";
 import { BT } from "@/lib/world/textBag";
+import { ET } from "@/lib/world/textBase";
+import type { BaseCard } from "@/lib/world/flowCards";
 import { TT } from "@/lib/world/textTrade";
 import type { DiceAsk } from "@/lib/world/dice";
 import type { FaceNews, MsgLine, PlayRoom, PlayView, SpeakAs } from "@/lib/world/types";
@@ -47,7 +49,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -58,11 +60,15 @@ type Props = {
   onNews: (n: FaceNews[]) => void;
   /** 퀘스트창 열기(시스템 탭 — W6-②) */
   onQuest: () => void;
+  /** 시설 카드의 창(제작 · 키우기 · 거점 — W7-②) */
+  onBase: (c: BaseCard) => void;
 };
 /** 맨 아래에 붙어 있다고 볼 거리(px) */
 const STICK = 24;
+/** 승인 부탁에 답하면 새로 받는 문(W7-②) */
+const ASK_DOORS: readonly unknown[] = ["w_base", "w_store", "w_bag", "w_entries", "w_craft", "w_farm"];
 
-export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest }: Props) {
+export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest, onBase }: Props) {
   const f = feed.feeds[room.id];
   const got = useMemo(() => f?.lines ?? [], [f?.lines]);
   // 한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 보여요(진입 버튼 줄이 새로 받는 표시는 받은 줄 그대로 — got)
@@ -91,6 +97,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [mpc, setMpc] = useState<{ id: string; tab: MpcTab } | null>(null);
   // 게시판 창(W6-②)
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
+  const [fac, setFac] = useState<BaseCard | null>(null);
   const toast = useToast();
 
   // 말할 이 — 이 방에 든 살아 있는 내 캐릭터 · GM이면 시스템 계정도(모두에게 한 줄 쓸 때 — 시안의 "관측자")
@@ -164,8 +171,17 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       mpc: (c) => setMpc({ id: c.mpc, tab: c.tab }),
       board: (c) => setBoard({ id: c.board, name: c.name }),
       quest: onQuest,
+      base: onBase,
+      // 승인 부탁(W7-②) — 답한 뒤 그 방과 시스템 창 · 가방을 새로(비용이 모자라면 까닭이 뜨고 부탁은 그대로예요)
+      ask: async (l, act) => {
+        const r = await w_ask_answer(l.id, act).catch(() => null);
+        if (!r?.ok) return void no(r, ET.ask.fail);
+        toast.show(r.data.st === null ? ET.ask.fail : r.data.st === "void" ? ET.ask.st.void : ET.ask.did[r.data.st]);
+        await fresh(id);
+        void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && ASK_DOORS.includes(q.queryKey[2]) });
+      },
     };
-  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest]);
+  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest, onBase]);
   const roll = async (as: SpeakAs, ask: DiceAsk, secret: boolean): Promise<boolean> => {
     live.sent();
     const r = await feed.roll(room.id, as, ask, secret);
@@ -181,7 +197,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const myVotes = useMemo(() => (ev.data?.ok ? ev.data.data.votes : []), [ev.data]);
   // GM 덧칸(퍼즐 정답 · 멈추는 플래그 — W4-③)은 읽는 문으로만 와요. 실시간으로 막 온 퍼즐 · 제한시간 카드면 GM 쪽만 그 방을 한 번 새로 받아요(카드마다 한 번)
   const gmAsked = useRef(new Set<string>());
-  const needGm = v.gm ? got.filter((l) => (l.kind === "puzzle" || l.kind === "timer") && l.flow && !l.gm).map((l) => l.id).join(",") : "";
+  const needGm = v.gm ? got.filter((l) => (l.kind === "puzzle" || l.kind === "timer" || (l.kind === "ask" && l.flow?.t === "ask" && l.flow.what === "build" && l.flow.st === "wait")) && l.flow && !l.gm).map((l) => l.id).join(",") : "";
   useEffect(() => {
     const fresh1 = needGm.split(",").filter((x) => x && !gmAsked.current.has(x));
     if (!fresh1.length) return;
@@ -194,15 +210,20 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   // 내 캐릭터가 누른 블록이 연 MPC 카드가 **새로** 오면 창을 바로 열어요(처음 받은 줄 · 지난 줄은 안 열어요 — 시안 "블록이 끝나면 그 창이 열려요")
   const [mpcSeen, setMpcSeen] = useState<{ of: MsgLine[]; ids: ReadonlySet<string> } | null>(null);
   if (f?.state === "ok" && mpcSeen?.of !== got) {
-    const cards = got.filter((l) => l.flow?.t === "mpc" || l.flow?.t === "board");
+    const cards = got.filter((l) => l.flow?.t === "mpc" || l.flow?.t === "board" || l.flow?.t === "base");
     const news = mpcSeen ? cards.filter((l) => !mpcSeen.ids.has(l.id)) : [];
     setMpcSeen({ of: got, ids: new Set([...(mpcSeen?.ids ?? []), ...cards.map((l) => l.id)]) });
-    const mine = news.map((l) => (l.flow?.t === "mpc" || l.flow?.t === "board" ? l.flow : null)).filter((c) => c?.by && v.chars.some((x) => x.id === c.by && x.mine)).at(-1);
+    const mine = news.map((l) => (l.flow?.t === "mpc" || l.flow?.t === "board" || l.flow?.t === "base" ? l.flow : null)).filter((c) => c?.by && v.chars.some((x) => x.id === c.by && x.mine)).at(-1);
     if (mine) {
       setMpc(mine.t === "mpc" ? { id: mine.mpc, tab: mine.tab } : null);
       setBoard(mine.t === "board" ? { id: mine.board, name: mine.name } : null);
+      if (mine.t === "base") setFac(mine);
     }
   }
+  // 시설 카드의 창은 대화 칸 밖(시스템 탭)이라 그린 뒤에 바깥에 알려요(W7-②)
+  useEffect(() => {
+    if (fac) onBase(fac);
+  }, [fac, onBase]);
   const cardWho = useMemo<CardWho>(() => {
     const here = v.chars.filter((c) => room.chars.includes(c.id) && c.body !== "dead" && !c.gone);
     return { mine: here.filter((c) => c.mine), gm: vv.gm, room: here };

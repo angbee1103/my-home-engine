@@ -12,7 +12,7 @@ import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw } from "../co
 import { cut, sendRoomNews } from "../live";
 import { sysLine } from "../lines";
 import { dropRoomNotes } from "../roomNotes";
-import { voidTrades } from "../trades";
+import { voidWaits } from "../asks";
 import { voidRuns, voidTimers } from "../board";
 import { lockRoom, namesJosa, type RoomLock } from "../rooms";
 import { placeSet, seerFor, type PlaceSet } from "../places";
@@ -170,7 +170,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
       if (!gmSide(r.w.t.seat) && ![...left, ...add].some((c) => c.owner === v.id)) return invalid("mine");
       if (out.length) {
         // 빠진 캐릭터가 이 방에 걸어 둔 · 받은 교환은 저절로 취소돼요(잠긴 물건이 남지 않게 — W3-②)
-        await voidTrades(tx, { room: r.id, chars: out.map((c) => c.id) }, now);
+        await voidWaits(tx, { room: r.id, chars: out.map((c) => c.id) }, now);
         await voidRuns(tx, { room: r.id, chars: out.map((c) => c.id) }, now); // 누른 캐릭터가 빠지면 그 방의 진행은 결과 없이 끝나요(W4-①)
         await tx`delete from app.w_room_chars where room_id = ${r.id} and character_id = any(${out.map((c) => c.id)})`;
         await dropRoomNotes(tx, [r.id], out.flatMap((c) => c.owner ?? []));
@@ -210,7 +210,7 @@ export const w_room_done = defineDoor<{ room: unknown; done: boolean; key: unkno
       if (can.result !== "ok") return refuse(can);
       if (r.done === input.done) return done({ done: true });
       if (!input.done && (await openRooms(tx, r.w.id)) >= ROOM_LIMITS.open) return stop("rooms_full");
-      if (input.done) await voidTrades(tx, { room: r.id }, now); // 완료한 방에서는 교환을 끝낼 수 없어서 저절로 취소돼요(W3-②)
+      if (input.done) await voidWaits(tx, { room: r.id }, now); // 완료한 방에서는 교환을 끝낼 수 없어서 저절로 취소돼요(W3-②)
       if (input.done) await voidRuns(tx, { room: r.id }, now); // 완료한 방의 진행도 결과 없이 끝나요(W4-①)
       if (input.done) await voidTimers(tx, { room: r.id }, now); // 제한시간도 — 그 방 캐릭터가 다른 방에서 계속 묶이지 않게(D11-review-4 3장 ⑥)
       await tx`update app.w_rooms set done_at = ${input.done ? now : null}::timestamptz where id = ${r.id}`;

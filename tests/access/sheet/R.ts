@@ -57,4 +57,10 @@ export const R: Line[] = [
   { id: "R32", who: "co", seat: "in_room", action: "w_farm_reap", target: "plot:같은 칸을 동시에", via: ["api"], expect: "ok", say: "같은 칸을 동시에 [거두기] · 빈 칸 하나에 동시에 [심기] — 한 번만 · 수확물 · 씨앗이 한 번만 바뀜", since: "W7-1" },
   { id: "R15-craft", who: "co", seat: "in_room", action: "w_craft_take", target: "job:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "제작 · 완성품 받기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 제작 몫)", since: "W7-1" },
   { id: "R15-reap", who: "co", seat: "in_room", action: "w_farm_reap", target: "plot:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "심기 · 거두기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 수확 몫)", since: "W7-1" },
+  // ── W7-② 거점 · 공동 창고(D11-W7-2 6장) — 해 보는 일은 tests/db/world-base.test.ts ──
+  { id: "R33", who: ["co", "co2"], seat: "in_room", action: "w_base_build", target: "fac:같은 시설을 동시에", via: ["api"], expect: "ok", say: "같은 베이스캠프의 같은 시설을 둘이 동시에 [짓기] — 같은 방 · 서로 다른 방에서 — 레벨은 하나씩만 오르고 늦은 쪽은 그때의 다음 레벨 비용으로 다시 셈(모자라면 거절 · 비용 그대로)", since: "W7-2" },
+  { id: "R34", who: ["co", "co2"], seat: "in_room", action: "w_store_put", target: "box:마지막 칸 · 비용과 겹침", via: ["api"], expect: "ok", say: "공동 창고의 마지막 칸에 둘이 동시에 넣기 / 꺼내기와 거점 비용이 겹침 — 칸 수 · 개수가 안 넘침 · 늦은 쪽은 거절", since: "W7-2" },
+  { id: "R13-store", who: ["co", "co2"], seat: "in_room", action: "w_store_take", target: "item:공동 창고의 마지막 하나", via: ["api"], expect: "ok", say: "공동 창고의 마지막 하나를 둘이 동시에 꺼내기 — 한 사람만(R13의 창고 몫)", since: "W7-2" },
+  { id: "R15-base", who: "co", seat: "in_room", action: "w_base_build", target: "fac:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "짓기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 거점 몫)", since: "W7-2" },
+  { id: "R15-store", who: "co", seat: "in_room", action: "w_store_take", target: "item:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "창고에 넣기 · 꺼내기 · 승인을 같은 번호표로 두 번 누름 — 한 번만 · 답은 같음(R15의 창고 몫)", since: "W7-2" },
 ];

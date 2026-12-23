@@ -60,6 +60,8 @@ export type Palette = {
   quest?: { on: string; hard: string; ghost: string; board: string };
   /** 레시피(W7-①) — on = 배워야 아는 것 · start = 처음부터 아는 것(배우면 바뀐 것 없음) · ghost = 목록에 없는 번호. 없으면 [얻기 · 레시피]는 늘 없는 레시피 */
   recipe?: { on: string; start: string; ghost: string };
+  /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
+  fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
 export const PALETTE_MEM: Palette = {
   flags: { world: "fw", room: "fr", char: "fc", never: "fz", ghost: "f-none" }, item: "it1", itemGhost: "it-none", ending: "en1", endingGhost: "en-none", stat: "s1", yt: "fuzzFUZZ_01",
@@ -67,6 +69,7 @@ export const PALETTE_MEM: Palette = {
   mpc: { on: "mp-on", off: "mp-off", ghost: "mp-none" },
   quest: { on: "qs-on", hard: "qs-hard", ghost: "qs-none", board: "bd1" },
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
+  fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
 /** 겉(참여자가 받는 줄 · 카드)에 절대 실리면 안 되는 표식 낱말 */
@@ -101,7 +104,10 @@ const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: 
 const anyMpc = (c: Ctx): string => (c.p.mpc ? c.r.pick([c.p.mpc.on, c.p.mpc.on, c.p.mpc.off, c.p.mpc.ghost]) : "mp1");
 const anyRecipe = (c: Ctx): string => (c.p.recipe ? c.r.pick([c.p.recipe.on, c.p.recipe.on, c.p.recipe.start, c.p.recipe.ghost]) : "rc1");
 const anyQuest = (c: Ctx): string => (c.p.quest ? c.r.pick([c.p.quest.on, c.p.quest.on, c.p.quest.hard, c.p.quest.ghost]) : "q1");
+const anyFac = (c: Ctx): string => { const f = c.p.fac!; return c.r.pick([f.on, f.on, f.far, f.off, f.hidden, f.ghost]); };
 function cond(c: Ctx): Raw {
+  // 조건 "시설 레벨"(W7-② — 시설이 있는 재료만 · 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
+  if (c.p.fac && c.seq % 13 === 7) return { what: "fac", name: anyFac(c), st: "", cmp: c.r.pick(["ge", "ge", "eq", "le"]), val: c.r.int(0, 3), at: c.p.places ? c.r.pick(["here", "here", c.p.places.here, c.p.places.other]) : "here" };
   // 조건 "퀘스트 상태"(W6-② — 퀘스트가 있는 재료만)
   if (c.p.quest && c.seq % 11 === 5) return { what: "quest", name: anyQuest(c), st: c.r.pick(["none", "got", "done"]), cmp: "eq", val: 0 };
   // 조건 "호감도"(W6-① — MPC가 있는 재료만 · 옛 씨앗의 흐름은 그대로 두려고 따로 굴려요)
@@ -259,7 +265,9 @@ export function makeFlow(seed: number, o: FlowOpt = {}): Flow {
   const conds = r.chance(0.12) ? { conds: [flagCond(c, c.p.flags.world)], hide: r.pick(["hide", "lock"]), lock: "잠긴 진입이에요" } : {};
   // 맨 뒤에서 굴려요(time을 끈 흐름은 옛 결과 그대로)
   const time = o.time ? { ...(r.chance(0.1) ? { tod: r.pick(["0", "0", "1", "5"]) } : {}), ...(r.chance(0.2) ? { act: "explore", actN: r.int(1, 2) } : {}) } : {};
-  return { seed, data: { ...cnt, ...conds, ...time, blocks }, n: c.seq };
+  // 진입 종류 "시설"(W7-②) — kind는 줄의 칸이라 판을 만드는 쪽이 옮겨 적어요
+  const fac = o.time && c.p.fac && r.chance(0.15) ? { kind: "facility", open: anyFac(c), ...("hide" in conds ? {} : { hide: r.pick(["hide", "lock"]), lock: "" }) } : {};
+  return { seed, data: { ...cnt, ...conds, ...time, ...fac, blocks }, n: c.seq };
 }
 
 /* ── 줄이기(떨어진 흐름을 가장 짧게) ── */

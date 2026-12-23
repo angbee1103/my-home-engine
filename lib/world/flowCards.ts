@@ -5,7 +5,7 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
 
@@ -68,7 +68,14 @@ export type MpcCard = { v: 1; t: "mpc"; mpc: string; name: string; what: "shop" 
 export type QuestCard = { v: 1; t: "quest"; st: "got" | "done"; name: string; who: Who[]; goals: string[]; rew: string[] };
 /** 게시판을 여는 카드([게시판 열기] — W6-②) — place = 카드가 생긴 때의 방의 장소(방이 떠나면 이 카드로는 못 받아요 — Y94) · by = 블록을 누른 캐릭터 */
 export type BoardCard = { v: 1; t: "board"; board: string; name: string; place: string; by: string | null };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard;
+/** 시설을 여는 카드(진입 종류 "시설" — W7-②) — what = 열리는 창(그 시설의 제작 / 키우기 / 거점) · lv = 누른 때의 레벨 · by = 누른 캐릭터(그 사람 화면에서 바로 열려요) */
+export type BaseCard = { v: 1; t: "base"; fac: string; name: string; lv: number; what: "craft" | "farm" | "base"; by: string | null };
+/**
+ * GM의 승인을 기다리는 부탁(W7-② · D11-W7-2 2장 ②) — build = 시설 짓기(n = 되려는 레벨 · 방 모두에게) / take = 공동 창고에서 꺼내기(n = 개수 · 부탁한 캐릭터와 GM 쪽에게만 간 줄 — Y113).
+ * 비용 · 어디서 내는지는 GM 덧칸에만(겉에 안 실어요). st: 기다림 / 승인 / 거절 / 부탁한 사람이 취소 / 저절로 취소(방을 떠남 · 그사이 다른 사람이 지음 …)
+ */
+export type AskCard = { v: 1; t: "ask"; what: "build" | "take"; who: Who; name: string; n: number; st: "wait" | "ok" | "no" | "cancel" | "void" };
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -122,6 +129,12 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
     }
     case "board":
       return { v: 1, t: "board", board: str(c.board, 80), name: str(c.name, 20), place: str(c.place, 80), by: typeof c.by === "string" ? str(c.by, 80) : null };
+    case "base":
+      return { v: 1, t: "base", fac: str(c.fac, 80), name: str(c.name, 40), lv: num(c.lv), what: one(c.what, ["craft", "farm", "base"] as const, "base"), by: typeof c.by === "string" ? str(c.by, 80) : null };
+    case "ask": {
+      const w = who(c.who);
+      return w ? { v: 1, t: "ask", what: c.what === "take" ? "take" : "build", who: w, name: str(c.name, 40), n: num(c.n, 1), st: one(c.st, ["wait", "ok", "no", "cancel", "void"] as const, "void") } : null;
+    }
     default:
       return null;
   }

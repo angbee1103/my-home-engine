@@ -14,8 +14,8 @@ import { Face, FaceButton } from "../char/parts";
 import { DiceCardView } from "./DiceLine";
 import { TradeCardView, type TradeSide } from "./TradeCard";
 import { ChoiceCardView, GiveCardView, JudgeCardView, RichText, type CardWho } from "./RunCards";
-import { BoardCardView, EndingCardView, MpcCardView, QuestCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
-import type { BoardCard, MpcCard } from "@/lib/world/flowCards";
+import { AskCardView, BaseCardView, BoardCardView, EndingCardView, MpcCardView, QuestCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
+import type { BaseCard, BoardCard, MpcCard } from "@/lib/world/flowCards";
 import { DAY_RULES_0, dayLabel, type DayRules } from "@/lib/world/day";
 import type { Act } from "@/lib/world/engine/run";
 import { RT } from "@/lib/world/textRun";
@@ -41,6 +41,9 @@ export type Acts = {
   /** 게시판 카드의 [게시판 열기] · 퀘스트 카드의 [퀘스트창에서 보기](W6-②) */
   board: (c: BoardCard) => void;
   quest: () => void;
+  /** 시설 카드의 창 열기 · 승인 부탁에 답하기(W7-②) */
+  base: (c: BaseCard) => void;
+  ask: (l: MsgLine, act: "ok" | "no" | "cancel") => Promise<void>;
 };
 type Props = {
   l: MsgLine; char?: PlayChar; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
@@ -173,7 +176,7 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
         </div>
       </div>
     );
-  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board") && (l.flow || l.gone)) {
+  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask") && (l.flow || l.gone)) {
     body = (
       <div className={styles.msg} data-k="msg" data-testid="run-card">
         <div className={`${styles.b} ${lines.wide}`}>
@@ -184,6 +187,10 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
               <QuestCardView c={l.flow} who={cardWho ?? NOBODY} onSee={acts.quest} />
             ) : l.flow?.t === "board" ? (
               <BoardCardView c={l.flow} who={cardWho ?? NOBODY} onOpen={acts.board} />
+            ) : l.flow?.t === "base" ? (
+              <BaseCardView c={l.flow} who={cardWho ?? NOBODY} onOpen={acts.base} />
+            ) : l.flow?.t === "ask" ? (
+              <AskCardView c={l.flow} gm={l.gm} who={cardWho ?? NOBODY} can={canTrade} onAnswer={(act) => acts.ask(l, act)} />
             ) : null)}
           {top}
           {under}

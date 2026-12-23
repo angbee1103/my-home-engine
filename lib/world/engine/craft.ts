@@ -15,6 +15,7 @@ import { actLeft, actMax, spendAct } from "./acts";
 import { giveItem } from "./bag";
 import type { RollV } from "./blocks";
 import type { EffectKey } from "./effects";
+import { facLv } from "./facLv";
 import { knows } from "./know";
 import { markRoll, payable, takeOpen } from "./quest";
 import { passed, rollOne, sys1, type Board, type JRoll } from "./run";
@@ -70,14 +71,14 @@ export const pickScore = (p: readonly number[], margin: number): number => p.red
 /* ── 만들 수 있나 ── */
 
 export type CraftWhy = "craft_gone" | "craft_mats" | "craft_fac" | "craft_full" | "act_none";
-/** 시설이 있는 곳인가 — 시설은 W7-②가 만들어요(그 전에는 늘 레벨 0 · D11-W7-1 1장) */
-export const facReady = (r: Pick<RecipeDef, "where">): boolean => r.where !== "fac";
+/** 시설이 있는 곳인가 — place = 지금 이 방의 장소. 그 베이스캠프의 그 시설이 정한 레벨 이상이어야 해요(W7-② · Y117) */
+export const facReady = (r: Pick<RecipeDef, "where" | "fac" | "facLv">, kit: Pick<Kit, "base">, place: string | null): boolean => r.where !== "fac" || facLv(kit, r.fac, place) >= r.facLv;
 export const matsNow = (s: Sheet, r: RecipeDef, kit: Kit): { i: string; have: number; need: number }[] => r.mats.map((m) => ({ i: m.i, have: payable(s, m.i, kit), need: m.c }));
-export function craftWhy(s: Sheet, r: RecipeDef | undefined, kit: Kit): CraftWhy | null {
+export function craftWhy(s: Sheet, r: RecipeDef | undefined, kit: Kit, place: string | null = null): CraftWhy | null {
   // 안 배운 레시피 · 숨긴 레시피 · 다 안 만든 레시피 = 없는 레시피와 같은 답(Y104 · Y105)
   if (!r || r.hidden || !knows(s, r) || !recipeWhole(r)) return "craft_gone";
   if (matsNow(s, r, kit).some((m) => m.have < m.need)) return "craft_mats";
-  if (!facReady(r)) return "craft_fac";
+  if (!facReady(r, kit, place)) return "craft_fac";
   if (r.mins && (s.jobs ?? []).length >= CRAFT.jobs) return "craft_full";
   const left = actLeft(s, kit, "craft");
   return left !== null && left < 1 ? "act_none" : null;

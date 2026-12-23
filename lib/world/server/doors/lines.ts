@@ -63,6 +63,8 @@ export const w_msg_delete = defineDoor<{ msg: unknown; key: unknown }, Done>({
       if (can.result !== "ok") return refuse(can);
       const mine = x.t.own && x.l.kind === "chat";
       await changeLine(ctx.tx, x.r.id, x.l.id, ctx.now, { t: "delete", by: mine ? "self" : "gm" });
+      // 승인을 기다리던 부탁의 카드를 지우면 부탁도 없던 일로(답할 카드가 없는데 자리만 차지하지 않게 · W7-②)
+      if (x.l.kind === "ask") await ctx.tx`delete from app.w_asks where message_id = ${x.l.id}`;
       await dropMsgMedia(ctx, x.l.id);
       if (!mine) await gmLog(ctx.tx, x.r.w.id, ctx.viewer.id!, ctx.now, "msg_delete", { room: x.r.name, who: x.l.name, kind: x.l.kind, at: x.l.at });
       await recountRoom(ctx.tx, x.r.id, ctx.now);

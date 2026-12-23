@@ -322,3 +322,18 @@ export const FARM = {
 } as const;
 /** 끝난 제작 · 수확의 알림(w_due) — 세계를 보고 있는 동안 이만큼(분)마다 한 번 더 봐요(D11-W7-1 2장 ③) */
 export const DUE = { everyMin: 5 } as const;
+
+/* ── 거점 · 공동 창고(W7-② · 기획서 10장 · 시안 11-3 `KD.fc` · World-Set `box` · D11-W7-2 3장 · 4장) ── */
+
+/**
+ * 시설 한 개의 칸(시안의 끝값 그대로)
+ * - name = 이름 · lv = 최대 레벨 · conds = 짓는 조건 줄 · coin = 비용 화폐 · items · itemN = 비용 아이템 줄 · 개수 · eff = 효과 줄 · camps = 고를 수 있는 베이스캠프 수(안전 끝)
+ * - per · perMobile = 거점창의 한 쪽
+ */
+export const BASE = {
+  name: 12, lv: { min: 1, max: 10 }, conds: 6, coin: { min: 0, max: 99_999 }, items: 6, itemN: { min: 1, max: 99 }, eff: 12, camps: 300, per: 6, perMobile: 5,
+} as const;
+/** 공동 창고 — slots = 칸 수(열 칸씩 · 처음 값 slots0) · log = 남기는 기록 줄 수 · per = 창고창의 한 쪽(칸) · logPer = 기록의 한 쪽 */
+export const STORE = { slots: { min: 10, max: 500, step: 10 }, slots0: 50, log: 300, per: 20, logPer: 20 } as const;
+/** 승인을 기다리는 부탁 — max = 한 캐릭터가 같이 걸 수 있는 수(교환의 끝과 같게) */
+export const ASK = { max: 5 } as const;

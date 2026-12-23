@@ -89,6 +89,8 @@ describe("블록 무작위 조합", () => {
       "quest:got", "quest:done", "board:card", "q:got", "q:done", "q:prog",
       // 레시피(W7-①): 배운 레시피
       "know",
+      // 시설(W7-②): 시설 진입의 끝에 시설 카드
+      "base:card",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

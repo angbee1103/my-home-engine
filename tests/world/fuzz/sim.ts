@@ -6,6 +6,8 @@ import { LISTS_0, methodOf } from "@/lib/world/items";
 import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
 import { readMpc } from "@/lib/world/mpcs";
 import { readRecipe } from "@/lib/world/crafts";
+import { readFacility } from "@/lib/world/bases";
+import { lvKey } from "@/lib/world/engine/facLv";
 import { readQuest } from "@/lib/world/quests";
 import { QROW_0 } from "@/lib/world/engine/quest";
 import { ROLL_0, readSys } from "@/lib/world/rollRules";
@@ -43,6 +45,8 @@ export type SimWorld = {
   shop: boolean;
   /** W6-②(메모리 판만): 퀘스트 · 성장 시스템을 켰나 */
   quest: boolean;
+  /** W7-②(메모리 판만): 거점 시스템을 켰나 */
+  base: boolean;
   /** 처음부터 심부름을 받은 채로 시작하는 캐릭터(완료 처리가 자주 밟히게) */
   got: string[];
 };
@@ -58,7 +62,7 @@ export function makeWorld(seed: number): SimWorld {
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
-    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id),
+    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8),
   };
 }
 
@@ -121,7 +125,7 @@ export class Sim {
 
   /** board · kit · entry를 넘기면 그 판에서 시작해요(진짜 DB에서 실은 판 — tests/db/world-fuzz.test.ts) */
   constructor(world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
-    this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: "act", ord: 1, rev: 1, data });
+    this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: (data as { kind?: string }).kind ?? "act", ord: 1, rev: 1, data });
     this.item = ITEM(p.item);
     const walk = (list: readonly Block[], at: { p: string; k: string } | null) => {
       for (const b of list) {
@@ -131,6 +135,11 @@ export class Sim {
       }
     };
     walk(this.entry.blocks, null);
+    // 시설 진입(W7-②)은 엔진이 맨 끝에 시설 카드 블록을 하나 이어 붙여요
+    if (this.entry.kind === "facility") {
+      this.up.set(`${this.entry.id}~fac`, null);
+      this.kind.set(`${this.entry.id}~fac`, "board");
+    }
     // 메모리 판(W5-③-가): 탐색 행동 횟수 · 채운 기준(실제 하루)
     // MPC(W6-①): 켠 MPC(호감도 · 상점 · 선물 · 단계 둘 · 어디서나) · 끈 MPC(호감도 끔 · 어디서나)
     const mpcs = p.mpc
@@ -148,7 +157,17 @@ export class Sim {
       : [];
     // 레시피(W7-①): 배워야 아는 것 · 처음부터 아는 것
     const recipes = p.recipe ? [readRecipe(p.recipe.on, "죽 끓이기", { know: "learn", gm: "none", res: p.item, mats: [{ i: p.item, c: 1 }] }), readRecipe(p.recipe.start, "묶기", { gm: "none", res: p.item, mats: [{ i: p.item, c: 1 }] })] : [];
+    // 시설(W7-②): 판의 방은 베이스캠프 — 2레벨 · 다른 베이스캠프에만 · 안 지음 · 지었지만 숨김. 지금 2레벨인 시설은 그곳에 있는 사람의 스탯 +2(시설 효과)
+    const Fa = p.fac;
+    const lvs = [{ coin: 0, items: [], eff: [] }, { coin: 5, items: [{ i: p.item, c: 1 }], eff: [{ ...FX("stat", 2, "always"), pick: p.stat, tg: "me" }] }];
+    const base = Fa && p.places
+      ? {
+          on: world.base, facs: [readFacility(Fa.on, "작업대", { maxLv: 2, levels: lvs }), readFacility(Fa.far, "텃밭", { maxLv: 2, levels: lvs }), readFacility(Fa.off, "의무실", { maxLv: 2, levels: lvs }), readFacility(Fa.hidden, `${CANARY.hide}-fac`, { maxLv: 2, levels: lvs }, true)],
+          lv: new Map([[lvKey(Fa.on, p.places.here), 2], [lvKey(Fa.far, p.places.other), 1], [lvKey(Fa.hidden, p.places.here), 1]]), camps: new Set([p.places.here, p.places.other]), farmFacs: new Map(), craftFacs: new Set<string>(),
+        }
+      : undefined;
     this.kitBase = kit ?? {
+      ...(base ? { base } : {}),
       rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
       recipe: (id) => recipes.find((r) => r.id === id),
@@ -164,7 +183,7 @@ export class Sim {
         on: new Set(world.flagsOn),
       },
       coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest }), out: newOut(),
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -254,6 +273,7 @@ export class Sim {
       if (st) this.seen.add(`${e.kind}:${st}`);
       if (e.kind === "mpc") this.seen.add("mpc:card");
       if (e.kind === "board") this.seen.add("board:card");
+      if (e.kind === "base") this.seen.add("base:card");
     }
     for (const f of b.out.fixes) {
       const l = this.lines.get(f.id);

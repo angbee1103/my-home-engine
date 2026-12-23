@@ -136,3 +136,29 @@ export const CRAFT_PARTS: readonly { part: string; bundle: string; key: "world" 
   { part: "제작 · 키우기의 효과", bundle: "W7-1", key: "fx" },
   { part: "연습 단추 — 시간 당기기", bundle: "W7-1", key: "ripe" },
 ];
+
+/**
+ * W7-②(거점 · 공동 창고 — D11-W7-2 8장)의 연습실 몫 — 장소 연습실의 시설 · 진입 · 물건에 하나씩 있어야 해요(시스템 "거점" · "공동 창고"도 여기로 채워요)
+ */
+export const BASE_PARTS: readonly { part: string; bundle: string; key: "levels" | "coin" | "items" | "conds" | "gm" | "inv" | "box" | "both" | "camps" | "fx" | "slots" | "recipe" | "recipe2" | "farm" | "lockEntry" | "hideEntry" | "condHere" | "condAt" | "nogive" | "two" }[] = [
+  { part: "레벨이 여럿인 시설", bundle: "W7-2", key: "levels" },
+  { part: "비용 — 화폐", bundle: "W7-2", key: "coin" },
+  { part: "비용 — 아이템", bundle: "W7-2", key: "items" },
+  { part: "짓는 조건(다른 시설의 레벨)", bundle: "W7-2", key: "conds" },
+  { part: "GM 승인", bundle: "W7-2", key: "gm" },
+  { part: "비용 내는 곳 — 내 가방", bundle: "W7-2", key: "inv" },
+  { part: "비용 내는 곳 — 공동 창고", bundle: "W7-2", key: "box" },
+  { part: "비용 내는 곳 — 둘 다", bundle: "W7-2", key: "both" },
+  { part: "지을 수 있는 베이스캠프를 고른 시설", bundle: "W7-2", key: "camps" },
+  { part: "시설 효과", bundle: "W7-2", key: "fx" },
+  { part: "효과 — 키우기 칸", bundle: "W7-2", key: "slots" },
+  { part: "시설이 있어야 되는 레시피", bundle: "W7-2", key: "recipe" },
+  { part: "시설 2레벨이 있어야 되는 레시피", bundle: "W7-2", key: "recipe2" },
+  { part: "시설에서만 키우는 것", bundle: "W7-2", key: "farm" },
+  { part: "시설 진입 — 잠김", bundle: "W7-2", key: "lockEntry" },
+  { part: "시설 진입 — 숨김", bundle: "W7-2", key: "hideEntry" },
+  { part: "조건 시설 레벨 — 지금 장소", bundle: "W7-2", key: "condHere" },
+  { part: "조건 시설 레벨 — 고른 베이스캠프", bundle: "W7-2", key: "condAt" },
+  { part: "창고에 못 넣는 물건", bundle: "W7-2", key: "nogive" },
+  { part: "베이스캠프가 둘 이상", bundle: "W7-2", key: "two" },
+];

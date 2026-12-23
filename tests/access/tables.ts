@@ -97,6 +97,10 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_recipes", readers: "그 캐릭터의 주인 · GM 쪽(배운 레시피 — 문으로만 · 제작창 · W7-①)", direct: false, inner: false, since: "W7-1" },
   { name: "app.w_crafting", readers: "그 캐릭터의 주인 · GM 쪽(만드는 중 — 문으로만 · 제작창 · W7-①)", direct: false, inner: false, since: "W7-1" },
   { name: "app.w_farm_slots", readers: "그 캐릭터의 주인 · GM 쪽(심은 칸 — 문으로만 · 키우기창 · W7-①)", direct: false, inner: false, since: "W7-1" },
+  { name: "app.w_facility_levels", readers: "참여자 · GM 쪽(시설 × 베이스캠프의 레벨 — 문으로만 · 거점창 · W7-②)", direct: false, inner: false, since: "W7-2" },
+  { name: "app.w_storage", readers: "참여자 · GM 쪽(공동 창고 — 문으로만 · W7-②)", direct: false, inner: false, since: "W7-2" },
+  { name: "app.w_storage_log", readers: "참여자 · GM 쪽(창고의 기록 — 문으로만 · 구경꾼 0 · W7-②)", direct: false, inner: false, since: "W7-2" },
+  { name: "app.w_asks", readers: "아무도(승인을 기다리는 부탁 — 서버만 · 겉은 부탁 카드로 · W7-②)", direct: false, inner: false, since: "W7-2" },
 ];
 
 /**

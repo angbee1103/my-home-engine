@@ -52,6 +52,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_vote: "투표",
   w_story: "스토리 진행",
   w_done: "제작 · 수확",
+  w_ask: "승인 부탁",
 };
 
 const WHAT: Record<CoBackupWhat, string> = {
@@ -98,6 +99,8 @@ export function noteText(n: NotifyItem, today: string): string {
       return n.where ? (n.count > 1 ? `세계 "${t}"에서 투표가 ${n.count}번 시작됐어요` : `세계 "${t}"에서 투표가 시작됐어요`) : `세계 "${t}"의 투표가 동점이라 GM이 정해야 해요`;
     case "w_story":
       return n.count > 1 ? `세계 "${t}"의 이야기가 ${n.count}번 진행됐어요` : `세계 "${t}"의 이야기가 진행됐어요`;
+    case "w_ask":
+      return `세계 "${t}"에 승인을 기다리는 부탁이 있어요`;
     case "w_done":
       return n.count > 1 ? `세계 "${t}"에서 제작 · 수확 ${n.count}개가 다 됐어요` : `세계 "${t}"에서 제작 · 수확이 다 됐어요`;
   }
@@ -213,6 +216,8 @@ export const PUSH_TEXT = {
         return "투표가 시작됐어요";
       case "w_story":
         return "이야기가 진행됐어요";
+      case "w_ask":
+        return "승인을 기다리는 부탁이 있어요";
       case "w_done":
         return count > 1 ? `제작 · 수확 ${count}개가 다 됐어요` : "제작 · 수확이 다 됐어요";
     }

@@ -45,7 +45,7 @@ export function PrefsDialog({ v, prefs, onClose, onSet }: Props) {
       <p className={world.small}>{PT.prefsNote}</p>
       <h3 className={styles.sub}>{PT.prefsHead}</h3>
       <ul className={lines.prefs}>
-        {W_NOTIFY.map((k) => row(k, PT.prefsKinds[k][0], PT.prefsKinds[k][1], prefs.kinds[k], onOff, (on) => onSet({ kind: { key: k, on } })))}
+        {W_NOTIFY.filter((k) => k !== "w_ask" || v.gm).map((k) => row(k, PT.prefsKinds[k][0], PT.prefsKinds[k][1], prefs.kinds[k], onOff, (on) => onSet({ kind: { key: k, on } })))}
         {row("called", PT.prefsOnly[0], PT.prefsOnly[1], prefs.called_only, onOff, (on) => onSet({ called_only: on }))}
       </ul>
       <h3 className={styles.sub}>{PT.prefsRooms}</h3>

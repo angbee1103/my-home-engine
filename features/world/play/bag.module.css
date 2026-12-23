@@ -289,6 +289,17 @@
   gap: 12px;
 }
 
+/* 좁은 칸(PC 왼쪽)에서도 "6개"가 두 줄이 되지 않게(W7-②) */
+.step > b {
+  flex: none;
+  white-space: nowrap;
+}
+
+.pick[data-slim] .step {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .pick .hint {
   margin-bottom: 0;
   color: var(--mu);

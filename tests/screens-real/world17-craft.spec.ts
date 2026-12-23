@@ -109,13 +109,13 @@ test("제작창: 목록 → 재료로 찾기 → 만들기(결과 글 · 방 줄
   await open(c.page);
   await open(m.page);
   await sysTab(m.page).click();
-  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(3);
+  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(5); // 퀘스트 · 제작 · 키우기 · 거점 · 공동 창고(W7-②)
   await shot(m.page, "01-sys-list");
   await goSys(m.page, "craft");
   const p = pane(m.page, "craft");
   // 재료가 없을 때 — 모자란 재료가 까닭으로
   await p.getByTestId("craft-tab-all").click();
-  expect((await names(p)).sort()).toEqual(["만두 빚기", "버섯 말리기", "철판 두드리기", "횃불 묶기"].sort());
+  expect((await names(p)).sort()).toEqual(["만두 빚기", "버섯 말리기", "철판 두드리기", "칼날 갈기", "횃불 묶기"].sort());
   const dump = await rowOf(p, "recipe", "만두 빚기");
   await expect(dump.getByTestId("craft-why")).toContainText("밀가루 0/2");
   await expect(dump.getByTestId("craft-make")).toBeDisabled();

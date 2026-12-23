@@ -25,7 +25,8 @@ import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
-import { LAB_FACILITY, labFarms, labRecipes, type LabCraftItemKey } from "../../labCraft";
+import { labFarms, labRecipes, type LabCraftItemKey } from "../../labCraft";
+import { LAB_FAC_KEYS, LAB_FAC_NAME, labFacs, type LabFacKey } from "../../labBase";
 import { LAB_EXPLORE, LAB_PLACE_FLAGS, LAB_PLACE_ITEMS, LAB_PLACE_KEYS, LAB_START, LAB_TZ, LAB_BOARDS, LAB_TRAIN_DAY, labMpcs, labPlaceEntries, labPlaces, labQuests, labTrains, type LabIds, type LabPlaceKey } from "../../labPlaces";
 import { placeData, readPlace } from "../../engine/places";
 import { LAB_BIG, LAB_BIG_300, LAB_BIG_300_ARG, LAB_BIG_ENTRY, LAB_BIG_FLAG, LAB_BIG_KEY, LAB_BIG_LAB, bigWorld } from "../../labBig";
@@ -306,8 +307,13 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
     const [row] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = ${kind} and name_key = ${worldNameKey(name)}`) as unknown as Raw[];
     return (row?.id as string | undefined) ?? "";
   };
-  // 레시피 · 키울 것(W7-①) — 물건만 가리켜서 먼저. 시설 줄은 이름만(시설은 W7-②) · 배운 기록 · 심은 것은 그대로 둬요
-  const made0 = { item: (k: LabCraftItemKey | "band") => items.get(k) ?? "", stat: x.stat ?? "s1", look: x.look ?? "s1", fac: await putList("facility", LAB_FACILITY, { lab_key: "bench" }, 100) };
+  // 시설(W7-②) — 서로를 가리켜서(짓는 조건 · 시설 레벨) 이름만 먼저 놓고 번호를 받은 뒤 내용을 적어요. 지어 둔 레벨은 그대로 둬요
+  const facs = new Map<LabFacKey, string>();
+  for (const [i, k] of LAB_FAC_KEYS.entries()) facs.set(k, await putList("facility", LAB_FAC_NAME[k], { lab_key: k }, 100 + i));
+  x.fac = (k) => facs.get(k) ?? "";
+  for (const [i, f] of labFacs({ item: (k) => items.get(k) ?? "", look: x.look ?? "s1", fac: x.fac, rest: x.place("rest") }).entries()) await putList("facility", f.name, { ...f.data, lab_key: f.key }, 100 + i);
+  // 레시피 · 키울 것(W7-①) — 물건 · 시설만 가리켜서 먼저. 배운 기록 · 심은 것은 그대로 둬요
+  const made0 = { item: (k: LabCraftItemKey | "band") => items.get(k) ?? "", stat: x.stat ?? "s1", look: x.look ?? "s1", fac: x.fac("bench"), garden: x.fac("garden") };
   const recipes = new Map<string, string>();
   for (const [i, r] of labRecipes(made0).entries()) recipes.set(r.key, await putList("recipe", r.name, { ...r.data, lab_key: r.key }, 100 + i));
   for (const [i, f] of labFarms(made0).entries()) await putList("farm", f.name, { ...f.data, lab_key: f.key }, 100 + i);
@@ -355,7 +361,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   // 연결된 곳만 갈 수 있음(연결을 연습하려고 — 세계 설정 › 지도에서 끌 수 있어요)
   const map = { ...((raw.map as Raw | undefined) ?? {}), start: x.place(LAB_START), link_only: true };
   // 시간 연습(W5-③-가): 탐색 시스템 · 시간대 낮 · 밤 · 탐색 하루 2번(이미 정해 둔 값이 있으면 그대로)
-  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true };
+  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true, base: true, storage: true };
   const bars = { ...was.bars, pol: { ...was.bars.pol, on: true } };
   const time = raw.tzOn === true ? {} : { tzOn: true, tzN: [...LAB_TZ] };
   const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE, train: was.acts.train || LAB_TRAIN_DAY };

@@ -15,13 +15,15 @@ import { readRules, type CharRules } from "../rules";
 import { readDayRules, tzFit, type DayRules } from "../day";
 import { readRoll, readSys, type RollRules, type SysRules } from "../rollRules";
 import { stayRows } from "../engine/placeFx";
+import { facRows } from "../engine/base";
+import { baseKit } from "./base";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
 import { readQuest, readTrain } from "../quests";
 import { craftSetOf, farmItems, farmSetOf, readFarm, readRecipe, recipeItems, type FarmDef, type RecipeDef } from "../crafts";
 import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
-import { voidTrades } from "./trades";
+import { voidWaits } from "./asks";
 import { voidRuns } from "./board";
 
 /**
@@ -72,11 +74,17 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const farms = new Map(lq.filter((r) => r.kind === "farm").map((r) => [r.id as string, readFarm(r.id as string, r.name as string, r.data, r.hidden === true)]));
   // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
   const qItems = [...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
-  const rows = (await tx`
+  const sys = readSys(raw.sys);
+  // 거점(W7-② — 시설 · 레벨 · 베이스캠프)도 같이(거점을 끈 세계는 안 물어요)
+  const [itemRows, base] = await Promise.all([
+    tx`
     select id, name, data from app.w_list_items
      where world_id = ${world} and kind = 'item'
        and (id = any(${[...rules.items.map((x) => x.item), ...extra, ...qItems]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
-            or id in (select item_id from app.w_claims where character_id = any(${[...need]})) or id in (select item_id from app.w_crafting where character_id = any(${[...need]})))`) as unknown as Raw[];
+            or id in (select item_id from app.w_claims where character_id = any(${[...need]})) or id in (select item_id from app.w_crafting where character_id = any(${[...need]})))`,
+    baseKit(tx, world, sys.base, sys.storage),
+  ]);
+  const rows = itemRows as unknown as Raw[];
   const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
   // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①). 가리키는 것이 있을 때만 한 번 더 물어요
   const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => (e.k === "learn_recipe" && e.pick && !recipes.has(e.pick) ? [e.pick] : []))))];
@@ -85,7 +93,6 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       recipes.set(r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true));
   const mpcs = (mpcRows as unknown as Raw[]).map((r) => readMpc(r.id as string, r.name as string, r.data));
   const mpcBy = new Map(mpcs.map((m) => [m.id, m]));
-  const sys = readSys(raw.sys);
   return {
     world, rules, lists, dayRules: readDayRules(raw), sys, roll: readRoll(raw),
     kit: {
@@ -95,7 +102,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       mpc: (id) => mpcBy.get(id), mpcs, loveW: lists.loveW,
       quest: (id) => quests.get(id), train: (id) => trains.get(id), board: (id) => lists.boards.find((b) => b.id === id), questOn: sys.quest,
       // 제작을 끈 세계에서는 레시피를 못 배워요(책도 안 사라져요 — 바뀔 것이 없어요)
-      recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw),
+      recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw), base,
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
     },
   };
@@ -190,7 +197,8 @@ async function placeTime(tx: Tx, w: WorldKit, sheets: ReadonlyMap<string, Sheet>
     const p = rooms.get(rid)?.place;
     const s = sheets.get(id);
     if (!p || !s) continue;
-    const rows = stayRows(places.get(p), s, w.kit);
+    // 시설 효과(W7-② — 그 베이스캠프에 지금 있는 캐릭터에게만 · D11-W7-2 2장 ①)도 같은 길로
+    const rows = [...stayRows(places.get(p), s, w.kit), ...facRows(w.kit, p, s)];
     if (rows.length) stay.set(id, rows);
   }
   Object.assign(w.kit, { stay });
@@ -345,7 +353,7 @@ export async function beginState(tx: Tx, world: string, id: string, now: Date): 
  */
 export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Promise<void> {
   if (!ids.length) return;
-  await voidTrades(tx, { chars: ids }, now);
+  await voidWaits(tx, { chars: ids }, now);
   await voidRuns(tx, { chars: ids }, now);
   // 그 캐릭터의 플래그 · 횟수 기록(W4-①) — 이름만 남는 캐릭터에게 남지 않게
   await tx`delete from app.w_flag_values where character_id = any(${[...ids]})`;

@@ -21,6 +21,7 @@ import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw, type WorldLi
 import { cut, sendRoomNews } from "../live";
 import { voidRuns, voidTimers } from "../board";
 import { craftSetOf, farmSetOf } from "../../crafts";
+import { boxSetOf } from "../../bases";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
@@ -123,6 +124,7 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     shop: shopOf(p?.rules),
     craftSet: craftSetOf(p?.rules),
     farmSet: farmSetOf(p?.rules),
+    boxSet: boxSetOf(p?.rules),
   };
 }
 
@@ -133,7 +135,7 @@ const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
 const isRoll = (k: WorldFieldKey) => (ROLL_KEYS as readonly string[]).includes(k);
 /** 시간 · 시스템 켜기(W4-③) — 규칙 묶음에 적지만 캐릭터 규칙의 검사(총점 · 잠긴 칸)와는 상관없어요 */
-const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k === "craftSet" || k === "farmSet";
+const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k === "craftSet" || k === "farmSet" || k === "boxSet";
 /** 묶음(JSON)째로 적는 칸 */
 const JSON_KEYS: readonly WorldFieldKey[] = ["pic", "pic_fit", "intro_pic", "intro_fit", "sys_pic"];
 const COLUMN: Partial<Record<WorldFieldKey, string>> = { join: "join_mode", max: "max_people" };
@@ -249,9 +251,9 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 상점(W6-①)은 lists 안의 두 칸만 바꿔요(분류 · 희귀도 같은 목록 설정은 그대로) — 열쇠 이름이 lists라 따로 적어요
       const shop = rules.includes("shop") ? { lists: { ...obj(obj(p?.rules).lists), ...(next.shop as WorldFields["shop"]) } } : {};
       // 제작 · 키우기(W7-①)의 두 묶음은 ★ 열쇠(craftOn · craftN · craftHow · craft · craftSc · farm) 그대로 규칙 묶음에
-      const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...(rules.includes("farmSet") ? { farm: next.farmSet as WorldFields["farmSet"] } : {}) };
+      const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...(rules.includes("farmSet") ? { farm: next.farmSet as WorldFields["farmSet"] } : {}), ...(rules.includes("boxSet") ? { box: next.boxSet as WorldFields["boxSet"] } : {}) };
       if (rules.length)
-        await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && k !== "craftSet" && k !== "farmSet").map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
+        await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && k !== "craftSet" && k !== "farmSet" && k !== "boxSet").map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);
       return done({ saved: true as const });

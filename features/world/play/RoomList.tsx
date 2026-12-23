@@ -15,7 +15,7 @@ import { PT } from "@/lib/world/textPlay";
 import { PLT } from "@/lib/world/textPlace";
 import { KT } from "@/lib/world/textCraft";
 import { MapPane } from "./MapPane";
-import { SysPane, anySys, type SysAt } from "./SysPane";
+import { SysPane, anySys, type SysAt, type SysFac } from "./SysPane";
 import type { SysBadge } from "./useSysBadge";
 import { RoomTrash } from "./RoomTrash";
 import place from "./place.module.css";
@@ -31,14 +31,15 @@ type Props = {
   onMoved: () => Promise<void>;
   /** 지도를 새로 받을 때(바뀌면 다시 불러요) */
   mapTick?: string;
+  sysTick?: string;
   /** 왼쪽 칸의 탭 — 퀘스트 카드의 [퀘스트창에서 보기]가 시스템 탭을 열어요(W6-②) */
   tab: ListTab; onTab: (t: ListTab) => void;
   /** 시스템 탭의 딱지 · 지금 연 시스템(빈 글 = 목록 — W7-①) · 대화방의 줄을 새로 */
-  badge: SysBadge; sysAt: SysAt; onSysAt: (k: SysAt) => void; onQuestDone: () => void;
+  badge: SysBadge; sysAt: SysAt; onSysAt: (k: SysAt) => void; /** 시설 카드로 연 시설(W7-②) */ sysFac: SysFac; onQuestDone: () => void;
 };
 export type ListTab = "rooms" | "map" | "sys";
 
-export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread, onPin, onMoved, mapTick, tab: tab0, onTab, badge, sysAt, onSysAt, onQuestDone }: Props) {
+export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread, onPin, onMoved, mapTick, sysTick, tab: tab0, onTab, badge, sysAt, onSysAt, sysFac, onQuestDone }: Props) {
   // 왼쪽 칸의 탭(W5-① · 시안 10-13 ltab) — 대화방 · 지도 · 시스템(W6-② — 켠 시스템이 있을 때만)
   const tab = tab0 === "sys" && !anySys(v) ? "rooms" : tab0;
   const setTab = onTab;
@@ -123,7 +124,7 @@ export function RoomList({ v, now, open, onClose, onPick, onMake, prefs, unread,
           ))}
         </div>
         {tab === "map" ? <MapPane v={v} room={v.rooms.find((r) => r.id === now) ?? null} onPick={onPick} onMoved={onMoved} tick={mapTick} /> : null}
-        {tab === "sys" ? <SysPane v={v} room={v.rooms.find((r) => r.id === now) ?? null} tick={mapTick ?? ""} onDone={onQuestDone} at={sysAt} onAt={onSysAt} badge={badge} /> : null}
+        {tab === "sys" ? <SysPane v={v} room={v.rooms.find((r) => r.id === now) ?? null} tick={sysTick ?? ""} onDone={onQuestDone} at={sysAt} onAt={onSysAt} fac={sysFac} badge={badge} /> : null}
         <div className={styles.lk} hidden={tab !== "rooms"}>
           {rows.length ? (
             <ul>

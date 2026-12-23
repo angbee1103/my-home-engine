@@ -5,6 +5,7 @@
  * 폰: 가운데만 보이고, 대화목록은 왼쪽에서 열려요 · 상태는 아래 탭. 고르는 방은 주소의 ?r=에 남아요(새로 열어도 · 주소를 보내도 그 방).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "@/components/common/Link";
 import { replaceQuery, useQueryParam } from "@/components/common/list/useListQuery";
 import { useToast } from "@/components/common/toast/ToastProvider";
@@ -31,7 +32,8 @@ import { MakeRoom } from "./MakeRoom";
 import { MapPane } from "./MapPane";
 import styles from "./play.module.css";
 import { PrefsDialog } from "./PrefsDialog";
-import { SysPane, anySys, type SysAt } from "./SysPane";
+import { SysPane, anySys, type SysAt, type SysFac } from "./SysPane";
+import type { BaseCard } from "@/lib/world/flowCards";
 import { useDue } from "./useDue";
 import { RoomList, type ListTab } from "./RoomList";
 import { StatusPane } from "./StatusPane";
@@ -81,6 +83,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   }, [end, reload]);
   const [who, setWho] = useState("");
   const toast = useToast();
+  const qc = useQueryClient();
   const box = useRef<HTMLElement>(null);
   usePhoneBox(box);
   const want = useQueryParam("r");
@@ -90,6 +93,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   useDue(v.prefs !== null && (v.panes.craft || v.panes.farm), v.world.id);
   // 시스템 탭에서 지금 연 시스템(빈 글 = 목록 — W7-①). PC의 왼쪽 칸과 폰의 아래 탭이 같이 써요
   const [sysAt, setSysAt] = useState<SysAt>("");
+  const [sysFac, setSysFac] = useState<SysFac>(null);
   const [tab, setTab] = useState<"talk" | "status" | "map" | "sys">("talk");
   // 왼쪽 칸(PC)의 탭 — 퀘스트 카드의 [퀘스트창에서 보기]가 PC는 여기를, 폰은 아래 탭을 바꿔요(W6-②)
   const [ltab, setLtab] = useState<ListTab>("rooms");
@@ -171,7 +175,11 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     fix: feed.turn,
     bump: (r) => setBumps((b) => ({ ...b, n: { ...b.n, [r]: (b.n[r] ?? 0) + 1 } })),
     faces: hearFaces,
-    room: () => void reload(),
+    // 방의 소식(자리 · 사람 · 시설 · 창고) — 진입 줄도 새로(다른 방에서 시설을 지어 새 진입이 열렸을 수 있어요 — W7-②)
+    room: () => {
+      void reload();
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && q.queryKey[2] === "w_entries" && q.queryKey[3] === id }, { cancelRefetch: false });
+    },
     gone: (r) => {
       void fresh(r);
       void reload();
@@ -189,6 +197,8 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     const turned = flow.reduce((a, l) => (l.rev && l.rev > a ? l.rev : a), "");
     return `${id}|${v.rooms.map((r) => `${r.id}:${r.place?.id ?? ""}`).join(",")}|${last?.id ?? ""}|${turned}`;
   }, [id, v.rooms, lines]);
+  // 시스템 창은 방의 소식(round — 같은 베이스캠프의 다른 방에서 지음 · 창고에 넣고 뺌)에도 새로 받아요(W7-②)
+  const sysTick = `${mapTick}|${round}`;
   // 안 읽은 수 = 서버가 센 것(목록을 받을 때) + 그 뒤로 온 신호. 이번에 연 방은 0부터 다시 세요
   if (bumps.of !== got || !bumps.zero.includes(id) || bumps.n[id]) {
     const keep: { zero: string[]; n: Record<string, number> } = bumps.of === got ? bumps : { zero: [], n: {} };
@@ -211,9 +221,21 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   };
   const openQuest = useCallback(() => {
     setSysAt("quest");
+    setSysFac(null);
     if (narrow) setTab("sys");
     else setLtab("sys");
   }, [narrow]);
+  // 시설 카드(W7-②) — 그 시설의 창(제작 · 키우기 · 거점)을 시스템 탭에. fac = 그 시설 것만 볼 때(목록에서 직접 고르면 비워요)
+  const openBase = useCallback((c: BaseCard) => {
+    setSysAt(c.what);
+    setSysFac({ id: c.fac, n: c.name });
+    if (narrow) setTab("sys");
+    else setLtab("sys");
+  }, [narrow]);
+  const goSys = (k: SysAt) => {
+    setSysAt(k);
+    setSysFac(null);
+  };
   const freshRoom = () => void (id && fresh(id));
   const peek = async () => {
     const n = await again();
@@ -250,7 +272,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
       </header>
       <GmModeContext.Provider value={gmMode}>
       <div className={styles.cols} data-k="cols">
-        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} tab={ltab} onTab={setLtab} badge={badge} sysAt={sysAt} onSysAt={setSysAt} onQuestDone={freshRoom} />
+        <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} sysTick={sysTick} tab={ltab} onTab={setLtab} badge={badge} sysAt={sysAt} onSysAt={goSys} sysFac={sysFac} onQuestDone={freshRoom} />
         {room ? (
           <Talk
             key={room.id}
@@ -264,6 +286,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             onFace={setWho}
             onNews={putFaces}
             onQuest={openQuest}
+            onBase={openBase}
             onChanged={async () => {
               await again();
             }}
@@ -287,7 +310,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
         {/* 폰의 시스템 탭(W6-②) — PC는 왼쪽 칸의 시스템 탭이에요 */}
         {narrow && tab === "sys" && anySys(v) ? (
           <section className={`${styles.fr} ${styles.mapfr}`} data-k="fr" aria-label={PT.tabs.sys} data-testid="sys-tab">
-            <SysPane v={v} room={room} tick={mapTick} onDone={freshRoom} at={sysAt} onAt={setSysAt} badge={badge} />
+            <SysPane v={v} room={room} tick={sysTick} onDone={freshRoom} at={sysAt} onAt={goSys} fac={sysFac} badge={badge} />
           </section>
         ) : null}
       </div>

@@ -10,7 +10,7 @@ import type { ImageRef } from "@/lib/media/refs";
 import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, MpcView, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
-import type { CraftView, FarmView, MakeDone } from "./types";
+import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { CharState, WorldStatus } from "./keys";
 
@@ -163,9 +163,18 @@ export const w_craft = remote<(char: string, room: string | null) => Promise<Res
 export const w_farm = remote<(char: string, room: string | null) => Promise<Result<FarmView>>>("w_farm");
 export const w_craft_make = write<[string, string, string], MakeDone>("w_craft_make");
 export const w_craft_take = write<[string, string, string], MakeDone>("w_craft_take");
-export const w_farm_plant = write<[string, string, string, number], MakeDone>("w_farm_plant");
+/** 넷째 = 몇 번째 칸 · 다섯째 = 지금 있는 베이스캠프의 칸에(W7-②) */
+export const w_farm_plant = write<[string, string, string, number, boolean], MakeDone>("w_farm_plant");
 export const w_farm_care = write<[string, string, string], MakeDone>("w_farm_care");
 export const w_farm_reap = write<[string, string, string], MakeDone>("w_farm_reap");
 export const w_farm_clear = write<[string, string, string], MakeDone>("w_farm_clear");
 /** 세계를 열 때 한 번 — 끝난 제작 · 수확의 알림(두 번 닿아도 한 번만이라 번호표가 없어요) */
 export const w_due = remote<(world: string) => Promise<Result<{ done: true }>>>("w_due");
+
+/* ── 거점 · 공동 창고(W7-②) ── */
+export const w_base = remote<(char: string, room: string | null) => Promise<Result<BaseView>>>("w_base");
+export const w_store = remote<(char: string, room: string | null) => Promise<Result<StoreView>>>("w_store");
+export const w_base_build = write<[string, string, string, "inv" | "box"], MakeDone>("w_base_build");
+export const w_store_put = write<[string, string, string, number], MakeDone>("w_store_put");
+export const w_store_take = write<[string, string, string, number], MakeDone>("w_store_take");
+export const w_ask_answer = write<[string, "ok" | "no" | "cancel"], AskDone>("w_ask_answer");

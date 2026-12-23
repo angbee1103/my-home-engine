@@ -29,6 +29,7 @@ import { ClashDialog } from "./ClashDialog";
 import { DeleteWorld } from "./DeleteWorld";
 import { CritSub, DieSub, KindSub } from "./DiceSec";
 import { CraftSub, FarmSub } from "./CraftSec";
+import { BoxSub } from "./BoxSec";
 import { DaySub, MapSub, ShopSub, SysOnSub } from "./TimeSysSec";
 import { ActSub, TzSub } from "./TimeActSec";
 import { BgmSub, FontSub, ThemeSub } from "./DesignSec";
@@ -130,6 +131,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "shop" ? <ShopSub dr={dr} d={d} /> : null}
             {sub === "craft" ? <CraftSub dr={dr} /> : null}
             {sub === "farm" ? <FarmSub dr={dr} /> : null}
+            {sub === "box" ? <BoxSub dr={dr} /> : null}
             {sub === "theme" ? <ThemeSub dr={dr} /> : null}
             {sub === "font" ? <FontSub dr={dr} /> : null}
             {sub === "bgm" ? <BgmSub dr={dr} /> : null}

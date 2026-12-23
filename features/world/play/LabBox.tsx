@@ -36,7 +36,7 @@ export function LabBox({ world, room, c, onDone }: { world: string; room: PlayRo
     setBusy(true);
     const r = await w_lab(room.id, op, op === "give" || op === "blocks" || op === "places" || op === "ripe" ? null : c.id).catch(() => null);
     // 연습 진입 · 플래그 · 가방이 바뀌면 진입 버튼 줄도 새로 받아요(연습 단추는 대화 줄을 안 남겨서 줄 모양으로는 못 알아채요)
-    await Promise.all([onDone(), qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && (q.queryKey[2] === "w_entries" || q.queryKey[2] === "w_places" || q.queryKey[2] === "w_craft" || q.queryKey[2] === "w_farm") }).catch(() => undefined)]);
+    await Promise.all([onDone(), qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && (q.queryKey[2] === "w_entries" || q.queryKey[2] === "w_places" || q.queryKey[2] === "w_craft" || q.queryKey[2] === "w_farm" || q.queryKey[2] === "w_base" || q.queryKey[2] === "w_store") }).catch(() => undefined)]);
     setBusy(false);
     toast.show(r?.ok ? L.did[op] : whyText(r && !r.ok ? r.reason : undefined, BT.fail));
   };

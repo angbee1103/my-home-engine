@@ -9,18 +9,21 @@ import { farmWhole, type FarmDef, type FarmKind } from "../crafts";
 import { FARM } from "../limits";
 import { KT } from "../textCraft";
 import { actLeft, spendAct } from "./acts";
+import { campSlots } from "./base";
 import type { RollV } from "./blocks";
 import { chance, give, pickWeight, sayAct, sayRoll, spendFx, type MakeRes } from "./craft";
+import { facLv } from "./facLv";
 import { markRoll, payable, takeOpen } from "./quest";
 import { passed, rollOne, sys1, type Board } from "./run";
 import { sumOf } from "./sheet";
 import type { Kit, PlotRow, Sheet } from "./types";
 
 const H = 3_600_000;
-/** 캐릭터가 데리고 다니는 칸(2장 ①) — 베이스캠프의 칸은 시설이 생기는 W7-②부터 */
+/** 캐릭터가 데리고 다니는 칸(2장 ①) — 베이스캠프의 칸은 그 장소 번호로(W7-② · base.ts의 campSlots) */
 export const CARRY = "";
 /** 칸 수 — 작물은 "키우기 칸" 효과까지 · 가축은 세계 설정의 수 */
-export function slotsOf(s: Sheet, kit: Kit, k: FarmKind): number {
+export function slotsOf(s: Sheet, kit: Kit, k: FarmKind, place = CARRY): number {
+  if (place !== CARRY) return campSlots(s, kit, k, place);
   const base = kit.plots?.[k] ?? (k === "crop" ? FARM.crop0 : FARM.ani0);
   return k === "ani" ? base : Math.min(FARM.slots, Math.max(0, base + Math.round(sumOf(s, kit, "farm_slots").n)));
 }
@@ -52,13 +55,14 @@ export const careWait = (p: PlotRow, f: FarmDef, now: number): number => (p.care
 
 export type FarmWhy = "farm_gone" | "farm_slot" | "farm_full" | "farm_seed" | "farm_fac" | "farm_empty" | "farm_wait" | "farm_grown" | "farm_young" | "act_none";
 const noAct = (s: Sheet, kit: Kit): boolean => { const n = actLeft(s, kit, "farm"); return n !== null && n < 1; };
-export function plantWhy(s: Sheet, f: FarmDef | undefined, at: number, kit: Kit): FarmWhy | null {
+/** place = 어느 칸에(데리고 다니는 칸 · 지금 있는 베이스캠프) — 시설에서만 키우는 것은 그 시설을 지은 베이스캠프의 칸에만(Y117) */
+export function plantWhy(s: Sheet, f: FarmDef | undefined, at: number, kit: Kit, place = CARRY): FarmWhy | null {
   if (!f || f.hidden || !farmWhole(f) || !kit.item(f.seed)) return "farm_gone";
   // 씨앗이 없으면 없는 것과 같은 까닭이 아니라 "씨앗이 없어요" — 이름은 씨앗을 가진 사람에게만 보여요
   if (payable(s, f.seed, kit) < 1) return "farm_seed";
-  if (!Number.isInteger(at) || at < 0 || at >= slotsOf(s, kit, f.fk)) return "farm_slot";
-  if (plotsOf(s, f.fk).some((p) => p.at === at)) return "farm_full";
-  if (f.where === "fac") return "farm_fac";
+  if (!Number.isInteger(at) || at < 0 || at >= slotsOf(s, kit, f.fk, place)) return "farm_slot";
+  if (plotsOf(s, f.fk, place).some((p) => p.at === at)) return "farm_full";
+  if (f.where === "fac" && (place === CARRY || facLv(kit, f.fac, place) < 1)) return "farm_fac";
   return noAct(s, kit) ? "act_none" : null;
 }
 export function careWhy(s: Sheet, p: PlotRow | undefined, f: FarmDef | undefined, kit: Kit): FarmWhy | null {
@@ -80,11 +84,11 @@ const drop = (b: Board, char: string, id: string): void => {
 };
 const spend = (b: Board, kit: Kit, char: string): void => void b.sheets.set(char, spendAct(b.sheets.get(char)!, kit, "farm", 1) ?? b.sheets.get(char)!);
 
-export function doPlant(b: Board, kit: Kit, f: FarmDef, char: string, at: number): void {
+export function doPlant(b: Board, kit: Kit, f: FarmDef, char: string, at: number, place = CARRY): void {
   spend(b, kit, char);
   b.sheets.set(char, takeOpen(b.sheets.get(char)!, f.seed, 1));
   const fast = Math.min(FARM.fast, Math.max(0, sumOf(b.sheets.get(char)!, kit, "grow_fast").p));
-  put(b, char, { id: kit.id(), farm: f.id, place: CARRY, k: f.fk, at, from: kit.now, ends: kit.now + growSpan(f, fast), fast, care: 0, careAt: null, got: 0 });
+  put(b, char, { id: kit.id(), farm: f.id, place, k: f.fk, at, from: kit.now, ends: kit.now + growSpan(f, fast), fast, care: 0, careAt: null, got: 0 });
   sys1(b, kit, "room", KT.line.plant(b.sheets.get(char)!.name, f.n, f.fk === "ani"));
   sayAct(b, kit, char, "farm");
 }

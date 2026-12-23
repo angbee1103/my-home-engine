@@ -11,6 +11,7 @@ import { useDoor } from "@/lib/data/useDoor";
 import type { FarmKind } from "@/lib/world/crafts";
 import { w_farm, w_farm_care, w_farm_clear, w_farm_plant, w_farm_reap } from "@/lib/world/data";
 import { FARM } from "@/lib/world/limits";
+import { ET } from "@/lib/world/textBase";
 import { KT } from "@/lib/world/textCraft";
 import type { FarmSide, FarmView, PlotFace } from "@/lib/world/types";
 import world from "../world.module.css";
@@ -29,7 +30,7 @@ export function FarmPane({ v, room, tick, onDone }: PaneProps) {
   const { c } = who;
   const q = useDoor("w_farm", [c?.id ?? "", room?.id ?? null], () => w_farm(c!.id, room?.id ?? null), !!c, true);
   const got: FarmView | null = q.data?.ok ? q.data.data : null;
-  useFresh(q.refetch, tick, got ? [...timesOf(got.crop), ...timesOf(got.ani)] : []);
+  useFresh(q.refetch, tick, got ? [got, ...(got.camp ? [got.camp] : [])].flatMap((g) => [...timesOf(g.crop), ...timesOf(g.ani)]) : []);
   return (
     <div className={`${play.sc} ${styles.pane}`} data-k="sc" data-testid="farm-pane">
       <h3 data-k="sub">{T.title}</h3>
@@ -42,66 +43,85 @@ export function FarmPane({ v, room, tick, onDone }: PaneProps) {
 type Act = ReturnType<typeof useMake>;
 function Body({ at, got, onDone }: { at: string; got: FarmView; onDone: () => void }) {
   const [tab, setTab] = useState<FarmKind>("crop");
-  const [open, setOpen] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [res, setRes] = useState<Record<string, { win: boolean; text: string }>>({});
   const act = useMake(onDone);
   const now = useNow(10_000);
-  const side = got[tab];
-  const pages = Math.max(1, Math.ceil(side.plots.length / FARM.per));
-  const p = Math.min(page, pages);
   const count = (s: FarmSide) => s.plots.filter((x) => x.p).length;
+  const sum = (k: FarmKind, f: (s: FarmSide) => number) => f(got[k]) + (got.camp ? f(got.camp[k]) : 0);
+  const camp = got.camp;
+  const group = (camped: boolean, side: FarmSide) => <Plots key={`${tab}${camped}`} at={at} got={got} tab={tab} side={side} camp={camped} act={act} now={now} />;
   return (
     <>
       <div className={`${play.seg} ${styles.tabs}`} data-k="seg" role="group" aria-label={T.tabList}>
         {KINDS.map((k) => (
-          <button key={k} type="button" aria-pressed={k === tab} onClick={() => (setTab(k), setPage(1), setOpen(null))} data-testid={`farm-tab-${k}`}>
-            {T.tabs[k](count(got[k]), got[k].slots)}
+          <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)} data-testid={`farm-tab-${k}`}>
+            {T.tabs[k](sum(k, count), sum(k, (s) => s.slots))}
           </button>
         ))}
       </div>
       {!got.can ? <p className={world.small}>{KT.away}</p> : null}
-      {side.plots.length ? (
+      {got.away.length ? (
+        <p className={world.small} data-testid="farm-away">
+          {ET.farm.away(got.away)}
+        </p>
+      ) : null}
+      {/* 베이스캠프에 있으면 두 묶음(W7-② · 확정 2026-12-22) — 이 베이스캠프의 칸 / 데리고 다니는 칸 */}
+      {camp ? (
         <>
-          <ul className={styles.list} data-testid="farm-list">
-            {side.plots.slice((p - 1) * FARM.per, p * FARM.per).map((x) => {
-              const flip = () => setOpen(open === x.at ? null : x.at);
-              const said = res[`${tab}${x.at}`];
-              const note = said ? (
-                <p className={styles.res} data-ok={said.win ? "1" : "0"} role="status" data-testid="farm-res">
-                  {said.text}
-                </p>
-              ) : null;
-              if (!x.p)
-                return (
-                  <Row key={x.at} testId="plot" name={T.empty(x.at + 1)} sub={T.emptySub[tab]} open={open === x.at} onOpen={flip}>
-                    {note}
-                    <Empty at={at} me={got.char.id} slot={x.at} kind={tab} got={got} side={side} act={act} onPlanted={() => setRes((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== `${tab}${x.at}`)))} />
-                  </Row>
-                );
-              const t = x.p;
-              const sub = t.ripe ? T.ready : t.making ? T.next(left(t.next, now)) : T.grow(t.stages[t.stage] ?? "", left(t.next, now));
-              return (
-                <Row key={t.id} testId="plot" name={T.slot(x.at + 1, t.n)} sub={sub} mark={t.ripe ? T.reap : ""} ready={t.ripe} open={open === x.at} onOpen={flip}>
-                  {note}
-                  <Grown at={at} me={got.char.id} t={t} got={got} act={act} now={now} onRes={(r) => setRes((m) => ({ ...m, [`${tab}${x.at}`]: r }))} />
-                </Row>
-              );
-            })}
-          </ul>
-          <Pager page={p} pages={pages} onGo={setPage} />
+          <h4 className={styles.sub} data-testid="farm-camp-head">{ET.farm.camp(camp.n)}</h4>
+          {camp[tab].plots.length ? group(true, camp[tab]) : <p className={world.small}>{ET.farm.noCamp[tab]}</p>}
+          {camp[tab].plots.length ? <p className={world.small}>{tab === "crop" ? ET.farm.foot.crop(camp.crop.base, camp.crop.slots - camp.crop.base) : ET.farm.foot.ani(camp.ani.base)}</p> : null}
+          <h4 className={styles.sub}>{ET.farm.carry}</h4>
         </>
-      ) : (
-        <p className={world.small}>{T.noSlots[tab]}</p>
-      )}
-      <p className={world.small}>{T.foot[tab](side.base)}</p>
+      ) : null}
+      {got[tab].plots.length ? group(false, got[tab]) : <p className={world.small}>{T.noSlots[tab]}</p>}
+      <p className={world.small}>{T.foot[tab](got[tab].base)}</p>
       {got.act ? <p className={world.small}>{T.actOne}</p> : null}
     </>
   );
 }
 
+/** 칸 한 묶음(네 칸씩) — camp = 지금 있는 베이스캠프의 칸인가 */
+function Plots({ at, got, tab, side, camp, act, now }: { at: string; got: FarmView; tab: FarmKind; side: FarmSide; camp: boolean; act: Act; now: number }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [res, setRes] = useState<Record<string, { win: boolean; text: string }>>({});
+  const pages = Math.max(1, Math.ceil(side.plots.length / FARM.per));
+  const p = Math.min(page, pages);
+  return (
+    <>
+      <ul className={styles.list} data-testid={camp ? "farm-camp" : "farm-list"}>
+        {side.plots.slice((p - 1) * FARM.per, p * FARM.per).map((x) => {
+          const flip = () => setOpen(open === x.at ? null : x.at);
+          const said = res[x.at];
+          const note = said ? (
+            <p className={styles.res} data-ok={said.win ? "1" : "0"} role="status" data-testid="farm-res">
+              {said.text}
+            </p>
+          ) : null;
+          if (!x.p)
+            return (
+              <Row key={x.at} testId="plot" name={T.empty(x.at + 1)} sub={T.emptySub[tab]} open={open === x.at} onOpen={flip}>
+                {note}
+                <Empty at={at} me={got.char.id} slot={x.at} kind={tab} camp={camp} got={got} side={side} act={act} onPlanted={() => setRes((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== String(x.at))))} />
+              </Row>
+            );
+          const t = x.p;
+          const sub = t.ripe ? T.ready : t.making ? T.next(left(t.next, now)) : T.grow(t.stages[t.stage] ?? "", left(t.next, now));
+          return (
+            <Row key={t.id} testId="plot" name={T.slot(x.at + 1, t.n)} sub={sub} mark={t.ripe ? T.reap : ""} ready={t.ripe} open={open === x.at} onOpen={flip}>
+              {note}
+              <Grown at={at} me={got.char.id} t={t} got={got} act={act} now={now} onRes={(r) => setRes((m) => ({ ...m, [x.at]: r }))} />
+            </Row>
+          );
+        })}
+      </ul>
+      <Pager page={p} pages={pages} onGo={setPage} />
+    </>
+  );
+}
+
 /** 빈 칸 — 가진 씨앗(새끼) 가운데 하나를 골라 심어요 */
-function Empty({ at, me, slot, kind, got, side, act, onPlanted }: { at: string; me: string; slot: number; kind: FarmKind; got: FarmView; side: FarmSide; act: Act; onPlanted: () => void }) {
+function Empty({ at, me, slot, kind, camp, got, side, act, onPlanted }: { at: string; me: string; slot: number; kind: FarmKind; camp: boolean; got: FarmView; side: FarmSide; act: Act; onPlanted: () => void }) {
   const [want, setWant] = useState("");
   const f = side.seeds.find((s) => s.id === want) ?? side.seeds[0];
   const why = !f ? T.noSeed[kind] : f.fac ? T.facSeed(f.fac) : !got.left ? T.noAct : "";
@@ -120,7 +140,7 @@ function Empty({ at, me, slot, kind, got, side, act, onPlanted }: { at: string; 
         </label>
       ) : null}
       <div className={styles.acts} data-full="1">
-        <Button data-k="btn pri" tone="solid" disabled={act.busy || !got.can || !!why} onClick={() => void act.run(() => w_farm_plant(at, me, f!.id, slot), () => T.planted[kind]).then((d) => d && onPlanted())} data-testid="farm-plant">
+        <Button data-k="btn pri" tone="solid" disabled={act.busy || !got.can || !!why} onClick={() => void act.run(() => w_farm_plant(at, me, f!.id, slot, camp), () => T.planted[kind]).then((d) => d && onPlanted())} data-testid="farm-plant">
           {T.plant[kind]}
         </Button>
       </div>

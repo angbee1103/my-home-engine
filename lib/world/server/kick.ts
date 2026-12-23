@@ -14,7 +14,7 @@ import { dropRoomNotes } from "./roomNotes";
 import { loadSheets } from "./sheet";
 import { lockedRooms } from "./locked";
 export { noteLocked, lockedRooms } from "./locked";
-import { voidTrades } from "./trades";
+import { voidWaits } from "./asks";
 
 /**
  * 장소에서 내보내기(W5-② · D11 9-3 · 2장 ⑧ · D11-W5-2 6장 3번 · 4번).
@@ -143,7 +143,7 @@ export async function applyKicks(ctx: DoorCtx, world: string, changed: readonly 
         placed = id;
         continue;
       }
-      await voidTrades(tx, { room: id, chars: [c] }, now);
+      await voidWaits(tx, { room: id, chars: [c] }, now);
       await tx`delete from app.w_room_chars where room_id = ${id} and character_id = ${c}`;
       await addLine(tx, id, now, { kind: "sys", by: null, text: PLT.line.kickOut(name, p.name) });
       const owner = l.owner.get(c) ?? null;

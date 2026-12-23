@@ -6,6 +6,7 @@
  * - 장소 이름 · 사람 이름은 지어낸 것이에요. 버튼 글에 하는 일이 그대로 적혀 있어요(대화에 "연습실" 꼬리표는 안 띄워요 — 몰입 규칙).
  */
 
+import { LAB_TIMBER, LAB_TIMBER_COIN, type LabFacKey } from "./labBase";
 import { LAB_CRAFT_ITEMS, LAB_PARCEL, type LabCraftItemKey, type LabRecipeKey } from "./labCraft";
 
 type Raw = Record<string, unknown>;
@@ -139,12 +140,12 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
 export const LAB_RUIN_POL = 50;
-export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore" | "mpc" | "shop" | "board"; data: Raw };
+export type LabPlaceEntry = { key: string; place: LabPlaceKey; name: string; kind: "act" | "search" | "explore" | "mpc" | "shop" | "board" | "facility"; data: Raw };
 
 const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body: [{ t: body }], ...v } });
 /** MPC가 말하는 글(W6-①) · 효과 "호감도" · 조건 "호감도" */
@@ -329,6 +330,14 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     // ── 제작 · 키우기(W7-① · D11-W7-1 8장): 재료 꾸러미 · [얻기 · 레시피] ──
     { key: "parcel", place: "market", name: "재료 꾸러미를 챙긴다", kind: "act", data: { blocks: [...LAB_PARCEL.map(([k, n], i) => ({ id: b(`pc-${i}`), t: "gain", v: { kind: "item", name: I(k), cnt: n, to: "presser" } }))] } },
     { key: "cookbook", place: "market", name: "낡은 요리책을 펼친다", kind: "act", data: { blocks: [T(b("cb-t"), "얼룩진 쪽에 수프 만드는 법이 적혀 있다."), { id: b("cb"), t: "gain", v: { kind: "recipe", name: x.recipe?.("soup") ?? "", to: "presser" } }] } },
+    // ── 거점 · 공동 창고(W7-② · D11-W7-2 8장): 짓는 재료 · 시설 진입 둘(잠김 / 숨김) · 조건 "시설 레벨"(새 진입 안내는 "잠김"만) ──
+    { key: "timber", place: "market", name: "건축 자재를 챙긴다", kind: "act", data: { blocks: [...LAB_TIMBER.map(([k, n], i) => ({ id: b(`tm-${i}`), t: "gain", v: { kind: "item", name: I(k), cnt: n, to: "presser" } })), { id: b("tm-c"), t: "gain", v: { kind: "coin", cnt: LAB_TIMBER_COIN, to: "presser" } }] } },
+    { key: "bench", place: "market", name: "작업대 앞에 앉는다", kind: "facility", data: { open: x.fac?.("bench") ?? "", hide: "lock", blocks: [T(b("fb"), "공구가 가지런히 걸려 있다.", { to: "presser" })] } },
+    { key: "bench2", place: "rest", name: "쉼터 작업대 앞에 앉는다", kind: "facility", data: { open: x.fac?.("bench") ?? "", hide: "lock", lock: "먼지 쌓인 빈자리뿐이다.", blocks: [] } },
+    { key: "clinic", place: "market", name: "의무실에서 쉰다", kind: "facility", data: { open: x.fac?.("clinic") ?? "", hide: "hide", blocks: [{ id: b("fc"), t: "effect", v: { list: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 10 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }] } },
+    { key: "weapon", place: "market", name: "무기를 손질한다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 2, at: "here" }], hide: "lock", lock: "제대로 된 작업대가 필요하다.", blocks: [T(b("fw"), "날이 매끈해졌다.", { to: "presser" })] } },
+    { key: "stash", place: "market", name: "작업대 밑을 살핀다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 2, at: "here" }], hide: "hide", blocks: [T(b("fs"), "누군가 숨겨 둔 쪽지가 있다.", { to: "presser" })] } },
+    { key: "smoke", place: "yard", name: "장터 쪽 연기를 본다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 1, at: P("market") }], hide: "hide", blocks: [T(b("fk"), "장터에서 쇠 두드리는 소리가 난다.", { to: "presser" })] } },
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
     { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },
     { key: "keeper-fight", place: "bunker", name: "관리인과 다툰다", kind: "act", data: { blocks: [{ id: b("kf"), t: "effect", v: { list: [favor(M("keeper"), -10)], who: "presser" } }, say(b("kf-t"), M("keeper"), "말조심해.", { to: "presser" })] } },

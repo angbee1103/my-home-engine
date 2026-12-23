@@ -1,6 +1,7 @@
 /** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
 import type { WorldReason } from "./can";
 import type { CraftSet, FarmSet } from "./crafts";
+import type { BoxSet } from "./bases";
 import type { ActKind } from "./engine/acts";
 import type { RollRules, SysRules } from "./rollRules";
 import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
@@ -78,7 +79,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -178,6 +179,8 @@ export type WorldFields = {
   /** 세계 설정 › 시스템 › 제작 · 키우기(W7-① — 제작 등급 한 벌 · 기본 칸 수 · 규칙 묶음의 craftOn craftN craftHow craft craftSc · farm에 적어요) */
   craftSet: CraftSet;
   farmSet: FarmSet;
+  /** 세계 설정 › 시스템 › 공동 창고(W7-② — 규칙 묶음의 `box`) */
+  boxSet: BoxSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
@@ -327,7 +330,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean; craft: boolean; farm: boolean };
+  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -534,7 +537,7 @@ export type MpcDone = { settled: true } | { settled: false; view: MpcView };
  * out = 나올 수 있는 결과의 이름(개수까지) · grade = 등급 줄(p = 확률 % 또는 성공수치 + — 지금 걸린 효과까지) · why = 지금 못 만드는 까닭
  */
 export type RecipeFace = {
-  id: string; n: string; mats: { n: string; have: number; need: number }[]; out: string; fac: { n: string; lv: number } | null; stat: string; dc: number;
+  id: string; n: string; mats: { n: string; have: number; need: number }[]; out: string; fac: { id: string; n: string; lv: number } | null; stat: string; dc: number;
   grade: { how: "prob" | "score"; rows: { n: string; p: number }[] } | null; mins: number; learned: boolean; ready: boolean; why: string | null;
 };
 export type JobFace = { id: string; n: string; c: number; grade: string; ends: string; /** 다 됐나(서버의 시계로) */ done: boolean };
@@ -547,6 +550,30 @@ export type PlotFace = {
 };
 export type SeedFace = { id: string; n: string; seed: string; have: number; fac: string | null };
 export type FarmSide = { slots: number; base: number; plots: { at: number; p: PlotFace | null }[]; seeds: SeedFace[] };
-export type FarmView = { char: { id: string; name: string }; can: boolean; act: boolean; /** 지금 남은 행동 횟수가 있나 */ left: boolean; die: string; crop: FarmSide; ani: FarmSide };
+export type FarmView = { char: { id: string; name: string }; can: boolean; act: boolean; /** 지금 남은 행동 횟수가 있나 */ left: boolean; die: string; crop: FarmSide; ani: FarmSide; /** 지금 있는 베이스캠프의 칸(W7-② — 베이스캠프가 아니면 null) · open = 칸이 하나라도 있나 */ camp: { n: string; crop: FarmSide; ani: FarmSide; open: boolean } | null; /** 다른 베이스캠프에서 거둘 것 */ away: { place: string; n: number }[] };
 /** 만들기 · 거두기의 답 — res = 누른 사람에게만 보이는 결과 글(판정의 셈) */
-export type MakeDone = { settled: boolean; res?: { win: boolean; text: string } };
+/** asked = 바로 하지 않고 GM에게 부탁했어요(W7-②) */
+export type MakeDone = { settled: boolean; res?: { win: boolean; text: string }; asked?: true };
+
+/* ── 거점 · 공동 창고(W7-② · D11-W7-2) ── 참여자(자기 캐릭터로) · GM 쪽에게만 — 구경꾼 · 세계 밖 사람 0(Y113) */
+
+/**
+ * 시설 하나의 겉 — 여기 지을 수 있거나 지은 것만(숨긴 시설 · 여기 못 짓는 시설은 이름도 수도 안 와요 — Y114).
+ * eff = 지금 레벨의 효과 글 · next = 다음 레벨(최대면 null) — cost의 inv · box = 내 가방 · 공동 창고에 있는 수 · news = 열리는 진입("잠김"으로 둔 것만)
+ * cond = 짓는 조건이 있나 · 지금 맞나 · need = 다른 시설의 레벨이 모자랄 때만 그 글(플래그 이름은 안 보내요) · pays = 낼 수 있는 곳과 지금 못 짓는 까닭 · ask = 부탁해 둔 캐릭터 이름
+ */
+export type FacFace = {
+  id: string; n: string; lv: number; max: number; eff: string; who: "all" | "gm"; cond: "none" | "ok" | "no"; need: string;
+  next: { lv: number; eff: string; news: string[]; items: { n: string; need: number }[]; coin: number } | null;
+  pays: { from: "inv" | "box"; why: string | null }[]; ask: string | null;
+};
+/** place = 이 방의 베이스캠프 이름(베이스캠프가 아니거나 그 방에 없으면 null — 시설도 안 와요) · gm = 이 사람이 GM 쪽이라 부탁 없이 바로 짓나 */
+export type BaseView = { char: { id: string; name: string }; can: boolean; gm: boolean; place: string | null; coin: string; facs: FacFace[] };
+/** 창고 · 내 가방의 한 칸 — free = 지금 옮길 수 있는 수 · why = 못 넣는 까닭 */
+export type StoreFace = { id: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string; left: number | null; unit: ItemUnit; free: number; why: string | null };
+/** 기록 한 줄 — k: put 넣기 · take 꺼내기 · pay 거점 비용(fac = 그 시설) */
+export type StoreLog = { at: string; day: number; who: string; k: "put" | "take" | "pay"; items: { n: string; c: number }[]; fac: string };
+/** why = 지금 이 방에서 못 넣고 빼는 까닭(베이스캠프에서만인 세계) · bag = 가방의 전체 칸 수(0이면 제한 없음) */
+export type StoreView = { char: { id: string; name: string }; can: boolean; gm: boolean; why: string | null; slots: number; take: "all" | "gm"; where: "any" | "camp"; bag: number; rows: StoreFace[]; mine: StoreFace[]; log: StoreLog[] };
+/** 부탁에 답한 뒤 — void = 그사이 바뀌어서 저절로 취소됐어요 */
+export type AskDone = { settled: boolean; st: "ok" | "no" | "cancel" | "void" | null };

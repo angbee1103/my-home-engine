@@ -12,6 +12,7 @@ import { useDoor } from "@/lib/data/useDoor";
 import { useNarrow } from "@/lib/shell/useNarrow";
 import { w_craft, w_craft_make, w_craft_take } from "@/lib/world/data";
 import { CRAFT } from "@/lib/world/limits";
+import { ET } from "@/lib/world/textBase";
 import { KT } from "@/lib/world/textCraft";
 import type { CraftView, RecipeFace } from "@/lib/world/types";
 import world from "../world.module.css";
@@ -23,7 +24,7 @@ import { useNow } from "./useNow";
 const T = KT.craft;
 type Tab = "can" | "all" | "job";
 
-export function CraftPane({ v, room, tick, onDone }: PaneProps) {
+export function CraftPane({ v, room, tick, onDone, fac }: PaneProps & { /** 시설 카드로 열었으면 그 시설에서 만드는 것만(W7-②) */ fac: { id: string; n: string } | null }) {
   const who = useWho({ v, room });
   const { c } = who;
   const q = useDoor("w_craft", [c?.id ?? "", room?.id ?? null], () => w_craft(c!.id, room?.id ?? null), !!c, true);
@@ -33,15 +34,17 @@ export function CraftPane({ v, room, tick, onDone }: PaneProps) {
     <div className={`${play.sc} ${styles.pane}`} data-k="sc" data-testid="craft-pane">
       <h3 data-k="sub">{T.title}</h3>
       <WhoPick {...who} label={T.pick} />
-      {!c || !got ? <PaneWait none={!c} pending={q.isPending} why={q.data && !q.data.ok ? q.data.reason : undefined} retry={() => void q.refetch()} /> : <Body key={got.char.id} at={room?.id ?? ""} got={got} onDone={onDone} />}
+      {!c || !got ? <PaneWait none={!c} pending={q.isPending} why={q.data && !q.data.ok ? q.data.reason : undefined} retry={() => void q.refetch()} /> : <Body key={got.char.id} at={room?.id ?? ""} got={got} onDone={onDone} fac={fac} />}
     </div>
   );
 }
 
 const hits = (r: RecipeFace, s: string) => r.n.includes(s) || r.mats.some((m) => m.n.includes(s));
 
-function Body({ at, got, onDone }: { at: string; got: CraftView; onDone: () => void }) {
-  const [want, setTab] = useState<Tab>("can");
+function Body({ at, got: all, onDone, fac }: { at: string; got: CraftView; onDone: () => void; fac: { id: string; n: string } | null }) {
+  const [only, setOnly] = useState(fac);
+  const got = only ? { ...all, recipes: all.recipes.filter((r) => r.fac?.id === only.id) } : all;
+  const [want, setTab] = useState<Tab>(fac ? "all" : "can");
   const [text, setText] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -72,6 +75,14 @@ function Body({ at, got, onDone }: { at: string; got: CraftView; onDone: () => v
         ))}
       </div>
       {!got.can ? <p className={world.small}>{KT.away}</p> : null}
+      {only ? (
+        <p className={world.small} data-testid="craft-only">
+          {ET.craft.only(only.n)}{" "}
+          <Button data-k="btn" onClick={() => setOnly(null)} data-testid="craft-only-off">
+            {ET.craft.all}
+          </Button>
+        </p>
+      ) : null}
       {tab === "job" ? (
         <ul className={styles.list} data-testid="craft-jobs">
           {got.jobs.map((j) => (

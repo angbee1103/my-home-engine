@@ -9,7 +9,7 @@ import { CHAR_BODY, CHAR_STATES, MSG_SCOPES, ROOM_MODES, SPEAKERS, WORLD_APPROVE
 import { CHAR_LIMITS, GM_MSG_MAX, MSG_MAX, ROOM_LIMITS, RULE_LIMITS, WORLD_LIMITS } from "../limits";
 import { readMedia } from "../media";
 import { restTrade } from "../trade";
-import { STATE_ROW_OK, STATE_TABLES, planState } from "./backupState";
+import { STATE_ROW_OK, AFTER_PLACES, STATE_TABLES, planState } from "./backupState";
 import { PLACE_ROW_OK, PLACE_TABLES, keepPlace, planPlaces } from "./backupPlace";
 import { PLAY_ROW_OK, PLAY_TABLES, cleanRunCard, planPlay } from "./backupPlay";
 
@@ -91,10 +91,10 @@ const mediaOr = (x: unknown) => {
 /** 안 믿는 묶음의 방 · 글: 화면과 같은 검사로(이름 · 글자 수 · 조작 글자). 카드는 주사위 · 교환만(교환은 기다리던 것도 "저절로 취소됨"으로 — 걸려 있는 교환은 백업에 없어서 · 다른 카드는 그 종류가 생기는 묶음이 검사를 더하기 전까지 안 받아요) · 사진 칸은 번호와 크기만(주소는 파일 줄의 읽기 규칙이 따로 봐서, 남의 파일 번호를 적어도 안 열려요) */
 export const cleanRoomRow = (r: Raw): Raw => ({ ...r, name: roomName(r.name) });
 /**
- * 이 홈이 만든 백업 — 다른 칸은 그대로 믿고, 기다리던 카드만 끝난 모습으로(걸려 있던 교환 · 도는 흐름 · 제한시간은 백업에 없어요).
+ * 이 홈이 만든 백업 — 다른 칸은 그대로 믿고, 기다리던 카드만 끝난 모습으로(걸려 있던 교환 · 승인 부탁(W7-②) · 도는 흐름 · 제한시간은 백업에 없어요).
  * 흐름 블록의 카드(투표 · 퍼즐 · 제한시간 — W4-③)도 같이: 빠져 있어서, 되돌린 뒤에 누를 수 없는 투표 · 퍼즐 카드와 "도는 중"인 제한시간 카드가 열린 채 남았어요(D11-review-4 3장 ⑨)
  */
-const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send"];
+const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask"];
 export const voidWaiting = (r: Raw): Raw =>
   r.deleted_at ? r : r.kind === "trade" ? { ...r, card: restTrade(r.card) } : WAITING_CARDS.includes(r.kind) ? { ...r, card: cleanRunCard(r.kind, r.card) } : r;
 export const cleanMsgRow = (r: Raw): Raw => ({
@@ -183,6 +183,8 @@ export function planWorlds(rows: WorldRows, boardOk: (id: string) => boolean, ma
   // 심은 칸(W7-①) — 붙은 베이스캠프가 같은 세계의 장소일 때만
   const placeWorld = new Map(places.w_places.map((x) => [x.id as string, x.world_id]));
   state.w_farm_slots = state.w_farm_slots.filter((x) => !x.place_id || placeWorld.get(x.place_id as string) === x.world_id);
+  // 시설 레벨(W7-②)도 같은 세계의 장소만
+  state.w_facility_levels = state.w_facility_levels.filter((x) => placeWorld.get(x.place_id as string) === x.world_id);
   const play = planPlay(rows, ids, rooms.w_rooms, chars, rooms.w_messages, state.w_list_items);
   play.w_entries = play.w_entries.map(keep);
   return {
@@ -258,7 +260,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   await put("w_characters", plan.w_characters, ["id"]);
   // 목록 · 상태 · 가방 · 효과 · 받을 것도 통째로(가방이 목록을 가리켜서 지울 때는 거꾸로 · 걸려 있던 교환은 가방 · 방과 같이 지워져요)
   for (const t of [...STATE_TABLES].reverse()) await tx`delete from ${tx(`app.${t}`)}`;
-  for (const t of STATE_TABLES) if (t !== "w_farm_slots") await put(t, plan[t], "none"); // 심은 칸은 장소(베이스캠프)를 가리켜서 장소 뒤에
+  for (const t of STATE_TABLES) if (!AFTER_PLACES.includes(t)) await put(t, plan[t], "none"); // 심은 칸 · 시설 레벨은 장소(베이스캠프)를 가리켜서 장소 뒤에
   // 방과 글은 통째로 백업의 모습으로(든 사람 · 글 · 받는 이는 방을 지우면 같이 지워져요).
   // 장소(W5-①)는 방 · 진입이 가리켜서: 방 · 진입을 먼저 지우고 → 장소 · 연결을 백업의 모습으로 → 방
   await tx`delete from app.w_rooms`;
@@ -266,7 +268,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   await tx`delete from app.w_place_links`;
   await tx`delete from app.w_places`;
   for (const t of PLACE_TABLES) await put(t, plan[t], "none");
-  await put("w_farm_slots", plan.w_farm_slots, "none");
+  for (const t of AFTER_PLACES) await put(t, plan[t], "none");
   for (const t of ROOM_TABLES) await put(t, plan[t], "none");
   await tx`delete from app.w_gm_log`;
   await put("w_gm_log", plan.w_gm_log, "none");
@@ -327,6 +329,10 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_place_links", plan.w_place_links.filter((x) => ids.has(x.world_id as string) && placeIds.has(x.a as string) && placeIds.has(x.b as string)), "nothing");
   // 심은 칸(W7-①) — 붙은 베이스캠프가 안 들어갔으면 그 칸은 안 들여요
   await put("w_farm_slots", plan.w_farm_slots.filter((x) => here(x) && items.has(x.farm_id as string) && (!x.place_id || placeIds.has(x.place_id as string))), "nothing");
+  // 거점 · 공동 창고(W7-②) — 이번에 들인 시설 · 장소 · 아이템만
+  await put("w_facility_levels", plan.w_facility_levels.filter((x) => ids.has(x.world_id as string) && items.has(x.facility_id as string) && placeIds.has(x.place_id as string)), "nothing");
+  await put("w_storage", plan.w_storage.filter((x) => ids.has(x.world_id as string) && items.has(x.item_id as string)), "nothing");
+  await put("w_storage_log", plan.w_storage_log.filter((x) => ids.has(x.world_id as string)), "nothing");
   const placed = (x: Raw): Raw => (x.place_id && !placeIds.has(x.place_id as string) ? { ...x, place_id: null } : x);
   await put("w_rooms", plan.w_rooms.filter((x) => rooms.has(x.id as string)).map(placed), "nothing");
   await put("w_messages", msgs, "nothing");

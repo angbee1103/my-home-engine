@@ -597,6 +597,21 @@
   margin-left: auto;
 }
 
+/* 제목이 문장인 카드(승인 부탁 · 시설 — W7-②): 그림이 혼자 한 줄을 차지하지 않게 제목만 줄을 바꿔요 */
+.rhead[data-long] {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.rhead[data-long] > b {
+  flex: 1;
+  min-width: 0;
+}
+
+.rhead[data-long] > em {
+  flex: none;
+}
+
 .ropts {
   display: grid;
   gap: 6px;

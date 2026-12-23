@@ -196,3 +196,9 @@
   display: grid;
   gap: 4px;
 }
+
+/* 키우기창의 묶음 이름(W7-②) */
+.sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+}

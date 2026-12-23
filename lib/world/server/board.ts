@@ -24,7 +24,7 @@ import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
 import { cut, sendFaces, sendRoomNews } from "./live";
 import { dropRoomNotes } from "./roomNotes";
-import { voidTrades } from "./trades";
+import { voidWaits } from "./asks";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
 import { loadSheets, saveSheets, type Loaded } from "./sheet";
@@ -404,7 +404,7 @@ async function saveMoves(ctx: DoorCtx, world: string, moves: readonly Moved[]): 
       values (${m.room}, ${world}, ${m.name}, ${m.madeBy}, false, ${m.mode}, ${m.mode === "members" && m.hidden}, ${m.place},
               coalesce((select tz from app.w_rooms where id = ${m.from}), 0), ${now}::timestamptz)`;
     const owners = ((await tx`select owner_id from app.w_characters where id = any(${m.chars}) and owner_id is not null`) as unknown as Raw[]).map((x) => x.owner_id as string);
-    await voidTrades(tx, { room: m.from, chars: m.chars }, now);
+    await voidWaits(tx, { room: m.from, chars: m.chars }, now);
     await tx`delete from app.w_room_chars where room_id = ${m.from} and character_id = any(${m.chars})`;
     for (const [i, c] of m.chars.entries())
       await tx`insert into app.w_room_chars (room_id, character_id, added_at) values (${m.room}, ${c}, ${new Date(now.getTime() + i)}::timestamptz) on conflict do nothing`;

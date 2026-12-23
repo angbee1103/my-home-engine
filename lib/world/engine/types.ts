@@ -4,6 +4,7 @@ import type { MpcDef } from "../mpcs";
 import type { QuestDef, TrainDef } from "../quests";
 import type { BoardDef } from "../items";
 import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts";
+import type { FacilityDef } from "../bases";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -165,7 +166,14 @@ export type Kit = {
   farm?: (id: string) => FarmDef | undefined;
   craft?: CraftSet;
   plots?: FarmSet;
+  /** 거점(W7-② — 없으면 모두 레벨 0) */
+  base?: BaseKit;
 };
+/**
+ * 그 세계의 거점 — on = 거점 시스템을 켰나 · facs = 시설 목록(숨긴 것까지 — 겉에 낼 때 걸러요) · lv = "시설@베이스캠프" → 레벨 · camps = 종류가 베이스캠프인 장소 번호 ·
+ * farmFacs = 그 시설에서만 키우는 것이 있는 시설 → 키우는 종류(작물 · 가축)
+ */
+export type BaseKit = { on: boolean; facs: readonly FacilityDef[]; lv: ReadonlyMap<string, number>; camps: ReadonlySet<string>; farmFacs: ReadonlyMap<string, ReadonlySet<FarmKind>>; /** 그 시설이 있어야 되는 레시피가 있는 시설 */ craftFacs: ReadonlySet<string> };
 /** 엔진이 보는 세계 설정(CharRules의 일부) */
 export type EngineRules = {
   stats: readonly { id: string; n: string }[];
