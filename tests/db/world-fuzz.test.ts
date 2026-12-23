@@ -16,7 +16,7 @@ import { SEED_HASH_LOGN, delegatesOf } from "../seed/seedDb";
 import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
-import { Sim, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Sim, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -50,6 +50,7 @@ const PAL: Palette = {
   quest: { on: "q-fz-on", hard: "q-fz-hard", ghost: "q-none", board: "bdfz" },
   // 레시피(W7-①) — 진짜 목록 줄 둘
   recipe: { on: "rc-fz-on", start: "rc-fz-start", ghost: "rc-none" },
+  live: { turn: "gg-fz-turn", day: "gg-fz-day", pet: "pt-fz-dog", summon: "pt-fz-crow", ghost: "gp-none" },
 };
 const OWNER: Record<string, Person> = { [P.one]: "co", [P.two]: "co2", [P.dead]: "world_only" };
 
@@ -87,7 +88,7 @@ async function setup(seed: number): Promise<void> {
   await seedPlay(sql);
   await seedState(sql);
   const w = makeWorld(seed);
-  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: w.sys, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live }, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
   for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
   await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
@@ -100,6 +101,7 @@ async function setup(seed: number): Promise<void> {
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${id}, ${W.guest}, 'quest', ${name}, ${name}, ${sql.json(data as never)})`;
   for (const [id, name, know] of [[PAL.recipe!.on, "죽 끓이기", "learn"], [PAL.recipe!.start, "묶기", "start"]] as const)
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${id}, ${W.guest}, 'recipe', ${name}, ${name}, ${sql.json({ know, gm: "none", res: PAL.item, mats: [{ i: PAL.item, c: 1 }] } as never)})`;
+  for (const x of liveRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   await sql`update app.w_world_private set rules = rules || jsonb_build_object('lists', coalesce(rules -> 'lists', '{}'::jsonb) || ${sql.json({ boards: [{ id: q.board, n: "알림판", m: "gm", c: 3, h: 24 }] } as never)}) where world_id = ${W.guest}`;
   // 절반은 하나가 두 퀘스트를 이미 받은 채로(완료 처리 · 진행도 · 물건 잠금이 밟히게)
   if (seed % 2) await sql`insert into app.w_quests (world_id, character_id, quest_id, st, got_at) values (${W.guest}, ${P.one}, ${q.on}, 'got', now()), (${W.guest}, ${P.one}, ${q.hard}, 'got', now())`;
@@ -132,7 +134,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -192,6 +194,7 @@ function digest(b: Board): Rec {
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
       know: [...(s.know ?? [])].sort(),
+      gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,
     })),
     seen: [...b.seen].filter((k) => b.chars.some((c) => k.startsWith(`${c.id}:`))).sort(),
   };

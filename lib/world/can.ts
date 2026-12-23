@@ -110,6 +110,9 @@ export type WorldReason =
   | "letter_gone" /** 없는 편지 · 이미 받은 물건(Y125) */
   | "comm_item" | "comm_here" | "comm_day" | "comm_bat" /** 수단이 없음 · 여기서는 안 닿음 · 오늘 다 씀 · 쓸 아이템 없음(Y129) */
   | "comm_empty" | "comm_far" | "comm_noitem" /** 받는 방에 아무도 없음 · 안 닿는 곳 · 수단이 없는 방 */
+  /* ── 펫(W7-④ · D11-W7-4) ── */
+  | "pet_off" /** 그 시스템을 끈 세계 */
+  | "pet_none" | "pet_feed" | "pet_full" | "pet_who" /** 함께하는 펫이 없음 · 줄 수 없는 먹이 · 배부르고 다 자람 · 이 방에 없는 사람(Y134 · Y135) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -219,6 +222,7 @@ type WorldTargets = {
   "edu.take": ItemTarget;
   /** 제작(만들기 · 받기) · 키우기(심기 · 돌보기 · 거두기 · 비우기) — W7-① · 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 */
   "craft.act": ItemTarget;
+  "pet.act": ItemTarget;
   "farm.act": ItemTarget;
   /** 거점(짓기 · 올리기) · 공동 창고(넣기 · 꺼내기) — W7-② · 위와 같은 자격(창은 "bag.see"로 봐요 — 구경꾼 0 · Y113) */
   "base.act": ItemTarget;
@@ -411,7 +415,8 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "base.act":
     case "store.act":
     case "letter.act":
-    case "comm.act": {
+    case "comm.act":
+    case "pet.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

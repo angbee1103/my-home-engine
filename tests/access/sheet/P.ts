@@ -56,4 +56,6 @@ export const P: Line[] = [
   // ── W7-③ 편지 · 통신(D11-W7-3 5장) — 해 보는 일은 tests/db/world-letter.test.ts ──
   { id: "P7-letter", who: ["guest", "pending", "world_only", "co2", "owner"], seat: ["watcher", "in_room", "out_room"], action: "w_letters", target: "letter:남의 편지", via: ["api"], expect: "absent", say: "남의 편지: 다른 참여자 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 없는 캐릭터와 같은 답 · 편지의 내용과 보낸 이가 어디에도 0(대화방 줄 · 딱지 · 알림 · 플레이 화면) · 읽음 표시와 받기도 없는 편지와 같은 답(P7의 편지 몫)", since: "W7-3" },
   { id: "P14-comm", who: "co", seat: "in_room", action: "w_radio_send", target: "char:다른 방의 진행에 묶인 캐릭터", via: ["api"], expect: "ok", say: "다른 방의 진행에 묶인 캐릭터의 무전 · 글만 있는 편지 = 됨 / 물건을 붙인 편지 = 막힘(P14의 통신 · 편지 몫)", since: "W7-3" },
+  // ── W7-④ 펫 · 생존 게이지(D11-W7-4 8장) — 해 보는 일은 tests/db/world-pet.test.ts ──
+  { id: "P5-pet", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_pet", target: "char:남의 펫", via: ["api"], expect: "absent", say: "남의 펫창 · 상태 칸의 펫 줄: 다른 참여자 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 없는 캐릭터와 같은 답 · 펫의 이름과 체력 0(대화방에 뜨는 얻음 · 자람 줄만 모두 · P5의 펫 몫)", since: "W7-4" },
 ];

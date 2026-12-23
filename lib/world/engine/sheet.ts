@@ -1,6 +1,7 @@
 /** 캐릭터 한 명의 놀이 상태를 읽는 셈(W3-①) — 지금 스탯 · 걸린 효과의 합 · 시간이 지난 것 치우기 · 턴 보내기. DB도 시계도 몰라요 */
 import { BAR } from "../limits";
 import { ALL_GAUGES, EFFECTS, type EffectKey } from "./effects";
+import { liveRows } from "./lively";
 import type { EngineRules, FxRow, Kit, Sheet } from "./types";
 
 export const clampBar = (v: number): number => Math.min(BAR.max, Math.max(BAR.min, Math.round(v)));
@@ -31,10 +32,16 @@ export function condOk(c: Pick<FxRow, "cond" | "condP" | "condV">, s: Pick<Sheet
       return false;
   }
 }
-/** 그 캐릭터에게 지금 걸린 줄 — 저장된 줄 + 장소 효과 "머무는 동안"(셀 때만 · W5-③-가) */
-export const fxNow = (s: Pick<Sheet, "fx"> & { id?: string }, kit: Pick<Kit, "stay">): readonly FxRow[] => {
-  const st = s.id ? kit.stay?.get(s.id) : undefined;
-  return st?.length ? [...s.fx, ...st] : s.fx;
+/** 저장하지 않고 셀 때만 더하는 줄 — 장소 효과 "머무는 동안"(W5-③-가) · 시설 효과(W7-②) · 게이지가 0인 동안 · 펫 버프(W7-④) */
+export const addedFx = (s: Pick<Sheet, "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live">): readonly FxRow[] => {
+  const st = (s.id ? kit.stay?.get(s.id) : undefined) ?? [];
+  const lv = liveRows(s, kit);
+  return lv.length ? [...st, ...lv] : st;
+};
+/** 그 캐릭터에게 지금 걸린 줄 — 저장된 줄 + 셀 때만 더하는 줄 */
+export const fxNow = (s: Pick<Sheet, "fx" | "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live">): readonly FxRow[] => {
+  const st = addedFx(s, kit);
+  return st.length ? [...s.fx, ...st] : s.fx;
 };
 
 /** 시간이 지난 것을 치워요(끝나는 때를 적어 두고 **볼 때** 계산 — D6b 22장 E). 장착한 시간제 장비가 끝났으면 그 장비와 효과도 */
@@ -57,13 +64,12 @@ export function sumOf(s: Sheet, kit: Kit, k: EffectKey, pick = ""): { n: number;
 }
 
 /** 캐릭터의 겉을 셈하는 데 쓰는 것(가방 · 화폐는 없어요) */
-export type Outer = { id?: string; stats: Sheet["stats"]; traits: Sheet["traits"]; bars: Sheet["bars"]; fx: readonly Omit<FxRow, "ctx" | "ref" | "ord">[] };
+export type Outer = { id?: string; stats: Sheet["stats"]; traits: Sheet["traits"]; bars: Sheet["bars"]; fx: readonly Omit<FxRow, "ctx" | "ref" | "ord">[]; gauges?: Sheet["gauges"] };
 /** 지금 스탯 = 원래 점수 + 걸린 효과(0 밑으로는 안 내려가요 · 위로는 안 막아요) */
-export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | "stay">, k: "stat" | "trait", id: string): number {
+export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | "stay" | "live">, k: "stat" | "trait", id: string): number {
   const base = (k === "stat" ? s.stats : s.traits)[id] ?? 0;
   const add = { n: 0, p: 0 };
-  const st = s.id ? (kit.stay?.get(s.id) ?? []) : [];
-  for (const f of [...s.fx, ...st]) if (f.k === k && f.pick === id && condOk(f, s, kit)) add[f.unit] += f.amt;
+  for (const f of [...s.fx, ...addedFx(s, kit)]) if (f.k === k && f.pick === id && condOk(f, s, kit)) add[f.unit] += f.amt;
   return Math.max(0, round(base + add.n + (base * add.p) / 100));
 }
 

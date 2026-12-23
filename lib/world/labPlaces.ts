@@ -8,6 +8,7 @@
 
 import { LAB_TIMBER, LAB_TIMBER_COIN, type LabFacKey } from "./labBase";
 import { labLetterEntries, labLetterQuest } from "./labLetter";
+import { LAB_LIVE_ITEMS, labLiveEntries, type LabGaugeKey, type LabLiveItemKey, type LabPetKey } from "./labLive";
 import { LAB_CRAFT_ITEMS, LAB_PARCEL, type LabCraftItemKey, type LabRecipeKey } from "./labCraft";
 
 type Raw = Record<string, unknown>;
@@ -15,7 +16,7 @@ export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret
 /** 놓는 차례(지역 줄이 안쪽 장소보다 먼저 — 바깥 열쇠) */
 export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest", "market"];
 export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin" | "exiled";
-export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger" | LabCraftItemKey;
+export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger" | LabCraftItemKey | LabLiveItemKey;
 export type LabMpcKey = "gran" | "guard" | "night" | "keeper" | "medic";
 /** 퀘스트 · 교육 · 게시판 연습(W6-②) */
 export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret" | "reply";
@@ -45,6 +46,7 @@ export const LAB_PLACE_ITEMS: readonly { key: LabItemKey; name: string; data: Ra
   { key: "ledger", name: "낡은 장부", data: { cat: "c4", rar: "r1", d: "누군가의 거래 기록", say: "", eff: [], when: "any", stack: 1 } },
   // 제작 · 키우기(W7-①)
   ...LAB_CRAFT_ITEMS,
+  ...LAB_LIVE_ITEMS,
 ];
 
 /**
@@ -143,7 +145,7 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string; /** 연습 게이지 · 펫(W7-④) */ gauge?: (k: LabGaugeKey) => string; pet?: (k: LabPetKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
@@ -188,7 +190,7 @@ export function labPlaces(x: LabIds): { places: LabPlace[]; links: { a: string; 
       { key: "f2", name: "2층", kind: "danger", area: "ruin", data: { text: "복도 끝까지 형광등이 깜빡인다.", pin: at(30, 24) } },
       { key: "b1", name: "지하", kind: "danger", area: "ruin", data: { text: "물 떨어지는 소리가 울린다. 비상구 표시가 희미하다.", when: "every", can_exit: true, pin: at(72, 70) } },
       // ── 시간 연습(W5-③-가): 이동 비용 "행동 횟수" · 장소 효과 넷(들어올 때 · 턴마다 · 실제 N시간마다 · 머무는 동안) ──
-      { key: "store", name: "창고 뒤편", kind: "normal", data: { text: "무너진 선반 사이로 좁은 길이 나 있다.", cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }] }, pin: at(72, 60) } },
+      { key: "store", name: "창고 뒤편", kind: "normal", data: { text: "무너진 선반 사이로 좁은 길이 나 있다.", cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }, ...(x.gauge ? [{ k: "gauge", x: x.gauge("hunger"), n: 10 }] : [])] }, pin: at(72, 60) } },
       { key: "herb", name: "약초밭", kind: "camp", data: { text: "쌉싸름한 풀냄새가 난다.", eff: { on: true, list: [fx("hp", 5, "enter")] }, pin: at(58, 86) } },
       { key: "swamp", name: "유독 늪", kind: "danger", data: { text: "발밑에서 거품이 올라온다.", eff: { on: true, list: [fx("hp", -3, "pturn")] }, pin: at(88, 80) } },
       { key: "rad", name: "방사능 구역", kind: "danger", data: { text: "계측기 바늘이 끝까지 넘어가 있다.", eff: { on: true, list: [fx("hp", -1, "phour", { durN: 1 })] }, pin: { ...at(90, 46), z: 70 } } },
@@ -343,6 +345,8 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     { key: "smoke", place: "yard", name: "장터 쪽 연기를 본다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 1, at: P("market") }], hide: "hide", blocks: [T(b("fk"), "장터에서 쇠 두드리는 소리가 난다.", { to: "presser" })] } },
     // ── 편지 · 통신 · 성장(W7-③ · D11-W7-3 7장) ──
     ...labLetterEntries({ item: I, mpc: M, board: "", stat: x.stat ?? "s1", look: x.look ?? x.stat ?? "s1" }, p),
+    // ── 펫 · 생존 게이지(W7-④ · D11-W7-4 10장) ──
+    ...labLiveEntries({ item: I, gauge: x.gauge ?? (() => "gz1"), pet: x.pet ?? (() => "pt1") }, p),
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
     { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },
     { key: "keeper-fight", place: "bunker", name: "관리인과 다툰다", kind: "act", data: { blocks: [{ id: b("kf"), t: "effect", v: { list: [favor(M("keeper"), -10)], who: "presser" } }, say(b("kf-t"), M("keeper"), "말조심해.", { to: "presser" })] } },

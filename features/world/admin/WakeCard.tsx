@@ -14,6 +14,8 @@ import adm from "./admin.module.css";
 export function WakeCard() {
   const q = useDoor("w_wake_look", [], w_wake_look, true, true);
   const [now, setNow] = useState(() => Date.now());
+  // [다시 확인]을 눌러도 바뀐 것이 없으면 아무 일도 없는 것처럼 보여서, 확인한 때를 적어요(확인 2026-12-24)
+  const [ran, setRan] = useState("");
   const w = q.data?.ok ? q.data.data : null;
   if (!w) return null;
   // 끝난 것이 없어도 하루에 한 번은 닿는지 봐요 — 그보다 두 시간 넘게 소식이 없으면 안 닿는 것
@@ -28,9 +30,15 @@ export function WakeCard() {
       </p>
       {w.hit ? <p className={home.hint}>{WKT.hit(stampText(w.hit))}</p> : null}
       {st !== "ok" ? <p className={home.hint}>{WKT.still}</p> : null}
-      <Button className={adm.run} disabled={q.isFetching} onClick={() => void q.refetch().then(() => setNow(Date.now()))} data-testid="wake-again">
-        {WKT.again}
+      <Button className={adm.run} disabled={q.isFetching} onClick={() => void q.refetch().then((r) => {
+          setNow(Date.now());
+          setRan(r.data?.ok ? WKT.ran(stampText(new Date().toISOString())) : WKT.ranNo);
+        })} data-testid="wake-again">
+        {q.isFetching ? WKT.running : WKT.again}
       </Button>
+      <p className={home.hint} role="status" data-testid="wake-ran">
+        {q.isFetching ? "" : ran}
+      </p>
     </Card>
   );
 }

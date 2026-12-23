@@ -428,6 +428,7 @@ export const SEEDERS: Seeder[] = [
   { table: "app.w_asks", rows: () => [], none: "〃" },
   { table: "app.w_letters", rows: () => [], none: "〃 — 편지 · 훈련 기록은 편지 시험이 문으로 만들어요(tests/db/world-letter.test.ts · W7-③)" },
   { table: "app.w_growth_log", rows: () => [], none: "〃" },
+  { table: "app.w_pets", rows: () => [], none: "〃 — 펫은 펫 시험이 문으로 얻어요(tests/db/world-pet.test.ts · W7-④)" },
   { table: "app.w_wake", rows: () => [], none: "변경(0040)이 한 줄 넣어 둬요 — 켜고 끄는 것은 편지 시험이" },
   { table: "app.w_message_gm", rows: () => [], none: "〃" },
   { table: "app.w_world_state", rows: () => [], none: "〃 — 블록이 바꾼 브금은 블록 시험이 문으로 만들어요(tests/db/world-happen.test.ts)" },

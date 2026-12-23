@@ -259,3 +259,28 @@
   flex: none;
   font-variant-numeric: tabular-nums;
 }
+
+/* 펫창(W7-④) — 머리(이름 · 종류와 모습 · 배고픔 표시)와 막대 줄 */
+.petHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.petHead > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.petHead b {
+  font-size: 15px;
+}
+
+.petBar {
+  display: grid;
+  gap: 4px;
+}

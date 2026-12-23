@@ -31,10 +31,10 @@ const me = { me: "a", pick: null, room: ["a"] };
 const run = (e: Effect[], s: Sheet, kit = kitOf([])) => applyEffects(e, map(s), me, { ctx: "item", from: "물건", ref: "i" }, kit, NOW + H);
 const W = { stats: RULES.stats, traits: RULES.traits, bars: RULES.bars };
 
-describe("효과 종류 예순셋", () => {
+describe("효과 종류 예순넷", () => {
   it("수 · 갈래 · 단위가 정한 그대로이고, 배포 뒤 못 바꾸는 열쇠 이름이 그대로예요", () => {
-    expect(EFFECT_KEYS.length).toBe(63);
-    expect(EFFECT_KEYS.join(" ")).toMatchInlineSnapshot(`"hp pol men ail_add ail_cure ail_resist revive mut_cure mut_delay stat trait roll_stat roll_search roll_explore roll_craft roll_flee roll_summon roll_heal dice_adv reroll atk crit_rate crit_mult crit_dice aoe multi counter sure_crit def dodge dmg_cut taunt cover foe_atk_down foe_ail pet_atk heal_dice heal_amt craft_rate grade_prob grade_score mat_keep harvest_rate harvest_amt grow_fast farm_slots explore_bonus gauge_slow pol_slow men_slow shop_price favor gacha_luck bond act_max act_refill stun learn_recipe flag_on place_open info_get handout_get pet_get"`);
+    expect(EFFECT_KEYS.length).toBe(64);
+    expect(EFFECT_KEYS.join(" ")).toMatchInlineSnapshot(`"hp pol men ail_add ail_cure ail_resist revive mut_cure mut_delay stat trait roll_stat roll_search roll_explore roll_craft roll_flee roll_summon roll_heal dice_adv reroll atk crit_rate crit_mult crit_dice aoe multi counter sure_crit def dodge dmg_cut taunt cover foe_atk_down foe_ail pet_atk heal_dice heal_amt craft_rate grade_prob grade_score mat_keep harvest_rate harvest_amt grow_fast farm_slots explore_bonus gauge gauge_slow pol_slow men_slow shop_price favor gacha_luck bond act_max act_refill stun learn_recipe flag_on place_open info_get handout_get pet_get"`);
     expect(new Set(EFFECT_KEYS.map(groupOf)).size).toBe(12);
     expect(EFFECT_KEYS.every((k) => EFFECT_NAME[k] && GROUP_NAME[groupOf(k)])).toBe(true);
     // 숫자만 되는 것(D11 7장 2번)

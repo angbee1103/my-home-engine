@@ -41,6 +41,19 @@ export function Bars({ v, c }: { v: PlayView; c: PlayChar }) {
           </div>
         );
       })}
+      {/* 생존 게이지(W7-④) — 이름과 개수는 GM이 정해요 · 체력처럼 모두가 봐요 */}
+      {(c.face.gauges ?? []).map((g) => (
+        <div key={g.id} className={bagCss.bar} data-k="bar" data-zero={g.v <= 0 ? "1" : undefined} role="meter" aria-label={g.n} aria-valuemin={BAR.min} aria-valuemax={BAR.max} aria-valuenow={g.v} data-testid="gauge">
+          <span>{g.n}</span>
+          <div className={bagCss.bt} data-k="bt" data-b="gauge">
+            <i style={{ width: `${g.v}%` }} />
+          </div>
+          <em>
+            {g.v}
+            {BT.barTo}
+          </em>
+        </div>
+      ))}
     </div>
   );
 }

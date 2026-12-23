@@ -2,7 +2,7 @@ import "server-only";
 import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
 import { LIST_KINDS } from "../keys";
-import { BAG, BAR, BASE, EFFECT, FAVOR } from "../limits";
+import { BAG, BAR, BASE, EFFECT, FAVOR, GAUGE, PET } from "../limits";
 import { bodyText, lineText } from "../text-clean";
 import type { Raw } from "./common";
 
@@ -15,7 +15,12 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log"] as const;
+/** 생존 게이지 묶음(0041) — 게이지 번호 → { v 0 ~ 100, t, d } */
+const gaugesOk = (v: unknown): boolean =>
+  !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 50 &&
+  Object.entries(v as Raw).every(([k, x]) => { const r = x as Raw | null; return /^[A-Za-z0-9_-]{1,64}$/.test(k) && !!r && int(r.v, GAUGE.v.min, GAUGE.v.max) && typeof r.t === "number" && Number.isFinite(r.t) && int(r.d, 0, 1_000_000) && Object.keys(r).length === 3; });
+
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets"] as const;
 /** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
 export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
 /** 방을 가리켜서(다음 시간대를 기다리는 편지) 방을 들인 뒤에 넣는 표 */
@@ -42,7 +47,8 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   // 행동 횟수(W5-③-가 · 0034) — 쓴 수는 종류 → 0 이상의 정수(없으면 하나도 안 씀) · 채운 기준은 짧은 글
   w_char_state: (r) =>
     okId(r.character_id) && okId(r.world_id) && bar(r.hp) && bar(r.pol) && bar(r.men) && int(r.money, 0, BAG.moneyMax) &&
-    (r.acts === undefined || actsOk(r.acts)) && (r.acts_at === undefined || r.acts_at === null || (typeof r.acts_at === "string" && r.acts_at.length >= 1 && r.acts_at.length <= 40)),
+    (r.acts === undefined || actsOk(r.acts)) && (r.acts_at === undefined || r.acts_at === null || (typeof r.acts_at === "string" && r.acts_at.length >= 1 && r.acts_at.length <= 40)) &&
+    (r.gauges === undefined || gaugesOk(r.gauges)) && (r.gauge_say === undefined || (typeof r.gauge_say === "string" && [...r.gauge_say].length <= 1000 && bodyText(r.gauge_say, 1000) !== null)),
   w_inventory: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) &&
     orNull(r.slot, (x) => typeof x === "string" && /^[a-z][a-z0-9]{0,15}$/.test(x)) && int(r.slot_at ?? 0, 0, 9) && orNull(r.until_at, isTime) && (r.slot ? r.n === 1 : !r.until_at),
@@ -50,7 +56,7 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && isEffect(r.k) && Math.abs(Number(r.amt)) <= EFFECT.num * 100 && ["n", "p"].includes(r.unit as string) &&
     ["turn", "time", "next", "bat", "move", "story", "perm", "worn"].includes(r.ends as string) && (r.ends === "turn") === int(r.left_n, 1, EFFECT.dur.max) && (r.ends === "time") === isTime(r.until_at) &&
     (r.ends !== "worn" || okId(r.ref_id)) && lineText(r.from_name ?? "", 60) !== null,
-  w_claims: (r) => okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && typeof r.src === "string" && /^[a-z]{1,12}$/.test(r.src),
+  w_claims: (r) => okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && typeof r.src === "string" && /^[a-z]{1,12}$/.test(r.src) && ["boolean", "undefined"].includes(typeof r.pet),
   // 호감도 · 상점 재고(W6-① · 0035의 검사와 같은 끝)
   w_favor: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.mpc_id) && int(r.n, FAVOR.min, FAVOR.max),
   w_shop_stock: (r) => okId(r.world_id) && okId(r.mpc_id) && okId(r.item_id) && typeof (r.day_key ?? "") === "string" && String(r.day_key ?? "").length <= 40 && int(r.sold, 0, 1_000_000),
@@ -81,6 +87,10 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     orNull(r.arrive_at, isTime) && orNull(r.wait_room, okId) && orNull(r.read_at, isTime) && ["boolean", "undefined"].includes(typeof r.taken) && ["boolean", "undefined"].includes(typeof r.noted),
   w_growth_log: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && isTime(r.at) && int(r.day ?? 1, 1, 1_000_000) && ["train", "edu"].includes(r.kind as string) && lineText(r.name, 60) !== null && lineText(r.res, 300) !== null && lineText(r.cost ?? "", 120) !== null,
+  // 펫(W7-④ · 0041의 검사와 같은 끝)
+  w_pets: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.pet_id) && lineText(r.name ?? "", PET.name) !== null && int(r.hp, 0, PET.hp.max) && int(r.grow ?? 0, 0, 9999) && orNull(r.buff_to, okId) &&
+    isTime(r.got_at) && isTime(r.hung_at) && int(r.hung_day ?? 0, 0, 1_000_000) && ["boolean", "undefined"].includes(typeof r.low) && orNull(r.alert_at, isTime) && orNull(r.alert_day, (x) => int(x, 0, 2_000_000)),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -113,7 +123,7 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     // 장착한 동안의 효과는 그 장비가 같이 들어올 때만
     w_effects: rows.w_effects.filter((r) => mine(r) && (r.ends !== "worn" || worn.get(r.ref_id as string) === r.character_id)),
     // 받을 것은 주인이 이어진 캐릭터의 것 · 같은 세계의 아이템만(가방과 같은 규칙)
-    w_claims: rows.w_claims.filter((r) => mine(r) && item.get(r.item_id as string) === r.world_id),
+    w_claims: rows.w_claims.filter((r) => mine(r) && item.get(r.item_id as string) === r.world_id && (r.pet === true) === (kindOf.get(r.item_id as string) === `${r.world_id}\u0000pet`)),
     // 호감도는 주인이 이어진 캐릭터 · 같은 세계의 MPC만 · 캐릭터 × MPC마다 하나 / 재고는 같은 세계의 MPC × 아이템마다 하나(W6-①)
     w_favor: uniqBy(rows.w_favor.filter((r) => mine(r) && kindOf.get(r.mpc_id as string) === `${r.world_id}\u0000mpc`), (r) => `${r.character_id}\u0000${r.mpc_id}`),
     w_shop_stock: uniqBy(
@@ -137,5 +147,9 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
       ...r, ...(r.from_char && anyone.get(r.from_char as string) !== r.world_id ? { from_char: null } : {}), ...(r.item_id && kindOf.get(r.item_id as string) !== `${r.world_id}\u0000item` ? { item_id: null } : {}),
     })),
     w_growth_log: uniqBy(rows.w_growth_log.filter(mine), (r) => r.id as string),
+    // 펫(W7-④)은 주인이 이어진 캐릭터 · 같은 세계의 펫 종류만 · 한 캐릭터에 하나. 버프 줄 사람이 같은 세계에 없으면 주인에게로
+    w_pets: uniqBy(uniqBy(rows.w_pets.filter((r) => mine(r) && kindOf.get(r.pet_id as string) === `${r.world_id}\u0000pet`), (r) => r.id as string), (r) => r.character_id as string).map((r) =>
+      r.buff_to && char.get(r.buff_to as string) !== r.world_id ? { ...r, buff_to: null } : r,
+    ),
   };
 }

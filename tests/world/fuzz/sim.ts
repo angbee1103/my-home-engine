@@ -1,3 +1,6 @@
+import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/lively";
+import { readGauge, readPet } from "@/lib/world/pets";
+import { LV } from "@/lib/world/textPet";
 import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
 import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
 import { actors, alive, answer, blockOf, boardBase, newOut, press, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
@@ -49,6 +52,8 @@ export type SimWorld = {
   base: boolean;
   /** W7-③(메모리 판만): 편지 시스템을 켰나 */
   letter: boolean;
+  /** W7-④: 생존 게이지 · 펫 시스템을 켰나 */
+  live: boolean;
   /** 처음부터 심부름을 받은 채로 시작하는 캐릭터(완료 처리가 자주 밟히게) */
   got: string[];
 };
@@ -64,7 +69,7 @@ export function makeWorld(seed: number): SimWorld {
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
-    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85),
+    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85), live: on(0.85),
   };
 }
 
@@ -75,6 +80,23 @@ const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   id: c.id, name: c.name, alive: c.alive, stats: { [p.stat]: 3 }, traits: {}, bars: { hp: c.hp, pol: 0, men: 100 }, money: c.money,
   bag: c.items ? [{ id: `bag-${c.id}`, item: p.item, grade: null, n: Math.min(c.items, 10), left: null, until: null, slot: null, at: 0, ord: 1 }] : [], fx: [], held: {}, claims: [],
 });
+
+/** 생존 게이지 둘 · 펫 둘의 목록 줄(W7-④) — 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
+export const liveRowsOf = (p: Palette): { id: string; kind: "gauge" | "pet"; name: string; data: Record<string, unknown> }[] =>
+  p.live
+    ? [
+        { id: p.live.turn, kind: "gauge", name: "배고픔", data: { start: 20, when: "turn", amt: 10, zeroE: [{ ...FX("hp", -5, "now"), tg: "me" }, { ...FX("stat", -1, "always"), tg: "me", pick: p.stat }], fill: [{ i: p.item, v: 30 }] } },
+        { id: p.live.day, kind: "gauge", name: "기분", data: { start: 50, when: "day", amt: 30, zeroE: [], fill: [] } },
+        { id: p.live.pet, kind: "pet", name: "강아지", data: { hp: 12, role: "buff", buff: [{ ...FX("stat", 1, "always"), tg: "me", pick: p.stat }], withN: 3, hunger: { when: "turn", amt: 4 }, feeds: [], stages: [{ n: "새끼", a: 0, h: "" }, { n: "어른", a: 3, h: "" }] } },
+        { id: p.live.summon, kind: "pet", name: "까마귀", data: { hp: 9, role: "atk", get: "summon", ss: p.stat, sv: 8, hunger: { when: "day", every: 1, amt: 9 }, feeds: [] } },
+      ]
+    : [];
+export function liveKitOf(p: Palette, rules: Kit["rules"]): NonNullable<Kit["live"]> {
+  const rows = liveRowsOf(p);
+  const seen = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
+  const pets = new Map(rows.filter((r) => r.kind === "pet").map((r) => [r.id, readPet(r.id, r.name, r.data)]));
+  return { gauges: rows.filter((r) => r.kind === "gauge").map((r) => { const g = readGauge(r.id, r.name, r.data); return { ...g, ...splitZero(g.zeroE, seen) }; }), petOn: true, pet: (id) => pets.get(id), flow: NOW0, dayN: 0, from: 0, mates: new Map(), far: [], petFx: new Map() };
+}
 
 export type Req =
   | { t: "press"; char: string | null; day: number | null }
@@ -173,6 +195,7 @@ export class Sim {
       rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
       recipe: (id) => recipes.find((r) => r.id === id),
+      ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
@@ -185,7 +208,7 @@ export class Sim {
         on: new Set(world.flagsOn),
       },
       coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter }), out: newOut(),
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter, gauge: world.live, pet: world.live }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -223,7 +246,13 @@ export class Sim {
     const b = structuredClone(this.board);
     b.out = newOut();
     b.bump = new Map();
-    const kit: Kit = { ...this.kitBase, now: this.now, roll, id: () => `m${++this.ids}` };
+    // 펫 버프는 판을 실을 때 다시 셈해요(진짜 문과 같게) · 넘어간 일차 수는 성공한 요청에서만 남아요
+    const live = this.kitBase.live && { ...this.kitBase.live, flow: this.now, petFx: new Map() };
+    const kit: Kit = { ...this.kitBase, ...(live ? { live } : {}), now: this.now, roll, id: () => `m${++this.ids}` };
+    if (live) {
+      for (const [id, s] of b.sheets) b.sheets.set(id, liveFresh(s, kit));
+      syncPets(kit, b.sheets);
+    }
     let res: Res;
     try {
       if (settle(b, kit)) {
@@ -244,7 +273,16 @@ export class Sim {
       if (e instanceof Broken) throw e;
       return bad("3-오류", `엔진이 오류를 던졌어요(${req.t}): ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
     }
+    // 게이지의 줄(그 캐릭터의 주인 · GM에게만)은 판을 적을 때 나가요 — lib/world/server/board.ts saveBoard와 같게
+    for (const c of b.chars) {
+      const got = b.sheets.get(c.id)?.gsay ? takeSay(b.sheets.get(c.id)!) : null;
+      if (!got) continue;
+      b.sheets.set(c.id, got.s);
+      b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
+      this.seen.add("gauge:zero");
+    }
     this.commit(b);
+    if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
     return res;
   }
 
@@ -418,6 +456,18 @@ export class Sim {
       const know = s.know ?? [];
       if (know.some((id) => this.kitBase.recipe?.(id)?.know !== "learn") || new Set(know).size !== know.length) bad("3-모양", `배운 레시피가 이상해요(${s.id} · ${know.join(",")})`);
       if (know.length) this.seen.add("know");
+    }
+    // 생존 게이지 · 펫(W7-④): 값은 0 ~ 100 · 펫의 체력은 0 ~ 최대 · 함께하는 펫이 있는데 또 얻은 것은 〈받을 것〉에 · 끈 세계에서는 안 생겨요
+    for (const s of b.sheets.values()) {
+      const L = this.kitBase.live;
+      const gs = Object.entries(s.gauges ?? {});
+      if (!L && (gs.length || s.pet || s.claims.some((c) => c.pet))) bad("3-모양", `끈 세계에 게이지 · 펫이 생겼어요(${s.id})`);
+      for (const [id, g] of gs) if (!L?.gauges.some((x) => x.id === id) || !Number.isInteger(g.v) || g.v < 0 || g.v > 100) bad("3-모양", `게이지가 이상해요(${s.id} · ${id} · ${g.v})`);
+      const def = s.pet && L?.pet(s.pet.pet);
+      if (s.pet && (!def || !Number.isInteger(s.pet.hp) || s.pet.hp < 0 || s.pet.hp > def.hp || s.pet.grow < 0)) bad("3-모양", `펫이 이상해요(${s.id} · ${JSON.stringify(s.pet)})`);
+      if (s.fx.some((f) => /^(pet|gz):/.test(f.id))) bad("3-모양", `셀 때만 더하는 효과가 걸린 효과로 적혔어요(${s.id})`);
+      if (s.pet) this.seen.add(s.pet.hp > 0 ? "pet" : "pet:gone");
+      if (s.claims.some((c) => c.pet)) this.seen.add("pet:kept");
     }
     // 퀘스트(W6-②): 아는 퀘스트만 · 한 번짜리는 한 번만 · 진행도는 그 퀘스트의 완수 조건만 · 끝낸 뒤에는 비어 있어요
     for (const s of b.sheets.values())

@@ -16,7 +16,7 @@ import play from "./play.module.css";
 import styles from "./quest.module.css";
 
 /** 제작 · 키우기로 바뀌면 새로 받는 문 — 두 창 · 가방 · 진입 줄(딱지 · 조건) · 퀘스트의 진행도 · MPC 창의 가진 물건 */
-const DOORS: readonly unknown[] = ["w_craft", "w_farm", "w_bag", "w_entries", "w_quests", "w_board", "w_mpc", "w_base", "w_store", "w_letters", "w_growth", "w_radio"];
+const DOORS: readonly unknown[] = ["w_craft", "w_farm", "w_bag", "w_entries", "w_quests", "w_board", "w_mpc", "w_base", "w_store", "w_letters", "w_growth", "w_radio", "w_pet"];
 type Prop = { v: PlayView; room: PlayRoom | null };
 export type PaneProps = Prop & { tick: string; onDone: () => void };
 

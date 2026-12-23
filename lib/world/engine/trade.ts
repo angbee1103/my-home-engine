@@ -6,6 +6,7 @@
  * - "남에게 넘겨도 되나"는 passable 하나가 답해요(주기 · 교환 — 뒤에 공동 창고 · 편지 · 대련도 같은 함수를 불러요).
  */
 import { freeOf, giveItem, maxSlots, take, usedSlots } from "./bag";
+import { alivePet, givePet } from "./lively";
 import { moveFree } from "./quest";
 import type { BagRow, BagWhy, ClaimRow, ItemDef, Kit, Sheet } from "./types";
 
@@ -81,8 +82,15 @@ export function grant(s: Sheet, it: ItemDef, n: number, kit: Kit, src: string, g
 }
 
 /** [받기] — 다 들어가야 받아요(반만 받기 없음). 받은 줄은 〈받을 것〉에서 빠져요 */
-export function takeClaim(s: Sheet, id: string, kit: Kit): No | { ok: true; s: Sheet; it: ItemDef; n: number } {
+export function takeClaim(s: Sheet, id: string, kit: Kit): No | { ok: true; s: Sheet; it: ItemDef | null; n: number } {
   const c = s.claims.find((x) => x.id === id);
+  if (c?.pet) {
+    // 맡아 둔 펫(W7-④) — 지금 함께하는 펫이 없어야 받아요
+    const def = kit.live?.petOn ? kit.live.pet(c.item) : undefined;
+    if (!def) return no("item_gone");
+    if (alivePet(s, kit)) return no("pet_have");
+    return { ok: true, s: givePet({ ...s, claims: s.claims.filter((x) => x.id !== id) }, kit, def, "pet").s, it: null, n: 1 };
+  }
   const it = c && kit.item(c.item);
   if (!c || !it) return no("item_gone");
   const got = giveItem({ ...s, claims: s.claims.filter((x) => x.id !== id) }, it, c.n, kit, "strict", c.grade);

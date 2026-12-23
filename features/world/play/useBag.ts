@@ -40,6 +40,15 @@ export function useBag(char: string, see: boolean, turn: number, onNews: (n: Fac
     if (news > 0 && see) void refetch();
   }, [char, turn, see, cached, refetch]);
 
+  // 펫창(W7-④)은 가방의 것(먹이 · 맡아 둔 펫 · 배고픔)을 같이 보여 줘요 — 가방이 바뀌면 열려 있는 펫창도 새로 받아요
+  const had = useRef(bag);
+  useEffect(() => {
+    if (had.current === bag) return;
+    const first = had.current === null || had.current.char !== bag?.char;
+    had.current = bag;
+    if (!first) void client.invalidateQueries({ predicate: (x) => x.queryKey[2] === "w_pet" && x.queryKey[3] === char });
+  }, [bag, char, client]);
+
   const run = useCallback(
     async (job: () => Promise<Result<BagDone | null>>, done?: string): Promise<boolean> => {
       setBusy(true);

@@ -8,6 +8,7 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { w_claim_drop, w_claim_take } from "@/lib/world/data";
 import { BT } from "@/lib/world/textBag";
+import { LV } from "@/lib/world/textPet";
 import { TT } from "@/lib/world/textTrade";
 import type { CharBag, ClaimItem } from "@/lib/world/types";
 import world from "../world.module.css";
@@ -31,12 +32,12 @@ export function ClaimBox({ name, bag, api, can, onClose }: { name: string; bag: 
             <span>
               <b>{c.n}</b>
               <small>
-                {[c.cat, c.rar.n, BT.count(c.c)].filter(Boolean).join(" · ")}
+                {(c.pet ? [LV.claim, c.pet.free ? "" : LV.claimWait] : [c.cat, c.rar.n, BT.count(c.c)]).filter(Boolean).join(" · ")}
               </small>
             </span>
             {can ? (
               <>
-                <Button data-k="btn pri" disabled={api.busy} aria-label={TT.claimTakeOf(c.n)} onClick={() => void api.run(() => w_claim_take(bag.char, c.id), TT.claimTaken(c.n, c.c))} data-testid="claim-take">
+                <Button data-k="btn pri" disabled={api.busy || c.pet?.free === false} aria-label={TT.claimTakeOf(c.n)} onClick={() => void api.run(() => w_claim_take(bag.char, c.id), TT.claimTaken(c.n, c.c))} data-testid="claim-take">
                   {TT.claimTake}
                 </Button>
                 <Button data-k="btn" disabled={api.busy} aria-label={TT.claimDropOf(c.n)} onClick={() => setAsk(c)}>

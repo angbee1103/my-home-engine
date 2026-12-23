@@ -90,7 +90,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const room = pickRoom(v, want);
   const id = room?.id ?? "";
   const badge = useSysBadge(got, room);
-  useDue(v.prefs !== null && (v.panes.craft || v.panes.farm || v.panes.letter), v.world.id);
+  useDue(v.prefs !== null && (v.panes.craft || v.panes.farm || v.panes.letter || v.panes.pet || v.chars.some((c) => !!c.face.gauges?.length)), v.world.id);
   // 시스템 탭에서 지금 연 시스템(빈 글 = 목록 — W7-①). PC의 왼쪽 칸과 폰의 아래 탭이 같이 써요
   const [sysAt, setSysAt] = useState<SysAt>("");
   const [sysFac, setSysFac] = useState<SysFac>(null);

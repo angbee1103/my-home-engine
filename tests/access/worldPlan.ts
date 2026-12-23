@@ -15,7 +15,7 @@ import type { TablePlan } from "./types";
 export type WPlanLine = readonly [id: string, bundle: string, say: string];
 
 /** 끝난 세계형 묶음 — 이 묶음의 줄은 정답지에 모두 있어야 해요 */
-export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3"];
+export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4"];
 
 /** 묶음 이름의 차례(늦지 않게 켰나를 볼 때) — "W4-2" → 4.2 */
 export function wOrder(bundle: string): number {
@@ -320,6 +320,17 @@ export const W_LINE_PLAN: readonly WPlanLine[] = [
   ["R36", "W7-3", "마지막 물건 하나를 편지에 붙이기와 주기 · 창고 넣기가 겹침 — 한쪽만 · 늦은 쪽은 거절"],
   ["R37", "W7-3", "1분 예약과 \"누가 세계를 열 때\"가 같은 순간에 같은 것을 봄 — 알림은 한 번(수도 안 겹침)"],
   ["R15-letter", "W7-3", "편지 보내기 · 무전 보내기를 같은 번호표로 두 번(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 편지 몫)"],
+  // ── W7-④ 펫 · 생존 게이지(D11-W7-4 8장) ──
+  ["P5-pet", "W7-4", "남의 펫창 · 상태 칸의 펫 줄: 다른 참여자 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 없는 캐릭터와 같은 답 · 펫의 이름과 체력 0(대화방에 뜨는 얻음 · 자람 줄만 모두 · P5의 펫 몫)"],
+  ["Y134", "W7-4", "남의 펫에게 먹이 · 이름 · 버프 줄 사람 · 놓아주기 / 다른 방 캐릭터를 버프 줄 사람으로 / 방에 없음 · 사망 · 구경꾼 · GM 모드 · 다른 방에 묶임 · 꺼진 시스템 · 펫이 없음 = 거절 · 아무것도 안 바뀜"],
+  ["Y135", "W7-4", "먹이: 먹이가 아닌 물건 · 퀘스트가 잠근 것 · 교환에 건 것 · 장착 중 · 없는 물건 / 체력과 성장이 다 찬 펫 = 거절 · 가방 그대로"],
+  ["Y136", "W7-4", "화면이 보낸 게이지 값 · 펫 체력 · 성장 수치 = 무시(서버가 셈)"],
+  ["Y137", "W7-4", "펫의 배고픔 · 죽음 알림: 주인이 아닌 사람 · 지금 그 세계를 보고 있는 주인 = 0 · 종과 기기 알림의 글에 펫 · 캐릭터 이름 0 · 대화방 줄 0"],
+  ["Y138", "W7-4", "이동 비용이 생존 게이지인데 한 명이 모자람 = 전부 안 됨 · 아무도 안 깎임"],
+  ["R25-gauge", "W7-4", "두 방이 동시에 일차 +1: \"세계 일차마다\" 게이지 — 한 번만(R25의 게이지 몫)"],
+  ["R25-pet", "W7-4", "두 방이 동시에 일차 +1: \"세계 일차마다\" 배고픈 펫 — 한 번만(R25의 펫 몫)"],
+  ["R38", "W7-4", "같은 먹이 하나를 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만"],
+  ["R40", "W7-4", "[얻기: 펫]과 알 쓰기가 겹침 — 펫은 한 마리 · 나머지는 〈받을 것〉이나 알 그대로"],
   ["Y69", "W5-1", "GM 비상구(검사 없이 옮기기) · 장소의 '플레이어에게 어떻게 보이나' 꼬리표 · 나가는 길 점검 = GM 쪽만 — 참여자 · 구경꾼 · 홈 주인의 지도 이동은 검사 그대로 · 겉에 0(확정 2026-12-19 · D11-W5-1 11장)"],
 ];
 
@@ -372,7 +383,7 @@ export const W_TABLE_PLAN: TablePlan[] = [
   { name: "w_crafting", bundle: "W7-1", readers: "주인 · GM 쪽(만드는 중)", read: "server", backup: "in", trash: false },
   { name: "w_farm_slots", bundle: "W7-1", readers: "주인 · GM 쪽(캐릭터 × 베이스캠프마다)", read: "server", backup: "in", trash: false },
   { name: "w_pets", bundle: "W7-4", readers: "주인 · GM 쪽", read: "server", backup: "in", trash: false },
-  { name: "w_gacha_pity", bundle: "W7-4", readers: "주인 · GM 쪽", read: "server", backup: "in", trash: false },
+  { name: "w_gacha_pity", bundle: "W7-5", readers: "주인 · GM 쪽", read: "server", backup: "in", trash: false },
   // ── 놀이 — 방 · 세계 ──
   { name: "w_flag_values", bundle: "W4-1", readers: "GM 쪽만", read: "inner", backup: "in", trash: false },
   { name: "w_counters", bundle: "W4-1", readers: "서버만(본인에게는 남은 수만)", read: "server", backup: "in", trash: false },
@@ -388,7 +399,7 @@ export const W_TABLE_PLAN: TablePlan[] = [
   { name: "w_shop_stock", bundle: "W6-1", readers: "상점 창을 연 사람 · GM 쪽", read: "server", backup: "in", trash: false },
   // ── 놀이 — 사람끼리 ──
   { name: "w_pairs", bundle: "W8-3", readers: "세계 안을 읽는 사람", read: "inner", backup: "in", trash: false },
-  { name: "w_bonds", bundle: "W7-4", readers: "세계 안을 읽는 사람", read: "inner", backup: "in", trash: false },
+  { name: "w_bonds", bundle: "W7-5", readers: "세계 안을 읽는 사람", read: "inner", backup: "in", trash: false },
   { name: "w_trades", bundle: "W3-2", readers: "두 사람과 GM 쪽", read: "server", backup: "out", trash: false },
   { name: "w_spar_offers", bundle: "W8-3", readers: "방 전체", read: "server", backup: "out", trash: false },
   { name: "w_letters", bundle: "W7-3", readers: "받는 사람(도착한 것만) · 보낸 사람 · GM 쪽", read: "server", backup: "in", trash: false },

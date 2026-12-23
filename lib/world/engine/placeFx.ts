@@ -52,15 +52,17 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
     all.push(...mine);
     n++;
   }
-  if (!all.length) return { s: t, text: "", n: 0 };
-  // 같은 상태가 여러 번 바뀌었으면 합으로(한 줄 — 9장 13번)
+  return all.length ? { s: t, text: `${s.name} ${mergeText(all, t, kit)}`, n } : { s: t, text: "", n: 0 };
+}
+/** 바뀐 것 여럿을 한 줄로 — 같은 상태 · 게이지가 여러 번 바뀌었으면 합으로(한 줄 — 9장 13번) */
+export function mergeText(all: readonly Change[], s: Sheet, kit: Kit): string {
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "recipe" ? `recipe:${c.id}` : `fx:${c.k}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}`;
     const was = merged.get(key);
-    merged.set(key, was && was.t === "bar" && c.t === "bar" ? { ...c, by: was.by + c.by } : c);
+    merged.set(key, was && ((was.t === "bar" && c.t === "bar") || (was.t === "gauge" && c.t === "gauge")) ? { ...c, by: was.by + c.by } : c);
   }
-  return { s: t, text: `${s.name} ${changeText([...merged.values()], t, kit)}`, n };
+  return changeText([...merged.values()], s, kit);
 }
 
 /**
@@ -83,22 +85,24 @@ export function stayRows(p: PlaceDef | undefined, s: Sheet, kit: Kit): FxRow[] {
 
 /**
  * 실제 N시간마다(phour) — 그 장소에 머문 동안 밀린 횟수만큼(볼 때 계산). 효과마다 "세기 시작한 때부터 N시간의 몇 배가 지났나 − 이미 건 횟수"만큼 걸어요.
- * paused = 세계가 쉬는 중 — 마지막으로 본 때부터 지금까지를 세지 않아요(시작한 때를 그만큼 뒤로 · D11 2장 ③). 다른 장소였으면 지금부터 다시
+ * 때는 세계의 흐르는 시계로 세요 — 쉬는 동안에는 시계가 멈춰요(D11 2장 ③ · W7-④). paused = 세계가 쉬는 중이라 걸지는 않아요. 다른 장소였으면 지금부터 다시
  */
 export function hourOn(p: PlaceDef | undefined, s: Sheet, kit: Kit, paused: boolean): { s: Sheet; text: string } {
   // 사망한 캐릭터는 안 받고 자리도 안 적어요(Y81)
   if (!p || p.isArea || !s.alive) return { s, text: "" };
   const { list } = placeEffects(p, kit, "phour");
+  const now = kit.live?.flow ?? kit.now;
   if (!list.length) return { s: s.pat ? { ...s, pat: null } : s, text: "" };
   const pat = s.pat && s.pat.p === p.id ? s.pat : null;
-  if (!pat) return { s: { ...s, pat: { p: p.id, t: kit.now, l: kit.now, c: list.map(() => 0) } }, text: "" };
-  const t0 = paused ? pat.t + Math.max(0, kit.now - pat.l) : pat.t;
+  if (!pat) return { s: { ...s, pat: { p: p.id, t: now, l: now, c: list.map(() => 0) } }, text: "" };
+  // 멈춘 때를 모르던 세계(시계가 생기기 전에 멈춤 · 백업을 들여놓음)는 마지막으로 본 때부터 다시 시작한 때까지를 빼요(이미 건 횟수는 그대로)
+  const t0 = Math.min(now, pat.t + (kit.live ? Math.max(0, kit.live.from - pat.l) : paused ? Math.max(0, now - pat.l) : 0));
   let t = s;
   const texts: string[] = [];
   const c = list.map((_, i) => pat.c[i] ?? 0);
   if (!paused)
     list.forEach((e, i) => {
-      const total = Math.floor((kit.now - t0) / (Math.max(1, e.durN ?? 1) * H));
+      const total = Math.floor((now - t0) / (Math.max(1, e.durN ?? 1) * H));
       const due = Math.min(TIME.placeFx, total - c[i]!);
       c[i] = Math.max(c[i]!, total); // 끝을 넘은 몫은 버려요(며칠 만에 와도 한 번에 끝 이상은 안 걸려요)
       if (due <= 0 || !t.alive) return;
@@ -106,5 +110,5 @@ export function hourOn(p: PlaceDef | undefined, s: Sheet, kit: Kit, paused: bool
       t = got.s;
       if (got.text) texts.push(got.n > 1 ? `${got.text} (${got.n}번)` : got.text);
     });
-  return { s: { ...t, pat: { p: p.id, t: t0, l: kit.now, c } }, text: texts.join(" · ") };
+  return { s: { ...t, pat: { p: p.id, t: t0, l: now, c } }, text: texts.join(" · ") };
 }

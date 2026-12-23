@@ -12,9 +12,11 @@ import { BAR, BAG, DAY_EDGE } from "../limits";
 import type { BarKey } from "../keys";
 import { applyEffects, effectLater } from "./apply";
 import { learn } from "./know";
+import { givePet, petName } from "./lively";
 import { favorOn, favorSay } from "./mpc";
 import { KT } from "../textCraft";
 import { MT } from "../textMpc";
+import { LV } from "../textPet";
 import { nextClock } from "../letters";
 import { LT } from "../textLetter";
 import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LetterV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
@@ -23,8 +25,10 @@ import { validEffect } from "./valid";
 import { effectNameOf, fxLine } from "./happenText";
 import { ACT_NAME } from "../textTime";
 import { nextEdge, type ActKind } from "./acts";
+import { ALL_GAUGES } from "./effects";
 import type { Change, Effect, Kit, Sheet } from "./types";
 import type { GiveCard } from "../runCards";
+import type { PetDef } from "../pets";
 
 export type { GiveCard };
 
@@ -70,6 +74,8 @@ export type Hand = {
   questName?: (id: string) => string;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
+  /** 소환 판정(W7-④) — 그 캐릭터가 굴려요(판정 줄까지) · 성공했나 */
+  summon?: (def: PetDef, char: string) => boolean;
   /** 편지 시스템이 켜져 있나 · 시스템 계정 이름 · 편지 한 통(바로 도착이면 그 방에 카드까지 — W7-③) */
   letterOn?: boolean;
   sysName?: string;
@@ -171,13 +177,15 @@ export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["
 function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
   if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
+  if (v.kind === "pet") return LV.gain(kit.live?.pet(v.name)?.n ?? "");
   const it = kit.item(v.name);
   return `${it?.n ?? ""} ×${amtText(v.cnt)}`;
 }
 function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
   if (v.kind === "recipe") return recipeGain(h, kit, v, who, card);
+  if (v.kind === "pet") return petGain(h, kit, v, who, card);
   if (v.kind !== "item" && v.kind !== "coin") {
-    // 탐색 표(W5-①) · 정보 · 핸드아웃(W10-①) · 펫(W7-④)은 그 묶음에서
+    // 탐색 표(W5-①) · 정보 · 핸드아웃(W10-①)은 그 묶음에서
     h.note(`아직 이 세계에서 줄 수 없는 것이라 건너뛰었어요(얻기 · ${v.kind})`);
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
@@ -236,6 +244,32 @@ function recipeGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: G
   if (!rows.length) return end();
   const head = card?.head ?? `[얻기] ${KT.gain(r.n)}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => withJosa(x.n, "이/가")).join(" · ")} 레시피 ${KT.learn(`"${r.n}"`)}.`);
+}
+
+/**
+ * [얻기 · 펫](W7-④ · D11 8-5) — 펫의 "얻는 법"이 소환 판정이면 받는 사람이 굴려요(실패하면 못 얻음). 이미 펫이 있으면 〈받을 것〉에 맡아 두고 그 사람에게만 한 줄.
+ * 끈 시스템 · 없는 펫은 GM에게만 한 줄
+ */
+function petGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
+  const def = kit.live?.petOn ? kit.live.pet(v.name) : undefined;
+  const end = () => (card ? h.card({ ...card, st: "done", cands: [] }, card.head) : undefined);
+  if (!def || def.hidden) return h.note(kit.live?.petOn ? LV.gm.petGone : LV.gm.petOff), end();
+  const rows: GiveCard["rows"] = [];
+  for (const id of who) {
+    if (!h.sheet(id)) continue;
+    if (def.get === "summon" && h.summon && !h.summon(def, id)) {
+      h.say(LV.line.miss(name(h, id), def.n));
+      continue;
+    }
+    const s = h.sheet(id)!;
+    const got = givePet(s, kit, def, "block");
+    h.setSheet(id, got.s);
+    if (got.kept) h.say(LV.line.kept(s.name, def.n), [id]);
+    else rows.push({ id, n: s.name, t: petName(got.s.pet!, def) });
+  }
+  if (!rows.length) return end();
+  const head = card?.head ?? `[얻기] ${LV.gain(def.n)}`;
+  h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, rows.map((r) => LV.line.got(r.n, def.n)).join(" "));
 }
 
 /* ── 편지(W7-③) ── */
@@ -347,6 +381,15 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
         continue;
       }
     }
+    // 생존 게이지 ± · 펫 얻기(W7-④) — 끈 시스템 · 목록에 없는 것은 GM에게만 한 줄
+    if (got.value.k === "gauge" && !(kit.live?.gauges ?? []).some((g) => !got.value.pick || got.value.pick === ALL_GAUGES || g.id === got.value.pick)) {
+      h.note(LV.gm.off);
+      continue;
+    }
+    if (got.value.k === "pet_get" && (!kit.live?.petOn || !kit.live.pet(got.value.pick))) {
+      h.note(kit.live?.petOn ? LV.gm.petGone : LV.gm.petOff);
+      continue;
+    }
     list.push(got.value);
   }
   const rows: GiveCard["rows"] = [];
@@ -389,6 +432,8 @@ export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
     .map((c) => {
       if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
       if (c.t === "recipe") return KT.learn(c.n);
+      if (c.t === "gauge") return `${c.n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
+      if (c.t === "pet") return LV.take(c.n, c.kept);
       if (c.t === "bar") return `${kit.rules.bars[c.k].n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "act") return `${effectNameOf("act_refill", kit)} (${ACT_NAME[c.k as ActKind] ?? c.k} ${c.to} / ${c.max})`;
       if (c.t === "score") {

@@ -355,3 +355,16 @@ export const GROWTH = { log: 200, per: 8, traits: 4, places: 30 } as const;
  * 제때 오는 알림(1분 예약) — each = 한 번에 집는 줄 수(표마다 · 나머지는 다음 1분에) · pingH = 끝난 것이 없어도 닿는지 한 번 보는 간격(시간) · worlds = 한 번에 보는 세계 수
  */
 export const WAKE = { each: 200, pingH: 24, worlds: 50 } as const;
+
+/* ── 펫 · 생존 게이지(W7-④ · 기획서 10장 · 시안 World-Mgr `KD.pt` · `KD.gg` · D11 16장 · D11-W7-4) ── */
+
+/** 생존 게이지 — v = 값의 범위 · max = 한 세계의 게이지 수(안전 끝) · hours = 실제 N시간마다 · amt = 한 번에 줄어드는 양 · fill · fillV = 채우는 아이템 줄과 양 · catchUp = 며칠 만에 와도 한꺼번에 셈하는 횟수의 끝 */
+export const GAUGE = { name: 8, v: { min: 0, max: 100 }, max: 12, hours: { min: 1, max: 72 }, amt: { min: 1, max: 100 }, fill: 10, fillV: { min: 1, max: 100 }, catchUp: 300 } as const;
+/**
+ * 펫 — name = 종류 · 지어 준 이름 · hp = 체력 · stages · stageN · stageA · stageH = 성장 단계(이름 · 기준 · 도움 글) · feeds · feedHp · feedGrow = 먹이 줄 · withN = 함께하면 성장 +N · dc = 소환 성공수치 ·
+ * hungerAmt = 한 번에 깎이는 체력 · low = 배고픔 알림(체력이 이 % 아래로 내려가는 순간 한 번 — D11 16장 `PET_HUNGRY`) · eff = 효과 줄
+ */
+export const PET = {
+  name: 12, hp: { min: 1, max: 999 }, stages: 6, stageN: 8, stageA: { min: 0, max: 999 }, stageH: 30, feeds: 6, feedHp: { min: 0, max: 999 }, feedGrow: { min: 0, max: 50 },
+  withN: { min: 0, max: 20 }, dc: { min: 1, max: 100 }, hungerAmt: { min: 1, max: 999 }, low: 30, eff: 12,
+} as const;

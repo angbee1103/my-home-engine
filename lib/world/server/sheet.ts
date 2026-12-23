@@ -17,6 +17,9 @@ import { readRoll, readSys, type RollRules, type SysRules } from "../rollRules";
 import { stayRows } from "../engine/placeFx";
 import { facRows } from "../engine/base";
 import { baseKit } from "./base";
+import { liveFresh, syncPets } from "../engine/lively";
+import { readPet } from "../pets";
+import { clockOf, gaugeUses, gaugesOf, petLines, savePet, type PetLine } from "./lively";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
 import { readQuest, readTrain } from "../quests";
@@ -49,15 +52,16 @@ const ms = (v: unknown): number | null => (v instanceof Date ? v.getTime() : v ?
 export async function worldKit(tx: Tx, world: string, now: Date, need: readonly string[], extra: readonly string[] = []): Promise<WorldKit> {
   const [pRows, wsRows, mpcRows, qRows] = await Promise.all([
     tx`select rules from app.w_world_private where world_id = ${world}`,
-    tx`select day from app.w_world_state where world_id = ${world}`,
+    tx`select w.status, s.day, s.day_n, s.rest_at, s.rest_ms, s.live_from from app.w_worlds w left join app.w_world_state s on s.world_id = w.id where w.id = ${world}`,
     // MPC(W6-①) — 숨기지 않은 줄 전부(호감도 효과 · 조건 · 진입 잇기 · [상점 열기]가 번호로 찾아요)
     tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'mpc' and not hidden order by ord, name, id`,
-    // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지)
+    // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm')
-         and (id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
-              or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]})))
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge')
+         and ((kind = 'gauge' and not hidden) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
+              or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
+              or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
        order by ord, name, id`,
   ]);
   const [p] = pRows as unknown as Raw[];
@@ -73,6 +77,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const trains = new Map(lq.filter((r) => r.kind === "training" && r.hidden !== true).map((r) => [r.id as string, readTrain(r.id as string, r.name as string, r.data)]));
   const recipes = new Map(lq.filter((r) => r.kind === "recipe").map((r) => [r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const farms = new Map(lq.filter((r) => r.kind === "farm").map((r) => [r.id as string, readFarm(r.id as string, r.name as string, r.data, r.hidden === true)]));
+  const pets = new Map(lq.filter((r) => r.kind === "pet").map((r) => [r.id as string, readPet(r.id as string, r.name as string, r.data, r.hidden === true)]));
   // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
   const qItems = [...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
   const sys = readSys(raw.sys);
@@ -87,11 +92,12 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   ]);
   const rows = itemRows as unknown as Raw[];
   const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
-  // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①). 가리키는 것이 있을 때만 한 번 더 물어요
-  const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => (e.k === "learn_recipe" && e.pick && !recipes.has(e.pick) ? [e.pick] : []))))];
+  // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①) · 알 · 보상이 주는 펫(효과 "펫 얻기" — W7-④). 가리키는 것이 있을 때만 한 번 더 물어요
+  const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => ((e.k === "learn_recipe" && e.pick && !recipes.has(e.pick)) || (e.k === "pet_get" && e.pick && !pets.has(e.pick)) ? [e.pick] : []))))];
   if (books.length)
-    for (const r of (await tx`select id, name, data, hidden from app.w_list_items where world_id = ${world} and kind = 'recipe' and id = any(${books})`) as unknown as Raw[])
-      recipes.set(r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true));
+    for (const r of (await tx`select id, name, kind, data, hidden from app.w_list_items where world_id = ${world} and kind in ('recipe', 'pet') and id = any(${books})`) as unknown as Raw[])
+      if (r.kind === "pet") pets.set(r.id as string, readPet(r.id as string, r.name as string, r.data, r.hidden === true));
+      else recipes.set(r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true));
   const mpcs = (mpcRows as unknown as Raw[]).map((r) => readMpc(r.id as string, r.name as string, r.data));
   const mpcBy = new Map(mpcs.map((m) => [m.id, m]));
   return {
@@ -104,23 +110,24 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       quest: (id) => quests.get(id), train: (id) => trains.get(id), board: (id) => lists.boards.find((b) => b.id === id), questOn: sys.quest,
       // 제작을 끈 세계에서는 레시피를 못 배워요(책도 안 사라져요 — 바뀔 것이 없어요)
       recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw), base,
+      live: { gauges: sys.gauge ? gaugeUses(lq.filter((r) => r.kind === "gauge"), seen) : [], petOn: sys.pet, pet: (id) => pets.get(id), ...clockOf(ws, now), mates: new Map(), far: [], petFx: new Map() },
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
     },
   };
 }
 
 /** 캐릭터들의 한 벌(시간이 지난 것은 이미 치운 모습) — before = DB에 적힌 그대로(바뀐 것만 적으려고) */
-export type Loaded = { w: WorldKit; before: Map<string, Sheet>; now: Map<string, Sheet>; owner: Map<string, string | null> };
+export type Loaded = { w: WorldKit; before: Map<string, Sheet>; now: Map<string, Sheet>; owner: Map<string, string | null>; /** 실을 때 밀린 게이지 · 배고픔을 셈한 캐릭터(W7-④) — 판이 적을 때 DB에 적힌 그대로와 견줘야 그 몫도 적혀요 */ live: Set<string>; /** 줄을 적을 수 있는 잠근 방과 거기 든 캐릭터(가방 문 — W7-④) */ room?: { id: string; chars: readonly string[] } };
 export async function loadSheets(tx: Tx, world: string, ids: readonly string[], now: Date, extra: readonly string[] = [], opt: { room?: string } = {}): Promise<Loaded> {
   const list = [...ids];
   // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 — 같은 연결에서 줄지어 보내 오가는 횟수를 줄임 · 결과는 그대로)
   const [w, ...rows] = await Promise.all([
     worldKit(tx, world, now, list, extra),
     tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`,
-    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room from app.w_char_state where character_id = any(${list})`,
+    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say from app.w_char_state where character_id = any(${list})`,
     tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
-    tx`select id, character_id, item_id, grade, n, src, ord from app.w_claims where character_id = any(${list}) order by ord, id`,
+    tx`select id, character_id, item_id, grade, n, src, ord, pet from app.w_claims where character_id = any(${list}) order by ord, id`,
     // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
     tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`,
     // 호감도(W6-① — 캐릭터 × MPC)
@@ -131,8 +138,10 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select character_id, recipe_id from app.w_recipes where character_id = any(${list}) order by at, recipe_id`,
     tx`select id, character_id, recipe_id, recipe_name, item_id, grade, grade_name, n, at, ends_at from app.w_crafting where character_id = any(${list}) order by at, id`,
     tx`select id, character_id, place_id, kind, slot, farm_id, from_at, ends_at, fast, care, care_at, got from app.w_farm_slots where character_id = any(${list}) order by kind, slot, id`,
+    // 펫(W7-④ — 그 캐릭터들의 것 + 그 캐릭터들에게 버프를 주는 남의 펫)
+    petLines(tx, { chars: list }),
   ]);
-  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots] = rows as unknown as Raw[][] as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[]];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -148,7 +157,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
         condV: (f.cond_v as number | string | null) ?? null, ctx: f.ctx as FxRow["ctx"], from: f.from_name as string, ref: (f.ref_id as string | null) ?? null, ends: f.ends as FxRow["ends"],
         left: num(f.left_n), until: ms(f.until_at), ord: Number(f.ord),
       })),
-      claims: claims.filter((c) => c.character_id === id).map((c): ClaimRow => ({ id: c.id as string, item: c.item_id as string, grade: num(c.grade), n: Number(c.n), src: c.src as string, ord: Number(c.ord) })),
+      claims: claims.filter((c) => c.character_id === id).map((c): ClaimRow => ({ id: c.id as string, item: c.item_id as string, grade: num(c.grade), n: Number(c.n), src: c.src as string, ord: Number(c.ord), ...(c.pet === true ? { pet: true as const } : {}) })),
       held: Object.fromEntries(held.filter((h) => h.from_char === id).map((h) => [h.row_id as string, Number(h.n)])),
       acts: { used: usedOf(s?.acts), at: typeof s?.acts_at === "string" ? s.acts_at : "" },
       pat: patOf(s?.place_at),
@@ -162,6 +171,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
         id: p.id as string, farm: p.farm_id as string, place: (p.place_id as string | null) ?? "", k: p.kind as PlotRow["k"], at: Number(p.slot), from: ms(p.from_at)!, ends: ms(p.ends_at)!, fast: Number(p.fast), care: Number(p.care),
         careAt: ms(p.care_at), got: Number(p.got),
       })),
+      gauges: gaugesOf(s?.gauges), gsay: (s?.gauge_say as string | undefined) ?? "", pet: pets.find((p) => p.char === id)?.row ?? null,
     });
   }
   const at = now.getTime();
@@ -170,7 +180,20 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at), key) : tidy(s, at));
   const after = new Map([...before].map(([id, s]) => [id, fresh(s)]));
   await placeTime(tx, w, after, opt.room ?? null, new Map(states.map((x) => [x.character_id as string, (x.at_room as string | null) ?? null])));
-  return { w, before, now: after, owner: new Map(chars.map((c) => [c.id as string, (c.owner_id as string | null) ?? null])) };
+  // 생존 게이지 · 펫(W7-④) — 버프를 달고, 밀린 만큼(실제 시간 · 넘어간 일차) 셈한 뒤 버프를 다시(성장 · 떠남이 바뀌었을 수 있어서)
+  const L = w.kit.live!;
+  for (const p of pets) L.mates.set(p.char, p.together);
+  Object.assign(L, { far: pets.filter((p) => !before.has(p.char) && p.ok && p.together && p.row.hp > 0).map((p) => ({ owner: p.char, pet: p.row })) });
+  syncPets(w.kit, after);
+  const live = new Set<string>();
+  for (const [id, s] of after) {
+    const t = liveFresh(s, w.kit);
+    if (t === s) continue;
+    after.set(id, t);
+    live.add(id);
+  }
+  if (live.size) syncPets(w.kit, after);
+  return { w, before, now: after, live, owner: new Map(chars.map((c) => [c.id as string, (c.owner_id as string | null) ?? null])) };
 }
 
 /**
@@ -238,15 +261,15 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     const was = before.get(id);
     if (was === s) continue;
     moved.push(id);
-    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null)) {
+    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "")) {
       const acts = s.acts?.used ?? {};
       const actsAt = s.acts?.at || null;
       const pat = s.pat ?? null;
       await tx`
-        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, updated_at)
-        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${now}::timestamptz)
+        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, updated_at)
+        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${now}::timestamptz)
         on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
-          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, updated_at = excluded.updated_at`;
+          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, updated_at = excluded.updated_at`;
     }
     if (was && (!same(was.stats, s.stats) || !same(was.traits, s.traits)))
       await tx`update app.w_characters set stats = ${tx.json(s.stats)}, traits = ${tx.json(s.traits)}, updated_at = ${now}::timestamptz where id = ${id}`;
@@ -321,6 +344,9 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
           values (${p.id}, ${world}, ${id}, ${p.place || null}, ${p.k}, ${p.at}, ${p.farm}, ${new Date(p.from)}, ${new Date(p.ends)}, ${p.fast}, ${p.care}, ${at(p.careAt)}, ${p.got})`;
     }
 
+    // 펫(W7-④)
+    if (!same(was?.pet ?? null, s.pet ?? null)) await savePet(tx, world, id, was?.pet ?? null, s.pet ?? null);
+
     // 받을 것(W3-②) — 줄마다 새로 생기거나 · 빠지거나(받기 · 버리기)
     const oldCl = new Map((was?.claims ?? []).map((c) => [c.id, c]));
     const keepCl = new Set(s.claims.map((c) => c.id));
@@ -332,8 +358,8 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
       if (o) await tx`update app.w_claims set n = ${c.n} where id = ${c.id}`;
       else
         await tx`
-          insert into app.w_claims (id, world_id, character_id, item_id, grade, n, src, ord, created_at)
-          values (${c.id}, ${world}, ${id}, ${c.item}, ${c.grade}, ${c.n}, ${c.src}, ${c.ord}, ${now}::timestamptz)`;
+          insert into app.w_claims (id, world_id, character_id, item_id, grade, n, src, ord, pet, created_at)
+          values (${c.id}, ${world}, ${id}, ${c.item}, ${c.grade}, ${c.n}, ${c.src}, ${c.ord}, ${c.pet === true}, ${now}::timestamptz)`;
     }
   }
   return moved;
@@ -372,6 +398,9 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`delete from app.w_recipes where character_id = any(${[...ids]})`;
   await tx`delete from app.w_crafting where character_id = any(${[...ids]})`;
   await tx`delete from app.w_farm_slots where character_id = any(${[...ids]})`;
+  // 펫(W7-④) — 이 캐릭터에게 버프를 주던 남의 펫은 주인에게로
+  await tx`delete from app.w_pets where character_id = any(${[...ids]})`;
+  await tx`update app.w_pets set buff_to = null where buff_to = any(${[...ids]})`;
   // 편지 · 훈련 기록(W7-③) — 오는 중이던 편지의 물건은 보낸 사람에게
   await dropLetters(tx, ids, now);
   // 본 엔딩(W4-③)도 같은 길

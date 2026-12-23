@@ -21,6 +21,7 @@ import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw, type WorldLi
 import { cut, sendRoomNews } from "../live";
 import { voidRuns, voidTimers } from "../board";
 import { arriveBy } from "../letters";
+import { restartClock, turnClock } from "../lively";
 import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
 import { letterSetOf } from "../../letters";
@@ -270,6 +271,11 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...Object.fromEntries(rules.flatMap((k) => (SET_AT[k] ? [[SET_AT[k], next[k]]] : []))) };
       if (rules.length)
         await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && !(k in SET_AT)).map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
+      // 생존 게이지 · 펫을 다시 켰으면 지금부터 세요 — 꺼 둔 며칠 치가 한꺼번에 깎이지 않게(W7-④)
+      if (change.includes("sys")) {
+        const [was, now] = [readSys(obj(p?.rules).sys), readSys(next.sys)];
+        if ((now.gauge && !was.gauge) || (now.pet && !was.pet)) await restartClock(tx, [w.id], ctx.now);
+      }
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);
       return done({ saved: true as const });
@@ -293,6 +299,7 @@ export const w_status = defineDoor<{ id: unknown; from: unknown; to: unknown; ke
       if (w.status !== input.from) return stop("late");
       const go = worldCan(ctx.viewer, "world.status", { ...w.t, to: input.to });
       if (go.result !== "ok") return invalid("status");
+      await turnClock(ctx.tx, w.id, input.to, ctx.now); // 쉬는 동안에는 실제 시간으로 나빠지는 것이 멈춰요(W7-④ · D11 2장 ③)
       await ctx.tx`update app.w_worlds set status = ${input.to}, updated_at = ${ctx.now}::timestamptz where id = ${w.id} and status = ${input.from}`;
       // 완결하면 도는 진행 · 제한시간은 결과 없이 끝나요 — 다시 열었을 때 며칠 묵은 "끝나면" 갈래가 한꺼번에 돌지 않게(D11-review-4 3장 ⑥ · 세계 줄을 잠근 채라 방의 문들은 기다려요)
       if (input.to === "done") {

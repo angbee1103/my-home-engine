@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { firstShown } from "@/lib/world/bagView";
 import { RULE_LIMITS } from "@/lib/world/limits";
 import { PT } from "@/lib/world/textPlay";
+import { LV } from "@/lib/world/textPet";
 import { signed } from "@/lib/world/textEffect";
 import type { FaceNews, PlayRoom, PlayView } from "@/lib/world/types";
 import { FaceButton } from "../char/parts";
@@ -15,6 +16,7 @@ import world from "../world.module.css";
 import { Bag, Bars, Effects, Gear } from "./BagPane";
 import { LabBox } from "./LabBox";
 import { Members } from "./Members";
+import bagCss from "./bag.module.css";
 import styles from "./play.module.css";
 import { useBag } from "./useBag";
 import { ActBox } from "./ActBox";
@@ -75,6 +77,12 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
             {PT.bodyTag[c.body] ? <span className={styles.tag}>{PT.bodyTag[c.body]}</span> : null}
           </div>
           <Bars v={v} c={c} />
+          {see && bag?.pet ? (
+            <p className={bagCss.petRow} data-low={bag.pet.low ? "1" : undefined} data-testid="pet-row">
+              {LV.title} · {LV.mine(bag.pet.n, bag.pet.hp, bag.pet.max)}
+              {bag.pet.low ? ` · ${LV.low}` : ""}
+            </p>
+          ) : null}
           <h3 data-k="sub">{PT.stats}</h3>
           <ul className={styles.stg} data-k="stg" data-testid="stats">
             {v.rules.stats.map((s) => {

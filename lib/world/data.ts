@@ -11,7 +11,7 @@ import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, 
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
-import type { GrowthView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
+import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { CharState, WorldStatus } from "./keys";
 
@@ -189,5 +189,12 @@ export const w_letter_take = write<[string], BagDone>("w_letter_take");
 export const w_radio = remote<(char: string, room: string | null) => Promise<Result<RadioView>>>("w_radio");
 export const w_radio_send = write<[string, string, string, string], { done: true }>("w_radio_send");
 export const w_growth = remote<(char: string, room: string | null) => Promise<Result<GrowthView>>>("w_growth");
+/* ── 펫(W7-④) ── */
+export const w_pet = remote<(char: string, room: string | null) => Promise<Result<PetView>>>("w_pet");
+/** 셋째 = 줄 아이템 / 이름 / 버프 줄 캐릭터 */
+export const w_pet_feed = write<[string, string, string], MakeDone>("w_pet_feed");
+export const w_pet_name = write<[string, string, string], MakeDone>("w_pet_name");
+export const w_pet_buff = write<[string, string, string], MakeDone>("w_pet_buff");
+export const w_pet_free = write<[string, string], MakeDone>("w_pet_free");
 /** (제어판) 제때 오는 알림이 켜져 있나 */
 export const w_wake_look = remote<() => Promise<Result<WakeLook>>>("w_wake_look");

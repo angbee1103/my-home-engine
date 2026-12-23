@@ -4,10 +4,11 @@
  */
 import type { SendCard } from "../flowCards";
 import type { Block, Rich } from "./blocks";
-import { costText, moveCheck, payCost, startOf, type Lack, type MoveWhy, type PlaceDef, type PlaceLink } from "./places";
+import { costText, gaugeNames, moveCheck, payCost, startOf, type Lack, type MoveWhy, type PlaceDef, type PlaceLink } from "./places";
 import { markPlace } from "./quest";
 import { alive, blockOf, branchWho, condCtx, emit, gmNote, go, josaOf, next, presserOf, sys1, type Board, type Run, type Wait } from "./run";
-import { endOf, passTurn, stunned } from "./sheet";
+import { turnOver } from "./lively";
+import { endOf, stunned } from "./sheet";
 import type { Kit } from "./types";
 import { ACT_SYS } from "./acts";
 import { hourOn, placeEffects, placeOn } from "./placeFx";
@@ -85,14 +86,14 @@ export function mapMove(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
   const sheets = alive(b).flatMap((c) => (b.sheets.get(c.id) ? [b.sheets.get(c.id)!] : []));
   const p = got.to;
   for (const s of sheets) {
-    const t = gm ? endOf(s, "move") : endOf(passTurn(payCost(p, s, actCtx(b, kit)), kit.item), "move");
+    const t = gm ? endOf(s, "move") : endOf(turnOver(payCost(p, s, actCtx(b, kit)), kit), "move");
     if (t !== s || !gm) {
       b.sheets.set(s.id, t);
       b.out.turned.add(s.id);
     }
     b.out.at.set(s.id, b.room);
   }
-  const paid = gm ? "" : costText(p, b.coin, (id) => kit.item(id)?.n ?? "아이템", actCtx(b, kit).on);
+  const paid = gm ? "" : costText(p, b.coin, (id) => kit.item(id)?.n ?? "아이템", actCtx(b, kit).on, gaugeNames(kit));
   sys1(b, kit, "room", `${by}${josaOf("이/가", by)} 이 방을 ${p.name}${josaOf("으로/로", p.name)} 옮겼어요. 방의 캐릭터가 같이 왔어요.${paid ? ` (${paid}씩 씀)` : ""}`);
   if (got.skipped) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "아직 이 세계에서 쓰지 않는 비용이라 건너뛰었어요(생존 게이지)" });
   if (gm) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "GM 비상구로 옮겼어요 — 연결 · 조건 · 비용을 보지 않았고 턴도 안 지났어요" });

@@ -5,6 +5,7 @@ import { worldCan } from "../../can";
 import type { WakeLook } from "../../types";
 import { WORLD_OFF, done, iso, isFail, peekWorld, readWorldHome, type Raw } from "../common";
 import { ringDue } from "../letters";
+import { tickWorld } from "../lively";
 
 /**
  * 끝난 제작 · 수확 · 도착한 편지의 알림(`w_done` · `w_hand` · W7-① · W7-③) — **누구든 그 세계를 열 때** 화면이 한 번 불러요.
@@ -23,6 +24,7 @@ export const w_due = defineDoor<{ world: unknown }, { done: true }>({
     if (isFail(w)) return w;
     if (worldCan(ctx.viewer, "world.enter", w.t).result !== "ok") return FORBIDDEN;
     // 완결한 세계는 받을 길이 없어서 안 알려요(다시 열면 그때 — noteDue가 봐요)
+    await tickWorld(ctx.tx, w.id, ctx.now); // 밀린 생존 게이지 · 펫의 배고픔(W7-④)
     await ringDue(ctx, w.id);
     return done({ done: true as const });
   },

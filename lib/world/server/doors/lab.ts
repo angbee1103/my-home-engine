@@ -6,7 +6,11 @@ import { isIdLike, newId } from "@/lib/server/ids";
 import { faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
 import { begin, giveItem } from "../../engine/bag";
-import { passTurn, tidy } from "../../engine/sheet";
+import { tidy } from "../../engine/sheet";
+import { readSys } from "../../rollRules";
+import { turnOver } from "../../engine/lively";
+import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets, type LabLiveItemKey } from "../../labLive";
+import { restartClock, tickWorld } from "../lively";
 import type { Sheet } from "../../engine/types";
 import { worldNameKey } from "../../input";
 import { checkItem, readLists } from "../../items";
@@ -88,7 +92,11 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       if (!gmSide(r.w.t.seat) || worldCan(ctx.viewer, "world.config", r.w.t).result !== "ok") return NOT_FOUND;
       if (op === "blocks" || op === "flag") return done({ n: await labBlocks(ctx, r.w.id, op, char) });
       if (op === "places") return done({ n: await labPlacesOp(ctx, r.w.id, r.id, r.place) });
-      if (op === "ripe") return done({ n: await labRipe(tx, r.id, now) });
+      if (op === "ripe") {
+        const n = await labRipe(tx, r.id, now);
+        await tickWorld(tx, r.w.id, now);
+        return done({ n });
+      }
       if (op === "bigworld") return done({ n: await labBigOp(ctx, r.w.id, r.id, char === LAB_BIG_300_ARG) });
       const ids = r.chars.filter((c) => c.owner !== null && (op === "give" ? c.body !== "dead" : c.id === char)).map((c) => c.id);
       if (!ids.length) return done({ n: 0 });
@@ -140,7 +148,7 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
         return done({ n: ids.length });
       }
       for (const [id, s] of l.now) {
-        if (op === "turn") after.set(id, passTurn(s, l.w.kit.item));
+        if (op === "turn") after.set(id, turnOver(s, l.w.kit));
         else if (op === "hour")
           after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })) }, now.getTime()));
         else after.set(id, begin(s, l.w.kit));
@@ -165,6 +173,11 @@ async function labRipe(tx: Tx, room: string, now: Date): Promise<number> {
   const b = await tx`
     update app.w_farm_slots set from_at = from_at - (ends_at - ${now}::timestamptz), care_at = care_at - (ends_at - ${now}::timestamptz), ends_at = ${now}::timestamptz
      where character_id = any(${chars}) and ends_at > ${now}::timestamptz returning id`;
+  // 생존 게이지 · 펫의 배고픔(W7-④)은 한 시간만큼 — 다음에 볼 때 셈해요
+  await tx`
+    update app.w_char_state set gauges = (select coalesce(jsonb_object_agg(k, jsonb_set(v, '{t}', to_jsonb((v ->> 't')::numeric - 3600000))), '{}'::jsonb) from jsonb_each(gauges) g(k, v))
+     where character_id = any(${chars}) and gauges <> '{}'::jsonb`;
+  await tx`update app.w_pets set hung_at = hung_at - interval '1 hour', alert_at = alert_at - interval '1 hour' where character_id = any(${chars}) and hp > 0`;
   return a.length + b.length;
 }
 /** 연습 책(효과 "레시피 배우기")이 장소 연습실의 "붕대 감기"를 가리키게 — 둘 가운데 뒤에 놓는 쪽이 이어요 */
@@ -299,7 +312,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
   const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1", look: ([...was.stats, ...was.traits].find((s) => s.n.trim() === "관찰") ?? was.stats[1] ?? was.stats[0])?.id ?? "s1" };
   // 목록 한 줄을 놓아요 — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로)
-  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility", name: string, data: Raw, ord: number): Promise<string> => {
+  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility" | "gauge" | "pet", name: string, data: Raw, ord: number): Promise<string> => {
     await tx`
       insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
       values (${newId()}, ${world}, ${kind}, ${name}, ${worldNameKey(name)}, ${tx.json(data as never)}, ${ord}, ${now}::timestamptz, ${now}::timestamptz)
@@ -319,6 +332,15 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   for (const [i, f] of labFarms(made0).entries()) await putList("farm", f.name, { ...f.data, lab_key: f.key }, 100 + i);
   x.recipe = (k) => recipes.get(k) ?? "";
   await tieBook(tx, world);
+  // 생존 게이지 · 펫(W7-④) — 물건과 서로 가리켜서, 번호를 받은 뒤 물건의 효과를 이어요. 캐릭터의 값 · 펫은 그대로 둬요
+  const live0 = { item: (k: LabLiveItemKey) => items.get(k) ?? "", stat: x.stat ?? "s1", look: x.look ?? "s1" };
+  const gauges = new Map<string, string>();
+  for (const [i, g] of labGauges(live0).entries()) gauges.set(g.key, await putList("gauge", LAB_GAUGE_NAME[g.key], { ...g.data, lab_key: g.key }, 100 + i));
+  const pets = new Map<string, string>();
+  for (const [i, g] of labPets(live0).entries()) pets.set(g.key, await putList("pet", LAB_PET_NAME[g.key], { ...g.data, lab_key: g.key }, 100 + i));
+  x.gauge = (k) => gauges.get(k) ?? "";
+  x.pet = (k) => pets.get(k) ?? "";
+  for (const e of labLiveEff({ gauge: x.gauge, pet: x.pet })) await tx`update app.w_list_items set data = jsonb_set(data, '{eff}', ${tx.json(e.eff as never)}) where world_id = ${world} and kind = 'item' and name = ${e.name}`;
   // 교육(W6-②) — MPC가 가리켜서 먼저
   const trains = new Map<string, string>();
   for (const [i, t] of labTrains(x).entries()) trains.set(t.key, await putList("training", t.name, { ...t.data, lab_key: t.key }, 100 + i));
@@ -361,7 +383,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   // 연결된 곳만 갈 수 있음(연결을 연습하려고 — 세계 설정 › 지도에서 끌 수 있어요)
   const map = { ...((raw.map as Raw | undefined) ?? {}), start: x.place(LAB_START), link_only: true };
   // 시간 연습(W5-③-가): 탐색 시스템 · 시간대 낮 · 밤 · 탐색 하루 2번(이미 정해 둔 값이 있으면 그대로)
-  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true, base: true, storage: true, letter: true, comm: true };
+  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true, base: true, storage: true, letter: true, comm: true, gauge: true, pet: true };
   const bars = { ...was.bars, pol: { ...was.bars.pol, on: true } };
   const time = raw.tzOn === true ? {} : { tzOn: true, tzN: [...LAB_TZ] };
   const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE, train: was.acts.train || LAB_TRAIN_DAY };
@@ -372,6 +394,8 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   const craft = checkCraftSet({ craftOn: raw.craftOn, craftN: raw.craftN, craftHow: raw.craftHow, craft: raw.craft, craftSc: raw.craftSc }).ok ? {} : { ...CRAFT_SET_0, craftOn: true };
   const farm = checkFarmSet(raw.farm) ?? FARM_SET_0;
   const lists = { ...((raw.lists as Raw | undefined) ?? {}), boards };
+  const had0 = readSys(raw.sys);
+  if (!had0.gauge || !had0.pet) await restartClock(tx, [world], now); // 다시 켠 때부터 세요
   await tx`update app.w_world_private set rules = ${tx.json({ ...raw, map, sys, bars, ...time, acts, lists, ...craft, farm } as never)} where world_id = ${world}`;
   if (room && !place) {
     await tx`update app.w_rooms set place_id = ${x.place(LAB_START)} where id = ${room}`;

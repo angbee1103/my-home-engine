@@ -10,6 +10,7 @@ import { lineText } from "../text-clean";
 import { check, CHAR_CONDS, readConds, type Cond, type CondCtx } from "./cond";
 import { isEffect } from "./effects";
 import type { Effect, Kit, Sheet } from "./types";
+import { gaugeV, moveGauge } from "./lively";
 import { actLeft, isAct, spendAct, type ActKind } from "./acts";
 import { ACT_NAME } from "../textTime";
 
@@ -24,12 +25,12 @@ export const LINK_DIRS = ["both", "one"] as const;
 /** 이동 비용 — 행동 횟수(W5-③) · 생존 게이지(W7) · 화폐 · 아이템 */
 export const COST_KINDS = ["act", "gauge", "coin", "item"] as const;
 /** 아직 이 세계에서 쓰지 않는 비용(그 묶음 전까지 칸 읽기 · 검사만 — D11-W5-1 6장 8번 · 행동 횟수는 W5-③-가부터 씀) */
-export const COST_LATER: readonly (typeof COST_KINDS)[number][] = ["gauge"];
+export const COST_LATER: readonly (typeof COST_KINDS)[number][] = [];
 /**
  * 행동 횟수 비용을 셈하는 데 드는 것(W5-③-가) — kit = 캐릭터 규칙 · on = 그 종류의 시스템이 켜졌나.
  * 없으면(옛 부르는 곳) 행동 횟수 비용은 건너뛴 것으로 셈해요 — 꺼진 시스템 · 무제한(0)인 종류도 건너뛰어요
  */
-export type ActCtx = { kit: Pick<Kit, "rules" | "now" | "actAt" | "stay" | "where" | "item">; on: (k: ActKind) => boolean };
+export type ActCtx = { kit: Pick<Kit, "rules" | "now" | "actAt" | "stay" | "where" | "item" | "live">; on: (k: ActKind) => boolean };
 
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 export type PinMode = (typeof PIN_MODES)[number];
@@ -309,7 +310,7 @@ export function moveCheck(m: { from: string | null; to: PlaceDef | undefined; li
   if (!condsOk(p, { ...m.look, chars: m.movers })) return { ok: false, why: "place_locked", msg: p.lock };
   const lack = costLack(p, m.movers, m.act);
   if (lack.length) return { ok: false, why: "cost", lack };
-  return { ok: true, skipped: p.cost.on ? p.cost.rows.filter((r) => COST_LATER.includes(r.k) || (r.k === "act" && !m.act)) : [], to: p };
+  return { ok: true, skipped: p.cost.on ? p.cost.rows.filter((r) => COST_LATER.includes(r.k) || (r.k === "act" && !m.act) || (r.k === "gauge" && !gaugeOf(r, m.act))) : [], to: p };
 }
 /** 그 아이템의 쓸 수 있는 개수(걸어 둔 교환이 잠근 개수는 빼요 — W3-②) */
 const freeItem = (s: Sheet, item: string): number => s.bag.filter((b) => b.item === item).reduce((a, b) => a + Math.max(0, b.n - (s.held[b.id] ?? 0)), 0);
@@ -318,6 +319,9 @@ function actHave(r: CostRow, s: Sheet, act: ActCtx | undefined): number | null {
   if (r.k !== "act" || !act || !isAct(r.x) || !act.on(r.x)) return null;
   return actLeft(s, act.kit as Kit, r.x);
 }
+/** 생존 게이지 비용 줄의 게이지(W7-④) — 끈 시스템 · 없는 게이지면 undefined(그 줄은 안 받아요) */
+const gaugeOf = (r: CostRow, act: ActCtx | undefined) => (r.k === "gauge" ? act?.kit.live?.gauges.find((g) => g.id === r.x) : undefined);
+export const gaugeNames = (kit: Pick<Kit, "live">) => (id: string): string => kit.live?.gauges.find((g) => g.id === id)?.n ?? "";
 /** 비용이 모자란 사람(화폐 · 아이템 — 교환에 걸어 둔 개수는 못 써요 · 행동 횟수 — W5-③-가) */
 export function costLack(p: PlaceDef, movers: readonly Sheet[], act?: ActCtx): Lack[] {
   if (!p.cost.on) return [];
@@ -325,7 +329,8 @@ export function costLack(p: PlaceDef, movers: readonly Sheet[], act?: ActCtx): L
   for (const s of movers)
     for (const r of p.cost.rows) {
       if (COST_LATER.includes(r.k)) continue;
-      const have = r.k === "act" ? actHave(r, s, act) : r.k === "coin" ? s.money : freeItem(s, r.x);
+      const g = gaugeOf(r, act);
+      const have = r.k === "gauge" ? (g ? gaugeV(s, g) : null) : r.k === "act" ? actHave(r, s, act) : r.k === "coin" ? s.money : freeItem(s, r.x);
       if (have !== null && have < r.n) out.push({ id: s.id, name: s.name, k: r.k, x: r.x, have: Math.max(0, have), need: r.n });
     }
   return out;
@@ -337,6 +342,7 @@ export function payCost(p: PlaceDef, s: Sheet, act?: ActCtx): Sheet {
   for (const r of p.cost.rows) {
     if (r.k === "coin") t = { ...t, money: Math.max(0, t.money - r.n) };
     else if (r.k === "item") t = takeFree(t, r.x, r.n);
+    else if (r.k === "gauge") t = (gaugeOf(r, act) && moveGauge(t, act!.kit as Kit, r.x, -r.n)?.s) || t;
     else if (r.k === "act" && actHave(r, t, act) !== null && isAct(r.x)) t = spendAct(t, act!.kit as Kit, r.x, r.n) ?? t;
   }
   return t;
@@ -359,11 +365,11 @@ function takeFree(s: Sheet, item: string, want: number): Sheet {
   return t;
 }
 /** 비용을 글로(확인 창 · 카드) — "코인 5 · 녹슨 열쇠 1 · 행동 횟수(탐색) 1". act = 켜진 행동 횟수 종류(없으면 행동 횟수 줄은 빼요) */
-export function costText(p: PlaceDef, coin: string, itemName: (id: string) => string, act?: (k: ActKind) => boolean): string {
+export function costText(p: PlaceDef, coin: string, itemName: (id: string) => string, act?: (k: ActKind) => boolean, gauge: (id: string) => string = () => ""): string {
   if (!p.cost.on) return "";
   return p.cost.rows
-    .filter((r) => !COST_LATER.includes(r.k) && (r.k !== "act" || (isAct(r.x) && act?.(r.x) === true)))
-    .map((r) => `${r.k === "coin" ? coin : r.k === "act" ? `행동 횟수(${ACT_NAME[r.x as ActKind]})` : itemName(r.x)} ${r.n}`)
+    .filter((r) => !COST_LATER.includes(r.k) && (r.k !== "act" || (isAct(r.x) && act?.(r.x) === true)) && (r.k !== "gauge" || gauge(r.x) !== ""))
+    .map((r) => `${r.k === "coin" ? coin : r.k === "act" ? `행동 횟수(${ACT_NAME[r.x as ActKind]})` : r.k === "gauge" ? gauge(r.x) : itemName(r.x)} ${r.n}`)
     .join(" · ");
 }
 

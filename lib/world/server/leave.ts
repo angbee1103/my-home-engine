@@ -4,6 +4,7 @@ import { dropCharsOf } from "./chars";
 import type { Raw } from "./common";
 import { dropLinksOf, setCoGm } from "./common";
 import { cut } from "./live";
+import { turnClock } from "./lively";
 import { writeAudit } from "@/lib/server/audit";
 
 /**
@@ -50,6 +51,7 @@ async function gmSeatsOff({ tx, now: at }: LeaveCtx, memberId: string, how: "sel
       await tx`update app.w_worlds set gm_id = ${next.member_id as string}, updated_at = ${at}::timestamptz where id = ${id}`;
       await setCoGm(tx, id, next.member_id as string, false, at);
     } else {
+      if ((await tx`select 1 from app.w_worlds where id = ${id} and status = 'live'`).length) await turnClock(tx, id, "rest", at);
       await tx`update app.w_worlds set gm_id = null, status = case status when 'live' then 'rest' else status end, updated_at = ${at}::timestamptz where id = ${id}`;
       if (!r.deleted_at) await writeAudit(tx, at, null, "world.nogm", { kind: "world", label: r.name as string });
     }

@@ -4,6 +4,8 @@
  * run.ts의 판 위에서만 돌아요(DB · 시계 · 주사위를 직접 몰라요). 기다리는 블록(투표 · 퍼즐)은 흐름 줄의 "기다림"에 답을 들고 있다가
  * 정해지는 거래에서 지워요 — 그래서 익명 투표의 "누가 무엇을"은 마감하면 어디에도 안 남아요(P20 · D11-W4-3 6장 1번).
  */
+import { liveFresh, sleepOver } from "./lively";
+import { LV } from "../textPet";
 import { lineText } from "../text-clean";
 import { dayLine, tzFit, tzLine, tzName, tzNext, tzOf } from "../day";
 import { FLOW } from "../limits";
@@ -308,8 +310,16 @@ export const timerFace = (b: Board): TimerFace | null => (b.timer ? { label: b.t
 export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "time" }>): void {
   const v: TimeV = blk.v;
   if (v.mode !== "day") {
-    // 시간대(W5-③-가) — 그 방만 바뀌고 일차는 그대로(확정 2026-12-20 · D11-W5-3 2장 ①). 잠자기(회복 W8-① · 생존 게이지 W7)는 아직이라 GM에게만 한 줄
-    if (v.sleep) gmNote(b, kit, run, blk.id, "아직 이 세계에서 돌지 않는 칸이라 건너뛰었어요(잠자기)");
+    // 시간대(W5-③-가) — 그 방만 바뀌고 일차는 그대로(확정 2026-12-20 · D11-W5-3 2장 ①). 잠자기의 저절로 회복(W8-①)은 아직이라 GM에게만 한 줄
+    if (v.sleep) {
+      // "잠자기마다" 줄어드는 생존 게이지(W7-④) — 이 방의 살아 있는 캐릭터 모두. 저절로 회복은 W8-①
+      for (const c of alive(b)) {
+        const s = b.sheets.get(c.id);
+        const t = s && sleepOver(s, kit);
+        if (t && t !== s) b.sheets.set(c.id, t);
+      }
+      gmNote(b, kit, run, blk.id, LV.gm.sleep);
+    }
     if (!b.dayRules.tzOn) {
       gmNote(b, kit, run, blk.id, "시간대를 끈 세계라 건너뛰었어요");
       return next(run);
@@ -347,6 +357,14 @@ export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
   b.day++;
   run.day = b.day;
   b.out.day = b.day;
+  // 일차가 바뀐 순간(D11 6장) — "세계 일차마다" 게이지와 펫의 배고픔. 이 방에 없는 캐릭터는 실을 때 넘어간 수로 따라와요
+  if (kit.live) {
+    kit.live.dayN++;
+    for (const [id, s] of b.sheets) {
+      const t = liveFresh(s, kit);
+      if (t !== s) b.sheets.set(id, t);
+    }
+  }
   const card: DayCard = { v: 1, t: "day", day: b.day };
   emit(b, kit, { room: "*", kind: "day", scope: "room", to: [], by: null, name: "", text: dayLine(b.dayRules, b.day, v.msg), card });
   b.out.notes.push({ kind: "w_story", to: "world" });

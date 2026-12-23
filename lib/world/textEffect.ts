@@ -17,7 +17,7 @@ export const EFFECT_NAME: Record<EffectKey, string> = {
   foe_atk_down: "적 공격력 낮추기", foe_ail: "적에게 상태이상", pet_atk: "펫 공격",
   heal_dice: "회복 단계 주사위", heal_amt: "회복량",
   craft_rate: "제작 성공률", grade_prob: "등급 확률", grade_score: "등급 점수", mat_keep: "재료 보존 확률", harvest_rate: "수확 성공률", harvest_amt: "수확량", grow_fast: "성장 시간 줄이기", farm_slots: "키우기 칸", explore_bonus: "탐색 추가 재료",
-  gauge_slow: "생존 게이지 덜 줄기", pol_slow: "{pol} 덜 오르기", men_slow: "{men} 덜 깎이기",
+  gauge: "생존 게이지 ±", gauge_slow: "생존 게이지 덜 줄기", pol_slow: "{pol} 덜 오르기", men_slow: "{men} 덜 깎이기",
   shop_price: "상점 가격", favor: "호감도", gacha_luck: "뽑기 좋은 결과", bond: "유대",
   act_max: "행동 횟수", act_refill: "행동 횟수 채우기", stun: "행동 못 함",
   learn_recipe: "레시피 배우기", flag_on: "플래그 켜기", place_open: "장소 열기", info_get: "정보 얻기", handout_get: "핸드아웃 받기", pet_get: "펫 얻기",

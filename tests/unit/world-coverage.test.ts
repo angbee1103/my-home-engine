@@ -7,9 +7,11 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
+import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
+import { readGauge, readPet } from "@/lib/world/pets";
 import { labFacs } from "@/lib/world/labBase";
 import { readFacility } from "@/lib/world/bases";
 import { farmWhole, readFarm, readRecipe, recipeWhole } from "@/lib/world/crafts";
@@ -24,10 +26,12 @@ import { entryMpc } from "@/lib/world/engine/mpc";
  * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
  * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
  */
-const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}`, recipe: (k: string) => `rc-${k}`, fac: (k: string) => `fc-${k}` };
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}`, recipe: (k: string) => `rc-${k}`, fac: (k: string) => `fc-${k}`, gauge: (k: string) => `gz-${k}`, pet: (k: string) => `pt-${k}` };
 const made = { item: ids.item, stat: "s1", look: "s3", fac: "fc-bench", garden: "fc-garden" };
 const facs = labFacs({ item: ids.item, look: "s3", fac: ids.fac, rest: ids.place("rest") }).map((f) => readFacility(ids.fac(f.key), f.name, f.data));
 const recipes = labRecipes(made).map((r) => readRecipe(ids.recipe(r.key), r.name, r.data));
+const gauges = labGauges({ item: ids.item, stat: "s1", look: "s3" }).map((g) => readGauge(ids.gauge(g.key), LAB_GAUGE_NAME[g.key], g.data));
+const pets = labPets({ item: ids.item, stat: "s1", look: "s3" }).map((p) => readPet(ids.pet(p.key), LAB_PET_NAME[p.key], p.data));
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
 const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
@@ -91,6 +95,9 @@ describe("빠짐 검사", () => {
       if (e.act === "train") used.add("growth");
     }
     if (LAB_CRAFT_ITEMS.some((i) => i.key === "handy")) used.add("comm");
+    // 펫 · 생존 게이지(W7-④): 목록의 줄이 상태 칸 · 시스템 탭에 떠요
+    if (gauges.length && gauges.every((g) => g.n)) used.add("gauge");
+    if (pets.length && pets.every((p) => p.n && p.hp > 0)) used.add("pet");
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -198,6 +205,24 @@ describe("빠짐 검사", () => {
       train: trains.some((e) => !rolls(e)), aim: trains.some(rolls), two: trains.length >= 2, edu: mpcs.some((m) => m.edu.length > 0),
     };
     for (const p of LETTER_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W7-④의 칸(펫 · 생존 게이지)은 장소 연습실에 하나씩 있어요", () => {
+    const blocks: Block[] = [];
+    for (const e of read) walk(e.blocks, (b) => void blocks.push(b));
+    const effs = labLiveEff({ gauge: ids.gauge, pet: ids.pet }).flatMap((x) => x.eff) as { k: string; parts: { sign: number }[] }[];
+    const zero = gauges.flatMap((g) => g.zeroE as { dur: string }[]);
+    const when = (w: string) => gauges.some((g) => g.when === w);
+    const got = blocks.flatMap((b) => (b.t === "gain" && b.v.kind === "pet" ? pets.filter((p) => p.id === b.v.name) : []));
+    const has: Record<(typeof LIVE_PARTS)[number]["key"], boolean> = {
+      hour: when("hour"), turn: when("turn"), day: when("day"), sleep: when("sleep"), nap: blocks.some((b) => b.t === "time" && b.v.sleep), zeroNow: zero.some((e) => e.dur === "now"), zeroStay: zero.some((e) => e.dur === "always"),
+      fill: gauges.some((g) => g.fill.length > 0), fxMinus: effs.some((e) => e.k === "gauge" && e.parts[0]!.sign < 0), fxBlock: blocks.some((b) => b.t === "effect" && b.v.list.some((e) => e.k === "gauge")),
+      cost: labPlaces(ids).places.some((p) => ((p.data.cost as { rows?: { k: string }[] } | undefined)?.rows ?? []).some((r) => r.k === "gauge")),
+      gain: got.length > 0, summon: got.some((p) => p.get === "summon"), egg: effs.some((e) => e.k === "pet_get"), cond: read.some((e) => e.conds.some((c) => c.what === "pet")),
+      byS: pets.some((p) => p.byS && p.stages.length > 1), grow: pets.some((p) => p.withN > 0) && read.some((e) => e.kind === "search"), hungryHour: pets.some((p) => p.hunger.when === "hour"), hungryTurn: pets.some((p) => p.hunger.when === "turn"), full: pets.some((p) => p.hunger.when === "none"),
+      feedCat: pets.some((p) => p.feeds.some((f) => f.item.startsWith("cat:"))), feedBoth: pets.some((p) => p.feeds.some((f) => f.hp > 0 && f.grow > 0)), roleAtk: pets.some((p) => p.role === "atk"),
+    };
+    for (const p of LIVE_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

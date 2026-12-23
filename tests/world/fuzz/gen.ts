@@ -60,6 +60,8 @@ export type Palette = {
   quest?: { on: string; hard: string; ghost: string; board: string };
   /** 레시피(W7-①) — on = 배워야 아는 것 · start = 처음부터 아는 것(배우면 바뀐 것 없음) · ghost = 목록에 없는 번호. 없으면 [얻기 · 레시피]는 늘 없는 레시피 */
   recipe?: { on: string; start: string; ghost: string };
+  /** 생존 게이지 · 펫(W7-④) — turn = 턴마다 줄고 0이면 체력이 깎이는 게이지 · day = 일차마다 · pet = 그냥 얻는 펫(턴마다 배고픔 · 버프) · summon = 소환 판정으로 얻는 펫 · ghost = 목록에 없는 번호 */
+  live?: { turn: string; day: string; pet: string; summon: string; ghost: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
   fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
@@ -69,6 +71,7 @@ export const PALETTE_MEM: Palette = {
   mpc: { on: "mp-on", off: "mp-off", ghost: "mp-none" },
   quest: { on: "qs-on", hard: "qs-hard", ghost: "qs-none", board: "bd1" },
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
+  live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
@@ -103,11 +106,14 @@ const anyFlag = (c: Ctx) => c.r.pick([c.p.flags.world, c.p.flags.room, c.p.flags
 const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: c.r.pick(["on", "off"]), cmp: "eq", val: 0 });
 const anyMpc = (c: Ctx): string => (c.p.mpc ? c.r.pick([c.p.mpc.on, c.p.mpc.on, c.p.mpc.off, c.p.mpc.ghost]) : "mp1");
 const anyRecipe = (c: Ctx): string => (c.p.recipe ? c.r.pick([c.p.recipe.on, c.p.recipe.on, c.p.recipe.start, c.p.recipe.ghost]) : "rc1");
+const anyPet = (c: Ctx): string => { const l = c.p.live!; return [l.pet, l.summon, l.pet, l.ghost, l.summon][c.seq % 5]!; };
 const anyQuest = (c: Ctx): string => (c.p.quest ? c.r.pick([c.p.quest.on, c.p.quest.on, c.p.quest.hard, c.p.quest.ghost]) : "q1");
 const anyFac = (c: Ctx): string => { const f = c.p.fac!; return c.r.pick([f.on, f.on, f.far, f.off, f.hidden, f.ghost]); };
 function cond(c: Ctx): Raw {
   // 조건 "시설 레벨"(W7-② — 시설이 있는 재료만 · 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
   if (c.p.fac && c.seq % 13 === 7) return { what: "fac", name: anyFac(c), st: "", cmp: c.r.pick(["ge", "ge", "eq", "le"]), val: c.r.int(0, 3), at: c.p.places ? c.r.pick(["here", "here", c.p.places.here, c.p.places.other]) : "here" };
+  // 조건 "펫"(W7-④)
+  if (c.p.live && c.seq % 17 === 3) return { what: "pet", name: "", st: c.seq % 2 ? "has" : "none", cmp: "eq", val: 0 };
   // 조건 "퀘스트 상태"(W6-② — 퀘스트가 있는 재료만)
   if (c.p.quest && c.seq % 11 === 5) return { what: "quest", name: anyQuest(c), st: c.r.pick(["none", "got", "done"]), cmp: "eq", val: 0 };
   // 조건 "호감도"(W6-① — MPC가 있는 재료만 · 옛 씨앗의 흐름은 그대로 두려고 따로 굴려요)
@@ -124,7 +130,11 @@ function cond(c: Ctx): Raw {
 }
 const fx = (c: Ctx): Raw => {
   const base = { pick: "", tg: "me", min: null, max: null, unit: "n", dur: "now", cond: "none" };
-  switch (c.r.int(0, 4)) {
+  const pickOne = c.r.int(0, 4);
+  // 생존 게이지 ± · 펫 얻기(W7-④ — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
+  if (c.p.live && c.seq % 6 === 1) return { ...base, k: "gauge", pick: [c.p.live.turn, c.p.live.day, "all", c.p.live.ghost, c.p.live.turn][c.seq % 5], parts: [{ sign: c.seq % 4 ? -1 : 1, kind: "num", v: [10, 45, 100][c.seq % 3] }] };
+  if (c.p.live && c.seq % 23 === 4) return { ...base, k: "pet_get", pick: anyPet(c), parts: [] };
+  switch (pickOne) {
     case 0: return { ...base, k: "hp", parts: [{ sign: -1, kind: "num", v: c.r.int(1, 30) }] };
     case 1: return { ...base, k: "hp", parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] };
     // 레시피 배우기(W7-①) — 넷에 하나
@@ -181,7 +191,8 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   effect: (c) => ({ v: { list: Array.from({ length: c.r.int(1, 2) }, () => fx(c)), who: c.r.pick(WHO5), ...aim(c) } }),
   gain: (c) => {
     const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "recipe", "recipe"]);
-    return { v: { kind, name: kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost, title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
+    const name = kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost;
+    return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : name, title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
   },
   lose: (c) => ({ v: { kind: c.r.pick(["item", "coin"]), name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, cnt: amt(c), who: c.r.pick(WHO5), ...aim(c) } }),
   flag: (c) => ({ v: { name: anyFlag(c), on: c.r.chance(0.7), to: c.r.pick(["presser", "room", "branch", "cond"]), ...aim(c) } }),

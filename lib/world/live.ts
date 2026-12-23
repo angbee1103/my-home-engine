@@ -54,7 +54,9 @@ export function readFaces(p: unknown): FaceNews[] {
     const f = n?.face;
     if (!n || typeof n.id !== "string" || !f || !scores(f.bars) || !scores(f.stats) || !scores(f.traits) || !Array.isArray(f.fx) || !Array.isArray(f.worn) || !scores(n.stats) || !scores(n.traits)) return [];
     const worn = f.worn.flatMap((w) => (w && typeof w.slot === "string" && typeof w.at === "number" && typeof w.n === "string" ? [{ slot: w.slot, at: w.at, n: w.n, pic: typeof w.pic === "string" ? w.pic : null }] : []));
-    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null }, stats: n.stats, traits: n.traits }];
+    // 생존 게이지(W7-④) — 있을 때만(끈 세계에는 칸이 없어요)
+    const gauges = Array.isArray(f.gauges) ? f.gauges.flatMap((g) => (g && typeof g.id === "string" && typeof g.n === "string" && typeof g.v === "number" ? [{ id: g.id, n: g.n, v: g.v }] : [])) : [];
+    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null, ...(gauges.length ? { gauges } : {}) }, stats: n.stats, traits: n.traits }];
   });
 }
 export function readTyping(p: unknown): { c: string; on: boolean } | null {

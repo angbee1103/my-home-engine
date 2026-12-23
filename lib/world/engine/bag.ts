@@ -1,6 +1,7 @@
 /** 가방 · 장비칸(W3-① · 기획서 4장 · D6b 22장 E `give_item`) — 넣기 · 쓰기 · 장착 · 해제 · 버리기. 실패하면 한 벌은 그대로예요 */
 import { BAG } from "../limits";
 import { applyEffects, effectLater, type Cast } from "./apply";
+import { alivePet, fillsOf, gauges0, moveGauge } from "./lively";
 import { moveFree } from "./quest";
 import { bars0 } from "./sheet";
 import type { BagRow, BagWhy, Change, Effect, ItemDef, Kit, Sheet } from "./types";
@@ -78,9 +79,22 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
   const effects = all0.filter((e) => !isFlagFx(e));
   if (effects.some(effectLater)) return no("effect_later");
   if (all0.some((e) => e.tg === "pick") && !cast.pick) return no("need_target");
+  const aim = (e: Effect): string[] => (e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room]);
+  // 알(효과 "펫 얻기") — 받을 사람이 이미 펫과 함께면 막아요(물건은 그대로 — Y11)
+  if (effects.some((e) => e.k === "pet_get" && aim(e).some((id) => { const s = all.get(id); return !!s && alivePet(s, kit) !== null; }))) return no("pet_have");
   const got = applyEffects(effects, all, cast, { ctx: "item", from: it.n, ref: it.id }, kit, dayEnd);
-  if (effects.length && !flagFx.length && !got.changes.length) return no("no_change");
-  const flags: FlagUse[] = flagFx.map((e) => ({ k: e.k as FlagUse["k"], pick: e.pick, who: e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room] }));
+  // 생존 게이지의 "채우는 아이템"(W7-④ · 분류 전체도) — 고른 사람이 있으면 그 사람 · 없으면 쓴 사람
+  const fills = fillsOf(it, kit);
+  const eater = cast.pick && all0.some((e) => e.tg === "pick") ? cast.pick : cast.me;
+  for (const f of fills) {
+    const s = got.all.get(eater);
+    const g = s?.alive ? moveGauge(s, kit, f.id, f.v) : null;
+    if (!g?.by) continue;
+    got.all.set(eater, g.s);
+    got.changes.push({ t: "gauge", who: eater, id: f.id, n: g.n, by: g.by, to: g.to });
+  }
+  if ((effects.length || fills.length) && !flagFx.length && !got.changes.length) return no("no_change");
+  const flags: FlagUse[] = flagFx.map((e) => ({ k: e.k as FlagUse["k"], pick: e.pick, who: aim(e) }));
   got.all.set(cast.me, take(got.all.get(cast.me)!, row, 1));
   return { ok: true, all: got.all, changes: got.changes, item: it, flags };
 }
@@ -153,7 +167,7 @@ export function dropItem(s: Sheet, row: string, n: number, kit: Kit): No | { ok:
 /** 승인되는 순간의 처음 상태 — 시작값 · 시작 화폐 · 시작 아이템(지워진 아이템은 건너뛰어요) */
 export function begin(s: Pick<Sheet, "id" | "name" | "stats" | "traits">, kit: Kit): Sheet {
   // 네 칸만 이어받아요 — 호감도 · 퀘스트 · 배운 레시피 · 심은 것은 처음 상태에 없어요([처음 상태로]가 되살리지 않게 · W7-①)
-  let out: Sheet = { id: s.id, name: s.name, stats: s.stats, traits: s.traits, alive: true, bars: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [] };
+  let out: Sheet = { id: s.id, name: s.name, stats: s.stats, traits: s.traits, alive: true, bars: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [], ...(kit.live ? { gauges: gauges0(kit), pet: null } : {}) };
   for (const x of kit.rules.items) {
     const it = kit.item(x.item);
     if (it) out = giveItem(out, it, x.n, kit, "force").s;

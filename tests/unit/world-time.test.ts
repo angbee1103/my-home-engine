@@ -103,7 +103,7 @@ describe("[시간 넘기기] 다음 · 정한 시간대", () => {
     press(b, kitOf(), time({ mode: "next", sleep: true }), "a");
     expect(b.out.tzs.size).toBe(0);
     expect(texts(b)).toContain("[gm] 시간대를 끈 세계라 건너뛰었어요");
-    expect(texts(b)).toContain("[gm] 아직 이 세계에서 돌지 않는 칸이라 건너뛰었어요(잠자기)");
+    expect(texts(b)).toContain("[gm] 잠자기의 체력 회복은 아직 이 세계에서 돌지 않아요");
   });
 });
 

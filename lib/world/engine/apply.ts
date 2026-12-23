@@ -1,15 +1,16 @@
 /** 효과를 실제로 거는 곳(W3-① · D6b 22장 E `apply`) — 바뀐 한 벌과 바뀐 줄을 돌려줘요. 하나라도 못 하는 효과가 있으면 아무것도 안 바꿔요 */
 import { RULE_LIMITS } from "../limits";
 import type { BarKey } from "../keys";
-import { classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
+import { ALL_GAUGES, classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
 import { learn } from "./know";
+import { givePet, moveGauge } from "./lively";
 import { moveFavor } from "./mpc";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
-/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-①) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe"];
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get"];
 export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "bond", "foes"].includes(p.kind));
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
@@ -99,6 +100,27 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
           if (!r || !next) continue;
           t = next;
           changes.push({ t: "recipe", who: id, id: r.id, n: r.n });
+          now.set(id, t);
+          continue;
+        }
+        if (e.k === "gauge") {
+          // 생존 게이지 ±(W7-④) — 고른 게이지 하나(비우거나 "모든 게이지"면 모두). 끈 세계 · 없는 게이지면 바뀐 것 없음
+          for (const g of (kit.live?.gauges ?? []).filter((x) => !e.pick || e.pick === ALL_GAUGES || x.id === e.pick)) {
+            const got = moveGauge(t, kit, g.id, amt);
+            if (!got?.by) continue;
+            t = got.s;
+            changes.push({ t: "gauge", who: id, id: g.id, n: g.n, by: got.by, to: got.to });
+          }
+          now.set(id, t);
+          continue;
+        }
+        if (e.k === "pet_get") {
+          // 펫 얻기(W7-④) — 이미 있으면 〈받을 것〉에(쓰는 아이템은 bag.ts가 먼저 막아요 — Y11)
+          const def = kit.live?.petOn ? kit.live.pet(e.pick) : undefined;
+          if (!def || def.hidden) continue;
+          const got = givePet(t, kit, def, src.ctx === "reward" ? "reward" : "pet");
+          t = got.s;
+          changes.push({ t: "pet", who: id, id: def.id, n: def.n, kept: got.kept });
           now.set(id, t);
           continue;
         }

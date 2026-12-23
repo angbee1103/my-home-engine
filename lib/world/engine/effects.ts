@@ -1,5 +1,5 @@
 /**
- * 효과 종류 63(D6b 22장 C의 60 + D11 13-1의 셋) — 시안 World-Mgr의 `EFK` · `EFCLS` · `durIds` · `EFSYS`를 그대로 옮긴 표예요.
+ * 효과 종류 64(D6b 22장 C의 60 + D11 13-1의 셋 + D11-W7-4의 `gauge`) — 시안 World-Mgr의 `EFK` · `EFCLS` · `durIds` · `EFSYS`를 그대로 옮긴 표예요.
  * 아이템 · 스킬 · 특성 · 장소 · 시설 · 상태이상이 모두 이 표 하나를 써요. 열쇠 이름은 배포 뒤 바꾸지도 지우지도 않아요(화면 이름은 ../textEffect.ts).
  *
  * 이 폴더(engine)는 **DB도 시계도 주사위도 몰라요** — 값은 넘겨받고, 바뀐 값을 돌려줘요. 진짜 서버와 시험 플레이(W9-⑤)가 같은 함수를 불러요.
@@ -64,6 +64,7 @@ export const EFFECTS = {
   grow_fast: ["make", "p", "mod"],
   farm_slots: ["make", "N", "cap"],
   explore_bonus: ["make", "N", "once"],
+  gauge: ["live", "n", "one", "gauge"],
   gauge_slow: ["live", "p", "mod", "gauge"],
   pol_slow: ["live", "p", "mod"],
   men_slow: ["live", "p", "mod"],

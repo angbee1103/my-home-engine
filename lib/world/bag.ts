@@ -1,7 +1,8 @@
 /** 한 벌(Sheet)을 화면으로 나가는 모양으로(W3-①) — 겉(모두) · 안(주인과 GM 쪽). 여기에 없는 칸은 어디로도 안 나가요 */
 import { actsView, type ActKind } from "./engine/acts";
 import { effectsOf, fullLeft, needsTarget, usedSlots } from "./engine/bag";
-import { condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
+import { alivePet, gaugeFaces, isLow, petName } from "./engine/lively";
+import { addedFx, condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
 import { lockedBy, moveFree } from "./engine/quest";
 import type { BagRow, Kit, Sheet } from "./engine/types";
 import { BARS, type BarKey } from "./keys";
@@ -38,9 +39,11 @@ export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
     return it ? [{ slot: b.slot!, at: b.at, n: it.n, pic: it.pic }] : [];
   }).sort((a, b) => (a.slot === b.slot ? a.at - b.at : a.slot < b.slot ? -1 : 1));
   const ends = [...s.bag, ...s.fx].flatMap((x) => (x.until === null ? [] : [x.until]));
-  // 장소 효과 "머무는 동안"(W5-③-가)도 걸린 효과로 보여요(그 장소를 떠나면 없어져요)
-  const stay = kit.stay?.get(s.id) ?? [];
-  return outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle);
+  // 저장하지 않는 것(장소 효과 "머무는 동안" · 시설 · 게이지 0 · 펫 버프)도 걸린 효과로 보여요
+  const stay = addedFx(s, kit);
+  const face = outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle);
+  const gauges = gaugeFaces(s, kit);
+  return gauges.length ? { ...face, gauges } : face;
 }
 
 function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): BagItem | null {
@@ -59,7 +62,13 @@ function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): Ba
 /** 캐릭터의 안 — 주인 · GM 쪽에게만(부르는 쪽이 먼저 봐요). trades = 이 캐릭터가 걸어 둔 교환(서버가 교환 표에서 읽어 줘요) */
 export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: boolean, trades: readonly MyTrade[] = [], actOn: (k: ActKind) => boolean = () => false): CharBag {
   const view = (rows: BagRow[]) => rows.flatMap((b) => itemView(b, kit, lists, s.held[b.id] ?? 0, s) ?? []);
+  const pet = alivePet(s, kit);
+  const kind = pet && kit.live!.pet(pet.pet);
   const claims = [...s.claims].sort((a, b) => a.ord - b.ord).flatMap((c): ClaimItem[] => {
+    if (c.pet) {
+      const def = kit.live?.petOn ? kit.live.pet(c.item) : undefined;
+      return def ? [{ id: c.id, item: c.item, n: def.n, c: 1, cat: "", rar: { n: "", c: "gray" }, pic: def.pic, d: "", pet: { free: !pet } }] : [];
+    }
     const it = kit.item(c.item);
     if (!it) return [];
     const cat = lists.cats.find((x) => x.id === it.cat);
@@ -73,5 +82,6 @@ export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: 
     worn: view(s.bag.filter((b) => b.slot !== null)),
     claims, trades: [...trades],
     acts: actsView(s, kit, actOn),
+    pet: pet && kind ? { n: petName(pet, kind), hp: pet.hp, max: kind.hp, low: isLow(pet.hp, kind.hp) } : null,
   };
 }

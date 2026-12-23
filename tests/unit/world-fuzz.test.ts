@@ -92,7 +92,7 @@ describe("블록 무작위 조합", () => {
       // 시설(W7-②): 시설 진입의 끝에 시설 카드
       "base:card",
       // 편지(W7-③): 바로 · 나중에 · 물건 · 퀘스트 보상
-      "letter:now", "letter:way", "letter:item", "letter:quest",
+      "letter:now", "letter:way", "letter:item", "letter:quest", "gauge:zero", "pet", "pet:gone", "pet:kept",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

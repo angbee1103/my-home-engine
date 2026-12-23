@@ -1,4 +1,5 @@
 /** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
+import type { HungerWhen, PetRole } from "./pets";
 import type { WorldReason } from "./can";
 import type { CraftSet, FarmSet } from "./crafts";
 import type { BoxSet } from "./bases";
@@ -335,7 +336,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean };
+  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -385,7 +386,7 @@ export type NewRoom = { name: string; mode: RoomMode; hidden: boolean; chars: st
  * 세계 안을 읽는 사람 모두가 보는 겉: 켠 상태의 막대 · **걸린 효과까지 더한** 지금 스탯과 특성 · 장착한 것의 이름과 그림 · 걸린 효과(수치 · 남은 길이까지).
  * **가방 · 화폐 · 장비의 남은 횟수는 여기에 없어요**(P5). end = 시간으로 끝나는 것 가운데 가장 빠른 때(화면이 그때 한 번 새로 받아요)
  */
-export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null };
+export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null; /** 생존 게이지(W7-④ — 켠 세계만 · 체력처럼 모두가 봐요) */ gauges?: { id: string; n: string; v: number }[] };
 export type WornFace = { slot: string; at: number; n: string; pic: string | null };
 /** 실시간으로 온 바뀐 겉 하나(영구로 오른 스탯은 원래 점수라 같이 와요) */
 export type FaceNews = { id: string; face: CharFace; stats: Scores; traits: Scores };
@@ -404,11 +405,13 @@ export type CharBag = {
   claims: ClaimItem[];
   /** 남은 행동 횟수(W5-③-가 — 켜진 시스템의 무제한이 아닌 종류만 · 이 문은 주인 · GM 쪽만 받아요 · P5) */
   acts: { k: ActKind; left: number; max: number }[];
+  /** 함께하는 펫 한 줄(W7-④ — 주인 · GM 쪽만 · P5-pet) */
+  pet: { n: string; hp: number; max: number; low: boolean } | null;
   /** 내가 걸어 둔 교환(이 캐릭터가 보낸 것 · 기다리는 중) — 잠긴 물건 옆의 [교환 신청 취소]에 써요 */
   trades: MyTrade[];
 };
 /** 받을 것 한 줄 — 화면에 보이는 칸만 */
-export type ClaimItem = { id: string; item: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string };
+export type ClaimItem = { id: string; item: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string; /** 맡아 둔 펫(W7-④) — free = 지금 받을 수 있나(함께하는 펫이 없음) */ pet?: { free: boolean } };
 /** 걸어 둔 교환 하나 — row = 잠근 가방 줄 · c = 잠근 개수 · to = 받는 캐릭터의 이름 · line = 교환 카드의 줄 번호(취소에 써요) */
 export type MyTrade = { id: string; row: string; c: number; to: string; room: string; line: string };
 /** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
@@ -615,3 +618,19 @@ export type GrowthView = {
 
 /** (제어판 › 멤버 › 세계형) 제때 오는 알림 — st: ok 켜짐 · off 아직 배포 전 · nourl 홈 주소를 모름 · absent 이 DB에 예약이 없음 · denied 켜지 못함(code) / hit = 마지막으로 우리 서버에 닿은 때 */
 export type WakeLook = { st: "ok" | "off" | "nourl" | "absent" | "denied"; code: string; hit: string | null };
+
+/* ── 펫(W7-④ · D11-W7-4 3장) ── 그 캐릭터의 주인 · GM 쪽에게만(P5-pet) */
+
+/**
+ * 펫창 — gone = 배고픔으로 떠난 펫의 이름(새 펫이 오기 전까지) · pet.n = 부르는 이름(지어 준 이름 · 없으면 종류) · pct · left = 다음 모습까지 · eats = 이 펫의 먹이 전부 · mine = 가진 먹이(쓸 수 있는 수) ·
+ * full = 배부르고 다 자람 · to = 버프 줄 사람(away = 다른 방에 있어서 지금은 주인이 받음) · mates = 고를 수 있는 사람(이 방의 살아 있는 캐릭터)
+ */
+export type PetView = {
+  char: { id: string; name: string }; can: boolean; gone: string | null;
+  pet: {
+    n: string; name: string; kind: string; pic: string | null; stage: string; help: string; hp: number; max: number; low: boolean; grow: number; pct: number; left: number; stages: boolean;
+    role: PetRole; buff: string; withN: number; hunger: { when: HungerWhen; every: number; amt: number };
+    eats: { n: string; grow: number; hp: number }[]; mine: { item: string; n: string; have: number; grow: number; hp: number }[]; full: boolean;
+    to: { id: string; n: string; away: boolean }; mates: { id: string; n: string; own: boolean }[];
+  } | null;
+};

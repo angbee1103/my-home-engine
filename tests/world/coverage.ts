@@ -14,13 +14,13 @@ export const BLOCK_BUNDLE: Record<BlockKind, string> = {
   // 교육 열기는 W6-②(확정 2026-12-21 · D11-W6-1 2장 ② — 교육 · 훈련 목록과 같이)
   // 일어나는 일 — W4-②가 도는 것은 효과 · 얻기 · 잃기 · 플래그 · 브금. 나머지는 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요(D11-W4-2 2장 ①)
   effect: "W4-2", gain: "W4-2", lose: "W4-2", flag: "W4-2", bgm: "W4-2",
-  battle: "W8-1", move: "W5-1", quest: "W6-2", shop: "W6-1", board: "W6-2", edu: "W6-2", gift: "W6-1", letter: "W7-3", draw: "W7-4",
+  battle: "W8-1", move: "W5-1", quest: "W6-2", shop: "W6-1", board: "W6-2", edu: "W6-2", gift: "W6-1", letter: "W7-3", draw: "W7-5",
 };
 
 export const SYS_BUNDLE: Record<SysKey, string> = {
   search: "W4-1", explore: "W5-1", battle: "W8-1", spar: "W8-3", heal: "W8-1", map: "W5-1",
-  craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-4",
-  pair: "W8-3", bond: "W7-4", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
+  craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-5",
+  pair: "W8-3", bond: "W7-5", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
   dex: "W10-1", journal: "W10-1", endings: "W10-1",
   pet: "W7-4", growth: "W7-3", madness: "W8-2", ailment: "W8-1", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
 };
@@ -181,4 +181,33 @@ export const LETTER_PARTS: readonly { part: string; bundle: string; key: "now" |
   { part: "훈련 진입 — 판정(못 오를 수도)", bundle: "W7-3", key: "aim" },
   { part: "훈련하는 곳이 둘 이상", bundle: "W7-3", key: "two" },
   { part: "성장 기록 — 교육", bundle: "W7-3", key: "edu" },
+];
+
+/**
+ * W7-④(펫 · 생존 게이지 — D11-W7-4 10장)의 연습실 몫 — 장소 연습실의 목록 · 진입 · 물건에 하나씩 있어야 해요(시스템 "펫" · "생존 게이지"도 여기로 채워요)
+ */
+export const LIVE_PARTS: readonly { part: string; bundle: string; key: "hour" | "turn" | "day" | "sleep" | "nap" | "zeroNow" | "zeroStay" | "fill" | "fxMinus" | "fxBlock" | "cost" | "gain" | "summon" | "egg" | "cond" | "byS" | "grow" | "hungryHour" | "hungryTurn" | "full" | "feedCat" | "feedBoth" | "roleAtk" }[] = [
+  { part: "생존 게이지 — 실제 N시간마다", bundle: "W7-4", key: "hour" },
+  { part: "생존 게이지 — 턴마다", bundle: "W7-4", key: "turn" },
+  { part: "생존 게이지 — 세계 일차마다", bundle: "W7-4", key: "day" },
+  { part: "생존 게이지 — 잠자기마다", bundle: "W7-4", key: "sleep" },
+  { part: "[시간 넘기기] — 잠자기로 치기", bundle: "W7-4", key: "nap" },
+  { part: "0이 되면 효과 — 한 번 바뀌는 것", bundle: "W7-4", key: "zeroNow" },
+  { part: "0이 되면 효과 — 이어지는 것", bundle: "W7-4", key: "zeroStay" },
+  { part: "채우는 아이템", bundle: "W7-4", key: "fill" },
+  { part: "아이템 효과 — 생존 게이지 −", bundle: "W7-4", key: "fxMinus" },
+  { part: "[효과] — 생존 게이지 ±", bundle: "W7-4", key: "fxBlock" },
+  { part: "이동 비용 — 생존 게이지", bundle: "W7-4", key: "cost" },
+  { part: "[얻기 · 펫]", bundle: "W7-4", key: "gain" },
+  { part: "펫 — 소환 판정", bundle: "W7-4", key: "summon" },
+  { part: "아이템 효과 — 펫 얻기(알)", bundle: "W7-4", key: "egg" },
+  { part: "조건 — 펫", bundle: "W7-4", key: "cond" },
+  { part: "펫 — 단계마다 효과 따로", bundle: "W7-4", key: "byS" },
+  { part: "펫 — 함께 조사하면 성장", bundle: "W7-4", key: "grow" },
+  { part: "펫 — 실제 N시간마다 배고픔", bundle: "W7-4", key: "hungryHour" },
+  { part: "펫 — 턴마다 배고픔", bundle: "W7-4", key: "hungryTurn" },
+  { part: "펫 — 안 배고픔", bundle: "W7-4", key: "full" },
+  { part: "펫 — 먹이 분류 전체", bundle: "W7-4", key: "feedCat" },
+  { part: "펫 — 먹이가 체력과 성장 둘 다", bundle: "W7-4", key: "feedBoth" },
+  { part: "펫 — 직접 공격", bundle: "W7-4", key: "roleAtk" },
 ];

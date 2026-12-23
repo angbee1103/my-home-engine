@@ -4,7 +4,7 @@ import type { Fail } from "@/lib/data/types";
 import { isIdLike } from "@/lib/server/ids";
 import { memberish } from "@/lib/auth/can";
 import { gmSide, worldCan, type WorldReason } from "../../can";
-import { costText, layerOf, linked, pinLookOf, startOf, type PlaceDef } from "../../engine/places";
+import { costText, gaugeNames, layerOf, linked, pinLookOf, startOf, type PlaceDef } from "../../engine/places";
 import { ACT_SYS, type ActKind } from "../../engine/acts";
 import { effectLater } from "../../engine/apply";
 import { validEffect } from "../../engine/valid";
@@ -166,12 +166,12 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
         id: p.id, name: p.name, kind: p.kind, here, text: dest?.text ?? "", when: dest?.when ?? null,
         go: here && !p.isArea ? null : why ? faceGo(why) : null,
         lock: why && !why.ok && why.why === "place_locked" ? why.msg || null : null,
-        cost: dest ? costText(dest, x?.b.coin ?? "", (id) => x?.l.w.kit.item(id)?.n ?? "아이템", actOn) : "",
+        cost: dest ? costText(dest, x?.b.coin ?? "", (id) => x?.l.w.kit.item(id)?.n ?? "아이템", actOn, x ? gaugeNames(x.l.w.kit) : undefined) : "",
         // 남의 캐릭터의 남은 행동 횟수는 안 보내요(주인 · GM 쪽만 — P5) — "모자람"만(-1)
         lack: why && !why.ok && why.lack
           ? why.lack.map((l) => ({
               name: l.name,
-              what: l.k === "coin" ? (x?.b.coin ?? "") : l.k === "act" ? TT.actCost(l.x as ActKind) : (x?.l.w.kit.item(l.x)?.n ?? "아이템"),
+              what: l.k === "coin" ? (x?.b.coin ?? "") : l.k === "act" ? TT.actCost(l.x as ActKind) : l.k === "gauge" && x ? gaugeNames(x.l.w.kit)(l.x) : (x?.l.w.kit.item(l.x)?.n ?? "아이템"),
               have: l.k === "act" && r.chars.find((c) => c.id === l.id)?.owner !== v.id ? -1 : l.have,
               need: l.need,
             }))

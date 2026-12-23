@@ -68,4 +68,9 @@ export const R: Line[] = [
   { id: "R36", who: "co", seat: "in_room", action: "w_letter_send", target: "item:마지막 하나", via: ["api"], expect: "ok", say: "마지막 물건 하나를 편지에 붙이기와 주기 · 창고 넣기가 겹침 — 한쪽만 · 늦은 쪽은 거절", since: "W7-3" },
   { id: "R37", who: "co2", seat: "in_room", action: "w_due", target: "world:예약과 화면이 같은 순간", via: ["api"], expect: "ok", say: "1분 예약과 \"누가 세계를 열 때\"가 같은 순간에 같은 것을 봄 — 알림은 한 번(수도 안 겹침)", since: "W7-3" },
   { id: "R15-letter", who: "co", seat: "in_room", action: "w_letter_send", target: "letter:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "편지 보내기 · 무전 보내기를 같은 번호표로 두 번(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 편지 몫)", since: "W7-3" },
+  // ── W7-④ 펫 · 생존 게이지(D11-W7-4 8장) — 해 보는 일은 tests/db/world-pet.test.ts ──
+  { id: "R25-gauge", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "world:두 방이 동시에 일차 +1 · 게이지", via: ["api"], expect: "ok", say: "두 방이 동시에 일차 +1: \"세계 일차마다\" 게이지 — 한 번만(R25의 게이지 몫)", since: "W7-4" },
+  { id: "R25-pet", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "world:두 방이 동시에 일차 +1 · 펫 배고픔", via: ["api"], expect: "ok", say: "두 방이 동시에 일차 +1: \"세계 일차마다\" 배고픈 펫 — 한 번만(R25의 펫 몫)", since: "W7-4" },
+  { id: "R38", who: "co", seat: "in_room", action: "w_pet_feed", target: "item:먹이 하나를 두 기기에서", via: ["api"], expect: "ok", say: "같은 먹이 하나를 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만", since: "W7-4" },
+  { id: "R40", who: ["co", "co2"], seat: "in_room", action: "w_item_use", target: "char:얻기와 알이 겹침", via: ["api"], expect: "ok", say: "[얻기: 펫]과 알 쓰기가 겹침 — 펫은 한 마리 · 나머지는 〈받을 것〉이나 알 그대로", since: "W7-4" },
 ];

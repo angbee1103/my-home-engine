@@ -36,7 +36,7 @@ export const PLAY_ROW_OK: Record<PlayTable, (r: Raw) => boolean> = {
   w_counters: (r) => okId(r.world_id) && typeof r.k === "string" && r.k.length <= 300 && /^[a-z]:[A-Za-z0-9_:-]+$/.test(r.k) && Number.isInteger(r.n) && Number(r.n) >= 0 && Number(r.n) <= 1_000_000 && orNullId(r.room_id) && orNullId(r.character_id),
   w_message_gm: (r) => okId(r.message_id) && okId(r.world_id) && readGmNote(r.data) !== null,
   // 일차(W4-③): 없으면 처음 값(1) · 있으면 정수 1 ~ 끝
-  w_world_state: (r) => okId(r.world_id) && (r.bgm === null || r.bgm === undefined || readBgmNow(r.bgm) !== null) && (r.day === undefined || (Number.isInteger(r.day) && Number(r.day) >= 1 && Number(r.day) <= FLOW.time.dayMax)),
+  w_world_state: (r) => okId(r.world_id) && (r.bgm === null || r.bgm === undefined || readBgmNow(r.bgm) !== null) && (r.day === undefined || (Number.isInteger(r.day) && Number(r.day) >= 1 && Number(r.day) <= FLOW.time.dayMax)) && (r.day_n === undefined || (Number.isInteger(r.day_n) && Number(r.day_n) >= 0 && Number(r.day_n) <= 1_000_000)),
   w_room_marks: (r) => okId(r.room_id) && okId(r.world_id) && (r.bgm === null || r.bgm === undefined || readBgmNow(r.bgm) !== null),
   // 본 엔딩(W4-③ — 엔딩 블록이 기록 · D6b 15-5 "도감")
   w_endings: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.ending_id) && orNullId(r.room_id),

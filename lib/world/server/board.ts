@@ -26,6 +26,9 @@ import { cut, sendFaces, sendRoomNews } from "./live";
 import { dropRoomNotes } from "./roomNotes";
 import { voidWaits } from "./asks";
 import { arriveBy, ringDue, saveLetters } from "./letters";
+import { petNews, tickWorld } from "./lively";
+import { syncPets, takeSay } from "../engine/lively";
+import { LV } from "../textPet";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
 import { loadSheets, saveSheets, type Loaded } from "./sheet";
@@ -104,12 +107,12 @@ export function itemRefs(list: readonly Block[]): string[] {
   return [...out];
 }
 
-/** 블록이 가르치는 레시피 번호([얻기 · 레시피] · 효과 "레시피 배우기" — W7-①) */
+/** 블록이 가르치는 레시피 번호([얻기 · 레시피] · 효과 "레시피 배우기" — W7-①) · 주는 펫([얻기 · 펫] · 효과 "펫 얻기" — W7-④) */
 export function recipeRefs(list: readonly Block[]): string[] {
   const out = new Set<string>();
   walk(list, (b) => {
-    if (b.t === "gain" && b.v.kind === "recipe" && b.v.name) out.add(b.v.name);
-    if (b.t === "effect") for (const e of b.v.list) if ((e as { k?: unknown }).k === "learn_recipe" && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
+    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet") && b.v.name) out.add(b.v.name);
+    if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
   });
   return [...out];
 }
@@ -294,6 +297,13 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   const { tx, now } = ctx;
   const { b, r, l } = x;
   const world = r.w.id;
+  // 생존 게이지의 줄(W7-④ — 0이 됨 · 0인 동안의 효과): 이 방에 든 캐릭터 것만 · 그 캐릭터의 주인과 GM 쪽에게만. 다른 방으로 간 사람 것은 거기서 다음에
+  for (const c of b.chars) {
+    const got = b.sheets.get(c.id)?.gsay ? takeSay(b.sheets.get(c.id)!) : null;
+    if (!got) continue;
+    b.sheets.set(c.id, got.s);
+    b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
+  }
   // 방 · 장소가 바뀐 것(W5-① — [이동]) — 새 방을 먼저 만들어야 그 방의 횟수 · 플래그 · 줄 · 흐름을 적을 수 있어요(W5-② — 새 방 횟수 열쇠)
   if (b.out.moves.length) await saveMoves(ctx, world, b.out.moves);
   for (const [k, seen] of [...b.bump].sort(([a], [c]) => (a < c ? -1 : 1))) {
@@ -317,8 +327,8 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   // 일차(W4-③) — 실을 때의 일차일 때만(R7 · 그사이 다른 방이 올렸으면 late)
   if (b.out.day !== null) {
     const got = await tx`
-      insert into app.w_world_state (world_id, day, day_at, updated_at) values (${world}, ${b.out.day}, ${now}::timestamptz, ${now}::timestamptz)
-      on conflict (world_id) do update set day = excluded.day, day_at = excluded.day_at, updated_at = excluded.updated_at where app.w_world_state.day = ${x.day0}
+      insert into app.w_world_state (world_id, day, day_n, day_at, updated_at) values (${world}, ${b.out.day}, 1, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id) do update set day = excluded.day, day_n = app.w_world_state.day_n + 1, day_at = excluded.day_at, updated_at = excluded.updated_at where app.w_world_state.day = ${x.day0}
       returning day`;
     if (!got.length) return stop("late");
   }
@@ -345,9 +355,13 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
         on conflict (character_id, ending_id) do nothing`;
   }
   // 캐릭터 상태(턴이 지나 끝난 효과 · 판정에 쓴 "다음 한 번" · 블록이 주고 뺀 것)
-  const moved = await saveSheets(tx, world, l.now, b.sheets, now);
-  if (moved.length)
-    await sendFaces(tx, moved.map((id): FaceNews => {
+  // 실을 때 밀린 게이지 · 배고픔을 셈한 캐릭터는 DB에 적힌 그대로와 견줘요(그 몫도 적히게 — W7-④)
+  const base = new Map([...l.now].map(([id, s]) => [id, l.live.has(id) ? l.before.get(id)! : s]));
+  const moved = await saveSheets(tx, world, base, b.sheets, now);
+  // 펫이 바뀌었으면 버프를 받는 사람의 겉도(W7-④)
+  const seen = [...new Set([...moved, ...syncPets(l.w.kit, b.sheets).filter((id) => b.sheets.has(id))])];
+  if (seen.length)
+    await sendFaces(tx, seen.map((id): FaceNews => {
       const s = b.sheets.get(id)!;
       return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
     }));
@@ -384,7 +398,9 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   let came = await saveLetters(tx, world, { letters: b.out.letters, grow: b.out.grow, day: b.day, room: b.room }, now);
   if (b.out.day !== null) came = (await arriveBy(tx, { world }, now)) || came;
   else if (b.out.tzs.size) came = (await arriveBy(tx, { rooms: [...b.out.tzs.keys()] }, now)) || came;
-  if (came) await ringDue(ctx, world);
+  // 일차가 넘어갔으면 다른 방 캐릭터의 게이지 · 배고픔도 · 펫에게 알릴 일이 생겼으면 바로(W7-④)
+  if (b.out.day !== null) await tickWorld(tx, world, now);
+  if (came || b.out.day !== null || petNews(b.sheets.values())) await ringDue(ctx, world);
   // 알림(투표 시작 · 스토리 진행 — W4-③)
   // 흐름이 [이동]으로 옮겨 간 방이면 그 방 · 그 방의 캐릭터로(W5-①)
   if (b.out.notes.length) await noteFlow(ctx, b.room === r.id ? r : { ...r, id: b.room, chars: r.chars.filter((c) => b.chars.some((x) => x.id === c.id)) }, b.out.notes);

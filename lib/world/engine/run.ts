@@ -30,7 +30,9 @@ import { check, check1, type CondCtx } from "./cond";
 import type { PlaceDef } from "./places";
 import { moveStep, sent } from "./move";
 export { mapMove, moveWhy, type MoveFail } from "./move";
-import { endOf, passTurn, scoreOf, sumOf } from "./sheet";
+import { turnOver, withPet } from "./lively";
+import { endOf, scoreOf, sumOf } from "./sheet";
+import { LV as PT } from "../textPet";
 import { ACT_SYS, actLeft, actMax, isAct, spendAct, type ActKind } from "./acts";
 import { placeEffects, placeOn } from "./placeFx";
 import { TT } from "../textTime";
@@ -322,7 +324,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     // "행동 못 함"(모든 행동)에 걸려 있으면 못 누르지만 한 턴은 지나요(그래야 풀려요 — D6b 9장)
     const s = b.sheets.get(char);
     if (s?.fx.some((f) => f.k === "stun" && f.pick === "all")) {
-      b.sheets.set(char, passTurn(s, kit.item));
+      b.sheets.set(char, turnOver(s, kit));
       b.out.turned.add(char);
       return { ok: true, run: null, stuck: true };
     }
@@ -332,7 +334,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     const s = b.sheets.get(char);
     let used: { k: ActKind; n: number; left: number; max: number } | null = null;
     if (s) {
-      let t = passTurn(s, kit.item);
+      let t = turnOver(s, kit);
       // 행동 횟수를 써요(위에서 남은 수를 봤어요 — 무제한이면 그대로)
       if (act) {
         const u = spendAct(t, kit, act.k, act.n);
@@ -353,6 +355,13 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     if (used) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [char], by: null, name: "", text: TT.actUsed(used.k, used.n, used.left, used.max) });
     // 이 장소의 "턴마다" 효과(W5-③-가)
     turnPlace(b, kit, char);
+    // 펫과 함께 조사 · 탐색(W7-④) — 자랐으면 방에 한 줄
+    const s2 = e.kind === "search" || e.kind === "explore" ? b.sheets.get(char) : undefined;
+    const grew = s2 && withPet(s2, kit);
+    if (grew) {
+      b.sheets.set(char, grew.s);
+      if (grew.up) sys1(b, kit, "room", PT.line.up(grew.n, grew.up));
+    }
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
   const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : facTail(e) ?? questTail(b, kit, e) ?? e.blocks;
@@ -599,6 +608,13 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
       else emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text, card });
     },
     craftOn: b.sys.craft,
+    summon: (def, char) => {
+      const v: RollV = { ...SUMMON, stat: def.ss, dc: def.sv };
+      const r = rollOne(b, kit, v, char, b.chars.find((c) => c.id === char)?.name ?? "");
+      const { card, gm } = judgeCard(b, kit, run, block, v, null, [r], r.res, "done");
+      emit(b, kit, { room: b.room, kind: "judge", scope: "room", to: [], by: null, name: "", text: cardText(b, kit, v, [r], r.res, "done"), card, gm });
+      return passed(r.res);
+    },
     flags: { ...b.flags, out: b.out.flags },
     bgm: (x) => b.out.bgm.push({ ...x, room: b.room }),
     runId: run.id,
@@ -618,6 +634,8 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
     },
   };
 }
+/** 소환 판정(펫의 "얻는 법" — W7-④)의 칸 — 스탯 · 성공수치는 펫의 것 */
+const SUMMON: RollV = { memo: "", once: "no", kind: "summon", stat: "", dc: 0, dice: null, who: "presser", rule: "any", coop: 2, hide: false, hmsg: "", crit: false };
 /** 편지 한 통(W7-③) — 바로 도착이면 지금 흐름이 있는 방에 카드도(받은 캐릭터 · GM 쪽에게만). 표에 적는 것은 서버가(board.ts) */
 export function sendLetter(b: Board, kit: Kit, x: Omit<LetterOut, "id">): void {
   b.out.letters.push({ ...x, id: kit.id() });

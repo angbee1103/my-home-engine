@@ -1,4 +1,5 @@
 /** 상태 칸의 "무엇을 보여 줄까"(W3-①) — 화면과 떼어 시험해요(tests/unit/world-bag.test.ts). 되고 안 되고의 마지막 답은 늘 서버예요 */
+import { LV } from "./textPet";
 import { BAG } from "./limits";
 import { BT } from "./textBag";
 import type { BagItem, CharBag, FaceNews, FxView, PlayChar, PlayRoom, PlayView } from "./types";
@@ -19,7 +20,10 @@ export function leftText(i: Pick<BagItem, "unit" | "left" | "until" | "full">, n
   return BT.left(i.unit, i.left ?? i.full);
 }
 /** 걸린 효과가 언제 끝나나(장착 · 계속은 빈 글) */
-export function fxEnd(f: Pick<FxView, "ends" | "left" | "until">, now: number): string {
+export function fxEnd(f: Pick<FxView, "ends" | "left" | "until"> & { id?: string }, now: number): string {
+  // 저장하지 않고 셀 때만 더하는 것(W7-④) — 펫과 함께 있는 동안 · 게이지가 0인 동안
+  if (f.id?.startsWith("pet:")) return LV.end.pet;
+  if (f.id?.startsWith("gz:")) return LV.end.gauge;
   if (f.ends === "turn") return BT.left("turn", f.left ?? 1);
   if (f.ends === "time") return f.until ? BT.left("hour", Math.max(1, Math.floor((Date.parse(f.until) - now) / 1000))) : "";
   return BT.end[f.ends];

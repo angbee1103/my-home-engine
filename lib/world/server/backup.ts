@@ -9,6 +9,7 @@ import { CHAR_BODY, CHAR_STATES, MSG_SCOPES, ROOM_MODES, SPEAKERS, WORLD_APPROVE
 import { CHAR_LIMITS, GM_MSG_MAX, MSG_MAX, ROOM_LIMITS, RULE_LIMITS, WORLD_LIMITS } from "../limits";
 import { readMedia } from "../media";
 import { restTrade } from "../trade";
+import { restartClock } from "./lively";
 import { STATE_ROW_OK, AFTER_PLACES, AFTER_ROOMS, STATE_TABLES, planState } from "./backupState";
 import { PLACE_ROW_OK, PLACE_TABLES, keepPlace, planPlaces } from "./backupPlace";
 import { PLAY_ROW_OK, PLAY_TABLES, cleanRunCard, planPlay } from "./backupPlay";
@@ -54,7 +55,7 @@ export const WORLD_ROW_OK: Record<WorldTable, (r: Raw) => boolean> = {
   ...PLACE_ROW_OK,
 };
 /** 백업에서 받지 않는 칸 — 기다리던 GM 넘기기 요청(그 순간의 상태) · 방의 채널 열쇠(들여놓을 때마다 새로 — 손으로 고친 파일이 열쇠를 정하지 못하게) · 바뀐 때와 불린 캐릭터(화면 · 알림이 잠깐 쓰는 것) */
-export const WORLD_DROP_COLS: Record<string, readonly string[]> = { w_world_private: ["gm_offer_to", "gm_offer_at"], w_rooms: ["rt_key", "turn_at"], w_messages: ["changed_at", "calls"], w_char_state: ["at_room", "kick_due", "place_at"] };
+export const WORLD_DROP_COLS: Record<string, readonly string[]> = { w_world_private: ["gm_offer_to", "gm_offer_at"], w_rooms: ["rt_key", "turn_at"], w_messages: ["changed_at", "calls"], w_char_state: ["at_room", "kick_due", "place_at"], w_world_state: ["rest_at", "rest_ms", "live_from"], w_pets: ["note"] };
 
 /** 안 믿는 묶음의 세계 줄: 화면과 같은 검사 함수로 다듬어요(글 길이 · 디자인 · 시스템 계정 그림) */
 export function cleanWorldRow(r: Raw): Raw {
@@ -283,6 +284,8 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   await tx`delete from app.w_timers`;
   for (const t of [...PLAY_TABLES].reverse()) await tx`delete from ${tx(`app.${t}`)}`;
   for (const t of PLAY_TABLES) await put(t, plan[t], "none");
+  // 생존 게이지 · 펫의 배고픔은 들여놓은 때부터 세요(백업을 만든 뒤의 며칠 치가 한꺼번에 깎이지 않게 — W7-④)
+  await restartClock(tx, [...ids], new Date());
   // 만들던 캐릭터는 백업에 없어서 그대로 둬요(사라진 세계의 것은 세계 줄과 같이 지워졌어요) — 고치던 캐릭터가 없어진 것만 정리
   await tx`delete from app.w_char_drafts d where d.redo_of <> '' and not exists (select 1 from app.w_characters c where c.id = d.redo_of and c.state = 'rejected' and c.owner_id = d.member_id)`;
 }
@@ -323,6 +326,8 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   // 배운 레시피 · 만드는 중(W7-①) — 이번에 들인 캐릭터 · 레시피 · 아이템만(심은 칸은 장소를 가리켜서 장소 뒤에)
   await put("w_recipes", plan.w_recipes.filter((x) => here(x) && items.has(x.recipe_id as string)), "nothing");
   await put("w_crafting", plan.w_crafting.filter((x) => here(x) && items.has(x.item_id as string)).map((x) => ({ ...x, recipe_id: items.has(x.recipe_id as string) ? x.recipe_id : null })), "nothing");
+  // 펫(W7-④) — 이번에 들인 캐릭터 · 펫 종류만 · 버프 줄 사람이 안 들어갔으면 주인에게로
+  await put("w_pets", plan.w_pets.filter((x) => here(x) && items.has(x.pet_id as string)).map((x) => ({ ...x, buff_to: own.has(x.buff_to as string) ? x.buff_to : null })), "nothing");
   // 방과 글: 새로 들인 세계의, **이 홈에 없던** 방만 — 손으로 고친 파일이 이미 있는 방에 글이나 사람을 끼워 넣지 못하게
   const want = plan.w_rooms.filter((x) => ids.has(x.world_id as string)).map((x) => x.id as string);
   const old = new Set(((await tx`select id from app.w_rooms where id = any(${want})`) as unknown as Raw[]).map((r) => r.id as string));
@@ -363,5 +368,6 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_room_marks", plan.w_room_marks.filter((x) => inWorld(x) && rooms.has(x.room_id as string)), "nothing");
   // 본 엔딩(W4-③) — 이번에 들인 캐릭터 · 엔딩 목록만
   await put("w_endings", plan.w_endings.filter((x) => inWorld(x) && own.has(x.character_id as string) && items.has(x.ending_id as string)).map((x) => ({ ...x, room_id: x.room_id && rooms.has(x.room_id as string) ? x.room_id : null })), "nothing");
+  await restartClock(tx, [...ids], new Date()); // 생존 게이지 · 펫은 들여놓은 때부터(W7-④)
   return ids;
 }

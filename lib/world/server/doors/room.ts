@@ -26,7 +26,8 @@ import { ACT_SYS } from "../../engine/acts";
 import { tzFit } from "../../day";
 import { hourOn, placeEffects, placeOn } from "../../engine/placeFx";
 import { TT } from "../../textTime";
-import { endOf, passTurn, stunned } from "../../engine/sheet";
+import { endOf, stunned } from "../../engine/sheet";
+import { turnOver } from "../../engine/lively";
 import type { Sheet } from "../../engine/types";
 import { moveFail } from "./place";
 import { addLine } from "../lines";
@@ -254,7 +255,7 @@ async function joinPlace(ctx: DoorCtx, r: RoomLock, add: readonly Cand[]): Promi
       if (stunned(s, "move")) return { ok: false, fail: stop("char_stun") };
       const got = moveCheck({ from: at.get(c.id)?.place ?? null, to, links: set.links, linkOnly: !set.sys.map || set.map.linkOnly, look: { chars: [s], cond: (x) => seer.cond(x, r.id, r.chars.length + 1, to.id) }, movers: [s], by: set.by, act });
       if (!got.ok) return { ok: false, fail: moveFail(got) };
-      after.set(c.id, endOf(passTurn(payCost(to, s, act), l.w.kit.item), "move"));
+      after.set(c.id, endOf(turnOver(payCost(to, s, act), l.w.kit), "move"));
     }
   }
   // 장소 효과 "들어올 때 한 번"(W5-③-가 · 들어온 캐릭터마다) · "실제 N시간마다"는 지금부터 세요

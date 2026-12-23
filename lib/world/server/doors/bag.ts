@@ -7,7 +7,11 @@ import { isIdLike } from "@/lib/server/ids";
 import { bagOf, faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
 import { dropItem, effectsOf, equipItem, unequipItem, useItem } from "../../engine/bag";
-import { passTurn, stunned } from "../../engine/sheet";
+import { stunned } from "../../engine/sheet";
+import { syncPets, takeSay, turnOver } from "../../engine/lively";
+import { LV } from "../../textPet";
+import { petNews } from "../lively";
+import { ringDue } from "../letters";
 import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { readLists } from "../../items";
@@ -78,8 +82,17 @@ export const outOf = async (tx: Tx, l: Loaded, id: string, mine: boolean): Promi
 export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>, me: string): Promise<BagDone> {
   const { tx, now } = ctx;
   l.now = after;
+  // 이 방에 든 캐릭터의 게이지 줄(W7-④ — 방을 모르는 문이면 다음에 그 방에서)
+  for (const id of l.room?.chars ?? []) {
+    const s = after.get(id);
+    if (!s?.gsay) continue;
+    await addLine(tx, l.room!.id, now, { kind: "sys", by: null, text: LV.zeroLine(s.name, s.gsay), scope: "chars", to: [id] });
+    after.set(id, takeSay(s).s);
+  }
   const moved = await saveSheets(tx, l.w.world, l.before, after, now);
-  const news = moved.map((id): FaceNews => {
+  const turned = syncPets(l.w.kit, after).filter((id) => after.has(id));
+  if (petNews(after.values())) await ringDue(ctx, l.w.world);
+  const news = [...new Set([...moved, ...turned])].map((id): FaceNews => {
     const s = after.get(id)!;
     return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
   });
@@ -87,7 +100,7 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
   return { bag: await outOf(tx, l, me, true), news };
 }
 
-type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift" | "quest.act" | "edu.take" | "craft.act" | "farm.act" | "base.act" | "store.act" | "letter.act" | "comm.act";
+type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift" | "quest.act" | "edu.take" | "craft.act" | "farm.act" | "base.act" | "store.act" | "letter.act" | "comm.act" | "pet.act";
 /** 그 방에 든 살아 있는 내 캐릭터인가 — 아니면 그대로 돌려줄 거절(남의 캐릭터 = 없는 캐릭터) */
 export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act): Promise<{ id: string } | Fail> {
   const v = ctx.viewer;
@@ -116,9 +129,10 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
     // 다른 방의 진행에 묶인 캐릭터는 아이템을 못 써요(대화 · 주사위는 됨 — P14 · R10)
     if (await boundElsewhere(ctx.tx, me.id, r.id, ctx.now)) return stop("char_busy");
     const l = await loadSheets(ctx.tx, r.w.id, ids, ctx.now);
+    l.room = { id: r.id, chars: r.chars.map((c) => c.id) };
     // "행동 못 함"에 걸려 있으면 그 일은 안 되고, 그렇게 누른 것도 한 턴이에요(그래야 풀려요 — D6b 9장)
     const s = l.now.get(me.id)!;
-    if (act !== "item.drop" && stunned(s, "item")) return done({ ...(await settle(ctx, l, new Map(l.now).set(me.id, passTurn(s, l.w.kit.item)), me.id)), stuck: true as const });
+    if (act !== "item.drop" && stunned(s, "item")) return done({ ...(await settle(ctx, l, new Map(l.now).set(me.id, turnOver(s, l.w.kit)), me.id)), stuck: true as const });
     const out = await work(r, l, me.id);
     if (isFail(out)) return out;
     // 아이템이 줄어든 캐릭터 · 이 방에서 미뤄 둔 캐릭터의 내보내기(D11 9-3)
@@ -183,7 +197,7 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
 });
 
 const barSays = (changes: readonly Change[], me: string, name: (id: string) => string, bar: (k: "hp" | "pol" | "men") => string): string[] =>
-  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : []));
+  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : []));
 
 /** 장착 — at = 다 찬 장비칸에서 몇 번째 것과 바꿀지(안 적으면 첫 칸) */
 export const w_item_equip = defineDoor<In & { at: number | null }, BagDone>({

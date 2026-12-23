@@ -158,6 +158,11 @@ export const SERVER_READS: { door: string; why: string; since: string }[] = [
     since: "W7-3",
   },
   {
+    door: "w_pet",
+    why: "펫 표(w_pets)는 안쪽 읽기 역할에도 안 열어요(0041). 문이 그 캐릭터의 주인이거나 GM 쪽인지(가방과 같은 자격 — worldCan bag.see) 먼저 보고, 아니면 없는 캐릭터와 같은 답이에요. 주는 칸은 그 캐릭터의 펫과 가진 먹이 · 그 방에 든 캐릭터의 이름뿐이에요. 정답지 P5-pet이 서버 문으로 지켜요",
+    since: "W7-4",
+  },
+  {
     door: "w_wake_look",
     why: "1분 예약의 상태 한 줄(w_wake)은 아무도 직접 못 읽는 표예요. 문이 주인 · 세계형 홈 설정을 맡은 공동 작성자인지 먼저 보고, 켜졌는지와 마지막으로 닿은 때만 줘요(주소 · 비밀 값 0). 정답지 Y132-look이 서버 문으로 지켜요",
     since: "W7-3",

@@ -517,3 +517,22 @@
     transition: width 0.3s ease;
   }
 }
+
+/* 생존 게이지(W7-④) — 상태 막대 아래에 같은 모양으로 · 0이면 주의 색 테두리 */
+.bt[data-b="gauge"] > i {
+  background-color: color-mix(in srgb, var(--w-ac) 70%, var(--w-wn));
+}
+
+.bar[data-zero="1"] > em {
+  color: var(--w-wn);
+  font-weight: 700;
+}
+
+.petRow {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+
+.petRow[data-low="1"] {
+  color: var(--w-wn);
+}

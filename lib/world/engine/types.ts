@@ -5,6 +5,7 @@ import type { QuestDef, TrainDef } from "../quests";
 import type { BoardDef } from "../items";
 import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts";
 import type { FacilityDef } from "../bases";
+import type { GaugeDef, PetDef } from "../pets";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -85,7 +86,7 @@ export type FxRow = {
 /**
  * 〈받을 것〉 한 줄(W3-② · D6b 18장 ③) — 가방이 가득 차서 못 들어간, 엔진이 준 아이템. src = 어디서 왔나(block · reward · craft · letter · harvest · drop · pet · lab)
  */
-export type ClaimRow = { id: string; item: string; grade: number | null; n: number; src: string; ord: number };
+export type ClaimRow = { id: string; item: string; grade: number | null; n: number; src: string; ord: number; /** 펫(W7-④ — item = 펫 종류의 번호 · 이미 펫이 있어서 맡아 둔 것) */ pet?: true };
 /**
  * 캐릭터 한 명의 놀이 상태 한 벌 — 엔진은 이것만 읽고 바꿔요.
  * held = 걸어 둔 교환이 잠근 개수(가방 줄의 번호 → 개수 · W3-②). 엔진은 바꾸지 않고 읽기만 해요(교환 표가 정해요)
@@ -111,7 +112,19 @@ export type Sheet = {
   know?: readonly string[];
   jobs?: readonly JobRow[];
   farm?: readonly PlotRow[];
+  /** 생존 게이지(W7-④ — 게이지 번호 → 값 · 어디까지 셈했나. 모두가 봐요) · 아직 대화방에 못 적은 줄(주인 · GM 쪽에게만) */
+  gauges?: Readonly<Record<string, GaugeRow>>;
+  gsay?: string;
+  /** 펫(W7-④ — hp 0이면 떠난 펫 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5-pet) */
+  pet?: PetRow | null;
 };
+/** 게이지 하나 — v = 값(0 ~ 100) · t = 실제 시간으로 어디까지 셈했나(세계의 흐르는 시계) · d = 어느 일차 수까지 셈했나 */
+export type GaugeRow = { v: number; t: number; d: number };
+/**
+ * 펫 한 마리 — pet = 종류 · name = 지어 준 이름(비면 종류 이름) · grow = 성장 · buff = 버프 줄 사람(null = 주인) · t · d = 배고픔을 어디까지 셈했나 ·
+ * low = 배고픔 알림을 이미 냈나 · note = 아직 안 알린 일 · alertT · alertD = 다음에 알릴 일이 생기는 때(1분 예약이 봐요)
+ */
+export type PetRow = { id: string; pet: string; name: string; hp: number; grow: number; buff: string | null; at: number; t: number; d: number; low: boolean; note: "low" | "dead" | null; alertT: number | null; alertD: number | null };
 /** 만드는 중 한 줄 — 결과 · 등급은 시작할 때 정해졌어요. rn = 레시피 이름(그때의) · gn = 등급 이름 · ends = 완성되는 때(밀리초) */
 export type JobRow = { id: string; recipe: string | null; rn: string; item: string; grade: number | null; gn: string; n: number; at: number; ends: number };
 /**
@@ -168,6 +181,18 @@ export type Kit = {
   plots?: FarmSet;
   /** 거점(W7-② — 없으면 모두 레벨 0) */
   base?: BaseKit;
+  /** 생존 게이지 · 펫(W7-④ — 없으면 둘 다 없는 것) */
+  live?: LiveKit;
+};
+/** 게이지의 0이 되면 효과 — now = 한 번 바뀌는 것(0이 되는 순간 · 0인 동안 줄어들 차례마다) · stay = 이어지는 것(0인 동안) */
+export type GaugeUse = GaugeDef & { now: readonly Effect[]; stay: readonly Effect[] };
+/**
+ * 그 세계의 생존 게이지 · 펫 — gauges = 게이지(시스템을 끄면 빈 목록) · pet = 실은 펫 종류 · flow = 세계의 흐르는 시계(쉬는 중이면 멈춰 있어요) · dayN = 일차가 넘어간 수 ·
+ * from = 이 앞은 안 세요 · mates = 주인 → 버프 줄 사람이 지금 같은 방에 있나 · far = 실은 캐릭터에게 버프를 주는, 안 실은 주인의 펫 · petFx = 캐릭터마다 지금 받는 펫 버프(셀 때만 더해요)
+ */
+export type LiveKit = {
+  gauges: readonly GaugeUse[]; petOn: boolean; pet: (id: string) => PetDef | undefined; flow: number; dayN: number; from: number;
+  mates: Map<string, boolean>; far: readonly { owner: string; pet: PetRow }[]; petFx: Map<string, FxRow[]>; /** 0이 되면 효과가 또 다른 게이지를 0으로 만들어도 거기서 멈춰요 */ deep?: true;
 };
 /**
  * 그 세계의 거점 — on = 거점 시스템을 켰나 · facs = 시설 목록(숨긴 것까지 — 겉에 낼 때 걸러요) · lv = "시설@베이스캠프" → 레벨 · camps = 종류가 베이스캠프인 장소 번호 ·
@@ -196,6 +221,10 @@ export type Change =
   | { t: "fx"; who: string; k: EffectKey }
   /** 레시피를 배움(W7-①) — n = 이름 */
   | { t: "recipe"; who: string; id: string; n: string }
+  /** 생존 게이지 ±(W7-④) — n = 이름 */
+  | { t: "gauge"; who: string; id: string; n: string; by: number; to: number }
+  /** 펫 얻기(W7-④) — kept = 이미 펫이 있어서 〈받을 것〉에 맡아 둠 */
+  | { t: "pet"; who: string; id: string; n: string; kept: boolean }
   /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */
   | { t: "favor"; who: string; mpc: string; by: number; to: number; stage: { from: string; to: string; up: boolean } | null };
 /** 못 하는 까닭 */
@@ -206,6 +235,7 @@ export type BagWhy =
   | "item_bat" /** 전투 중에만 */
   | "item_out" /** 전투 밖에서만 */
   | "no_change" /** 바뀔 것이 없음 */
+  | "pet_have" /** 이미 함께하는 펫이 있음(알 · 〈받을 것〉의 펫 — Y11) */
   | "effect_later" /** 아직 이 엔진이 못 하는 효과 */
   | "need_target" /** 누구에게 쓸지 안 정함 */
   | "bag_full" /** 가방이 가득 */
