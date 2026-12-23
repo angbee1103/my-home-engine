@@ -91,7 +91,7 @@ const spend = (who: Person, char: string, row: string, pick: string | null = nul
 const feed = (what: string, who: Person = "co", char: string = P.one, room: string = R.open, k = key()) => call(who, "w_pet_feed", room, char, what, k);
 const dog = () => press("co", "떠돌이 개에게 손을 내민다", P.one);
 const crow = (who: Person = "co", char: string = P.one) => press(who, "까마귀를 부른다", char);
-const nextDay = (who: Person = "member1", room: string = R.open) => call(who, "w_press", room, "e-day", null, 1, key());
+const nextDay = (who: Person = "member1", room: string = R.open, day = 1) => call(who, "w_press", room, "e-day", null, day, key());
 const hungry = (char: string, h: number) => sql`update app.w_pets set hung_at = hung_at - ${h} * interval '1 hour', alert_at = alert_at - ${h} * interval '1 hour' where character_id = ${char}`;
 const bell = async (who: Person) => (await sql`select count from app.notifications where to_id = ${PERSON_ID[who as "co"]!} and kind = 'w_pet' and read_at is null`).map((r) => Number(r.count));
 const look = (who: Person, room: string | null) =>
@@ -322,6 +322,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     const day = Number((await sql`select day from app.w_world_state where world_id = ${W.guest}`)[0]!.day);
     expect(n).toBe(day - 1);
     expect([await gv(P.one, "mood"), await gv(P.two, "mood")]).toEqual([60 - 20 * n, 60 - 20 * n]);
+    // 한 번 더 넘어가면 한 번 더(두 번째부터는 있던 줄을 고치는 길이에요)
+    await setG(P.one, "mood", 100);
+    expect((await nextDay("member1", R.open, day)).ok).toBe(true);
+    expect([Number((await sql`select day_n from app.w_world_state where world_id = ${W.guest}`)[0]!.day_n), await gv(P.one, "mood")]).toEqual([n + 1, 80]);
+    await setG(P.one, "mood", 60 - 20 * n);
     // 다시 봐도 그대로
     await good("co", "w_due", W.guest);
     await good("co", "w_bag", P.one);
@@ -562,8 +567,11 @@ describe("장면 14 — 펫", () => {
     expect([(await pet())!.hp, await bell("co"), await due()]).toEqual([2, [1], []]);
     await good("member1", "w_status", W.guest, "live", "rest", key());
     await sql`update app.w_world_state set rest_at = rest_at - interval '9 hours' where world_id = ${W.guest}`;
+    await hungry(P.one, 20);
+    expect(await due(), "쉬는 세계는 부르지도 않아요").toEqual([]);
     await wake();
     expect((await pet())!.hp).toBe(2);
+    await hungry(P.one, -20);
     await good("member1", "w_status", W.guest, "rest", "live", key());
     expect(await due()).toEqual([]);
     await hungry(P.one, 12);
@@ -599,17 +607,18 @@ describe("홈 백업 — 펫 · 게이지", () => {
     for (const s of cut.data.w_char_state!) for (const g of Object.values((s.gauges ?? {}) as Record<string, { t: number }>)) g.t = old;
     const good1 = cut.data.w_pets![0]!;
     const cols = await tableCols(sql);
-    const run = async (data: typeof cut.data, look: (tx: TransactionSql) => Promise<void>) => {
+    const run = async (data: typeof cut.data, look: (tx: TransactionSql) => Promise<void>, how: "replace" | "merge" = "replace") => {
       const picked = pickBackup(JSON.parse(JSON.stringify(data)), cols, true)!;
       await rolledBack(sql, async (tx) => {
+        if (how === "merge") await tx`delete from app.w_worlds where id = ${W.guest}`;
         await tx`delete from app.w_pets`;
-        await applyBackup({ tx, store: () => memoryStore(), afterCommit: () => {} }, picked, { mode: "replace", same: true, viewer: { ...GUEST, id: PERSON_ID.owner, role: "owner" as const }, uploads: new Map(), now: new Date(), cols });
+        await applyBackup({ tx, store: () => memoryStore(), afterCommit: () => {} }, picked, { mode: how, same: true, viewer: { ...GUEST, id: PERSON_ID.owner, role: "owner" as const }, uploads: new Map(), now: new Date(), cols });
         await look(tx);
       });
       return picked.skipped;
     };
     const warm = await G("warm");
-    expect(await run(cut.data, async (tx) => {
+    for (const how of ["replace", "merge"] as const) expect(await run(cut.data, async (tx) => {
       const [p] = await tx`select * from app.w_pets`;
       expect(p).toMatchObject({ name: "까미", hp: 10, buff_to: P.two, note: null });
       expect(Math.abs(Date.now() - (p!.hung_at as Date).getTime())).toBeLessThan(60_000);
@@ -618,7 +627,7 @@ describe("홈 백업 — 펫 · 게이지", () => {
       const g = (s!.gauges as Record<string, { v: number; t: number }>)[warm]!;
       expect([g.v, Math.abs(Date.now() - g.t) < 60_000]).toEqual([33, true]);
       expect((await tx`select 1 from app.w_claims where character_id = ${P.one} and pet`).length).toBe(1);
-    })).toBe(0);
+    }, how), how).toBe(0);
     // 틀린 줄: 체력이 끝을 넘음 · 없는 펫 종류 · 다른 세계의 캐릭터 · 남의 세계 사람에게 버프
     const bad = JSON.parse(JSON.stringify(cut.data)) as typeof cut.data;
     bad.w_pets = [{ ...good1, id: "x1", hp: 5000 }, { ...good1, id: "x2", pet_id: "no-such" }, { ...good1, id: "x3", character_id: P.shut }, { ...good1, buff_to: P.shut }];
