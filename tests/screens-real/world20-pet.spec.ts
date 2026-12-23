@@ -156,8 +156,15 @@ test("펫창: 없음 → 얻기 → 이름 짓기 · 버프 줄 사람 · 먹이
   await expect(log(c.page)).not.toContainText("육포를 줬어요");
   await shot(m.page, "06-fed");
   // 〈받을 것〉
-  await pressChip(m.page, "까마귀를 부른다");
-  await expect(log(m.page)).toContainText('이슬은 이미 함께하는 펫이 있어서 "까마귀"를 받을 것에 맡아 뒀어요.');
+  // 소환 판정은 진짜 주사위예요(열에 둘은 실패) — 될 때까지 다시 불러요
+  const kept = '이슬은 이미 함께하는 펫이 있어서 "까마귀"를 받을 것에 맡아 뒀어요.';
+  for (let i = 0; i < 12 && !(await log(m.page).textContent())!.includes(kept); i++) {
+    const miss = log(m.page).getByText('이슬이 펫 "까마귀"를 얻지 못했어요.');
+    const was = await miss.count();
+    await pressChip(m.page, "까마귀를 부른다");
+    await expect.poll(async () => (await miss.count()) > was || (await log(m.page).textContent())!.includes(kept), { timeout: 15_000 }).toBe(true);
+  }
+  await expect(log(m.page)).toContainText(kept);
   await m.page.getByTestId("claims-open").click();
   const claim = m.page.getByTestId("claim-list");
   await expect(claim).toContainText("까마귀");
