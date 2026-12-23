@@ -2,6 +2,8 @@
 import type { WorldReason } from "./can";
 import type { CraftSet, FarmSet } from "./crafts";
 import type { BoxSet } from "./bases";
+import type { LetterSet } from "./letters";
+import type { CommSet } from "./comms";
 import type { ActKind } from "./engine/acts";
 import type { RollRules, SysRules } from "./rollRules";
 import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
@@ -79,7 +81,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -181,6 +183,9 @@ export type WorldFields = {
   farmSet: FarmSet;
   /** 세계 설정 › 시스템 › 공동 창고(W7-② — 규칙 묶음의 `box`) */
   boxSet: BoxSet;
+  /** 세계 설정 › 시스템 › 편지 · 통신(W7-③ — 규칙 묶음의 `letter` · `comm`) */
+  letterSet: LetterSet;
+  commSet: CommSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
@@ -330,7 +335,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean };
+  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -441,7 +446,7 @@ export type EntryView = {
   /** 내 캐릭터가 받은 퀘스트 초대의 수(시스템 탭의 딱지 — W6-②) */
   invs: Record<string, number>;
   /** 받을 완성품 · 거둘 칸의 수(내 캐릭터마다 — 시스템 탭의 딱지 · 0이면 없음)와 다음에 끝나는 때(W7-①) */
-  due: Record<string, { craft: number; farm: number }>; dueNext: string | null;
+  due: Record<string, { craft: number; farm: number; /** 도착해서 아직 안 읽은 편지(W7-③ — 오는 중인 편지는 수에도 안 넣어요 · Y122) */ letter: number }>; dueNext: string | null;
 };
 /** 누르기 · 답하기의 답 — settled = 밀린 것(시간 끝 · 빠진 사람)만 계산하고 끝났어요(화면이 새로 받아요) · stuck = 행동할 수 없어 턴만 지남 */
 export type RunDone = { settled: boolean; run: string | null; stuck?: true };
@@ -577,3 +582,36 @@ export type StoreLog = { at: string; day: number; who: string; k: "put" | "take"
 export type StoreView = { char: { id: string; name: string }; can: boolean; gm: boolean; why: string | null; slots: number; take: "all" | "gm"; where: "any" | "camp"; bag: number; rows: StoreFace[]; mine: StoreFace[]; log: StoreLog[] };
 /** 부탁에 답한 뒤 — void = 그사이 바뀌어서 저절로 취소됐어요 */
 export type AskDone = { settled: boolean; st: "ok" | "no" | "cancel" | "void" | null };
+
+/* ── 편지 · 통신 · 성장(W7-③ · D11-W7-3) ── */
+
+/**
+ * 편지 하나 — 받는 캐릭터의 주인에게는 **도착한 것만**(오는 중인 것은 있는지도 안 와요 — Y122) · GM 쪽에는 오는 중인 것도(came = false).
+ * who = 받은 편지면 보낸 이 · 보낸 편지면 받는 이 · arrive = 도착하는 때(null = 다음 시간대) · read · taken은 보낸 사람에게 안 와요(null — D11-W7-3 6장 5번)
+ */
+export type LetterFace = {
+  id: string; who: string; kind: "char" | "mpc" | "quest"; title: string; body: string; at: string; came: boolean; arrive: string | null; read: boolean | null;
+  item: { n: string; c: number } | null; taken: boolean | null;
+};
+/** 편지창 — can = 지금 쓸 수 있나 · busy = 다른 방에 묶임(물건만 못 붙여요) · dead = 사망(받기를 못 해요) · mine = 내 캐릭터인가 · to = 받을 수 있는 캐릭터 · bag = 붙일 수 있는 물건 */
+export type LettersView = {
+  char: { id: string; name: string }; mine: boolean; can: boolean; busy: boolean; dead: boolean; set: LetterSet; tzOn: boolean;
+  inbox: LetterFace[]; sent: LetterFace[]; to: { id: string; n: string; dead: boolean }[]; bag: { row: string; n: string; c: number }[];
+};
+/** 보낸 답 — arrive = 도착하는 때(null = 다음 시간대) */
+export type LetterSent = { arrive: string | null };
+
+/** 무전 창 — why = 보낼 수 없는 까닭 · rooms = 내가 읽을 수 있는, 안 숨긴 열린 방만(Y127) · have = 지금 화폐 · 쓸 아이템의 수 · used = 오늘 보낸 수 */
+export type RadioView = {
+  char: { id: string; name: string }; can: boolean; set: Omit<CommSet, "pl">; names: { item: string; bat: string; places: string[] }; coin: string;
+  why: "comm_item" | "comm_here" | "comm_day" | "no_money" | "comm_bat" | null; used: number; have: number; rooms: { id: string; name: string; far: "comm_empty" | "comm_far" | "comm_noitem" | null }[];
+};
+
+/** 성장창 — acts = 남은 훈련 횟수(무제한이면 null) · where = 지금 볼 수 있는 곳의 훈련 진입만(Y131) */
+export type GrowthView = {
+  char: { id: string; name: string }; acts: { left: number; max: number } | null; stats: { n: string; v: number }[]; traits: { n: string; v: number }[]; max: { stat: number; trait: number };
+  where: { place: string; name: string; n: number }[]; log: { at: string; day: number; k: "train" | "edu"; n: string; res: string; cost: string }[];
+};
+
+/** (제어판 › 멤버 › 세계형) 제때 오는 알림 — st: ok 켜짐 · off 아직 배포 전 · nourl 홈 주소를 모름 · absent 이 DB에 예약이 없음 · denied 켜지 못함(code) / hit = 마지막으로 우리 서버에 닿은 때 */
+export type WakeLook = { st: "ok" | "off" | "nourl" | "absent" | "denied"; code: string; hit: string | null };

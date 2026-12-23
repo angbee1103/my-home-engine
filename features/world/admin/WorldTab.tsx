@@ -26,6 +26,7 @@ import { useAct } from "../useAct";
 import { useWorldHome } from "../useWorldHome";
 import styles from "../world.module.css";
 import { LiveCard } from "./LiveCard";
+import { WakeCard } from "./WakeCard";
 import adm from "./admin.module.css";
 
 const A = WT.admin;
@@ -58,6 +59,7 @@ export function WorldTab() {
       </Card>
       {h.on && worldCan(me, "world.owner", null).result === "ok" ? <OwnerWorlds onAsk={setAsk} /> : null}
       {h.on ? <LiveCard /> : null}
+      {h.on ? <WakeCard /> : null}
       {h.on && isOk(may("world.promote")) ? <WorldOnlyMembers onAsk={setAsk} /> : null}
       <AskDialog spec={ask} onClose={() => setAsk(null)} />
     </div>

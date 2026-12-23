@@ -63,4 +63,9 @@ export const R: Line[] = [
   { id: "R13-store", who: ["co", "co2"], seat: "in_room", action: "w_store_take", target: "item:공동 창고의 마지막 하나", via: ["api"], expect: "ok", say: "공동 창고의 마지막 하나를 둘이 동시에 꺼내기 — 한 사람만(R13의 창고 몫)", since: "W7-2" },
   { id: "R15-base", who: "co", seat: "in_room", action: "w_base_build", target: "fac:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "짓기를 같은 번호표로 두 번 누름(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 거점 몫)", since: "W7-2" },
   { id: "R15-store", who: "co", seat: "in_room", action: "w_store_take", target: "item:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "창고에 넣기 · 꺼내기 · 승인을 같은 번호표로 두 번 누름 — 한 번만 · 답은 같음(R15의 창고 몫)", since: "W7-2" },
+  // ── W7-③ 편지 · 통신(D11-W7-3 5장) — 해 보는 일은 tests/db/world-letter.test.ts ──
+  { id: "R35", who: "co2", seat: "in_room", action: "w_letter_take", target: "letter:두 기기에서 동시에 · 같은 번호표로 두 번", via: ["api"], expect: "ok", say: "[같이 온 것 받기]를 두 기기에서 동시에 · 같은 번호표로 두 번 — 물건은 한 번만", since: "W7-3" },
+  { id: "R36", who: "co", seat: "in_room", action: "w_letter_send", target: "item:마지막 하나", via: ["api"], expect: "ok", say: "마지막 물건 하나를 편지에 붙이기와 주기 · 창고 넣기가 겹침 — 한쪽만 · 늦은 쪽은 거절", since: "W7-3" },
+  { id: "R37", who: "co2", seat: "in_room", action: "w_due", target: "world:예약과 화면이 같은 순간", via: ["api"], expect: "ok", say: "1분 예약과 \"누가 세계를 열 때\"가 같은 순간에 같은 것을 봄 — 알림은 한 번(수도 안 겹침)", since: "W7-3" },
+  { id: "R15-letter", who: "co", seat: "in_room", action: "w_letter_send", target: "letter:같은 번호표로 두 번", via: ["api"], expect: "ok", say: "편지 보내기 · 무전 보내기를 같은 번호표로 두 번(끊겨서 다시 보냄) — 한 번만 · 답은 같음(R15의 편지 몫)", since: "W7-3" },
 ];

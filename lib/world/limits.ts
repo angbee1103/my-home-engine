@@ -337,3 +337,21 @@ export const BASE = {
 export const STORE = { slots: { min: 10, max: 500, step: 10 }, slots0: 50, log: 300, per: 20, logPer: 20 } as const;
 /** 승인을 기다리는 부탁 — max = 한 캐릭터가 같이 걸 수 있는 수(교환의 끝과 같게) */
 export const ASK = { max: 5 } as const;
+
+/* ── 편지 · 통신 · 성장(W7-③ · 기획서 10장 · 시안 World-Sys `sxMailV` `sxTrainV` · World-Set · D11-W7-3) ── */
+
+/**
+ * 편지 — title · body = 제목 · 내용 글자 · min = "N분 뒤"의 끝과 간격(처음 값 m0) · pickDays = 보내는 사람이 정하는 때의 끝(지금부터 며칠) · day = 한 캐릭터가 하루에 보내는 수(도배 막기)
+ * - questHour = 퀘스트 보상 편지가 오는 시각(다음 날 아침) · list = 한 번에 받는 통 수(받은 · 보낸 저마다) · card = 대화방 카드에 보이는 내용 글자 · per · perMobile = 편지창의 한 쪽
+ */
+export const LETTER = {
+  title: 30, body: 500, min: { min: 5, max: 240, step: 5 }, m0: 30, pickDays: 30, day: 50, questHour: 9, list: 200, card: 200, per: 6, perMobile: 5,
+} as const;
+/** 통신(무전) — name = 수단 이름 · text = 한 번에 보내는 글 · places = 고를 수 있는 장소 수 · day · coin = 제한의 끝과 처음 값 · hide = 지지직(낱말 몇에 하나) · hole = 가린 글자 */
+export const COMM = { name: 8, text: 80, places: 100, day: { min: 1, max: 20 }, day0: 5, coin: { min: 1, max: 100 }, coin0: 5, hide: 4, hole: "▒" } as const;
+/** 성장 — log = 한 캐릭터에 남기는 훈련 · 교육 기록 수 · per = 성장창의 한 쪽(특성 · 기록) · places = 훈련하는 곳의 끝 */
+export const GROWTH = { log: 200, per: 8, traits: 4, places: 30 } as const;
+/**
+ * 제때 오는 알림(1분 예약) — each = 한 번에 집는 줄 수(표마다 · 나머지는 다음 1분에) · pingH = 끝난 것이 없어도 닿는지 한 번 보는 간격(시간) · worlds = 한 번에 보는 세계 수
+ */
+export const WAKE = { each: 200, pingH: 24, worlds: 50 } as const;

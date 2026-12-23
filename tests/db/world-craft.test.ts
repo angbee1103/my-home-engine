@@ -160,7 +160,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await cv("co2", P.two)).jobs).toEqual([]);
     // 다른 사람의 진입 줄 · 플레이 화면에도 없음(시스템 탭의 수는 자기 캐릭터만)
     await pass(1);
-    expect((await good<EntryView>("co", "w_entries", R.open)).due).toEqual({ [P.one]: { craft: 1, farm: 0 } });
+    expect((await good<EntryView>("co", "w_entries", R.open)).due).toEqual({ [P.one]: { craft: 1, farm: 0, letter: 0 } });
     for (const who of ["co2", "member1", "owner"] as const) {
       const e = await call(who, "w_entries", R.open);
       expect(JSON.stringify([e, await call(who, "w_play", W.guest)]), who).not.toMatch(/말린 버섯|"craft":1/);
@@ -512,7 +512,7 @@ describe("제작 · 키우기 연습실", () => {
     expect((await call("co", "w_lab", R.open, "ripe", null, key())).ok, "참여자는 못 눌러요").toBe(false);
     expect((await good<{ n: number }>("member1", "w_lab", R.open, "ripe", null, key())).n).toBe(2);
     const e = await good<EntryView>("co", "w_entries", R.open);
-    expect([e.due, e.dueNext]).toEqual([{ [P.one]: { craft: 1, farm: 1 } }, null]);
+    expect([e.due, e.dueNext]).toEqual([{ [P.one]: { craft: 1, farm: 1, letter: 0 } }, null]);
     expect((await cv()).jobs[0]!.done).toBe(true);
     expect((await fv()).crop.plots[0]!.p!.ripe).toBe(true);
   });

@@ -104,6 +104,12 @@ export type WorldReason =
   | "base_max" | "base_cond" | "base_pay" | "base_cost" /** 최대 레벨 · 짓는 조건 · 못 내는 곳 · 비용 모자람(Y115) */
   | "ask_wait" | "ask_many" | "ask_gone" /** 이미 부탁이 걸려 있음 · 기다리는 부탁이 너무 많음 · 이미 끝난 부탁(Y121) */
   | "store_gone" | "store_full" | "store_camp" /** 창고에 그만큼 없음 · 창고에 자리 없음 · 베이스캠프에서만 쓰는 창고(Y119 · Y120) */
+  /* ── 편지 · 통신(W7-③ · D11-W7-3) ── */
+  | "letter_off" | "comm_off" /** 그 시스템을 끈 세계 */
+  | "letter_to" | "letter_when" | "letter_att" | "letter_many" /** 받을 수 없는 사람 · 고를 수 없는 때 · 물건을 못 넣는 세계 · 하루 끝(Y123 · Y124 · Y126) */
+  | "letter_gone" /** 없는 편지 · 이미 받은 물건(Y125) */
+  | "comm_item" | "comm_here" | "comm_day" | "comm_bat" /** 수단이 없음 · 여기서는 안 닿음 · 오늘 다 씀 · 쓸 아이템 없음(Y129) */
+  | "comm_empty" | "comm_far" | "comm_noitem" /** 받는 방에 아무도 없음 · 안 닿는 곳 · 수단이 없는 방 */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -217,6 +223,12 @@ type WorldTargets = {
   /** 거점(짓기 · 올리기) · 공동 창고(넣기 · 꺼내기) — W7-② · 위와 같은 자격(창은 "bag.see"로 봐요 — 구경꾼 0 · Y113) */
   "base.act": ItemTarget;
   "store.act": ItemTarget;
+  /** 편지 쓰기 · 무전 보내기 — W7-③ · 위와 같은 자격(다른 방에 묶여 있어도 글 · 무전은 돼요 — P14) */
+  "letter.act": ItemTarget;
+  "comm.act": ItemTarget;
+  /** 편지 읽음 표시 · 같이 온 것 받기 — 받는 캐릭터의 주인만 · 어느 방에 있든. 읽기는 사망했어도 · 완결한 세계에서도(기획서 "죽은 내 캐릭터가 받은 편지는 계속 봐요") */
+  "letter.read": ClaimTarget;
+  "letter.take": ClaimTarget;
   /** 승인 부탁에 답하기 — 승인 · 거절 = GM 쪽 / 취소 = 부탁한 캐릭터의 주인 */
   "ask.answer": WorldTarget & { act: "ok" | "no" | "cancel"; own: boolean; done: boolean };
   /** 교환 수락 · 거절(받는 쪽) / 취소(보낸 쪽) — side = 이 사람이 그 교환의 어느 쪽 캐릭터의 주인인가(GM 쪽은 봐도 못 눌러요) */
@@ -373,6 +385,11 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
       if (w.status === "prep" || !(m.act === "cancel" ? m.own && (gm || player(v, w)) : gm)) return HIDDEN;
       return !playing(w) ? stop("world_done") : m.done ? stop("room_done") : OK;
     }
+    case "letter.read": {
+      const m = target as ClaimTarget;
+      return w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w)) ? HIDDEN : OK;
+    }
+    case "letter.take":
     case "claim.take":
     case "claim.drop": {
       const m = target as ClaimTarget;
@@ -392,7 +409,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "craft.act":
     case "farm.act":
     case "base.act":
-    case "store.act": {
+    case "store.act":
+    case "letter.act":
+    case "comm.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

@@ -10,6 +10,7 @@
  *   POSTGRES_URL              서버가 평소에 쓰는 주소(거래 모드 6543) — 여기서는 닿는지만 봐요.
  */
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,7 @@ import postgres from "postgres";
 import { dbSsl } from "../../db/ca.mjs";
 import { runChecks } from "../../db/checks.mjs";
 import { MigrateError, applyMigrations, diagnoseUrl, explainConnectError, listMigrations } from "../../db/runner.mjs";
+import { homeUrl } from "./homeUrl.mjs";
 import { installedHome, pendingIds, recordUpdateBackup, takeUpdateBackup } from "./autoBackup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -74,6 +76,10 @@ async function main() {
     // 세계형 실시간의 채널 잠금 규칙 — 빌드마다 한 번 더 봐요(실시간을 나중에 켠 프로젝트도 다시 배포하면 달리게). 안 달려도 빌드는 이어가요
     const [rt] = await sql`select app.w_rt_setup() as r`;
     say(`세계형 실시간의 잠금 규칙: ${rt.r === "ok" ? "달려 있어요" : rt.r === "absent" ? "이 DB에는 실시간이 없어요(세계의 새 글은 [새 글 보기]로 받아요)" : `달지 못했어요(${rt.r}) — 제어판 › 멤버 › 세계형 › [실시간 확인]에서 다시 봐 주세요`}`);
+    // 제때 오는 알림(세계형 W7-③) — DB의 1분 예약을 켜요. 우리 서버를 부를 때 보여 줄 비밀 값은 여기서 한 번 만들고(DB에만 · 기록에 안 찍어요), 안 켜져도 빌드는 이어가요
+    await sql`insert into app.home_secrets (name, value) values ('wake_key', ${randomBytes(32).toString("base64url")}) on conflict (name) do nothing`;
+    const [wk] = await sql`select app.w_wake_setup(${homeUrl(process.env)}) as r`;
+    say(`세계형의 제때 오는 알림(1분 예약): ${wk.r === "ok" ? "켜져 있어요" : wk.r === "nourl" ? "이 홈의 주소를 몰라서 껐어요" : wk.r === "absent" ? "이 DB에는 예약 기능이 없어요" : `켜지 못했어요(${wk.r})`}${wk.r === "ok" ? "" : " — 끝난 것은 누가 그 세계를 열 때 알려요"}`);
     if (made) {
       const keep = Number(/beforeUpdate: (\d+)/.exec(readFileSync(join(root, "lib/config/limits.ts"), "utf8"))?.[1] ?? "3");
       try {

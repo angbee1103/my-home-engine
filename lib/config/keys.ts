@@ -338,7 +338,7 @@ export const LOCAL_KEYS = {
  * backup_due = 백업할 때가 됨 · storage = 사진 저장 공간이 거의 참 · usage_check = 달마다 "이번 달 사용량을 확인해 주세요"(주인 · 24 문서 8장 ① · B14).
  * V2(세계) 종류는 더하기만 해요(D1 2-3).
  */
-export const NOTIFY_KINDS = ["memo", "comment", "calendar", "join", "co_backup", "co_reset", "backup_due", "storage", "usage_check", "w_invite", "w_join", "w_char_wait", "w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask"] as const;
+export const NOTIFY_KINDS = ["memo", "comment", "calendar", "join", "co_backup", "co_reset", "backup_due", "storage", "usage_check", "w_invite", "w_join", "w_char_wait", "w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask", "w_hand"] as const;
 /** 알림 설정 › 알림 종류에서 켜고 끄는 것(D8 4-2 "끌 수 있나 ○") — 나머지는 늘 와요(backup_due는 백업 탭의 스위치) */
 export const NOTIFY_KINDS_OPTIONAL = ["memo", "comment", "calendar", "join"] as const;
 /** 받는 방법(D8 4-4) — site = 사이트 안(종 모양) · push = 기기 알림(이 기기에서만). 디스코드는 뺐어요(실험 24에서 기기 알림이 제때 와서 — D10-B13 211) */

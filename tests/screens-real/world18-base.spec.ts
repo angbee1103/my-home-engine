@@ -114,7 +114,7 @@ test("거점창: 못 짓는 까닭 → 자재 챙기기 → 짓기(방 줄 · �
   await open(c.page);
   await open(m.page);
   await sysTab(m.page).click();
-  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(5);
+  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(7);
   await shot(m.page, "01-sys-list");
   await goSys(m.page, "base");
   await expect(pane(m.page, "base").getByTestId("base-place")).toHaveText("장터의 시설");

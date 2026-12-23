@@ -1047,3 +1047,69 @@
 .thead > .tbar {
   height: 6px;
 }
+
+/* 무전 줄(W7-③ · 시안 World-Cards .rdo) — 지지직은 글이 가끔 떨려요(움직임 줄이기면 멈춤) */
+.radio {
+  display: grid;
+  gap: 3px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--w-wn);
+  border-radius: var(--w-rd);
+  background-color: color-mix(in srgb, var(--w-wn) 10%, var(--w-sf));
+  color: var(--w-tx);
+}
+
+.radio > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: color-mix(in srgb, var(--w-wn) 62%, var(--w-tx));
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.radio > small > svg {
+  flex: none;
+}
+
+.radio > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.radio > p.rmu {
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .radio[data-fx="1"] > p:not(.rmu) {
+    animation: radio-static 2.6s steps(1) infinite;
+  }
+}
+
+@keyframes radio-static {
+  0%,
+  90% {
+    transform: none;
+    opacity: 1;
+  }
+
+  91% {
+    transform: translateX(2px);
+    opacity: 0.55;
+  }
+
+  94% {
+    transform: translateX(-2px);
+    opacity: 0.85;
+  }
+
+  97% {
+    transform: none;
+    opacity: 0.6;
+  }
+}

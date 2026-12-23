@@ -153,10 +153,10 @@ async function passTime(ms: number): Promise<void> {
 }
 
 /** 요청 하나를 진짜 문에 — 답을 메모리 판의 답과 같은 모양으로 */
-async function door(req: Req, room: string = R.open): Promise<Res> {
+async function door(req: Req, room: string = R.open, one = true): Promise<Res> {
   const who = (char: string | null): Person => (char === null ? "member1" : (OWNER[char] ?? "co"));
-  // 시계 보기는 참여자가(갈라진 새 방은 핀 없는 장소에 있을 수 있어서 — 볼 수 있는 GM이)
-  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : as(req.t === "tick" && room === R.open ? "co" : "member1"));
+  // 시계 보기는 참여자가(갈라진 새 방 · 하나가 떠난 방은 핀 없는 장소에 있을 수 있어서 — 볼 수 있는 GM이) · one = 하나가 그 방에 있나
+  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : as(req.t === "tick" && room === R.open && one ? "co" : "member1"));
   const r =
     req.t === "press" ? await b.call("w_press", room, ENTRY, req.char, req.day, key())
     : req.t === "answer" ? await b.call("w_answer", room, req.block, req.act, req.char, key())
@@ -224,9 +224,10 @@ async function one(seed: number): Promise<{ steps: number }> {
     }
     sim.now = Date.now() + shift;
     const memRoom = sim.board.room;
+    const oneIn = sim.board.chars.some((c) => c.id === P.one);
     const mem = sim.request(req, diceOf(rngOf(seed * 31 + steps)));
     _setRollForTests(diceOf(rngOf(seed * 31 + steps)));
-    const db = await door(req, dbRoom(memRoom));
+    const db = await door(req, dbRoom(memRoom), oneIn);
     expect(db, at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);
     // 한 요청에 새 방이 여럿이면 생긴 때가 같아서 차례로는 못 짝지어요 — 장소 · 든 캐릭터로 짝지어요(같은 모습이면 생긴 차례)
     const fresh = (await sql`
@@ -268,7 +269,9 @@ async function one(seed: number): Promise<{ steps: number }> {
     const born = sim.born.get(m) ?? 0;
     const want = sim.log.filter((l, i) => l.room === m || (l.room === "*" && i >= born));
     const by = (a: string, b: string) => (a < b ? -1 : 1);
-    expect(got.map((x) => [x.kind, x.scope, [...(x.to_chars as string[])].sort(by), x.body, st0(x.card)]), at(`대화방의 줄 — ${m}`)).toEqual(want.map((l) => [l.kind, l.scope, [...l.to].sort(by), l.text, l.st]));
+    // 나중에 오는 편지의 "언제"(W7-③)는 두 시계가 달라서(메모리 판의 시계만 앞으로 감) 빼고 견줘요
+    const say = (t: string) => t.replace(/ 편지 · \d\d\.\d\d \d\d:\d\d에 도착$/, " 편지 · (때)");
+    expect(got.map((x) => [x.kind, x.scope, [...(x.to_chars as string[])].sort(by), say(x.body as string), st0(x.card)]), at(`대화방의 줄 — ${m}`)).toEqual(want.map((l) => [l.kind, l.scope, [...l.to].sort(by), say(l.text), l.st]));
   }
   // 진짜 DB에 저장된 것에도 겉에 비밀이 없어요(GM만 보는 줄 · GM 덧칸은 빼고)
   for (const m of rows) if (m.scope !== "gm") expect(JSON.stringify([m.body, m.card]).includes("CANARY-"), at(`저장된 줄에 숨겨야 하는 것 — ${String(m.body)}`)).toBe(false);

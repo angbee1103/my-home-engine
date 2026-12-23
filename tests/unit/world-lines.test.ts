@@ -171,7 +171,7 @@ describe("대화의 줄", () => {
   const rm = (id: string, o: Partial<PlayRoom> = {}): PlayRoom => ({ id, name: id, mode: "all", hidden: false, done_at: null, last_at: "", chars: ["a", "x"], by: null, by_gm: false, mine: false, manage: false, unread: 0, place: null, move: false, tz: "", ...o });
   const view = (o: Partial<PlayView> = {}, status: PlayView["world"]["status"] = "live"): PlayView => ({
     world: { id: "w", board: "b", name: "세계", design: designDefault(), status, sys_name: "시스템", sys_pic: { t: "mark" } },
-    gm: false, joined: true, panes: { quest: false, craft: false, farm: false, base: false, storage: false }, rules: RULES_0, chars: [ch("a", { mine: true }), ch("d", { mine: true, body: "dead" }), ch("x")], rooms: [], slots: [], create: true, prefs: null, lab: false, bgm: { world: null, rooms: {} }, day: { n: 1, rules: DAY_RULES_0 }, ...o,
+    gm: false, joined: true, panes: { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false }, rules: RULES_0, chars: [ch("a", { mine: true }), ch("d", { mine: true, body: "dead" }), ch("x")], rooms: [], slots: [], create: true, prefs: null, lab: false, bgm: { world: null, rooms: {} }, day: { n: 1, rules: DAY_RULES_0 }, ...o,
   });
 
   it("줄에 그릴 버튼: 내 글 = 고치기 · 지우기 / 24시간 뒤 = 지우기만 / 남의 글 = GM만 지우기 / 시스템 줄 · 지운 줄 · 닫힌 방 = 없음", () => {

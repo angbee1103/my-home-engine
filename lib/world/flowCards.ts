@@ -5,7 +5,7 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②) · letter · radio(W7-③)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
 
@@ -75,7 +75,14 @@ export type BaseCard = { v: 1; t: "base"; fac: string; name: string; lv: number;
  * 비용 · 어디서 내는지는 GM 덧칸에만(겉에 안 실어요). st: 기다림 / 승인 / 거절 / 부탁한 사람이 취소 / 저절로 취소(방을 떠남 · 그사이 다른 사람이 지음 …)
  */
 export type AskCard = { v: 1; t: "ask"; what: "build" | "take"; who: Who; name: string; n: number; st: "wait" | "ok" | "no" | "cancel" | "void" };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard;
+/** 편지가 바로 도착함([편지] 블록 — W7-③ · 받은 캐릭터와 GM 쪽에게만 간 줄) — body = 앞부분만(나머지는 편지창에서) · att = 같이 온 것의 글 */
+export type LetterCard = { v: 1; t: "letter"; from: string; to: Who; body: string; more: boolean; att: string };
+/**
+ * 무전(W7-③ · 시안 World-Cards) — dir: in 받는 방 / out 보낸 방 · room = 상대 방의 이름(모두가 볼 수 있는 방일 때만 — 아니면 kind로 "비공개 대화방" · "다른 곳" · Y128)
+ * text = 그 방에 보이는 글(지지직이면 받는 방은 가린 글 — 원래 글은 GM 덧칸에만 · Y130) · fx = 지지직 연출
+ */
+export type RadioCard = { v: 1; t: "radio"; dir: "in" | "out"; who: Who; room: string; kind: "open" | "closed" | "hidden"; text: string; fx: boolean };
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -134,6 +141,15 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
     case "ask": {
       const w = who(c.who);
       return w ? { v: 1, t: "ask", what: c.what === "take" ? "take" : "build", who: w, name: str(c.name, 40), n: num(c.n, 1), st: one(c.st, ["wait", "ok", "no", "cancel", "void"] as const, "void") } : null;
+    }
+    case "letter": {
+      const w = who(c.to);
+      return w ? { v: 1, t: "letter", from: str(c.from, 60), to: w, body: str(c.body, 400), more: c.more === true, att: str(c.att, 80) } : null;
+    }
+    case "radio": {
+      const w = who(c.who);
+      const kind = one(c.kind, ["open", "closed", "hidden"] as const, "hidden");
+      return w ? { v: 1, t: "radio", dir: c.dir === "out" ? "out" : "in", who: w, room: kind === "open" ? str(c.room, 40) : "", kind, text: str(c.text, 200), fx: c.fx === true } : null;
     }
     default:
       return null;

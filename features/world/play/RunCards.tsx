@@ -224,7 +224,7 @@ export function GiveCardView({ g, who, can, onAnswer }: { g: GiveCard; who: Card
   return (
     <div className={styles.rcard} data-k="rcard" data-st={g.st} data-testid="give-card" data-act={g.act}>
       <div className={styles.rhead}>
-        <Icon name={g.act === "fx" ? "sparkle" : g.act === "quest" ? "wTodo" : "inbox"} size={18} />
+        <Icon name={g.act === "fx" ? "sparkle" : g.act === "quest" ? "wTodo" : g.act === "letter" ? "mail" : "inbox"} size={18} />
         <b data-testid="give-head">{g.head || HT.card.head[g.act]}</b>
         {wait ? <em>{HT.card.waitTag}</em> : null}
       </div>

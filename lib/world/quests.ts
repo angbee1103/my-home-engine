@@ -2,7 +2,7 @@
  * 퀘스트 · 교육(목록 "퀘스트" · "교육 · 훈련" — W6-② · 기획서 9 · 10장 · 시안 11-3 `KD.qs` · `KD.tr` · D11-W6-2 3장). 서버(블록 엔진 · 문)와 연습실이 같은 모양을 써요.
  *
  * - ★ 열쇠는 시안의 칸 이름 그대로예요(배포 뒤 못 바꿔요).
- *   퀘스트: n · d · from(mpc · board · block) · mpc · board · conds · goals[{ k, x, c, t }] · rewI[{ i, c }] · rewC · rewL[{ m, v }] · rewB · rewE · letter · letT · rep(once · again · daily) · retake · invite
+ *   퀘스트: n · d · from(mpc · board · block) · mpc · board · conds · goals[{ k, x, c, t }] · rewI[{ i, c }] · rewC · rewL[{ m, v }] · rewB · rewE · letter · letT · lfrom(편지를 보낸 MPC — W7-③ · 비우면 그 퀘스트를 준 MPC나 퀘스트 이름) · rep(once · again · daily) · retake · invite
  *   교육: n · say · stat · amt · conds · coin · item · itemN · chk(no · yes) · cs · cv · day
  * - 완수 조건 `k`: give 건네기(x = 아이템) · kill 처치(x = 적 — W8-①부터 셈) · place 장소 가기(x = 장소 · 지역) · flag 플래그(x = 플래그) · roll 판정 성공(x = 스탯).
  *   `t` = 보일 글(D11-W6-2 6장 2번 — 플래그 이름은 참여자에게 안 보내서). 비우면 종류마다 정해진 글.
@@ -23,7 +23,7 @@ export type QuestDef = {
   id: string; n: string; d: string;
   from: (typeof QUEST_FROM)[number]; mpc: string; board: string;
   conds: Cond[]; goals: Goal[];
-  rewI: { i: string; c: number }[]; rewC: number; rewL: { m: string; v: number }[]; rewB: number; rewE: Effect[]; letter: boolean; letT: string;
+  rewI: { i: string; c: number }[]; rewC: number; rewL: { m: string; v: number }[]; rewB: number; rewE: Effect[]; letter: boolean; letT: string; lfrom: string;
   rep: (typeof QUEST_REP)[number]; retake: boolean; invite: boolean;
   /** 목록에서 숨김(새로 못 받고 · 이미 받은 사람은 끝까지 — D11-W6-2 6장 9번) */
   hidden: boolean;
@@ -62,7 +62,7 @@ export function readQuest(qid: string, name: string, raw: unknown, hidden = fals
     conds: readConds(d.conds, Q.conds), goals,
     rewI: rows(d.rewI, Q.items).flatMap((r) => (id(r.i) ? [{ i: id(r.i), c: int(r.c, Q.itemN, 1) }] : [])),
     rewC: int(d.rewC, Q.coin, 0), rewL: rows(d.rewL, Q.love).flatMap((r) => (id(r.m) ? [{ m: id(r.m), v: int(r.v, Q.loveV, Q.loveV.min) }] : [])),
-    rewB: int(d.rewB, Q.bond, 0), rewE: readEffects(d.rewE), letter: d.letter === true, letT: body(d.letT, Q.letT),
+    rewB: int(d.rewB, Q.bond, 0), rewE: readEffects(d.rewE), letter: d.letter === true, letT: body(d.letT, Q.letT), lfrom: id(d.lfrom),
     rep: one(d.rep, QUEST_REP, "once"), retake: d.retake !== false, invite: d.invite !== false, hidden,
   };
 }

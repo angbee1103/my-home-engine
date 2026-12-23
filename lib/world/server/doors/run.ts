@@ -8,7 +8,7 @@ import { answer, chipsFor, gmChipsFor, press, runFace, settle, voidRun, type Act
 import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
-import { done, isFail, onceDoor, refuse, stop } from "../common";
+import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
 import { invitesOf } from "../questView";
 import { loadBoard, lockRun, needsNotice, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
@@ -90,6 +90,12 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
     const run = x.b.run;
     // 다 된 제작 · 거둘 칸(W7-①) — 내 캐릭터 것만(시스템 탭의 딱지)
     const due = mine.map((c) => ({ id: c.id, ...dueOf(x.b.sheets.get(c.id), kit.now, x.b.sys) }));
+    // 도착해서 아직 안 읽은 편지(W7-③) — 오는 중인 것은 수에도 안 넣어요(Y122)
+    const mail = new Map(
+      x.b.sys.letter && mine.length
+        ? ((await ctx.tx`select to_char, count(*)::int as n from app.w_letters where to_char = any(${mine.map((c) => c.id)}) and read_at is null and arrive_at <= ${ctx.now}::timestamptz group by to_char`) as unknown as Raw[]).map((m) => [m.to_char as string, Number(m.n)] as const)
+        : [],
+    );
     const nexts = due.flatMap((d) => (d.next === null ? [] : [d.next]));
     // 진행 중인 방: 이름은 그 사람에게 보이는 진입일 때만(숨긴 진입의 이름이 새지 않게)
     const seen = run ? Object.values(chips).flat().find((c) => c.id === run.entry) : undefined;
@@ -104,7 +110,7 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       timer: timerFace(x.b),
       votes: myVotes(x.b, mine.map((c) => c.id)),
       invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
-      due: Object.fromEntries(due.filter((d) => d.craft + d.farm > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm }])),
+      due: Object.fromEntries(due.map((d) => ({ ...d, letter: mail.get(d.id) ?? 0 })).filter((d) => d.craft + d.farm + d.letter > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm, letter: d.letter }])),
       dueNext: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
     });
   },

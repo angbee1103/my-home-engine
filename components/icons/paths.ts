@@ -130,6 +130,9 @@ export const ICON_PATHS = {
   /* 세계형 교환 · 받을 것(W3-②) */
   swap: [{ d: "M4 8h14M14 4l4 4-4 4" }, { d: "M20 16H6M10 12l-4 4 4 4" }],
   inbox: [{ d: "M4 13l2-8h12l2 8v6H4z" }, { d: "M4 13h5l1 2h4l1-2h5" }],
+  /* 세계형 편지 · 무전(W7-③) */
+  mail: [{ d: "M3 5.5h18v13H3z" }, { d: "M3 6.5l9 6.5 9-6.5" }],
+  radio: [{ d: "M7 8.5h10v12H7z" }, { d: "M9 8.5V3" }, { d: "M10 12h4M10 15h4" }],
 } satisfies Record<string, IconPath[]>;
 
 export type IconName = keyof typeof ICON_PATHS;

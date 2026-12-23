@@ -17,7 +17,10 @@ import { w_room_delete, w_room_restore, w_room_trash } from "./roomTrash";
 import { w_act_fill, w_act_view } from "./acts";
 import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "./mpc";
 import { w_craft, w_craft_make, w_craft_take, w_farm, w_farm_care, w_farm_clear, w_farm_plant, w_farm_reap } from "./craft";
-import { w_due } from "./due";
+import { w_due, w_wake_look } from "./due";
+import { w_letter_read, w_letter_send, w_letter_take, w_letters } from "./letter";
+import { w_radio, w_radio_send } from "./comm";
+import { w_growth } from "./growth";
 import { w_ask_answer, w_base, w_base_build, w_store, w_store_put, w_store_take } from "./base";
 import { w_board, w_quest_answer, w_quest_done, w_quest_invite, w_quest_quit, w_quest_take, w_quests } from "./quest";
 import { w_create, w_delete, w_save, w_status } from "./edit";
@@ -46,6 +49,7 @@ export const WORLD_DOORS = {
   w_mpc, w_shop_buy, w_shop_sell, w_gift, w_edu,
   w_craft, w_craft_make, w_craft_take, w_farm, w_farm_plant, w_farm_care, w_farm_reap, w_farm_clear, w_due,
   w_base, w_base_build, w_store, w_store_put, w_store_take, w_ask_answer,
+  w_letters, w_letter_send, w_letter_read, w_letter_take, w_radio, w_radio_send, w_growth, w_wake_look,
   w_quests, w_board, w_quest_take, w_quest_done, w_quest_quit, w_quest_invite, w_quest_answer,
   w_rt_token, w_rt_probe, w_rt_ping,
 };

@@ -20,7 +20,7 @@ export const HT = {
     none: "받은 사람이 없어요",
     voided: "끝난 진행이에요",
     noAct: "구경만 할 수 있어요",
-    head: { gain: "얻기", lose: "잃기", fx: "효과", quest: "퀘스트" } as const,
+    head: { gain: "얻기", lose: "잃기", fx: "효과", quest: "퀘스트", letter: "편지" } as const,
   },
   /* 세계 설정 › 디자인 › 브금(시안 11-1 · 21 문서 3장) */
   set: {

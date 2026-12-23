@@ -16,6 +16,7 @@ import { len } from "@/lib/world/text-clean";
 import { WT } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
 import { TT as TimeT } from "@/lib/world/textTime";
+import { CMT } from "@/lib/world/textLetter";
 import { TT } from "@/lib/world/textTrade";
 import type { PlayChar, SpeakAs } from "@/lib/world/types";
 import { Face } from "../char/parts";
@@ -41,6 +42,8 @@ type Props = {
   onPhoto: (v: Voice) => void;
   /** 주기 · 교환(W3-②) — 말하는 이가 내 캐릭터일 때만 */
   onGive: (v: Voice) => void;
+  /** 무전(W7-③) — 통신을 켠 세계에서 말하는 이가 내 캐릭터일 때만 */
+  onRadio?: ((v: Voice) => void) | null;
   onGm: (() => void) | null;
   /** (GM 모드) 행동 횟수 채우기(D11-W5-3 14장) — 셀 행동 횟수가 있는 세계의 GM 모드에서만 */
   onFill?: (() => void) | null;
@@ -48,7 +51,7 @@ type Props = {
   onWho?: (key: string) => void;
 };
 
-export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onGm, onFill = null, onWho }: Props) {
+export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onGm, onFill = null, onWho }: Props) {
   const toast = useToast();
   const narrow = useNarrow();
   const [d, setD] = useState(() => readDraft(room));
@@ -130,6 +133,12 @@ export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, on
             <button type="button" onClick={() => (setPop(""), onGive(me))} data-testid="give-open">
               <b>{TT.menu}</b>
               <small>{TT.menuSub}</small>
+            </button>
+          ) : null}
+          {onRadio && me.as.t === "char" ? (
+            <button type="button" onClick={() => (setPop(""), onRadio(me))} data-testid="radio-open">
+              <b>{CMT.menu}</b>
+              <small>{CMT.menuSub}</small>
             </button>
           ) : null}
         </div>

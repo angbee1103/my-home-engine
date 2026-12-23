@@ -101,6 +101,9 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_storage", readers: "참여자 · GM 쪽(공동 창고 — 문으로만 · W7-②)", direct: false, inner: false, since: "W7-2" },
   { name: "app.w_storage_log", readers: "참여자 · GM 쪽(창고의 기록 — 문으로만 · 구경꾼 0 · W7-②)", direct: false, inner: false, since: "W7-2" },
   { name: "app.w_asks", readers: "아무도(승인을 기다리는 부탁 — 서버만 · 겉은 부탁 카드로 · W7-②)", direct: false, inner: false, since: "W7-2" },
+  { name: "app.w_letters", readers: "받는 캐릭터의 주인(도착한 것만) · 보낸 캐릭터의 주인 · GM 쪽(문으로만 · 편지창 · W7-③)", direct: false, inner: false, since: "W7-3" },
+  { name: "app.w_growth_log", readers: "그 캐릭터의 주인 · GM 쪽(문으로만 · 성장창 · W7-③)", direct: false, inner: false, since: "W7-3" },
+  { name: "app.w_wake", readers: "아무도(1분 예약의 상태 한 줄 — 서버만 · 겉은 제어판의 점검 줄로 · W7-③)", direct: false, inner: false, since: "W7-3" },
 ];
 
 /**

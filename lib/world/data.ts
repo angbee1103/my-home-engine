@@ -11,6 +11,7 @@ import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, 
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
+import type { GrowthView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { CharState, WorldStatus } from "./keys";
 
@@ -178,3 +179,15 @@ export const w_base_build = write<[string, string, string, "inv" | "box"], MakeD
 export const w_store_put = write<[string, string, string, number], MakeDone>("w_store_put");
 export const w_store_take = write<[string, string, string, number], MakeDone>("w_store_take");
 export const w_ask_answer = write<[string, "ok" | "no" | "cancel"], AskDone>("w_ask_answer");
+
+/* ── 편지 · 통신 · 성장(W7-③) ── */
+export const w_letters = remote<(char: string, room: string | null) => Promise<Result<LettersView>>>("w_letters");
+/** at = 도착할 때(ISO 글 · "보내는 사람이 정함"인 세계에서만 — 없으면 바로) */
+export const w_letter_send = write<[string, string, { to: string; title: string; body: string; row: string | null; n: number; at: string | null }], LetterSent>("w_letter_send");
+export const w_letter_read = remote<(id: string) => Promise<Result<{ done: true }>>>("w_letter_read");
+export const w_letter_take = write<[string], BagDone>("w_letter_take");
+export const w_radio = remote<(char: string, room: string | null) => Promise<Result<RadioView>>>("w_radio");
+export const w_radio_send = write<[string, string, string, string], { done: true }>("w_radio_send");
+export const w_growth = remote<(char: string, room: string | null) => Promise<Result<GrowthView>>>("w_growth");
+/** (제어판) 제때 오는 알림이 켜져 있나 */
+export const w_wake_look = remote<() => Promise<Result<WakeLook>>>("w_wake_look");

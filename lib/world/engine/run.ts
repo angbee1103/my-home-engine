@@ -10,9 +10,10 @@ import { josa } from "@/lib/text/josa";
 import { ENTRY_SYS, ROLL_SYS, type RollKind } from "../keys";
 
 export const josaOf = (pair: "이/가" | "을/를" | "으로/로", w: string) => josa(w, pair);
-import { DAY_EDGE } from "../limits";
+import { DAY_EDGE, LETTER } from "../limits";
 import { DAY_RULES_0, type DayRules } from "../day";
-import type { BaseCard, BoardCard, FlowCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import type { BaseCard, BoardCard, FlowCard, LetterCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
+import { GT, LT, timesOf } from "../textLetter";
 import { ET } from "../textBase";
 import { facLv, facName } from "./facLv";
 import { QT } from "../textQuest";
@@ -24,7 +25,7 @@ import { castVote, gmVote, guess, passTime, pause, settleTimer, showEnding, star
 import { dieOf, dieText, type RollRules, type SysRules } from "../rollRules";
 import type { ChoiceCard, GmNote, JudgeCard, JudgeGm, JudgeRoll, RollRes } from "../runCards";
 import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Speak, type Tw } from "./blocks";
-import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock } from "./happen";
+import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock, type LetterOut } from "./happen";
 import { check, check1, type CondCtx } from "./cond";
 import type { PlaceDef } from "./places";
 import { moveStep, sent } from "./move";
@@ -63,7 +64,11 @@ export type Run = {
   pos: Step[]; wait: Wait | null; bound: string[]; rollers: string[]; since: number;
   /** 진입을 누를 때 화면이 보고 있던 일차(없으면 그때의 일차) — 일차 +1은 이것이 지금 일차일 때만(R7 · D11-W4-3 6장 9번) */
   day: number;
+  /** 행동 횟수 "훈련"을 쓴 진입(W7-③) — 누른 캐릭터 · 쓴 횟수 · 그동안 영구히 오른 것(끝날 때 훈련 기록 한 줄) */
+  grow?: { char: string; n: number; got: string[] };
 };
+/** 훈련 · 교육 기록 한 줄(W7-③ — 성장창의 "기록") */
+export type GrowOut = { char: string; k: "train" | "edu"; name: string; res: string; cost: string };
 export type Board = {
   room: string;
   /** 시스템 계정 이름(말하는 이 = 시스템 계정) */
@@ -128,11 +133,13 @@ export type Out = {
   moves: Moved[]; at: Map<string, string>; stash: { room: string; timer: Timer | null }[];
   /** W5-③-가: 방의 시간대가 바뀜(방 → 번호 — [시간 넘기기]) */
   tzs: Map<string, number>;
+  /** W7-③: 보낸 편지 · 훈련과 교육의 기록 */
+  letters: LetterOut[]; grow: GrowOut[];
 };
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -141,7 +148,7 @@ export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: st
 export const boardBase = (): Pick<Board, "day" | "dayRules" | "timer" | "endings" | "seen" | "place" | "places" | "visited" | "meta" | "roomsLeft" | "tz"> => ({
   day: 1, dayRules: DAY_RULES_0, timer: null, endings: new Map(), seen: new Set(), place: null, places: new Map(), visited: new Set(), meta: { mode: "all", hidden: false }, roomsLeft: 0, tz: 0,
 });
-export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map() });
+export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [] });
 
 /** 막힌 까닭(★ 화면은 이 낱말로 글을 골라요 — D6b 22장 D) */
 export type RunWhy =
@@ -349,7 +356,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
   const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : facTail(e) ?? questTail(b, kit, e) ?? e.blocks;
-  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day };
+  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day, ...(char && act?.k === "train" ? { grow: { char, n: act.n, got: [] } } : {}) };
   b.run = run;
   b.out.runChanged = true;
   go(b, kit);
@@ -424,6 +431,8 @@ export function go(b: Board, kit: Kit): void {
   }
 }
 function finish(b: Board): void {
+  const g = b.run?.grow;
+  if (g) b.out.grow.push({ char: g.char, k: "train", name: b.run!.name, res: g.got.join(" · ") || GT.none, cost: GT.cost(g.n) });
   b.run = null;
   b.out.runChanged = true;
 }
@@ -470,6 +479,10 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return happenStep(b, kit, run, blk);
     case "quest":
       if (!questOk(b, kit, run, blk)) return next(run);
+      return happenStep(b, kit, run, blk);
+    case "letter":
+      // 꺼진 시스템 · 빈 편지면 받을 사람을 묻지 않고 지나가요
+      if (!b.sys.letter || !blk.v.body.trim()) return gmNote(b, kit, run, blk.id, b.sys.letter ? LT.gm.empty : LT.gm.off), next(run);
       return happenStep(b, kit, run, blk);
     case "board":
       if (blk.v.fac) openFac(b, kit, run, blk.id, blk.v.fac);
@@ -597,7 +610,23 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
     },
     quest: (v, who, card) => questBlock(b, kit, run, block, v, who, card),
     questName: (id) => kit.quest?.(id)?.n ?? "",
+    letterOn: b.sys.letter,
+    sysName: b.sysName,
+    letter: (x) => sendLetter(b, kit, x),
+    scored: (id, text) => {
+      if (run.grow?.char === id) run.grow.got.push(text);
+    },
   };
+}
+/** 편지 한 통(W7-③) — 바로 도착이면 지금 흐름이 있는 방에 카드도(받은 캐릭터 · GM 쪽에게만). 표에 적는 것은 서버가(board.ts) */
+export function sendLetter(b: Board, kit: Kit, x: Omit<LetterOut, "id">): void {
+  b.out.letters.push({ ...x, id: kit.id() });
+  if (x.arrive > kit.now) return;
+  const n = b.sheets.get(x.to)?.name ?? b.chars.find((c) => c.id === x.to)?.name ?? "";
+  const it = x.item ? kit.item(x.item.item) : undefined;
+  const cut = [...x.body];
+  const card: LetterCard = { v: 1, t: "letter", from: x.from, to: { id: x.to, n }, body: cut.slice(0, LETTER.card).join(""), more: cut.length > LETTER.card, att: it ? timesOf(it.n, x.item!.n) : "" };
+  emit(b, kit, { room: b.room, kind: "letter", scope: "chars", to: [x.to], by: null, name: "", text: LT.card.text(x.from, n), card });
 }
 function happenStep(b: Board, kit: Kit, run: Run, blk: HappenBlock): void {
   const h = hand(b, kit, run, blk.id);

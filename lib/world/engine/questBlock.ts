@@ -3,11 +3,14 @@
  *
  * - 방 모두가 보는 카드에는 이름 · 받은 캐릭터 · 완수 조건의 글 · 보상(물건 · 화폐 · 효과)만. 호감도는 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y100).
  * - 보상 물건이 가방에 다 안 들어가면 나머지는 〈받을 것〉에(엔진이 주는 것 — D6b 18장 ③).
- * - 유대 · 나중에 편지는 그 시스템이 생기는 묶음(W7)까지 GM에게만 한 줄.
+ * - "나중에 편지"(W7-③)는 실제 다음 날 아침에 도착해요 — 보낸 사람은 퀘스트에 고른 MPC · 없으면 그 퀘스트를 준 MPC · 그것도 없으면 퀘스트 이름(D11-W7-3 2장 ② · ③).
+ * - 유대는 그 시스템이 생기는 묶음(W7-④)까지 GM에게만 한 줄.
  */
 import type { QuestCard } from "../flowCards";
 import { BAG } from "../limits";
 import type { QuestDef } from "../quests";
+import { questLetterAt } from "../letters";
+import { LT } from "../textLetter";
 import { MT } from "../textMpc";
 import { goalText, QT, type NameOf } from "../textQuest";
 import { TT } from "../textTrade";
@@ -16,7 +19,7 @@ import type { QuestV } from "./blocks";
 import { effectBlock, type GiveCard, type Hand } from "./happen";
 import { favorOn, favorSay, moveFavor } from "./mpc";
 import { closeRow, markPlace, payGoals, rowOf, startQuest, takeWhy, teamOf } from "./quest";
-import { condCtx, emit, gmNote, hand, type Board, type Run } from "./run";
+import { condCtx, emit, gmNote, hand, sendLetter, type Board, type Run } from "./run";
 import { grant } from "./trade";
 import type { Kit } from "./types";
 
@@ -113,7 +116,12 @@ export function finishQuest(b: Board, kit: Kit, run: Run, block: string, q: Ques
       const say: Hand["say"] = (text, to) => void emit(b, kit, { room, kind: "sys", scope: to?.length ? "chars" : "room", to: to ?? [], by: null, name: "", text });
       effectBlock(room === b.room ? h : { ...h, say }, kit, { list: q.rewE }, who.filter((id) => (b.away?.get(id) ?? b.room) === room), null);
     }
-  if (q.rewB || q.letter) gmNote(b, kit, run, block, QT.gm.later(q.n));
+  if (q.letter && q.letT.trim()) {
+    const m = kit.mpc?.(q.lfrom) ?? (q.from === "mpc" ? kit.mpc?.(q.mpc) : undefined);
+    if (!b.sys.letter) gmNote(b, kit, run, block, LT.gm.off);
+    else for (const id of who) sendLetter(b, kit, { kind: m ? "mpc" : "quest", from: m?.n ?? q.n, to: id, title: m ? LT.of(m.n) : LT.fromQuest(q.n), body: q.letT, item: null, arrive: questLetterAt(kit.now) });
+  }
+  if (q.rewB) gmNote(b, kit, run, block, QT.gm.later(q.n));
 }
 
 /** [퀘스트] 블록 — 주기 / 완료 처리. 안 되는 사람은 건너뛰고 까닭은 GM에게만(D11-W6-2 6장 5번) */

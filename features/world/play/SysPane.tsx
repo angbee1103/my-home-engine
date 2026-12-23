@@ -9,6 +9,8 @@ import type { PlayRoom, PlayView } from "@/lib/world/types";
 import { BasePane } from "./BasePane";
 import { CraftPane } from "./CraftPane";
 import { FarmPane } from "./FarmPane";
+import { GrowthPane } from "./GrowthPane";
+import { LetterPane } from "./LetterPane";
 import { QuestPane } from "./QuestPane";
 import { StorePane } from "./StorePane";
 import play from "./play.module.css";
@@ -16,14 +18,14 @@ import styles from "./quest.module.css";
 import type { SysBadge } from "./useSysBadge";
 
 const T = KT.sys;
-const SYS = ["quest", "craft", "farm", "base", "storage"] as const;
+const SYS = ["quest", "craft", "farm", "base", "storage", "letter", "growth"] as const;
 export type SysAt = (typeof SYS)[number] | "";
 /** 시설 카드로 열었을 때의 그 시설(제작창은 그 시설의 것만 · 거점창은 펼친 채 — W7-②) */
 export type SysFac = { id: string; n: string } | null;
 export const anySys = (v: PlayView): boolean => SYS.some((k) => v.panes[k]);
 
-/** 목록의 딱지 — 거점 · 공동 창고에는 없어요 */
-const markOf = (k: (typeof SYS)[number], b: SysBadge): string => (k === "base" || k === "storage" || !b[k] ? "" : T.badge[k](b[k]));
+/** 목록의 딱지 — 거점 · 공동 창고 · 성장에는 없어요 */
+const markOf = (k: (typeof SYS)[number], b: SysBadge): string => (k === "base" || k === "storage" || k === "growth" || !b[k] ? "" : T.badge[k](b[k]));
 type Props = { v: PlayView; room: PlayRoom | null; /** 새로 받을 때(대화 아닌 줄이 오면 바뀌어요) */ tick: string; /** 대화방의 줄을 새로 */ onDone: () => void; at: SysAt; onAt: (k: SysAt) => void; fac: SysFac; badge: SysBadge };
 
 export function SysPane({ v, room, tick, onDone, at, onAt, fac, badge }: Props) {
@@ -66,8 +68,12 @@ export function SysPane({ v, room, tick, onDone, at, onAt, fac, badge }: Props) 
         <FarmPane v={v} room={room} tick={tick} onDone={onDone} />
       ) : now === "base" ? (
         <BasePane v={v} room={room} tick={tick} onDone={onDone} fac={fac?.id ?? ""} />
-      ) : (
+      ) : now === "storage" ? (
         <StorePane v={v} room={room} tick={tick} onDone={onDone} />
+      ) : now === "letter" ? (
+        <LetterPane v={v} room={room} tick={tick} onDone={onDone} />
+      ) : (
+        <GrowthPane v={v} room={room} tick={tick} onDone={onDone} />
       )}
     </>
   );

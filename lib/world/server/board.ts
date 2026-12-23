@@ -25,6 +25,7 @@ import { addLine, changeLine } from "./lines";
 import { cut, sendFaces, sendRoomNews } from "./live";
 import { dropRoomNotes } from "./roomNotes";
 import { voidWaits } from "./asks";
+import { arriveBy, ringDue, saveLetters } from "./letters";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
 import { loadSheets, saveSheets, type Loaded } from "./sheet";
@@ -93,11 +94,12 @@ export function placeRefs(list: readonly Block[]): string[] {
   return [...out];
 }
 
-/** 블록이 주고 빼는 아이템 번호(얻기 · 잃기 — 판에 그 아이템의 정의를 같이 실으려고) */
+/** 블록이 주고 빼는 아이템 번호(얻기 · 잃기 · 편지에 넣은 것 — 판에 그 아이템의 정의를 같이 실으려고) */
 export function itemRefs(list: readonly Block[]): string[] {
   const out = new Set<string>();
   walk(list, (b) => {
     if ((b.t === "gain" || b.t === "lose") && b.v.kind === "item" && b.v.name) out.add(b.v.name);
+    if (b.t === "letter" && b.v.item) out.add(b.v.item);
   });
   return [...out];
 }
@@ -378,6 +380,11 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   }
   // 캐릭터의 지금 있는 방(W5-① — 진입을 누른 방 · 옮겨 간 방)
   for (const [char, room] of [...b.out.at].sort(([a], [c]) => (a < c ? -1 : 1))) await tx`update app.w_char_state set at_room = ${room} where character_id = ${char}`;
+  // 편지 · 훈련과 교육의 기록(W7-③) · 다음 시간대를 기다리던 편지의 도착(방의 시간대가 바뀜 · 일차가 넘어감) → 도착했으면 바로 알려요
+  let came = await saveLetters(tx, world, { letters: b.out.letters, grow: b.out.grow, day: b.day, room: b.room }, now);
+  if (b.out.day !== null) came = (await arriveBy(tx, { world }, now)) || came;
+  else if (b.out.tzs.size) came = (await arriveBy(tx, { rooms: [...b.out.tzs.keys()] }, now)) || came;
+  if (came) await ringDue(ctx, world);
   // 알림(투표 시작 · 스토리 진행 — W4-③)
   // 흐름이 [이동]으로 옮겨 간 방이면 그 방 · 그 방의 캐릭터로(W5-①)
   if (b.out.notes.length) await noteFlow(ctx, b.room === r.id ? r : { ...r, id: b.room, chars: r.chars.filter((c) => b.chars.some((x) => x.id === c.id)) }, b.out.notes);

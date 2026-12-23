@@ -165,7 +165,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       const v = await board("labnotice", who, char);
       const json = JSON.stringify(v);
       // 받는 조건이 안 맞는 것 · 다른 게시판 것은 없어요 · 받는 조건 · 플래그 번호가 겉에 없어요
-      expect(v.quests.map((q) => q.n), who).toEqual(["연구실 소문"]);
+      expect(v.quests.map((q) => q.n), who).toEqual(["연구실 소문", "사탕 한 알의 답장"]);
       expect(v.quests[0]!.goals).toEqual([{ t: "숨은 문을 여는 방법 찾기", have: 0, need: 1 }]);
       expect(json).not.toMatch(/CANARY|conds|flag|단골만|몸풀기/);
       expect(json).not.toContain(lab);
@@ -174,14 +174,14 @@ const PROBES: Record<string, () => Promise<void>> = {
     await setQuest("연구실 소문", { goals: [{ k: "flag", x: lab }] });
     expect((await board("labnotice")).quests[0]!.goals[0]!.t).toBe("이야기를 진행해요");
     await sql`update app.w_list_items set hidden = true where id = ${await questOf("연구실 소문")}`;
-    expect((await board("labnotice")).quests).toEqual([]);
+    expect((await board("labnotice")).quests.map((q) => q.n)).toEqual(["사탕 한 알의 답장"]);
     await still(async () => {
       for (const n of ["연구실 소문", "단골만 아는 일", "쉼터 둘러보기", "몸풀기", "할머니의 장부"]) expect(await act("take", n), n).toEqual(stop("quest_gone"));
       expect(await call("co", "w_quest_take", R.open, P.one, "no-such", key())).toEqual(stop("quest_gone"));
     });
     // 조건이 맞게 되면 보여요
     await setFavor(P.one, await mpcOf("상인 할머니"), 20);
-    expect((await board("labnotice")).quests.map((q) => q.n)).toEqual(["단골만 아는 일"]);
+    expect((await board("labnotice")).quests.map((q) => q.n)).toEqual(["단골만 아는 일", "사탕 한 알의 답장"]);
   },
   Y94: async () => {
     const no = async (r: Promise<unknown>, want: unknown, why: string) => still(async () => expect(await r, why).toEqual(want));
@@ -657,7 +657,7 @@ describe("퀘스트 · 교육 연습실", () => {
     await act("take", "붕대 배달");
     await open("장터 게시판");
     const gm = await board("labnotice", "member1");
-    expect([gm.can, gm.me, gm.quests.map((q) => q.n)]).toEqual([false, null, ["쉼터 둘러보기", "연구실 소문", "단골만 아는 일"]]);
+    expect([gm.can, gm.me, gm.quests.map((q) => q.n)]).toEqual([false, null, ["쉼터 둘러보기", "연구실 소문", "단골만 아는 일", "사탕 한 알의 답장"]]);
     const v = await mine(P.one, "co", null);
     expect([v.can, v.quests.map((q) => [q.n, q.here])]).toEqual([false, [["붕대 배달", false]]]);
   });

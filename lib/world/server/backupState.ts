@@ -3,7 +3,7 @@ import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
 import { LIST_KINDS } from "../keys";
 import { BAG, BAR, BASE, EFFECT, FAVOR } from "../limits";
-import { lineText } from "../text-clean";
+import { bodyText, lineText } from "../text-clean";
 import type { Raw } from "./common";
 
 /**
@@ -15,9 +15,11 @@ import type { Raw } from "./common";
 const actsOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 10 && Object.entries(v as Raw).every(([k, n]) => /^[a-z]{1,12}$/.test(k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1000);
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log"] as const;
 /** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
 export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
+/** 방을 가리켜서(다음 시간대를 기다리는 편지) 방을 들인 뒤에 넣는 표 */
+export const AFTER_ROOMS: readonly StateTable[] = ["w_letters"];
 export type StateTable = (typeof STATE_TABLES)[number];
 export type StateRows = Record<StateTable, Raw[]>;
 
@@ -72,12 +74,21 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_storage_log: (r) =>
     okId(r.id) && okId(r.world_id) && isTime(r.at) && int(r.day, 1, 1_000_000) && lineText(r.char_name, 60) !== null && ["put", "take", "pay"].includes(r.kind as string) && lineText(r.fac_name ?? "", 60) !== null &&
     Array.isArray(r.items) && r.items.length <= 12 && r.items.every((x: Raw) => !!x && typeof x === "object" && lineText(x.n, 60) !== null && int(x.c, 1, 100_000) && Object.keys(x).length === 2),
+  // 편지 · 훈련 기록(W7-③ · 0040의 검사와 같은 끝)
+  w_letters: (r) =>
+    okId(r.id) && okId(r.world_id) && ["char", "mpc", "quest", "sys"].includes(r.from_kind as string) && orNull(r.from_char, okId) && lineText(r.from_name, 60) !== null && okId(r.to_char) && !!lineText(r.title, 60) && !!bodyText(r.body, 2000) &&
+    orNull(r.item_id, okId) && orNull(r.n, (x) => int(x, 1, 999)) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) && isTime(r.sent_at) && int(r.day ?? 1, 1, 1_000_000) &&
+    orNull(r.arrive_at, isTime) && orNull(r.wait_room, okId) && orNull(r.read_at, isTime) && ["boolean", "undefined"].includes(typeof r.taken) && ["boolean", "undefined"].includes(typeof r.noted),
+  w_growth_log: (r) =>
+    okId(r.id) && okId(r.world_id) && okId(r.character_id) && isTime(r.at) && int(r.day ?? 1, 1, 1_000_000) && ["train", "edu"].includes(r.kind as string) && lineText(r.name, 60) !== null && lineText(r.res, 300) !== null && lineText(r.cost ?? "", 120) !== null,
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
 export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: readonly Raw[]): StateRows {
   const char = new Map(chars.filter((c) => c.state === "ok" && c.owner_id).map((c) => [c.id as string, c.world_id as string]));
   const mine = (r: Raw) => char.get(r.character_id as string) === r.world_id;
+  // 편지를 보낸 사람은 이름만 남은 캐릭터여도 돼요
+  const anyone = new Map(chars.filter((c) => c.state === "ok").map((c) => [c.id as string, c.world_id as string]));
   const names = new Set<string>();
   const list = rows.w_list_items.flatMap((r): Raw[] => {
     if (!worlds.has(r.world_id as string) || (r.owner_char && char.get(r.owner_char as string) !== r.world_id)) return [];
@@ -121,5 +132,10 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_facility_levels: uniqBy(rows.w_facility_levels.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.facility_id as string) === `${r.world_id}\u0000facility`), (r) => `${r.facility_id}\u0000${r.place_id}`),
     w_storage: uniqBy(rows.w_storage.filter((r) => worlds.has(r.world_id as string) && kindOf.get(r.item_id as string) === `${r.world_id}\u0000item`), (r) => r.id as string),
     w_storage_log: uniqBy(rows.w_storage_log.filter((r) => worlds.has(r.world_id as string)), (r) => r.id as string),
+    // 편지(W7-③)는 받는 캐릭터의 주인이 이어진 것만 · 보낸 캐릭터 · 물건이 같은 세계의 것이 아니면 그 칸만 비워요(기다리던 방은 backup.ts가 봐요) · 훈련 기록은 주인이 이어진 캐릭터의 것
+    w_letters: uniqBy(rows.w_letters.filter((r) => char.get(r.to_char as string) === r.world_id), (r) => r.id as string).map((r) => ({
+      ...r, ...(r.from_char && anyone.get(r.from_char as string) !== r.world_id ? { from_char: null } : {}), ...(r.item_id && kindOf.get(r.item_id as string) !== `${r.world_id}\u0000item` ? { item_id: null } : {}),
+    })),
+    w_growth_log: uniqBy(rows.w_growth_log.filter(mine), (r) => r.id as string),
   };
 }

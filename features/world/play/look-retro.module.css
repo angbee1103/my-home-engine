@@ -372,3 +372,10 @@
 .look[data-style] [data-k="mpin"]:is([data-s="circle"], [data-s="square"], [data-s="cross"]) {
   outline: 1.5px solid var(--w-tx);
 }
+
+/* 무전 줄(W7-③) — 굵은 줄 */
+.look[data-style] [data-k="radio"] {
+  border: 2px solid var(--w-tx);
+  border-left: 6px solid var(--w-wn);
+  border-radius: 0;
+}

@@ -5,8 +5,8 @@ import type { Wire, WireOn } from "./liveLink";
 
 type On = Extract<LivePass, { on: true }>;
 const PRIVATE = { config: { private: true, broadcast: { self: false, ack: false } } };
-/** 채널마다 듣는 소식 — 방 전체(a)만 "방의 모습이 바뀜" · "캐릭터의 겉이 바뀜"을 받아요 */
-const EVENTS = { a: ["line", "fix", "room", "char"], own: ["line", "fix"], t: ["typing"], b: ["new"] } as const;
+/** 채널마다 듣는 소식 — "캐릭터의 겉이 바뀜"은 방 전체(a)만 · "새로 받기"(room)는 방 전체와 그 캐릭터만의 채널(편지가 도착함 — W7-③) */
+const EVENTS = { a: ["line", "fix", "room", "char"], own: ["line", "fix", "room"], t: ["typing"], b: ["new"] } as const;
 
 export async function openWire(p: On, on: WireOn): Promise<Wire> {
   const { RealtimeClient } = await import("@supabase/realtime-js");

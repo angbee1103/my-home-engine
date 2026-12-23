@@ -224,7 +224,16 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   board: (c) => ({ v: { board: c.p.quest && c.r.chance(0.8) ? c.p.quest.board : "bd-none" } }),
   edu: (c) => ({ v: { mpc: anyMpc(c) } }),
   gift: (c) => ({ v: { mpc: anyMpc(c) } }),
-  letter: (c) => ({ v: { from: "mp1", body: "편지", item: c.p.item, icnt: "1", wait: 0, to: c.r.pick(WHO5) } }),
+  // [편지](W7-③) — 바로 · N시간 뒤 · 정한 시각에 / 물건: 있음 · 없음 · 목록에 없는 것 / 보낸 이: MPC · 없는 번호 / 내용이 빔(차례로 골라서 옛 씨앗의 다른 자리는 그대로)
+  letter: (c) => {
+    const at = c.seq % 4 === 2;
+    return {
+      v: {
+        from: c.p.mpc ? (c.seq % 5 === 0 ? c.p.mpc.ghost : c.p.mpc.on) : "mp1", body: c.seq % 9 === 4 ? "" : `편지 ${c.seq}`, item: [c.p.item, "", c.p.item, c.p.itemGhost][c.seq % 7 === 3 ? 3 : c.seq % 3]!, icnt: c.seq % 2 ? "1d3" : "2",
+        ...(at ? { by: "at", at: "09:00" } : { wait: c.seq % 4 === 1 ? 3 : 0 }), to: c.r.pick(WHO5), ...aim(c),
+      },
+    };
+  },
   draw: (c) => ({ v: { table: "g1", n: 1, to: c.r.pick(WHO5) } }),
 };
 

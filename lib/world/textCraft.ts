@@ -30,9 +30,9 @@ export const KT = {
     title: "시스템",
     list: "시스템 목록",
     back: "시스템 목록으로",
-    name: { quest: "퀘스트", craft: "제작", farm: "키우기", base: "거점", storage: "공동 창고" },
-    desc: { quest: "받은 퀘스트의 진행을 보고 완료해요.", craft: "재료로 아이템을 만들어요.", farm: "작물과 가축을 돌봐요(심기 · 돌보기 · 거두기).", base: "베이스캠프에 시설을 짓고 레벨을 올려요.", storage: "모두 같이 쓰는 보관함에 물건을 넣고 꺼내요." },
-    badge: { quest: (n: number) => `초대 ${num(n)}`, craft: (n: number) => `완성 ${num(n)}`, farm: (n: number) => `수확 ${num(n)}` },
+    name: { quest: "퀘스트", craft: "제작", farm: "키우기", base: "거점", storage: "공동 창고", letter: "편지", growth: "성장" },
+    desc: { quest: "받은 퀘스트의 진행을 보고 완료해요.", craft: "재료로 아이템을 만들어요.", farm: "작물과 가축을 돌봐요(심기 · 돌보기 · 거두기).", base: "베이스캠프에 시설을 짓고 레벨을 올려요.", storage: "모두 같이 쓰는 보관함에 물건을 넣고 꺼내요.", letter: "다른 캐릭터에게 편지를 쓰고, 온 편지를 읽어요.", growth: "스탯과 남은 훈련 횟수, 훈련한 기록을 봐요." },
+    badge: { quest: (n: number) => `초대 ${num(n)}`, craft: (n: number) => `완성 ${num(n)}`, farm: (n: number) => `수확 ${num(n)}`, letter: (n: number) => `새 편지 ${num(n)}` },
     /** 탭 버튼의 딱지를 읽어 주는 말 */
     all: (n: number) => `확인할 것 ${num(n)}개`,
   },

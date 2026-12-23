@@ -7,7 +7,7 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { labFacs } from "@/lib/world/labBase";
@@ -85,6 +85,12 @@ describe("빠짐 검사", () => {
     // 거점 · 공동 창고(W7-②): 시설과 창고에 넣을 물건(· 못 넣는 물건)이 시스템 탭에 떠요
     if (facs.length && facs.every((f) => f.n && f.levels.length === f.maxLv)) used.add("base");
     if (facs.some((f) => f.pay !== "inv") && LAB_CRAFT_ITEMS.some((i) => i.data.give === false)) used.add("storage");
+    // 편지 · 통신 · 성장(W7-③): [편지] 블록이 든 진입 · 무전에 쓸 물건 · 행동 횟수 "훈련"을 쓰는 진입
+    for (const e of read) {
+      walk(e.blocks, (b) => void (b.t === "letter" && used.add("letter")));
+      if (e.act === "train") used.add("growth");
+    }
+    if (LAB_CRAFT_ITEMS.some((i) => i.key === "handy")) used.add("comm");
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -176,6 +182,22 @@ describe("빠짐 검사", () => {
       condHere: conds.some((c) => c.at === "here"), condAt: conds.some((c) => camps.some((p) => ids.place(p.key) === c.at)), nogive: LAB_CRAFT_ITEMS.some((i) => i.data.give === false), two: camps.length >= 2,
     };
     for (const p of BASE_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W7-③의 칸(편지 · 통신 · 성장)은 장소 연습실에 하나씩 있어요", () => {
+    const mails: Extract<Block, { t: "letter" }>["v"][] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "letter" && mails.push(b.v)));
+    const qs = labQuests(ids).map((q) => readQuest(ids.quest(q.key), q.name, q.data));
+    const mpcs = labMpcs(ids).map((m) => readMpc(ids.mpc(m.key), m.name, m.data));
+    const trains = read.filter((e) => e.act === "train");
+    const rolls = (e: (typeof read)[number]) => { let n = 0; walk(e.blocks, (b) => void (b.t === "roll" && n++)); return n > 0; };
+    const has: Record<(typeof LETTER_PARTS)[number]["key"], boolean> = {
+      now: mails.some((m) => m.by === "wait" && m.wait === 0), wait: mails.some((m) => m.by === "wait" && m.wait > 0), at: mails.some((m) => m.by === "at"), item: mails.some((m) => m.item), dice: mails.some((m) => m.icnt.m > 0), all: mails.some((m) => m.who === "room"),
+      quest: qs.some((q) => q.letter && q.letT), lfrom: qs.some((q) => q.letter && mpcs.some((m) => m.id === q.lfrom)),
+      handy: LAB_CRAFT_ITEMS.some((i) => i.key === "handy"), cell: LAB_CRAFT_ITEMS.some((i) => i.key === "cell"),
+      train: trains.some((e) => !rolls(e)), aim: trains.some(rolls), two: trains.length >= 2, edu: mpcs.some((m) => m.edu.length > 0),
+    };
+    for (const p of LETTER_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

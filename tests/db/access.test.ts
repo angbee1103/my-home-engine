@@ -114,7 +114,8 @@ describe("정답지 — 빠진 곳 찾기(meta)", () => {
     // app/app-icon = 홈 화면 앱 아이콘(빌드 때 한 번 그리는 엔진 그림 · 누구나 · 정답지 Z2)
     // app/api/my-banner = 내 배너 그림의 고정 길(남의 홈에 건 배너 코드의 그림 · 누구나 · 쿠키 없음 · 정답지 Z34 — B12)
     // app/api/cron/daily = 날마다 도는 길(Vercel 예약 실행 · 비밀 값이 맞을 때만 돌기 · 아니면 401 + 홈을 연 것과 같은 일만 · 정답지 S1 · S19 — B14)
-    const ROUTES_ALLOWED = ["app/api/door/[name]/route.ts", "app/app-icon/[file]/route.tsx", "app/api/my-banner/route.ts", "app/api/app-icon/[file]/route.ts", "app/api/cron/daily/route.ts"];
+    // app/api/cron/world = 제때 오는 알림(DB의 1분 예약이 부르는 길 · 비밀 값이 맞을 때만 · 아니면 401 · 답에 아무것도 안 실음 · 정답지 Y132 — W7-③)
+    const ROUTES_ALLOWED = ["app/api/door/[name]/route.ts", "app/app-icon/[file]/route.tsx", "app/api/my-banner/route.ts", "app/api/app-icon/[file]/route.ts", "app/api/cron/daily/route.ts", "app/api/cron/world/route.ts"];
     const found = [...walk(join(ROOT, "app"))].map((p) => p.slice(ROOT.length + 1)).filter((p) => /(^|\/)route\.(ts|tsx|js)$/.test(p));
     expect(found.filter((f) => !ROUTES_ALLOWED.includes(f)), "정답지에 없는 서버 길").toEqual([]);
     expect(found).toContain("app/api/door/[name]/route.ts");

@@ -93,5 +93,5 @@ export function designVars(d: WorldDesign): Record<string, string> {
   const c = colorsOf(d);
   const box = STYLE_BOX[d.style];
   const on = contrast(c.ac, "#ffffff") >= contrast(c.ac, "#111111") ? "#ffffff" : "#111111";
-  return { "--w-bg": c.bg, "--w-sf": c.sf, "--w-tx": c.tx, "--w-ac": c.ac, "--w-wn": c.wn, "--w-on": on, "--w-fn": FONT_STACK[d.font], "--w-ft": FONT_STACK[d.tfont ?? d.font], "--w-rd": box.rd, "--w-bd": box.bd };
+  return { "--w-bg": c.bg, "--w-sf": c.sf, "--w-tx": c.tx, "--w-ac": c.ac, "--w-wn": c.wn, "--w-on": on, "--w-fn": FONT_STACK[d.font], "--w-ft": FONT_STACK[d.tfont ?? d.font], "--w-rd": box.rd, "--w-bd": box.bd, "--w-scheme": contrast(c.sf, "#ffffff") > contrast(c.sf, "#111111") ? "dark" : "light" };
 }

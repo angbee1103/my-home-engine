@@ -122,9 +122,9 @@ describe("세계형 정답지의 뼈대", () => {
     }
   });
 
-  it("세계형 표의 계획: 61개 · 이름은 모두 w_로 시작 · 홈의 표와 안 겹쳐요(D11 5장)", () => {
+  it("세계형 표의 계획: 63개 · 이름은 모두 w_로 시작 · 홈의 표와 안 겹쳐요(D11 5장)", () => {
     const names = W_TABLE_PLAN.map((t) => t.name);
-    expect(names.length).toBe(61);
+    expect(names.length).toBe(63);
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((n) => !/^w_[a-z0-9_]+$/.test(n))).toEqual([]);
     const home = new Set(TABLE_PLAN.map((t) => t.name));

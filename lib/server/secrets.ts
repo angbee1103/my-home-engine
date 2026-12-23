@@ -19,6 +19,8 @@ export const SECRET_NAMES = [
   /** 기기 알림(웹 푸시)을 보내는 열쇠 한 벌(설치할 때 저절로 — 실험 25 · 쓰는 곳은 B13). 공개 쪽도 서버 문으로만 내줘요 */
   "vapid_public",
   "vapid_private",
+  /** 세계형의 1분 예약(DB)이 우리 서버를 부를 때 보여 주는 값(W7-③ · 빌드가 저절로 만들어요 — scripts/db/migrate.mjs) */
+  "wake_key",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 

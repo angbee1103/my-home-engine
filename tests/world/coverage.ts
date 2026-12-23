@@ -162,3 +162,23 @@ export const BASE_PARTS: readonly { part: string; bundle: string; key: "levels" 
   { part: "창고에 못 넣는 물건", bundle: "W7-2", key: "nogive" },
   { part: "베이스캠프가 둘 이상", bundle: "W7-2", key: "two" },
 ];
+
+/**
+ * W7-③(편지 · 통신 · 성장 — D11-W7-3 7장)의 연습실 몫 — 장소 연습실의 진입 · 퀘스트 · 물건에 하나씩 있어야 해요(시스템 "편지" · "통신" · "성장"도 여기로 채워요)
+ */
+export const LETTER_PARTS: readonly { part: string; bundle: string; key: "now" | "wait" | "at" | "item" | "dice" | "all" | "quest" | "lfrom" | "handy" | "cell" | "train" | "aim" | "two" | "edu" }[] = [
+  { part: "[편지] — 바로", bundle: "W7-3", key: "now" },
+  { part: "[편지] — N시간 뒤", bundle: "W7-3", key: "wait" },
+  { part: "[편지] — 정한 시각에", bundle: "W7-3", key: "at" },
+  { part: "[편지] — 같이 온 물건", bundle: "W7-3", key: "item" },
+  { part: "[편지] — 물건 개수 굴림", bundle: "W7-3", key: "dice" },
+  { part: "[편지] — 방 모두에게", bundle: "W7-3", key: "all" },
+  { part: "퀘스트 보상 — 나중에 편지", bundle: "W7-3", key: "quest" },
+  { part: "퀘스트 보상 — 보낸 MPC", bundle: "W7-3", key: "lfrom" },
+  { part: "통신에 쓸 아이템(무전기)", bundle: "W7-3", key: "handy" },
+  { part: "보낼 때마다 쓰는 아이템(배터리)", bundle: "W7-3", key: "cell" },
+  { part: "훈련 진입 — 그냥 오름", bundle: "W7-3", key: "train" },
+  { part: "훈련 진입 — 판정(못 오를 수도)", bundle: "W7-3", key: "aim" },
+  { part: "훈련하는 곳이 둘 이상", bundle: "W7-3", key: "two" },
+  { part: "성장 기록 — 교육", bundle: "W7-3", key: "edu" },
+];

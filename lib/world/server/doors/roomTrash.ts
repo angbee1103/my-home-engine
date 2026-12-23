@@ -10,6 +10,7 @@ import { gmSide, worldCan } from "../../can";
 import { PT } from "../../textPlay";
 import type { RoomTrashItem } from "../../types";
 import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
+import { arriveBy, ringDue } from "../letters";
 import { cut } from "../live";
 import { sysLine } from "../lines";
 import { dropAllRoomNotes } from "../roomNotes";
@@ -47,6 +48,7 @@ export const w_room_delete = defineDoor<{ room: unknown; key: unknown }, { done:
       await tx`update app.w_char_state set at_room = null where at_room = ${r.id}`;
       await tx`update app.w_rooms set done_at = coalesce(done_at, ${now}::timestamptz), deleted_at = ${now}::timestamptz, deleted_by = ${v.id} where id = ${r.id}`;
       await dropAllRoomNotes(tx, r.id);
+      if (await arriveBy(tx, { rooms: [r.id] }, now)) await ringDue(ctx, r.w.id); // 이 방의 다음 시간대를 기다리던 편지(W7-③)
       if (gmSide(r.w.t.seat) && memberish(v) && !r.made)
         await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${r.w.id}, ${now}::timestamptz, ${v.id}, 'room_delete', ${tx.json({ room: r.id, name: r.name } as never)})`;
       await cut(tx, { room: r.id }); // 열어 둔 화면의 출입증이 죽고 대화목록이 새로 받아요

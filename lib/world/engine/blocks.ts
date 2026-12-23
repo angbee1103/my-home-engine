@@ -7,6 +7,7 @@
  */
 import { ENTRY_KINDS, ROLL_KINDS, type EntryKind, type RollKind } from "../keys";
 import { ENTRY_LIMITS as L, FLOW as FL, HAPPEN as H } from "../limits";
+import { isClock } from "../letters";
 import { isEffect } from "./effects";
 import type { Effect } from "./types";
 import { readDie, type Die } from "../rollRules";
@@ -22,12 +23,12 @@ export const BLOCK_KINDS = [
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** 이 엔진이 지금 돌리는 블록(묶음마다 더해요 — 빠짐 검사의 목록은 tests/world/feature/cover.ts) */
-export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift", "quest", "board", "edu"];
+export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift", "quest", "board", "edu", "letter"];
 /**
  * 칸은 읽고 검사하지만 아직 안 돌리는 블록(W4-② — 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요 · D11-W4-2 2장 ①).
  * 흐름에서는 아무 일도 안 하고 지나가요(GM에게만 한 줄).
  */
-export const BLOCKS_LATER: readonly BlockKind[] = ["battle", "letter", "draw"];
+export const BLOCKS_LATER: readonly BlockKind[] = ["battle", "draw"];
 /** 갈림길의 갈래 열쇠(★) — 선택지 · 확률은 번호("0" …) + 확률의 "rest"(나머지) */
 export const ROLL_BRANCHES = ["ok", "fail", "great", "fumble"] as const;
 export type RollBranch = (typeof ROLL_BRANCHES)[number];
@@ -113,7 +114,8 @@ export type ShopV = Common & { shop: string; tab: "buy" | "sell" };
 export type BoardV = Common & { board: string; fac?: string };
 /** quest = MPC 진입이 끝에 저절로 붙이는 "퀘스트 탭으로 열기"(W6-② — 저장된 블록에는 없는 칸이라 읽을 때 떨어져요) */
 export type MpcV = Common & { mpc: string; quest?: true };
-export type LetterV = Common & { from: string; body: string; item: string; icnt: Amt; wait: number } & Target;
+/** [편지](W7-③) — from = 보내는 MPC · 도착: by "wait"면 wait시간 뒤(0 = 바로) · "at"이면 그다음에 오는 그 시각(실제 시간 "HH:MM" — 2026-12-23에 더함) */
+export type LetterV = Common & { from: string; body: string; item: string; icnt: Amt; by: "wait" | "at"; wait: number; at: string } & Target;
 export type DrawV = Common & { table: string; n: number } & Target;
 export type Branch = { k: string; ch: Block[] };
 type B<T extends BlockKind, V> = { id: string; t: T; v: V; br: Branch[] };
@@ -300,7 +302,7 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
     case "gift":
       return { ...c, mpc: id(v.mpc) } satisfies MpcV;
     case "letter":
-      return { ...c, from: id(v.from), body: text(v.body, H.body), item: id(v.item), icnt: amt(v.icnt, H.cnt), wait: int(v.wait, 0, H.wait, 0), ...target(v, "to") } satisfies LetterV;
+      return { ...c, from: id(v.from), body: text(v.body, H.body), item: id(v.item), icnt: amt(v.icnt, H.cnt), by: v.by === "at" && isClock(v.at) ? "at" : "wait", wait: int(v.wait, 0, H.wait, 0), at: isClock(v.at) ? v.at : "", ...target(v, "to") } satisfies LetterV;
     case "draw":
       return { ...c, table: id(v.table), n: int(v.n, H.draw.min, H.draw.max, 1), ...target(v, "to") } satisfies DrawV;
     case "vote": {

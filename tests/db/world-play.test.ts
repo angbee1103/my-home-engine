@@ -175,7 +175,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       const o = await call("owner", door, ...args);
       // 다른 것은 "내 설정" 칸 하나뿐(멤버부터는 자기 설정이 있어요 — 처음 값)
       const p = await call("pending", door, ...args);
-      if (door === "w_play") Object.assign(p.data as object, { prefs: { pins: [], mutes: [], kinds: { w_msg: true, w_call: true, w_vote: true, w_story: true, w_done: true, w_ask: true }, called_only: false } });
+      if (door === "w_play") Object.assign(p.data as object, { prefs: { pins: [], mutes: [], kinds: { w_msg: true, w_call: true, w_vote: true, w_story: true, w_done: true, w_ask: true, w_hand: true }, called_only: false } });
       expect(o, door).toEqual(p);
       noLeak("N11", o, "owner");
     }

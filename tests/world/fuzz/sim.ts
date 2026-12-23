@@ -47,6 +47,8 @@ export type SimWorld = {
   quest: boolean;
   /** W7-②(메모리 판만): 거점 시스템을 켰나 */
   base: boolean;
+  /** W7-③(메모리 판만): 편지 시스템을 켰나 */
+  letter: boolean;
   /** 처음부터 심부름을 받은 채로 시작하는 캐릭터(완료 처리가 자주 밟히게) */
   got: string[];
 };
@@ -62,7 +64,7 @@ export function makeWorld(seed: number): SimWorld {
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
-    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8),
+    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85),
   };
 }
 
@@ -151,7 +153,7 @@ export class Sim {
     // 퀘스트(W6-②): 건네기 하나짜리(여러 번 · 보상 물건 · 화폐 · 호감도 · 효과) · 판정 + 장소 가기 + 받는 조건(한 번 · 포기하면 끝)
     const quests = p.quest
       ? [
-          readQuest(p.quest.on, "심부름", { from: "block", goals: [{ k: "give", x: p.item, c: 2 }], rewI: [{ i: p.item, c: 1 }], rewC: 5, rewL: p.mpc ? [{ m: p.mpc.on, v: 10 }] : [], rewE: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], rep: "again" }),
+          readQuest(p.quest.on, "심부름", { from: "block", goals: [{ k: "give", x: p.item, c: 2 }], rewI: [{ i: p.item, c: 1 }], rewC: 5, rewL: p.mpc ? [{ m: p.mpc.on, v: 10 }] : [], rewE: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], rep: "again", letter: true, letT: "고마워요", lfrom: p.mpc?.on ?? "" }),
           readQuest(p.quest.hard, "탐험", { from: "block", conds: [{ what: "coin", name: "", st: "", cmp: "ge", val: 10 }], goals: [{ k: "roll", x: p.stat }, ...(p.places ? [{ k: "place", x: p.places.other }] : []), { k: "flag", x: p.flags.world }], rewB: 5, rep: "once", retake: false }),
         ]
       : [];
@@ -183,7 +185,7 @@ export class Sim {
         on: new Set(world.flagsOn),
       },
       coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base }), out: newOut(),
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -274,6 +276,16 @@ export class Sim {
       if (e.kind === "mpc") this.seen.add("mpc:card");
       if (e.kind === "board") this.seen.add("board:card");
       if (e.kind === "base") this.seen.add("base:card");
+    }
+    // 편지(W7-③): 켠 세계에서만 · 받는 사람은 이 이야기에 든 캐릭터 · 도착은 지금이거나 그 뒤 · 물건은 목록에 있는 것이 하나 이상 · 글에 숨길 것 0
+    for (const l of b.out.letters) {
+      if (!b.sys.letter) bad("3-모양", "꺼진 편지 시스템에서 편지가 나갔어요");
+      if (![...this.rooms.values()].some((r) => r.chars.includes(l.to))) bad("3-모양", `없는 캐릭터에게 편지가 갔어요(${l.to})`);
+      if (l.arrive < this.now || !l.title || !l.from) bad("3-모양", `편지의 도착 · 제목 · 보낸 이가 이상해요(${l.arrive - this.now})`);
+      if (l.item && (l.item.item !== this.p.item || !Number.isInteger(l.item.n) || l.item.n < 1)) bad("3-모양", `편지의 물건이 이상해요(${JSON.stringify(l.item)})`);
+      leak("편지", { title: l.title, body: l.body, from: l.from });
+      this.seen.add(l.body === "고마워요" ? "letter:quest" : l.arrive > this.now ? "letter:way" : "letter:now");
+      if (l.item) this.seen.add("letter:item");
     }
     for (const f of b.out.fixes) {
       const l = this.lines.get(f.id);

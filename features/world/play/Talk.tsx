@@ -34,6 +34,7 @@ import { GmSay } from "./GmSay";
 import { Line, PendingLine, type Acts } from "./Line";
 import { PhotoSay } from "./PhotoSay";
 import { GiveBox } from "./GiveBox";
+import { RadioBox } from "./RadioBox";
 import { TradePick } from "./TradePick";
 import { BoardBox } from "./BoardBox";
 import { MpcBox } from "./MpcBox";
@@ -49,7 +50,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -62,13 +63,15 @@ type Props = {
   onQuest: () => void;
   /** 시설 카드의 창(제작 · 키우기 · 거점 — W7-②) */
   onBase: (c: BaseCard) => void;
+  /** 편지창 열기(시스템 탭 — W7-③) */
+  onLetter: () => void;
 };
 /** 맨 아래에 붙어 있다고 볼 거리(px) */
 const STICK = 24;
 /** 승인 부탁에 답하면 새로 받는 문(W7-②) */
 const ASK_DOORS: readonly unknown[] = ["w_base", "w_store", "w_bag", "w_entries", "w_craft", "w_farm"];
 
-export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest, onBase }: Props) {
+export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest, onBase, onLetter }: Props) {
   const f = feed.feeds[room.id];
   const got = useMemo(() => f?.lines ?? [], [f?.lines]);
   // 한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 보여요(진입 버튼 줄이 새로 받는 표시는 받은 줄 그대로 — got)
@@ -91,6 +94,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<Voice | null>(null);
   const [give, setGive] = useState<Voice | null>(null);
+  const [radio, setRadio] = useState<Voice | null>(null);
   const [accept, setAccept] = useState<MsgLine | null>(null);
   const [speaker, setSpeaker] = useState<string | null>(null);
   // MPC 창(W6-①) — 카드의 [상점 열기] · 내가 누른 블록이 연 카드가 새로 오면 바로
@@ -172,6 +176,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       board: (c) => setBoard({ id: c.board, name: c.name }),
       quest: onQuest,
       base: onBase,
+      letter: onLetter,
       // 승인 부탁(W7-②) — 답한 뒤 그 방과 시스템 창 · 가방을 새로(비용이 모자라면 까닭이 뜨고 부탁은 그대로예요)
       ask: async (l, act) => {
         const r = await w_ask_answer(l.id, act).catch(() => null);
@@ -181,7 +186,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && ASK_DOORS.includes(q.queryKey[2]) });
       },
     };
-  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest, onBase]);
+  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest, onBase, onLetter]);
   const roll = async (as: SpeakAs, ask: DiceAsk, secret: boolean): Promise<boolean> => {
     live.sent();
     const r = await feed.roll(room.id, as, ask, secret);
@@ -197,7 +202,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const myVotes = useMemo(() => (ev.data?.ok ? ev.data.data.votes : []), [ev.data]);
   // GM 덧칸(퍼즐 정답 · 멈추는 플래그 — W4-③)은 읽는 문으로만 와요. 실시간으로 막 온 퍼즐 · 제한시간 카드면 GM 쪽만 그 방을 한 번 새로 받아요(카드마다 한 번)
   const gmAsked = useRef(new Set<string>());
-  const needGm = v.gm ? got.filter((l) => (l.kind === "puzzle" || l.kind === "timer" || (l.kind === "ask" && l.flow?.t === "ask" && l.flow.what === "build" && l.flow.st === "wait")) && l.flow && !l.gm).map((l) => l.id).join(",") : "";
+  const needGm = v.gm ? got.filter((l) => (l.kind === "puzzle" || l.kind === "timer" || (l.kind === "ask" && l.flow?.t === "ask" && l.flow.what === "build" && l.flow.st === "wait") || (l.flow?.t === "radio" && l.flow.fx)) && l.flow && !l.gm).map((l) => l.id).join(",") : "";
   useEffect(() => {
     const fresh1 = needGm.split(",").filter((x) => x && !gmAsked.current.has(x));
     if (!fresh1.length) return;
@@ -231,7 +236,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   // 진입 버튼 줄이 새로 받을 때 — 대화(캐릭터 글 · 주사위 · 사진)가 아닌 마지막 줄 · 카드의 상태가 바뀌면.
   // 대화가 오갈 때마다 서버를 부르지 않아요(무료 한도 · "보는 쪽은 서버를 안 불러요" — world4-live 시험)
   const stamp = useMemo(() => {
-    const run = got.filter((l) => l.kind !== "chat" && l.kind !== "dice" && l.kind !== "trade");
+    const run = got.filter((l) => l.kind !== "chat" && l.kind !== "dice" && l.kind !== "trade" && l.kind !== "radio");
     return `${run.at(-1)?.id ?? ""}|${run.filter((l) => l.choice || l.judge || l.give || (l.flow && "st" in l.flow)).slice(-5).map((l) => `${l.id}:${l.choice?.st ?? l.judge?.st ?? l.give?.st ?? (l.flow && "st" in l.flow ? l.flow.st : "")}`).join(",")}`;
   }, [got]);
   /** 받는 사람 꼬리표 — GM 쪽에는 이름 모두, 받은 사람에게는 자기 캐릭터 */
@@ -407,6 +412,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onRoll={roll}
           onPhoto={setPhoto}
           onGive={setGive}
+          onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
           onWho={setSpeaker}
@@ -424,6 +430,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         const ch = v.chars.find((c) => give.as.t === "char" && c.id === give.as.id);
         return ch ? <GiveBox v={v} room={room} char={ch} init={null} onClose={() => setGive(null)} onNews={onNews} /> : null;
       })() : null}
+      {radio && radio.as.t === "char" ? <RadioBox room={room} char={{ id: radio.as.id, name: radio.name }} onClose={() => setRadio(null)} onDone={() => void fresh(room.id)} /> : null}
       {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} onDone={() => void fresh(room.id)} /> : null}
       {board ? <BoardBox room={room} board={board.id} name={board.name} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setBoard(null)} onDone={() => void fresh(room.id)} /> : null}
       {accept?.trade ? (

@@ -5,6 +5,7 @@
 import { BAG, RULE_LIMITS } from "../limits";
 import type { MpcDef } from "../mpcs";
 import type { TrainDef } from "../quests";
+import { GT } from "../textLetter";
 import { QT } from "../textQuest";
 import { TT } from "../textTime";
 import { actLeft, actMax, spendAct } from "./acts";
@@ -71,13 +72,17 @@ export function doEdu(b: Board, kit: Kit, m: MpcDef, t: TrainDef, char: string):
     if (ok) b.sheets.set(char, markRoll(b.sheets.get(char)!, kit, t.cs));
   }
   s = b.sheets.get(char)!;
+  let res = GT.fail;
   if (ok) {
     const got = applyEffects([{ k: of.k, pick: t.stat, tg: "me", parts: [{ sign: 1, kind: "num", v: t.amt }], min: null, max: null, unit: "n", dur: "perm", cond: "none" }], new Map([[char, s]]), { me: char, pick: null, room: [char] }, { ctx: "reward", from: t.n, ref: null }, kit, dayEnd(kit.now, kit.dayH));
     const up = got.changes.find((c) => c.t === "score");
     s = got.all.get(char)!;
     b.sheets.set(char, s);
-    sys1(b, kit, "room", QT.line.edu(s.name, m.n, QT.mpc.up(of.n, up?.t === "score" ? up.by : t.amt), paid));
+    res = QT.mpc.up(of.n, up?.t === "score" ? up.by : t.amt);
+    sys1(b, kit, "room", QT.line.edu(s.name, m.n, res, paid));
   } else sys1(b, kit, "room", QT.line.eduFail(s.name, m.n, t.n, paid));
+  // 성장창의 "기록"(W7-③) — 그 캐릭터의 주인 · GM 쪽에게만
+  b.out.grow.push({ char, k: "edu", name: t.n, res, cost: [paid, max && b.sys.growth ? GT.cost(1) : ""].filter((x) => x).join(" · ") });
   // 남은 횟수는 그 캐릭터의 주인 · GM 쪽에게만(P5)
   const left = QT.line.eduLeft(Math.max(0, t.day - countOf(b, key)), t.day);
   sys1(b, kit, "chars", max && b.sys.growth ? `${left} · ${TT.actUsed("train", 1, actLeft(s, kit, "train") ?? 0, max)}` : left, [char]);

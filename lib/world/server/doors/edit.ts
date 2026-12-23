@@ -20,8 +20,11 @@ import type { WorldFieldKey, WorldFields, WorldSaved } from "../../types";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw, type WorldLine } from "../common";
 import { cut, sendRoomNews } from "../live";
 import { voidRuns, voidTimers } from "../board";
+import { arriveBy } from "../letters";
 import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
+import { letterSetOf } from "../../letters";
+import { commSetOf, type CommSet } from "../../comms";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
@@ -125,6 +128,8 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     craftSet: craftSetOf(p?.rules),
     farmSet: farmSetOf(p?.rules),
     boxSet: boxSetOf(p?.rules),
+    letterSet: letterSetOf(p?.rules),
+    commSet: commSetOf(p?.rules),
   };
 }
 
@@ -134,8 +139,10 @@ const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 /** 규칙 묶음(w_world_private.rules)에 적는 칸 — 묶음의 다른 칸(뒤 묶음의 것)은 그대로 둬요 */
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
 const isRoll = (k: WorldFieldKey) => (ROLL_KEYS as readonly string[]).includes(k);
+/** 규칙 묶음에 묶음째로 적는 설정 — 화면의 칸 이름 → 저장하는 열쇠(★). craftSet은 여러 열쇠라 빈 글 */
+const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm" };
 /** 시간 · 시스템 켜기(W4-③) — 규칙 묶음에 적지만 캐릭터 규칙의 검사(총점 · 잠긴 칸)와는 상관없어요 */
-const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k === "craftSet" || k === "farmSet" || k === "boxSet";
+const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k in SET_AT;
 /** 묶음(JSON)째로 적는 칸 */
 const JSON_KEYS: readonly WorldFieldKey[] = ["pic", "pic_fit", "intro_pic", "intro_fit", "sys_pic"];
 const COLUMN: Partial<Record<WorldFieldKey, string>> = { join: "join_mode", max: "max_people" };
@@ -209,6 +216,15 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 처음 장소는 이 세계의 장소만(W5-①)
       const start = change.includes("map") ? (next.map as WorldFields["map"]).start : "";
       if (start && !((await tx`select 1 from app.w_places where id = ${start} and world_id = ${w.id}`) as unknown as Raw[]).length) return invalid("map");
+      // 통신(W7-③) — 고른 아이템 · 장소는 이 세계의 것만
+      if (change.includes("commSet")) {
+        const c = next.commSet as CommSet;
+        const its = [...new Set([c.item, c.bat].filter((x) => x))];
+        const [n] = (await tx`
+          select (select count(*)::int from app.w_list_items where world_id = ${w.id} and kind = 'item' and id = any(${its})) as i,
+                 (select count(*)::int from app.w_places where world_id = ${w.id} and id = any(${c.pl})) as p`) as unknown as Raw[];
+        if (Number(n!.i) !== its.length || Number(n!.p) !== c.pl.length) return invalid("commSet");
+      }
       // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)
       const mapPic = change.includes("map") ? (next.map as WorldFields["map"]).pic : undefined;
       if (mapPic && !(await attachMapPic(tx, v.id!, w.id, mapPic.file))) return invalid("map");
@@ -251,9 +267,9 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 상점(W6-①)은 lists 안의 두 칸만 바꿔요(분류 · 희귀도 같은 목록 설정은 그대로) — 열쇠 이름이 lists라 따로 적어요
       const shop = rules.includes("shop") ? { lists: { ...obj(obj(p?.rules).lists), ...(next.shop as WorldFields["shop"]) } } : {};
       // 제작 · 키우기(W7-①)의 두 묶음은 ★ 열쇠(craftOn · craftN · craftHow · craft · craftSc · farm) 그대로 규칙 묶음에
-      const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...(rules.includes("farmSet") ? { farm: next.farmSet as WorldFields["farmSet"] } : {}), ...(rules.includes("boxSet") ? { box: next.boxSet as WorldFields["boxSet"] } : {}) };
+      const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...Object.fromEntries(rules.flatMap((k) => (SET_AT[k] ? [[SET_AT[k], next[k]]] : []))) };
       if (rules.length)
-        await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && k !== "craftSet" && k !== "farmSet" && k !== "boxSet").map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
+        await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && !(k in SET_AT)).map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);
       return done({ saved: true as const });
@@ -282,6 +298,7 @@ export const w_status = defineDoor<{ id: unknown; from: unknown; to: unknown; ke
       if (input.to === "done") {
         await voidRuns(ctx.tx, { world: w.id }, ctx.now);
         await voidTimers(ctx.tx, { world: w.id }, ctx.now);
+        await arriveBy(ctx.tx, { world: w.id }, ctx.now); // 다음 시간대를 기다리던 편지는 읽을 수 있게(완결한 세계라 알림은 없어요 — W7-③)
       }
       await sendRoomNews(ctx.tx, { world: w.id });
       return done({ status: input.to });

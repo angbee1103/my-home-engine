@@ -15,7 +15,9 @@ import { learn } from "./know";
 import { favorOn, favorSay } from "./mpc";
 import { KT } from "../textCraft";
 import { MT } from "../textMpc";
-import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
+import { nextClock } from "../letters";
+import { LT } from "../textLetter";
+import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LetterV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
 import { validEffect } from "./valid";
 import { effectNameOf, fxLine } from "./happenText";
@@ -27,13 +29,19 @@ import type { GiveCard } from "../runCards";
 export type { GiveCard };
 
 /** 이 파일이 돌리는 블록 */
-export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" | "quest" }>;
-export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm" || b.t === "quest";
+export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" | "quest" | "letter" }>;
+export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm" || b.t === "quest" || b.t === "letter";
 
 /** 브금을 바꾼 것(문이 w_room_marks · w_world_state에 적어요) — v = null이면 세계 브금으로 돌아가기(바꾼 값을 지움) */
 export type BgmSet = { yt: string; list: string; title: string; by: string } | { off: true; by: string };
 /** room = 브금을 바꾼 방(흐름이 [이동]으로 옮겨 간 뒤에도 맞는 방에 — W5-①) */
 export type BgmOut = { scope: "room" | "world"; v: BgmSet | null; fade: "now" | "slow"; room?: string };
+
+/**
+ * 엔진이 보내는 편지(W7-③) — kind: mpc 목록의 MPC / quest 퀘스트 이름으로 / sys 시스템 계정 이름으로(보내는 MPC가 목록에 없을 때)
+ * item의 개수는 받는 사람이 정해진 순간 굴린 값 · arrive = 도착하는 때(밀리초)
+ */
+export type LetterOut = { id: string; kind: "mpc" | "quest" | "sys"; from: string; to: string; title: string; body: string; item: { item: string; n: number } | null; arrive: number };
 
 /** run.ts가 넘겨주는 손잡이 — 엔진의 안쪽(판 · 흐름 · 줄 내기)을 이 파일이 직접 안 만지게 */
 export type Hand = {
@@ -62,6 +70,12 @@ export type Hand = {
   questName?: (id: string) => string;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
+  /** 편지 시스템이 켜져 있나 · 시스템 계정 이름 · 편지 한 통(바로 도착이면 그 방에 카드까지 — W7-③) */
+  letterOn?: boolean;
+  sysName?: string;
+  letter?: (x: Omit<LetterOut, "id">) => void;
+  /** 그 캐릭터의 점수가 영구히 올랐어요 — "힘 +1"(훈련 기록에 모아요 · W7-③) */
+  scored?: (id: string, text: string) => void;
 };
 
 const name = (h: Hand, id: string) => h.room().find((c) => c.id === id)?.name ?? h.sheet(id)?.name ?? "";
@@ -137,6 +151,7 @@ export function doFor(h: Hand, kit: Kit, blk: HappenBlock, who: readonly string[
     return;
   }
   if (blk.t === "quest") return h.quest?.(blk.v, who, card);
+  if (blk.t === "letter") return letterBlock(h, kit, blk.v, who, card);
   if (blk.t === "gain") return gainBlock(h, kit, blk.v, who, card);
   if (blk.t === "lose") return loseBlock(h, kit, blk.v, who, card);
   return effectBlock(h, kit, blk.v, who, card);
@@ -147,6 +162,7 @@ export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["
   if (blk.t === "gain") return { act: "gain", head: `[얻기] ${gainLabel(h, kit, blk.v)}` };
   if (blk.t === "lose") return { act: "lose", head: `[잃기] ${loseLabel(h, kit, blk.v)}` };
   if (blk.t === "quest") return { act: "quest", head: `[퀘스트] ${h.questName?.(blk.v.quest) ?? ""}` };
+  if (blk.t === "letter") return { act: "letter", head: `[편지] ${kit.mpc?.(blk.v.from)?.n ?? h.sysName ?? ""}` };
   return { act: "fx", head: "[효과]" };
 }
 
@@ -220,6 +236,31 @@ function recipeGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: G
   if (!rows.length) return end();
   const head = card?.head ?? `[얻기] ${KT.gain(r.n)}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => withJosa(x.n, "이/가")).join(" · ")} 레시피 ${KT.learn(`"${r.n}"`)}.`);
+}
+
+/* ── 편지(W7-③) ── */
+
+/**
+ * [편지] — 받는 사람마다 한 통씩(물건 개수도 사람마다 따로 굴려요). 바로 도착이면 그 방에 카드(받은 사람 · GM 쪽에게만), 나중이면 GM에게만 한 줄.
+ * 편지를 끈 세계 · 내용이 빈 편지는 GM에게만 한 줄 남기고 지나가요(D6b 8-2)
+ */
+function letterBlock(h: Hand, kit: Kit, v: LetterV, who: readonly string[], card: GiveCard | null): void {
+  const end = (rows: GiveCard["rows"] = []) => (card ? h.card({ ...card, st: "done", cands: [], rows }, card.head) : undefined);
+  if (!h.letterOn || !v.body.trim()) return h.note(h.letterOn ? LT.gm.empty : LT.gm.off), end();
+  const m = kit.mpc?.(v.from);
+  const from = m?.n ?? h.sysName ?? "";
+  if (!m) h.note(LT.gm.noFrom);
+  const it = v.item ? kit.item(v.item) : undefined;
+  if (v.item && !it) h.note(LT.gm.noItem);
+  const arrive = v.by === "at" ? nextClock(kit.now, v.at) : kit.now + v.wait * 3_600_000;
+  const rows: GiveCard["rows"] = [];
+  for (const id of who) {
+    const n = it ? rollAmt(v.icnt, kit) : 0;
+    h.letter?.({ kind: m ? "mpc" : "sys", from, to: id, title: LT.of(from), body: v.body, item: it && n > 0 ? { item: it.id, n } : null, arrive });
+    rows.push({ id, n: name(h, id), t: "" });
+    if (arrive > kit.now) h.note(LT.gm.sent(from, name(h, id), new Date(arrive).toISOString()));
+  }
+  end(rows);
 }
 
 /* ── 잃기 ── */
@@ -331,7 +372,8 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
       }
       // 호감도는 그 캐릭터의 주인 · GM 쪽에게만 한 줄씩(Y86 — 방 전체 줄 · 카드에는 안 실어요)
       for (const c of mine)
-        if (c.t === "favor") {
+        if (c.t === "score") h.scored?.(id, changeText([c], s, kit));
+        else if (c.t === "favor") {
           fav = true;
           h.say(favorSay(c, kit.mpc?.(c.mpc)?.n ?? "", s.name), [id]);
         }

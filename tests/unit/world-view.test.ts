@@ -67,6 +67,8 @@ describe("그림 맞춤 · 제목 글꼴", () => {
   });
   it("제목 글꼴: 안 정하면 본문을 따라가고 · 모르는 값은 안 정한 것으로(옛 묶음도)", () => {
     expect(designVars(designDefault("dodum"))["--w-ft"]).toBe(FONT_STACK.dodum);
+    // 밝은 색 세계 · 어두운 색 세계(날짜 칸의 달력 그림이 보이게)
+    expect([designVars(designDefault())["--w-scheme"], designVars({ ...designDefault(), style: "sf", pal: "teal" })["--w-scheme"]]).toEqual(["light", "dark"]);
     expect(designVars({ ...designDefault("dodum"), tfont: "batang" })).toMatchObject({ "--w-fn": FONT_STACK.dodum, "--w-ft": FONT_STACK.batang });
     expect(readDesign({ v: 1, font: "plex" }).tfont).toBeNull();
     expect(readDesign({ v: 1, tfont: "'; x" }).tfont).toBeNull();

@@ -202,3 +202,60 @@
   margin: 4px 0 0;
   font-size: 13px;
 }
+
+/* 편지 쓰기 · 무전 창(W7-③) */
+.write {
+  display: grid;
+  gap: 10px;
+}
+
+.write p {
+  margin: 0;
+}
+
+.write label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.write label > span,
+.write > span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.write small {
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+/* 날짜 · 시각 칸의 달력 그림이 어두운 색 세계에서도 보이게(브라우저가 그리는 그림이라 색 모드로) */
+.when input {
+  color-scheme: var(--w-scheme, light);
+}
+
+.score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.score b {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.score small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

@@ -10,8 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
-import type { AskCard, BaseCard, BoardCard, QuestCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
+import type { AskCard, BaseCard, BoardCard, LetterCard, QuestCard, RadioCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
 import { ET } from "@/lib/world/textBase";
+import { CMT, LT } from "@/lib/world/textLetter";
 import { MT } from "@/lib/world/textMpc";
 import { QT } from "@/lib/world/textQuest";
 import { PLT } from "@/lib/world/textPlace";
@@ -451,6 +452,54 @@ export function AskCardView({ c, gm, who, can, onAnswer }: { c: AskCard; gm: GmN
             </Button>
           )}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 편지 카드(W7-③ · [편지] 블록이 바로 보낸 것) — 받은 캐릭터의 주인과 GM 쪽에게만 오는 줄. 앞부분만 보이고 나머지 · 같이 온 물건은 편지함에서.
+ */
+export function LetterCardView({ c, who, onOpen }: { c: LetterCard; who: CardWho; onOpen: () => void }) {
+  const T = LT.card;
+  const mine = who.mine.some((m) => m.id === c.to.id);
+  return (
+    <div className={styles.rcard} data-k="rcard" data-testid="letter-card">
+      <div className={styles.rhead} data-long="1">
+        <Icon name="mail" size={18} />
+        <b>{T.head(c.from, c.to.n)}</b>
+      </div>
+      <p className={styles.rmu}>{mine ? T.mine : T.gm(c.to.n)}</p>
+      <p className={styles.etx}>
+        {c.body}
+        {c.more ? "…" : ""}
+      </p>
+      {c.att ? <p className={styles.rmu}>{T.att(c.att)}</p> : null}
+      <div className={styles.racts}>
+        <Button data-k="btn pri" tone="solid" onClick={onOpen} data-testid="letter-open">
+          {T.open}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 무전 줄(W7-③ · 시안 World-Cards rdo) — 보낸 방과 받은 방에 하나씩. 지지직이면 가려진 글로만 와요(원래 글은 GM 덧칸 — GM 쪽에게만) */
+export function RadioCardView({ c, gm }: { c: RadioCard; gm: GmNote | null | undefined }) {
+  const T = CMT.line;
+  const room = c.kind === "open" ? (c.dir === "out" ? T.room(c.room) : c.room) : c.kind === "closed" ? T.closed : T.hidden;
+  return (
+    <div className={styles.radio} data-k="radio" data-fx={c.fx ? "1" : undefined} data-testid="radio-line" data-dir={c.dir}>
+      <small>
+        <Icon name="radio" size={14} />
+        {c.dir === "out" ? T.out(c.who.n, room) : T.in(c.who.n, room)}
+        {c.fx ? ` · ${T.static}` : ""}
+      </small>
+      <p>{c.text}</p>
+      {gm && gm.t === "note" ? (
+        <p className={styles.rmu} data-testid="radio-gm">
+          {gm.text} · {RT.gmOnly}
+        </p>
       ) : null}
     </div>
   );

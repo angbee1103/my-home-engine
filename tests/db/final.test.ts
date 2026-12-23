@@ -158,7 +158,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
     "install_state", "my_application", "get_viewer", "get_home", "member_list", "join_pending_list", "join_config_get", "delegate_get", "my_account", "audit_list",
     "list_boards", "board_admin_list", "trash_list", "book_presets_mine", "list_themes", "color_sets_list", "dday_list", "calendar_list", "notify_count",
     "notify_prefs_get", "version_info", "notice_list", "notice_band", "health_check", "backup_status",
-    "w_home_get", "w_owner_list", "w_mine", "w_rt_probe",
+    "w_home_get", "w_owner_list", "w_mine", "w_rt_probe", "w_wake_look",
   ];
   for (const n of none) calls.push([n, []]);
   calls.push(["notify_list", [{}]], ["list_album_photos", [{}]]);
@@ -177,7 +177,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const m of mpcs) calls.push(["w_mpc", [r, m, null]]);
   // 게시판 창 · 퀘스트창(W6-②) — 방 × 게시판 번호 / 캐릭터(방 없이 · 방마다)
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const b of ["labnotice", "no-such"]) calls.push(["w_board", [r, b, null]]);
-  for (const c of await s`select c.id, rc.room_id from app.w_characters c left join app.w_room_chars rc on rc.character_id = c.id`) calls.push(["w_quests", [c.id as string, null]], ["w_quests", [c.id as string, c.room_id as string | null]], ["w_craft", [c.id as string, null]], ["w_farm", [c.id as string, null]], ["w_craft", [c.id as string, c.room_id as string | null]], ["w_farm", [c.id as string, c.room_id as string | null]], ...["w_base", "w_store"].flatMap((d): [string, unknown[]][] => [[d, [c.id as string, null]], [d, [c.id as string, c.room_id as string | null]]]));
+  for (const c of await s`select c.id, rc.room_id from app.w_characters c left join app.w_room_chars rc on rc.character_id = c.id`) calls.push(["w_quests", [c.id as string, null]], ["w_quests", [c.id as string, c.room_id as string | null]], ["w_craft", [c.id as string, null]], ["w_farm", [c.id as string, null]], ["w_craft", [c.id as string, c.room_id as string | null]], ["w_farm", [c.id as string, c.room_id as string | null]], ...["w_base", "w_store", "w_letters", "w_radio", "w_growth"].flatMap((d): [string, unknown[]][] => [[d, [c.id as string, null]], [d, [c.id as string, c.room_id as string | null]]]));
   for (const r of await s`select id, world_id from app.w_rooms`) calls.push(["w_places", [r.world_id as string, r.id as string]]);
   for (const t of ["A".repeat(32), "no-such"]) calls.push(["w_link_look", [t]]);
   for (const p of posts) calls.push(["get_post", [p]], ["list_comments", [p]], ["list_memo_entries", [p]], ["get_log", [p]], ["get_log_parts", [p, 1, ["m0", "c0"]]]);
@@ -464,7 +464,7 @@ describe.skipIf(!ADMIN)("맡기기 스위치 열 가지 — 하나씩 끈 공동
     const want: Record<string, string> = { members: "member_list", approve: "join_pending_list", join: "join_config_get", boards: "board_admin_list", theme: "color_sets_list", backup: "backup_status" };
     const base = shut.get("(모두 켬)")!;
     for (const [k, door] of Object.entries(want)) expect(shut.get(k)!.has(door) && !base.has(door), `${k}을(를) 끄면 ${door}이(가) 막혀요`).toBe(true);
-    expect([...shut.get("world")!].filter((n) => !base.has(n)), "세계형 스위치를 끄면 [실시간 확인] 하나만 막혀요 · V1 읽기 문은 그대로").toEqual(["w_rt_probe"]);
+    expect([...shut.get("world")!].filter((n) => !base.has(n)), "세계형 스위치를 끄면 [실시간 확인]과 제때 오는 알림의 점검 줄만 막혀요 · V1 읽기 문은 그대로").toEqual(["w_rt_probe", "w_wake_look"]);
   }, 600_000);
 });
 

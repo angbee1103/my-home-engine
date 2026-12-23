@@ -3,7 +3,7 @@
  * 칸은 시안 KD.rc · KD.fm 그대로(lib/world/crafts.ts). 이름은 지어낸 것이에요.
  */
 type Raw = Record<string, unknown>;
-export type LabCraftItemKey = "flour" | "mush" | "cloth" | "leaf" | "dumpling" | "soup" | "torch" | "dry" | "burnt" | "scrap" | "seed" | "potato" | "sprout" | "rare" | "chick" | "egg" | "tonic" | "plank" | "sprig" | "lettuce" | "tag";
+export type LabCraftItemKey = "flour" | "mush" | "cloth" | "leaf" | "dumpling" | "soup" | "torch" | "dry" | "burnt" | "scrap" | "seed" | "potato" | "sprout" | "rare" | "chick" | "egg" | "tonic" | "plank" | "sprig" | "lettuce" | "tag" | "handy" | "cell";
 export type LabRecipeKey = "dump" | "soup" | "wrap" | "torch" | "dry" | "door" | "blade";
 export type LabFarmKey = "potato" | "leaf" | "hen" | "lettuce";
 
@@ -34,6 +34,9 @@ export const LAB_CRAFT_ITEMS: readonly { key: LabCraftItemKey; name: string; dat
   { key: "sprig", ...mat("상추 모종", "텃밭에 심어야 자란다.") },
   { key: "lettuce", ...mat("상추", "아삭하다.") },
   { key: "tag", ...mat("이름표", "내 이름이 적혀 있다.", { give: false, stack: 1 }) },
+  // 통신(W7-③): 무전기(가지고만 있으면 돼요) · 배터리(보낼 때마다 하나씩)
+  { key: "handy", ...mat("무전기", "버튼을 누르면 지직거린다.", { stack: 1 }) },
+  { key: "cell", ...mat("배터리", "무전기에 넣는다.") },
 ];
 
 type Ids = { item: (k: LabCraftItemKey | "band") => string; stat: string; look: string; /** 시설 번호(작업대 · 텃밭 — W7-②) */ fac: string; garden: string };

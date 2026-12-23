@@ -90,7 +90,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const room = pickRoom(v, want);
   const id = room?.id ?? "";
   const badge = useSysBadge(got, room);
-  useDue(v.prefs !== null && (v.panes.craft || v.panes.farm), v.world.id);
+  useDue(v.prefs !== null && (v.panes.craft || v.panes.farm || v.panes.letter), v.world.id);
   // 시스템 탭에서 지금 연 시스템(빈 글 = 목록 — W7-①). PC의 왼쪽 칸과 폰의 아래 탭이 같이 써요
   const [sysAt, setSysAt] = useState<SysAt>("");
   const [sysFac, setSysFac] = useState<SysFac>(null);
@@ -192,7 +192,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   // 지도가 새로 받을 때(W5-① 확인 12-19) — 방이 옮겨지거나 방이 새로 생기거나(방 목록의 장소) · 이 방에 대화 아닌 줄(진입 · [이동] · 해금 · 지문)이 오면.
   // 대화 · 주사위 줄로는 안 불러요(한 줄마다 서버를 부르지 않게). 카드 줄이 바뀐 때(rev — 투표 · 판정이 닫힘 같은 것)도 새로 받아요(고침 2026-12-22 · D11-W6-1 11장)
   const mapTick = useMemo(() => {
-    const flow = lines ? lines.filter((l) => l.kind !== "chat" && l.kind !== "dice") : [];
+    const flow = lines ? lines.filter((l) => l.kind !== "chat" && l.kind !== "dice" && l.kind !== "radio") : [];
     const last = flow.at(-1);
     const turned = flow.reduce((a, l) => (l.rev && l.rev > a ? l.rev : a), "");
     return `${id}|${v.rooms.map((r) => `${r.id}:${r.place?.id ?? ""}`).join(",")}|${last?.id ?? ""}|${turned}`;
@@ -221,6 +221,13 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   };
   const openQuest = useCallback(() => {
     setSysAt("quest");
+    setSysFac(null);
+    if (narrow) setTab("sys");
+    else setLtab("sys");
+  }, [narrow]);
+  // 편지 카드의 [편지함 열기](W7-③)
+  const openLetter = useCallback(() => {
+    setSysAt("letter");
     setSysFac(null);
     if (narrow) setTab("sys");
     else setLtab("sys");
@@ -287,6 +294,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             onNews={putFaces}
             onQuest={openQuest}
             onBase={openBase}
+            onLetter={openLetter}
             onChanged={async () => {
               await again();
             }}

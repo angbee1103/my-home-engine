@@ -25,6 +25,7 @@ import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
 import { voidWaits } from "./asks";
 import { voidRuns } from "./board";
+import { dropLetters } from "./letters";
 
 /**
  * 캐릭터의 놀이 상태를 DB에서 한 벌로 읽고 · 바뀐 것만 적는 곳(W3-①). 규칙은 lib/world/engine이 알고, 여기는 표만 알아요.
@@ -371,6 +372,8 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`delete from app.w_recipes where character_id = any(${[...ids]})`;
   await tx`delete from app.w_crafting where character_id = any(${[...ids]})`;
   await tx`delete from app.w_farm_slots where character_id = any(${[...ids]})`;
+  // 편지 · 훈련 기록(W7-③) — 오는 중이던 편지의 물건은 보낸 사람에게
+  await dropLetters(tx, ids, now);
   // 본 엔딩(W4-③)도 같은 길
   await tx`delete from app.w_endings where character_id = any(${[...ids]})`;
 }

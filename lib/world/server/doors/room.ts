@@ -9,6 +9,7 @@ import { lineText } from "../../text-clean";
 import { PT } from "../../textPlay";
 import { withJosa } from "@/lib/text/josa";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw } from "../common";
+import { arriveBy, ringDue } from "../letters";
 import { cut, sendRoomNews } from "../live";
 import { sysLine } from "../lines";
 import { dropRoomNotes } from "../roomNotes";
@@ -214,6 +215,7 @@ export const w_room_done = defineDoor<{ room: unknown; done: boolean; key: unkno
       if (input.done) await voidRuns(tx, { room: r.id }, now); // 완료한 방의 진행도 결과 없이 끝나요(W4-①)
       if (input.done) await voidTimers(tx, { room: r.id }, now); // 제한시간도 — 그 방 캐릭터가 다른 방에서 계속 묶이지 않게(D11-review-4 3장 ⑥)
       await tx`update app.w_rooms set done_at = ${input.done ? now : null}::timestamptz where id = ${r.id}`;
+      if (input.done && (await arriveBy(tx, { rooms: [r.id] }, now))) await ringDue(ctx, r.w.id); // 이 방의 다음 시간대를 기다리던 편지는 바로 도착해요(W7-③)
       if (!input.done) await cut(tx, { room: r.id }); // 닫혀 있던 동안 나간 사람의 출입증이 남아 있지 않게
       await sysLine(tx, r.id, now, input.done ? PT.line.done : PT.line.reopened);
       await sendRoomNews(tx, { room: r.id });

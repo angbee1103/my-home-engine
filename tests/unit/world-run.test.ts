@@ -281,9 +281,9 @@ describe("확률 · 조건 · 끝 · 강제로 끝내기", () => {
   });
   it("아직 돌리지 않는 블록은 지나가요(GM에게만 한 줄)", () => {
     const b = boardOf();
-    press(b, kitOf(), entry([{ id: "g", t: "letter", v: { from: "x" } }, T("n", "다음")]), "a");
-    // 시스템이 생기는 묶음에서 도는 블록(편지 = W7-③ · 퀘스트는 W6-②부터 돌아요 — world-quest 시험)
-    expect(texts(b).slice(1)).toEqual(["[gm] 아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(letter)", "다음"]);
+    press(b, kitOf(), entry([{ id: "g", t: "draw", v: { table: "x" } }, T("n", "다음")]), "a");
+    // 시스템이 생기는 묶음에서 도는 블록(뽑기 = W9 · 퀘스트는 W6-②부터 돌아요 — world-quest 시험)
+    expect(texts(b).slice(1)).toEqual(["[gm] 아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(draw)", "다음"]);
   });
   it("행동 못 함(모든 행동)에 걸리면 못 누르지만 턴은 지나요", () => {
     const b = boardOf();

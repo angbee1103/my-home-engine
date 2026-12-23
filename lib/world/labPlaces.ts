@@ -7,6 +7,7 @@
  */
 
 import { LAB_TIMBER, LAB_TIMBER_COIN, type LabFacKey } from "./labBase";
+import { labLetterEntries, labLetterQuest } from "./labLetter";
 import { LAB_CRAFT_ITEMS, LAB_PARCEL, type LabCraftItemKey, type LabRecipeKey } from "./labCraft";
 
 type Raw = Record<string, unknown>;
@@ -17,7 +18,7 @@ export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin" | "exiled";
 export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger" | LabCraftItemKey;
 export type LabMpcKey = "gran" | "guard" | "night" | "keeper" | "medic";
 /** 퀘스트 · 교육 · 게시판 연습(W6-②) */
-export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret";
+export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret" | "reply";
 export type LabTrainKey = "body" | "aid" | "herb";
 export type LabBoardKey = "notice" | "gossip";
 /** 플래그 — 통행 허가(그 대화방만) · 수배 중(그 캐릭터만) · 연구실 해금(세계) · 튜토리얼 끝(그 캐릭터만) */
@@ -69,7 +70,7 @@ export function labTrains(x: LabIds): { key: LabTrainKey; name: string; data: Ra
     { key: "herb", name: "약초 감별", data: { say: "냄새만으로 맞혀 보게.", stat: look, amt: 1, coin: 5, chk: "yes", cs: look, cv: 8, day: 3 } },
   ];
 }
-/** 퀘스트 일곱(W6-②): 건네기 · 장소 가기 · 플래그 · 판정 성공 · 하루마다 · 블록이 주는 것(중요 아이템 잠금) · 받는 조건이 있는 것(단골만) */
+/** 퀘스트 여덟(W6-② · 나중에 편지는 W7-③): 건네기 · 장소 가기 · 플래그 · 판정 성공 · 하루마다 · 블록이 주는 것(중요 아이템 잠금) · 받는 조건이 있는 것(단골만) */
 export function labQuests(x: LabIds): { key: LabQuestKey; name: string; data: Raw }[] {
   const M = (k: LabMpcKey) => x.mpc?.(k) ?? "";
   const bd = (k: LabBoardKey) => LAB_BOARDS.find((b) => b.key === k)!.id;
@@ -81,6 +82,8 @@ export function labQuests(x: LabIds): { key: LabQuestKey; name: string; data: Ra
     { key: "sweet", name: "오늘의 단것", data: { d: "누군가 매일 사탕을 하나씩 찾는다.", from: "board", board: bd("gossip"), goals: [{ k: "give", x: x.item("candy"), c: 1 }], rewC: 5, rep: "daily" } },
     { key: "ledger", name: "할머니의 장부", data: { d: "잃어버린 장부를 찾아 돌려주자.", from: "block", goals: [{ k: "give", x: x.item("ledger"), c: 1 }], rewI: [{ i: x.item("bar"), c: 1 }], rewL: [{ m: M("gran"), v: 5 }], rep: "once", retake: false } },
     { key: "secret", name: "단골만 아는 일", data: { d: "할머니가 믿는 사람에게만 맡기는 일.", from: "board", board: bd("notice"), conds: [bond(M("gran"), "ge", 20)], goals: [{ k: "place", x: x.place("store") }, { k: "roll", x: x.stat ?? "s1" }], rewC: 50, rep: "once", invite: false } },
+    // 나중에 편지(W7-③) — 게시판 퀘스트라 보낸 MPC를 따로 골라요
+    { key: "reply", ...labLetterQuest({ item: x.item, mpc: M, board: bd("notice") }) },
   ];
 }
 /** 장면 10의 기준 — 보통(거절 · 몰래 떠나기)부터 · 높음(허락 · 보급품)부터 */
@@ -338,6 +341,8 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     { key: "weapon", place: "market", name: "무기를 손질한다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 2, at: "here" }], hide: "lock", lock: "제대로 된 작업대가 필요하다.", blocks: [T(b("fw"), "날이 매끈해졌다.", { to: "presser" })] } },
     { key: "stash", place: "market", name: "작업대 밑을 살핀다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 2, at: "here" }], hide: "hide", blocks: [T(b("fs"), "누군가 숨겨 둔 쪽지가 있다.", { to: "presser" })] } },
     { key: "smoke", place: "yard", name: "장터 쪽 연기를 본다", kind: "act", data: { conds: [{ what: "fac", name: x.fac?.("bench") ?? "", st: "", cmp: "ge", val: 1, at: P("market") }], hide: "hide", blocks: [T(b("fk"), "장터에서 쇠 두드리는 소리가 난다.", { to: "presser" })] } },
+    // ── 편지 · 통신 · 성장(W7-③ · D11-W7-3 7장) ──
+    ...labLetterEntries({ item: I, mpc: M, board: "", stat: x.stat ?? "s1", look: x.look ?? x.stat ?? "s1" }, p),
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
     { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },
     { key: "keeper-fight", place: "bunker", name: "관리인과 다툰다", kind: "act", data: { blocks: [{ id: b("kf"), t: "effect", v: { list: [favor(M("keeper"), -10)], who: "presser" } }, say(b("kf-t"), M("keeper"), "말조심해.", { to: "presser" })] } },

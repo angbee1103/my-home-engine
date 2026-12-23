@@ -955,3 +955,62 @@ describe("홈 백업 — 거점 · 공동 창고(W7-②)", () => {
     });
   });
 });
+
+describe("홈 백업 — 편지 · 훈련 기록(W7-③)", () => {
+  const T = ["w_letters", "w_growth_log"] as const;
+  const all = (tx: Parameters<typeof rows>[0]) => Promise.all(T.map((t) => rows(tx, t)));
+  beforeEach(async () => {
+    await seedPlay(sql);
+    await seedState(sql);
+    // 도착한 것(물건 · 읽음) · 다음 시간대를 기다리는 것 · 퀘스트가 보낸 오는 중 · 이름만 남은 사람이 보낸 것
+    await sql`insert into app.w_letters (id, world_id, from_kind, from_char, from_name, to_char, title, body, item_id, n, grade, left_n, sent_at, day, arrive_at, wait_room, read_at, taken, noted) values
+      ('lt-1', ${W.guest}, 'char', ${P.one}, '하나', ${P.two}, '안부', '잘 지내?\n둘째 줄', ${I.band}, 3, 1, null, now(), 2, now(), null, now(), false, true),
+      ('lt-2', ${W.guest}, 'char', ${P.two}, '두울', ${P.one}, '기다림', '밤에 봐', null, null, null, null, now(), 1, null, ${R.open}, null, false, false),
+      ('lt-3', ${W.guest}, 'quest', null, '심부름', ${P.one}, '고마워요', '덕분이에요', null, null, null, null, now(), 1, now() + interval '9 hours', null, null, false, false)`;
+    await sql`insert into app.w_growth_log (id, world_id, character_id, at, day, kind, name, res, cost) values ('gl-1', ${W.guest}, ${P.one}, now(), 1, 'train', '달리기', '힘 +1', '행동 횟수(훈련) 1'), ('gl-2', ${W.guest}, ${P.two}, now(), 1, 'edu', '약초', '오르지 않았어요', '')`;
+  });
+  it("편지와 기록이 들어가고 되돌아와요 · 1분 예약의 상태는 안 들어가요 · 손으로 고친 줄은 건너뛰어요", async () => {
+    const s = await take();
+    expect([T.map((t) => s.data[t]!.length), Object.keys(s.data).includes("w_wake")]).toEqual([[3, 2], false]);
+    const before = await rolledBack(sql, all);
+    const wipe = async (tx: Parameters<typeof rows>[0]) => { for (const t of T) await tx.unsafe(`delete from app.${t}`); };
+    await apply(s.data, "replace", true, async (tx) => expect(await all(tx)).toEqual(before), wipe);
+    const bad = await take();
+    const [l, g] = [bad.data.w_letters![0]!, bad.data.w_growth_log![0]!];
+    bad.data.w_letters!.push({ ...l, id: "x1", title: "" }, { ...l, id: "x2", body: "가".repeat(2001) }, { ...l, id: "x3", n: 0 }, { ...l, id: "x4", from_kind: "god" }, { ...l, id: "x5", arrive_at: "내일" });
+    bad.data.w_growth_log!.push({ ...g, id: "y1", kind: "win" }, { ...g, id: "y2", day: 0 });
+    expect(pickBackup(bad.data, await tableCols(sql), false)!.skipped).toBe(7);
+  });
+  it("가리키는 것이 틀린 편지: 다른 세계의 받는 사람 = 안 들어옴 · 다른 세계의 보낸 사람과 물건 = 그 칸만 비움 · 없는 방을 기다리던 편지 = 바로 도착", async () => {
+    const t = await take();
+    const by = (id: string) => t.data.w_letters!.find((x) => x.id === id)!;
+    t.data.w_letters!.push({ ...by("lt-1"), id: "z1", to_char: P.shut }, { ...by("lt-1"), id: "z2", from_char: P.shut, item_id: "i-none" }, { ...by("lt-2"), id: "z3", wait_room: R.shut }, { ...by("lt-2"), id: "z4", wait_room: null });
+    await apply(t.data, "replace", true, async (tx) => {
+      const got = new Map(((await tx`select * from app.w_letters`) as unknown as Record<string, unknown>[]).map((x) => [x.id, x]));
+      expect([...got.keys()].sort()).toEqual(["lt-1", "lt-2", "lt-3", "z2", "z3", "z4"]);
+      expect([got.get("z2")!.from_char, got.get("z2")!.from_name, got.get("z2")!.item_id]).toEqual([null, "하나", null]);
+      expect([got.get("lt-2")!.arrive_at, got.get("lt-2")!.wait_room]).toEqual([null, R.open]);
+      for (const id of ["z3", "z4"]) expect([got.get(id)!.wait_room, got.get(id)!.arrive_at !== null], id).toEqual([null, true]);
+    });
+  });
+  it("더하기: 지운 세계와 같이 편지 · 기록도 돌아오고 · 있는 세계의 것은 안 건드려요", async () => {
+    const s = await take();
+    const before = await rolledBack(sql, all);
+    await apply(s.data, "merge", true, async (tx) => expect(await all(tx)).toEqual(before), (tx) => tx`delete from app.w_worlds where id = ${W.guest}`);
+    await apply(s.data, "merge", true, async (tx) => expect((await all(tx)).map((x) => x.length)).toEqual([0, 0]), async (tx) => { for (const t of T) await tx.unsafe(`delete from app.${t}`); });
+  });
+  it("기다리던 방을 지우면 편지는 남고 · 물건을 지우면 그 칸만 · 받는 캐릭터를 지우면 편지도 · 보낸 캐릭터를 지우면 이름만 · 세계를 지우면 다", async () => {
+    await rolledBack(sql, async (tx) => {
+      await tx`delete from app.w_inventory where item_id = ${I.band}`;
+      await tx`delete from app.w_list_items where id = ${I.band}`;
+      expect((await tx`select item_id from app.w_letters where id = 'lt-1'`)[0]!.item_id).toBeNull();
+      await tx`delete from app.w_rooms where id = ${R.open}`;
+      expect((await tx`select wait_room from app.w_letters where id = 'lt-2'`)[0]!.wait_room).toBeNull();
+      await tx`delete from app.w_characters where id = ${P.one}`;
+      expect((await tx`select id, from_char, from_name from app.w_letters`).map((r) => [r.id, r.from_char, r.from_name])).toEqual([["lt-1", null, "하나"]]);
+      expect((await tx`select id from app.w_growth_log`).map((r) => r.id)).toEqual(["gl-2"]);
+      await tx`delete from app.w_worlds where id = ${W.guest}`;
+      expect((await all(tx)).map((x) => x.length)).toEqual([0, 0]);
+    });
+  });
+});
