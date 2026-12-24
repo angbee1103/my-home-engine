@@ -13,7 +13,7 @@ import { _setRollForTests } from "@/lib/world/server/sheet";
 import type { BondView, CharView, DrawLook, EntryView, MsgPage, PlayView } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
 import { type Person } from "../access/types";
-import { addChar, addPic, tempPic } from "../seed/charSeed";
+import { addChar, addPic, goodChar, tempPic } from "../seed/charSeed";
 import { P, R, addRoom, seedPlay } from "../seed/playSeed";
 import { SEED_HASH_LOGN, delegatesOf } from "../seed/seedDb";
 import { addBag, seedState } from "../seed/stateSeed";
@@ -438,6 +438,20 @@ describe("스킬", () => {
     for (const who of ["guest", "co2", "co"] as const) expect((await good<PlayView>(who, "w_play", W.guest)).chars.find((c) => c.id === P.one)!.face.fx.map((f) => [f.from, f.k, f.amt]), who).toEqual([["응급처치", "stat", 2]]);
     // 늘 붙는 효과는 걸린 효과 표에 적히지 않아요
     expect((await sql`select 1 from app.w_effects`).length).toBe(0);
+  });
+  it("거절된 뒤 다시 신청: 스킬 글이 그대로면 붙인 효과도 그대로 · 글을 바꿨으면 지워져서 다시 붙여야 승인돼요", async () => {
+    await sql`update app.w_worlds set approve = 'need' where id = ${W.closed}`;
+    await addChar(sql, { id: "c-re", owner: PERSON_ID.co!, name: "네엣", world: W.closed, state: "wait" });
+    const asked = async () => (await good<CharView>("member1", "w_char_get", "c-re")).asked;
+    const reject = async () => good("member1", "w_char_decide", "c-re", await asked(), false, "다시요", key());
+    const redo = (d: string) => good("co", "w_char_make", W.closed, "c-re", goodChar("네엣", { skill: { n: "응급처치", d } }), key());
+    await skillSet(RAW, "c-re");
+    await reject();
+    await redo("네엣 스킬");
+    expect((await good<CharView>("member1", "w_char_get", "c-re")).can.need, "글이 그대로").toBe(false);
+    await reject();
+    await redo("전혀 다른 스킬이에요");
+    expect([await skillId("c-re"), (await good<CharView>("member1", "w_char_get", "c-re")).can.need]).toEqual(["no-skill", true]);
   });
   it("나가면 스킬 · 유대 · 천장 · 고정이 사라져요 · 세계를 지우면 같이", async () => {
     await skillSet();

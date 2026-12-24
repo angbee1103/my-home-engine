@@ -187,6 +187,18 @@ test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 
   await expect(g.page.getByTestId("skill-set").getByTestId("skill-sum")).toHaveText("이렇게 돼요: 체력 +5 · 고른 한 명");
   await expect(g.page.getByTestId("skill-set").getByTestId("skill-cntn")).toHaveValue("2");
   await g.page.keyboard.press("Escape");
+  // 대화 화면의 프로필 창 안에서도 — 붙이기 창만 닫히고 프로필 창은 그대로
+  await open(g.page);
+  await g.page.getByTestId("face-open").filter({ visible: true }).first().click();
+  const pop = g.page.getByTestId("char-pop");
+  await pop.getByTestId("char-tab-skill").click();
+  await pop.getByTestId("skill-set-open").click();
+  await expect(g.page.getByTestId("skill-set")).toBeVisible();
+  await g.page.keyboard.press("Escape");
+  await expect(g.page.getByTestId("skill-set")).toHaveCount(0);
+  await expect(pop.getByTestId("skill-view")).toContainText("매듭 붕대");
+  await g.page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
   // 주인에게 알림(이름은 안 적혀요)
   await m.page.goto("/");
   expect(JSON.stringify(m.w.bodies)).not.toContain("매듭 붕대");

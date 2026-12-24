@@ -249,7 +249,10 @@ test("승인된 캐릭터: 주인은 사진 · 프로필만 고쳐요 · 구경�
   await page.getByRole("button", { name: "사진 지우기" }).click();
   await expect(toast(page)).toContainText("이름 첫 글자로 보여요");
   await page.getByTestId("char-tab-skill").click();
-  await expect(page.getByTestId("char-view")).toContainText("GM이 스킬 효과를 붙이기 전이에요");
+  // 승인하기 전에 GM이 붙여 둔 효과 · 그림은 주인이 넣어요(W7-⑤)
+  await expect(page.getByTestId("skill-view")).toContainText("체력 +5");
+  await expect(page.getByTestId("skill-pic")).toBeVisible();
+  await expect(page.getByTestId("skill-set-open")).toHaveCount(0);
   await shot(page, "19-skill");
 
   const o = await person(browser, OWNER);
