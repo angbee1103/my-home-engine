@@ -29,6 +29,14 @@ export async function skillNeeds(tx: Tx, world: string, char: string, req: unkno
   return !d || !effOf(d, { rules }).length;
 }
 
+/** 스킬 글을 적은 신청 가운데 아직 효과를 안 붙인 것(GM 탭의 승인 목록 — skillNeeds와 같은 답) */
+export async function skillNeedsOf(tx: Tx, raw: unknown, chars: readonly string[]): Promise<Set<string>> {
+  const rules = readRules(raw);
+  if (!chars.length || !rules.skill || !readSys((raw as Raw | null)?.sys).bond) return new Set();
+  const rows = (await tx`select id, name, data, owner_char from app.w_list_items where kind = 'skill' and owner_char = any(${[...chars]}) and not hidden order by ord, name, id`) as unknown as Raw[];
+  return new Set(chars.filter((c) => { const r = rows.find((x) => x.owner_char === c); return !r || !effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules }).length; }));
+}
+
 export type NameOf = { item: (id: string) => string; gauge: (id: string) => string };
 /** 비용의 글 */
 export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<NameOf, "item">): string {

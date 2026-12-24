@@ -11,6 +11,7 @@ import type { WorldDetail } from "@/lib/world/types";
 import type { ListTab } from "@/lib/world/view";
 import { Pager } from "@/components/common/list/Pager";
 import { CHAR_PER } from "@/lib/world/limits";
+import { UT } from "@/lib/world/textBond";
 import { CT } from "@/lib/world/textChar";
 import { Face } from "./char/parts";
 import { useDecide } from "./char/useDecide";
@@ -65,13 +66,14 @@ function Waiting({ d, boardId }: { d: WorldDetail; boardId: string }) {
             <span>
               <b>{c.name}</b>
               <small>{CT.owner(c.by)}</small>
+              {c.need ? <small data-testid="char-need">{UT.set.needShort}</small> : null}
             </span>
             <div className={styles.btns}>
               <ButtonLink href={ROUTES.worldChar(boardId, d.id, { char: c.id })}>{CT.see}</ButtonLink>
               <Button aria-label={CT.rejectOf(c.name)} disabled={done} onClick={() => decide.reject(c)}>
                 {CT.reject}
               </Button>
-              <Button tone="solid" aria-label={CT.approveOf(c.name)} disabled={done} onClick={() => decide.approve(c)}>
+              <Button tone="solid" aria-label={CT.approveOf(c.name)} disabled={done || c.need} onClick={() => decide.approve(c)}>
                 {CT.approve}
               </Button>
             </div>

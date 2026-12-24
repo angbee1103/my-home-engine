@@ -211,6 +211,18 @@ test("GM: 알림 → 승인 목록 → 이유를 적어 거절 → 고쳐서 다
   await expect(toast(m.page)).toContainText("해무림을 만들었어요");
 
   await g.page.goto(intro("gm"));
+  // 스킬 효과를 붙이기 전에는 [승인]이 막혀요(W7-⑤) → [보기]에서 붙이면 열려요
+  await expect(g.page.getByTestId("char-need")).toBeVisible();
+  await expect(g.page.getByTestId("char-waiting").getByRole("button", { name: "해무림 승인" })).toBeDisabled();
+  await shot(g.page, "16b-need");
+  await g.page.getByTestId("char-waiting").getByRole("link", { name: "보기" }).click();
+  await g.page.getByTestId("skill-set-open").first().click();
+  await g.page.getByTestId("eff-k").selectOption("hp");
+  await g.page.getByTestId("eff-v").fill("5");
+  await g.page.getByTestId("skill-set-go").click();
+  await expect(toast(g.page)).toContainText("스킬 효과를 붙였어요");
+  await g.page.goto(intro("gm"));
+  await expect(g.page.getByTestId("char-need")).toHaveCount(0);
   await g.page.getByTestId("char-waiting").getByRole("button", { name: "해무림 승인" }).click();
   await g.page.getByTestId("admin-ask-ok").click();
   await expect(toast(g.page)).toContainText("해무림을 승인했어요");

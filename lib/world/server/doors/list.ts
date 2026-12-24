@@ -15,6 +15,7 @@ import { readIntroFit, readPicFit } from "../../fit";
 import { readSysPic } from "../../input";
 import type { Seat } from "../../keys";
 import { readRules } from "../../rules";
+import { skillNeedsOf } from "../skills";
 import type { CharState } from "../../keys";
 import type { ApplyState, GmOffer, MyChar, WaitingChar, WorldCard, WorldDetail, WorldFace, WorldList } from "../../types";
 import { charStats } from "../chars";
@@ -181,9 +182,10 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
     if (gmSide(s)) {
       const [p] = (await tx`select allow_copy, allow_reexport, no_export, gm_offer_to, rules from app.w_world_private where world_id = ${id}`) as unknown as Raw[];
       const cos = (await tx`select member_id from app.w_world_people where world_id = ${id} and co_gm order by co_at, member_id`) as unknown as Raw[];
-      const wait = (await tx`select id, name, owner_id, pic, asked_at from app.w_characters where world_id = ${id} and state = 'wait' and owner_id is not null order by asked_at, id`) as unknown as Raw[];
+      const wait = (await tx`select id, name, owner_id, pic, asked_at, skill_req from app.w_characters where world_id = ${id} and state = 'wait' and owner_id is not null order by asked_at, id`) as unknown as Raw[];
       const who = await names(tx, [...cos.map((c) => c.member_id as string), (p?.gm_offer_to as string | null) ?? null, ...wait.map((c) => c.owner_id as string)]);
       const stats = await charStats(tx, id);
+      const need = await skillNeedsOf(tx, p?.rules, wait.filter((c) => c.skill_req).map((c) => c.id as string));
       const to = p?.gm_offer_to ? who.get(p.gm_offer_to as string) : undefined;
       detail.gm_side = {
         allow_copy: p?.allow_copy === true,
@@ -206,7 +208,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         commSet: commSetOf(p?.rules),
         locked: stats.any,
         held: Number(((await tx`select app.w_bag_held(${id}) as n`) as unknown as Raw[])[0]?.n ?? 0),
-        waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at) })),
+        waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at), need: need.has(c.id as string) })),
       };
     }
     return done(detail);

@@ -94,7 +94,7 @@ export type WorldGmSide = {
   waiting: WaitingChar[];
 };
 /** GM 탭의 승인 목록 한 줄. asked = 이 신청을 낸 때(승인 · 거절에 같이 보내요 — 그사이 다시 낸 신청을 옛 화면으로 정하지 않게) */
-export type WaitingChar = { id: string; name: string; by: string; pic: CharPic | null; asked: string };
+export type WaitingChar = { id: string; name: string; by: string; pic: CharPic | null; asked: string; /** 스킬 효과를 붙여야 승인할 수 있어요(W7-⑤) */ need: boolean };
 /** 소개 칸의 "내 캐릭터" 한 줄 */
 export type MyChar = { id: string; name: string; state: CharState; why: string | null; pic: CharPic | null };
 

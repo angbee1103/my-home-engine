@@ -108,7 +108,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect((await inner(who, "select id from app.w_characters")).map((x) => x.id).sort(), who).toEqual(who === "member2" ? [C.rej, C.wait] : [C.ok, C.rej, C.wait]);
     }
     const d = (await call("co", "w_get", W.closed)).data as WorldDetail;
-    expect(d.gm_side!.waiting).toEqual([{ id: C.wait, name: "CANARY-CW", by: expect.any(String), pic: { file: C.waitPic }, asked: await asked(C.wait) }]);
+    expect(d.gm_side!.waiting).toEqual([{ id: C.wait, name: "CANARY-CW", by: expect.any(String), pic: { file: C.waitPic }, asked: await asked(C.wait), need: true }]);
   },
   "N13-ok": async () => {
     for (const who of peopleOf(line("N13-ok"))) {
