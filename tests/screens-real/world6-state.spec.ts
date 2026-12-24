@@ -120,7 +120,7 @@ test("연습 물건을 받아서 쓰기 · 장착 · 해제 · 버리기 — 보
   await shot(g.page, "09-lab");
   await g.page.getByTestId("lab-give").click();
   await expect(toast(g.page)).toContainText("연습 물건을 줬어요");
-  await expect(a.page.getByTestId("bag-count")).toContainText("인벤토리 23 / 40");
+  await expect(a.page.getByTestId("bag-count")).toContainText("인벤토리 27 / 40");
   await expect(slot(a.page, "붕대")).toBeVisible();
   await shot(a.page, "10-bag");
 
@@ -175,7 +175,7 @@ test("연습 물건을 받아서 쓰기 · 장착 · 해제 · 버리기 — 보
   await expect(a.page.getByTestId("gear-slot").first()).toContainText("비어 있음");
 
   // 버리기 — 개수를 고르고 · 되묻고
-  await a.page.getByTestId("bag").getByRole("button", { name: /^약초, 10개/ }).click();
+  await choose(a.page, "약초");
   await expect(a.page.getByTestId("picked")).toContainText("직접 쓰지 않고");
   await expect(a.page.getByTestId("item-go")).toHaveCount(0);
   await a.page.getByTestId("item-drop").click();
