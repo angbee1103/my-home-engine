@@ -4,7 +4,7 @@
  *
  * - 조건 한 줄 = 무엇(열다섯 가지) · 이름(번호) · 상태(켜짐 / 꺼짐 …) 또는 비교(이상 / 같음 / 이하) · 값. 여러 줄이면 **모두** 맞아야 해요.
  * - 지금 실제로 따지는 것: 플래그 · 아이템 보유 · 화폐 · 스탯 · 상태스탯 · 특성 · 대화방 인원.
- *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7-②) · 펫(W7-④). 유대는 W7-⑤ 전까지 "안 맞음".
+ *   일차 · 본 엔딩(W4-③). 시간대 · 방이 있는 장소(W5) · 시설 레벨(W7-②) · 펫(W7-④) · 유대(W7-⑤ — 이름 `room` = 같은 방의 다른 캐릭터들과의 유대 가운데 가장 높은 값).
  * - 본 엔딩 = 그 행동을 하는 캐릭터가 그 엔딩을 봤나(캐릭터가 없으면 안 맞음 — D11-W4-3 3장).
  * - 캐릭터를 보는 조건인데 캐릭터가 없으면(구경꾼 · GM이 누름) 좁은 쪽 = 안 맞음(D11-W0-4 4-3).
  * - 꺼진 시스템에 기대는 조건도 안 맞음(P15). DB도 시계도 몰라요 — 값은 넘겨받아요.
@@ -13,12 +13,15 @@ import { BARS, type BarKey, type SysKey } from "../keys";
 import { ENTRY_LIMITS as L } from "../limits";
 import { facLv } from "./facLv";
 import { alivePet } from "./lively";
+import { bondTop } from "./bond";
 import { scoreOf } from "./sheet";
 import type { Kit, Sheet } from "./types";
 
 /** 무엇(★ 배포 뒤 못 바꾸는 열쇠 — D6b 22장 C + D11 13-2의 trait · pet) */
 export const COND_WHAT = ["flag", "day", "tz", "place", "room", "fac", "item", "coin", "stat", "bar", "bond", "quest", "end", "trait", "pet"] as const;
 export type CondWhat = (typeof COND_WHAT)[number];
+/** 조건 "유대"의 이름 값 — 같은 방의 누구와든(★ W7-⑤ · 다른 값이면 MPC 번호 = 호감도) */
+export const BOND_ROOM = "room";
 export const CMPS = ["ge", "eq", "le"] as const;
 export type Cmp = (typeof CMPS)[number];
 /** 상태: 플래그 켜짐 / 꺼짐 · 퀘스트 안 받음 / 받음 / 완료 · 펫 있음 / 없음 */
@@ -73,7 +76,9 @@ export type CondCtx = {
   /** 켠 시스템 */
   sysOn: (k: SysKey) => boolean;
   /** mpc · loveW = 조건 "호감도"(W6-① — 없으면 MPC를 모름 → 안 맞음) · base = 조건 "시설 레벨"(W7-② — 없으면 모두 0) */
-  kit: Pick<Kit, "rules" | "battle" | "mpc" | "loveW" | "base" | "live">;
+  kit: Pick<Kit, "rules" | "battle" | "mpc" | "loveW" | "base" | "live" | "bond">;
+  /** 같은 방의 살아 있는 캐릭터들(조건 "유대"의 `room` — W7-⑤ · 없으면 안 맞음) */
+  mates?: readonly string[];
   /** 세계의 일차(W4-③ — 없으면 1) · 그 캐릭터가 본 엔딩인가 */
   day?: number;
   seen?: (ending: string, char: string) => boolean;
@@ -121,7 +126,11 @@ export function check1(c: Cond, x: CondCtx): boolean {
       return x.kit.rules.bars[bar]?.on === true && cmpOk(s.bars[bar], c.cmp, c.val);
     }
     case "bond": {
-      // 호감도(W6-① — 이름 = MPC 번호): 호감도를 끈 세계 · MPC면 0으로 셈(Y91). 캐릭터끼리의 유대는 W7-⑤까지 "안 맞음"
+      // 호감도(W6-① — 이름 = MPC 번호): 호감도를 끈 세계 · MPC면 0으로 셈(Y91). `room`이면 캐릭터끼리의 유대(W7-⑤ — 같은 방에 다른 사람이 없거나 시스템을 끄면 안 맞음)
+      if (c.name === BOND_ROOM) {
+        const top = bondTop(s, x.mates ?? [], x.kit);
+        return top !== null && cmpOk(top, c.cmp, c.val);
+      }
       const m = x.kit.mpc?.(c.name);
       if (!m) return false;
       return cmpOk(x.kit.loveW !== false && m.loveOn ? (s.favor?.[m.id] ?? 0) : 0, c.cmp, c.val);

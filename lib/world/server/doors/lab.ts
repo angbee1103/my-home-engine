@@ -9,6 +9,7 @@ import { begin, giveItem } from "../../engine/bag";
 import { tidy } from "../../engine/sheet";
 import { readSys } from "../../rollRules";
 import { turnOver } from "../../engine/lively";
+import { LAB_COOPS, LAB_SKILL, LAB_STAGES, labTables } from "../../labBond";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets, type LabLiveItemKey } from "../../labLive";
 import { restartClock, tickWorld } from "../lively";
 import type { Sheet } from "../../engine/types";
@@ -312,7 +313,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
   const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1", look: ([...was.stats, ...was.traits].find((s) => s.n.trim() === "관찰") ?? was.stats[1] ?? was.stats[0])?.id ?? "s1" };
   // 목록 한 줄을 놓아요 — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로)
-  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility" | "gauge" | "pet", name: string, data: Raw, ord: number): Promise<string> => {
+  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility" | "gauge" | "pet" | "gacha" | "bond_stage" | "coop_skill", name: string, data: Raw, ord: number): Promise<string> => {
     await tx`
       insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
       values (${newId()}, ${world}, ${kind}, ${name}, ${worldNameKey(name)}, ${tx.json(data as never)}, ${ord}, ${now}::timestamptz, ${now}::timestamptz)
@@ -341,6 +342,19 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   x.gauge = (k) => gauges.get(k) ?? "";
   x.pet = (k) => pets.get(k) ?? "";
   for (const e of labLiveEff({ gauge: x.gauge, pet: x.pet })) await tx`update app.w_list_items set data = jsonb_set(data, '{eff}', ${tx.json(e.eff as never)}) where world_id = ${world} and kind = 'item' and name = ${e.name}`;
+  // 유대 단계 · 협동 스킬 · 뽑기 표(W7-⑤) — 쌓은 유대 · 천장은 그대로 둬요. 연습 스킬은 이 방 캐릭터 가운데 스킬 글을 안 적었고 스킬도 없는 사람에게만
+  for (const [i, t] of LAB_STAGES.entries()) await putList("bond_stage", t.name, t.data, 100 + i);
+  for (const [i, t] of LAB_COOPS.entries()) await putList("coop_skill", t.name, t.data, 100 + i);
+  const tables = new Map<string, string>();
+  for (const [i, t] of labTables({ item: (k) => items.get(k) ?? "" }).entries()) tables.set(t.key, await putList("gacha", t.name, { ...t.data, lab_key: t.key }, 100 + i));
+  x.table = (k) => tables.get(k) ?? "";
+  if (room && was.skill)
+    for (const c of (await tx`
+      select c.id from app.w_characters c join app.w_room_chars rc on rc.character_id = c.id
+       where rc.room_id = ${room} and c.owner_id is not null and c.skill_req is null and not exists (select 1 from app.w_list_items l where l.kind = 'skill' and l.owner_char = c.id) order by c.id`) as unknown as Raw[])
+      await tx`
+        insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord, created_at, updated_at)
+        values (${newId()}, ${world}, 'skill', ${LAB_SKILL.name}, ${worldNameKey(LAB_SKILL.name)}, ${tx.json(LAB_SKILL.data as never)}, ${c.id as string}, 100, ${now}::timestamptz, ${now}::timestamptz)`;
   // 교육(W6-②) — MPC가 가리켜서 먼저
   const trains = new Map<string, string>();
   for (const [i, t] of labTrains(x).entries()) trains.set(t.key, await putList("training", t.name, { ...t.data, lab_key: t.key }, 100 + i));
@@ -383,7 +397,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   // 연결된 곳만 갈 수 있음(연결을 연습하려고 — 세계 설정 › 지도에서 끌 수 있어요)
   const map = { ...((raw.map as Raw | undefined) ?? {}), start: x.place(LAB_START), link_only: true };
   // 시간 연습(W5-③-가): 탐색 시스템 · 시간대 낮 · 밤 · 탐색 하루 2번(이미 정해 둔 값이 있으면 그대로)
-  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true, base: true, storage: true, letter: true, comm: true, gauge: true, pet: true };
+  const sys = { ...((raw.sys as Raw | undefined) ?? {}), map: true, explore: true, shop: true, quest: true, growth: true, craft: true, farm: true, base: true, storage: true, letter: true, comm: true, gauge: true, pet: true, bond: true, gacha: true };
   const bars = { ...was.bars, pol: { ...was.bars.pol, on: true } };
   const time = raw.tzOn === true ? {} : { tzOn: true, tzN: [...LAB_TZ] };
   const acts = { ...was.acts, explore: was.acts.explore || LAB_EXPLORE, train: was.acts.train || LAB_TRAIN_DAY };

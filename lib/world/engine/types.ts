@@ -6,6 +6,10 @@ import type { BoardDef } from "../items";
 import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts";
 import type { FacilityDef } from "../bases";
 import type { GaugeDef, PetDef } from "../pets";
+import type { BondSet, BondStage } from "../bonds";
+import type { CoopDef, SkillDef } from "../skills";
+import type { GachaDef } from "../gacha";
+import type { RarDef } from "../items";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -117,6 +121,10 @@ export type Sheet = {
   gsay?: string;
   /** 펫(W7-④ — hp 0이면 떠난 펫 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5-pet) */
   pet?: PetRow | null;
+  /** 유대(W7-⑤ — 상대 → 값 · 두 사람의 값은 늘 같아요 · 세계 안을 읽는 사람 모두가 봐요) */
+  bonds?: Readonly<Record<string, number>>;
+  /** 뽑기 천장(W7-⑤ — 뽑기 표 → 고른 희귀도 이상이 안 나온 채로 뽑은 수 · 그 캐릭터의 주인 · GM 쪽만) */
+  pity?: Readonly<Record<string, number>>;
 };
 /** 게이지 하나 — v = 값(0 ~ 100) · t = 실제 시간으로 어디까지 셈했나(세계의 흐르는 시계) · d = 어느 일차 수까지 셈했나 */
 export type GaugeRow = { v: number; t: number; d: number };
@@ -183,7 +191,19 @@ export type Kit = {
   base?: BaseKit;
   /** 생존 게이지 · 펫(W7-④ — 없으면 둘 다 없는 것) */
   live?: LiveKit;
+  /** 유대 · 협동 스킬(W7-⑤ — 없거나 on이 아니면 시스템을 끈 것) · 캐릭터의 스킬(실은 캐릭터 것만) · 늘 붙어 있는 스킬의 줄(셀 때만 더해요) */
+  bond?: BondKit;
+  skill?: (char: string) => SkillDef | undefined;
+  skillFx?: ReadonlyMap<string, readonly FxRow[]>;
+  /** 뽑기 표(W7-⑤ — 실은 것만) · 분류의 아이템(숨긴 것 빼고 · 실은 분류만) · 숨긴 아이템인가 · 희귀도(낮은 것부터) · 분류의 이름 */
+  gacha?: (id: string) => GachaDef | undefined;
+  itemsOf?: (cat: string) => readonly ItemDef[];
+  hides?: (item: string) => boolean;
+  rars?: readonly RarDef[];
+  catName?: (cat: string) => string;
 };
+/** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
+export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };
 /** 게이지의 0이 되면 효과 — now = 한 번 바뀌는 것(0이 되는 순간 · 0인 동안 줄어들 차례마다) · stay = 이어지는 것(0인 동안) */
 export type GaugeUse = GaugeDef & { now: readonly Effect[]; stay: readonly Effect[] };
 /**
@@ -225,6 +245,8 @@ export type Change =
   | { t: "gauge"; who: string; id: string; n: string; by: number; to: number }
   /** 펫 얻기(W7-④) — kept = 이미 펫이 있어서 〈받을 것〉에 맡아 둠 */
   | { t: "pet"; who: string; id: string; n: string; kept: boolean }
+  /** 유대(W7-⑤) — who · mate 두 사람 · stage = 단계가 바뀌었으면 새 단계(첫 기준 밑으로 내려갔으면 빈 이름) · open = 이번에 열린 협동 스킬의 이름 */
+  | { t: "bond"; who: string; mate: string; by: number; to: number; stage: { n: string; up: boolean } | null; open: string[] }
   /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */
   | { t: "favor"; who: string; mpc: string; by: number; to: number; stage: { from: string; to: string; up: boolean } | null };
 /** 못 하는 까닭 */

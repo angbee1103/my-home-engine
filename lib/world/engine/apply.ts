@@ -7,11 +7,12 @@ import { actLeft, actMax, fillAct, isAct } from "./acts";
 import { learn } from "./know";
 import { givePet, moveGauge } from "./lively";
 import { moveFavor } from "./mpc";
+import { bondAll, bondOf, bondOn, bondWith } from "./bond";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
-/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get"];
-export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "bond", "foes"].includes(p.kind));
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond"];
+export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "foes"].includes(p.kind));
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
 export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg: Sheet, kit: Kit): number {
@@ -31,6 +32,9 @@ export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg
       }
       case "bar":
         return of.bars[p.v as BarKey] ?? 0;
+      case "bond":
+        // 나와 대상 사이의 유대(W7-⑤ — 대상이 나면 0)
+        return bondOf(me, tg.id, kit);
       default:
         return 0;
     }
@@ -40,6 +44,9 @@ export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg
   if (e.max !== null) v = Math.min(e.max, v);
   return Math.round(v * 100) / 100;
 }
+
+/** 효과 "유대"의 양 — 한 쌍마다 같은 값(주사위는 한 번만 굴려요) */
+export const bondAmt = (e: Effect, me: Sheet, kit: Kit): number => { const v = amountOf(e, me, me, kit); return e.unit === "p" ? (v * (kit.bond?.set.max ?? 0)) / 100 : v; };
 
 /** 상태 하나를 바꿔요 — 오염도가 오를 때 · 정신력이 깎일 때는 "덜 오르기 · 덜 깎이기"가 먼저 걸려요 */
 export function moveBar(s: Sheet, kit: Kit, k: BarKey, by: number): { s: Sheet; by: number } {
@@ -73,6 +80,15 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
   const now = new Map(all);
   const changes: Change[] = [];
   for (const e of effects) {
+    if (e.k === "bond") {
+      // 유대(W7-⑤) — 고른 한 명 = 나와 그 사람 / 나 = 나와 같은 방 사람들 / 같은 방 전원 = 서로 모두. %는 유대 범위의 %
+      const me = now.get(cast.me);
+      if (!bondOn(kit) || !me?.alive || !condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+      const amt = bondAmt(e, me, kit);
+      const live = cast.room.filter((id) => now.get(id)?.alive);
+      changes.push(...(e.tg === "pick" ? bondWith(now, kit, cast.me, cast.pick && now.get(cast.pick)?.alive ? [cast.pick] : [], amt) : e.tg === "me" ? bondWith(now, kit, cast.me, live, amt) : bondAll(now, kit, live, amt)));
+      continue;
+    }
     const who = e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room];
     for (const id of who) {
       const me = now.get(cast.me)!;

@@ -10,7 +10,7 @@ import { Broken, NO_PRESSER, runSeed, shrink, type RunOut } from "../world/fuzz/
  * - 떨어지면 **씨앗 · 깨진 것 · 가장 짧게 줄인 흐름**을 적어요 → 그 흐름을 블록 연습실이나 고정 시험으로 옮겨 다시 안 생기게 해요.
  * - 같은 씨앗을 다시 돌리려면: FUZZ_SEED=씨앗 FUZZ_N=1 npx vitest run tests/unit/world-fuzz.test.ts
  */
-const FAST = 300;
+const FAST = 500;
 const N = Number(process.env.FUZZ_N ?? FAST);
 const FROM = Number(process.env.FUZZ_SEED ?? 1);
 
@@ -93,6 +93,8 @@ describe("블록 무작위 조합", () => {
       "base:card",
       // 편지(W7-③): 바로 · 나중에 · 물건 · 퀘스트 보상
       "letter:now", "letter:way", "letter:item", "letter:quest", "gauge:zero", "pet", "pet:gone", "pet:kept",
+      // 유대 · 뽑기(W7-⑤): 오른 유대 · 협동 스킬이 열릴 만큼 · 뽑기 결과와 열린 카드 · 쌓인 천장
+      "bond", "bond:coop", "gacha:done", "gacha:open", "pity",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

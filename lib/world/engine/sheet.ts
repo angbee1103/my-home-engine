@@ -32,14 +32,15 @@ export function condOk(c: Pick<FxRow, "cond" | "condP" | "condV">, s: Pick<Sheet
       return false;
   }
 }
-/** 저장하지 않고 셀 때만 더하는 줄 — 장소 효과 "머무는 동안"(W5-③-가) · 시설 효과(W7-②) · 게이지가 0인 동안 · 펫 버프(W7-④) */
-export const addedFx = (s: Pick<Sheet, "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live">): readonly FxRow[] => {
+/** 저장하지 않고 셀 때만 더하는 줄 — 장소 효과 "머무는 동안"(W5-③-가) · 시설 효과(W7-②) · 게이지가 0인 동안 · 펫 버프(W7-④) · 늘 붙어 있는 스킬(W7-⑤) */
+export const addedFx = (s: Pick<Sheet, "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live" | "skillFx">): readonly FxRow[] => {
   const st = (s.id ? kit.stay?.get(s.id) : undefined) ?? [];
   const lv = liveRows(s, kit);
-  return lv.length ? [...st, ...lv] : st;
+  const sk = (s.id ? kit.skillFx?.get(s.id) : undefined) ?? [];
+  return lv.length || sk.length ? [...st, ...lv, ...sk] : st;
 };
 /** 그 캐릭터에게 지금 걸린 줄 — 저장된 줄 + 셀 때만 더하는 줄 */
-export const fxNow = (s: Pick<Sheet, "fx" | "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live">): readonly FxRow[] => {
+export const fxNow = (s: Pick<Sheet, "fx" | "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live" | "skillFx">): readonly FxRow[] => {
   const st = addedFx(s, kit);
   return st.length ? [...s.fx, ...st] : s.fx;
 };
@@ -66,7 +67,7 @@ export function sumOf(s: Sheet, kit: Kit, k: EffectKey, pick = ""): { n: number;
 /** 캐릭터의 겉을 셈하는 데 쓰는 것(가방 · 화폐는 없어요) */
 export type Outer = { id?: string; stats: Sheet["stats"]; traits: Sheet["traits"]; bars: Sheet["bars"]; fx: readonly Omit<FxRow, "ctx" | "ref" | "ord">[]; gauges?: Sheet["gauges"] };
 /** 지금 스탯 = 원래 점수 + 걸린 효과(0 밑으로는 안 내려가요 · 위로는 안 막아요) */
-export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | "stay" | "live">, k: "stat" | "trait", id: string): number {
+export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | "stay" | "live" | "skillFx">, k: "stat" | "trait", id: string): number {
   const base = (k === "stat" ? s.stats : s.traits)[id] ?? 0;
   const add = { n: 0, p: 0 };
   for (const f of [...s.fx, ...addedFx(s, kit)]) if (f.k === k && f.pick === id && condOk(f, s, kit)) add[f.unit] += f.amt;

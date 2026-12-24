@@ -2,7 +2,7 @@ import "server-only";
 import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
 import { LIST_KINDS } from "../keys";
-import { BAG, BAR, BASE, EFFECT, FAVOR, GAUGE, PET } from "../limits";
+import { BAG, BAR, BASE, BOND, EFFECT, FAVOR, GAUGE, PET } from "../limits";
 import { bodyText, lineText } from "../text-clean";
 import type { Raw } from "./common";
 
@@ -20,7 +20,7 @@ const gaugesOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 50 &&
   Object.entries(v as Raw).every(([k, x]) => { const r = x as Raw | null; return /^[A-Za-z0-9_-]{1,64}$/.test(k) && !!r && int(r.v, GAUGE.v.min, GAUGE.v.max) && typeof r.t === "number" && Number.isFinite(r.t) && int(r.d, 0, 1_000_000) && Object.keys(r).length === 3; });
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_gacha_pity"] as const;
 /** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
 export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
 /** 방을 가리켜서(다음 시간대를 기다리는 편지) 방을 들인 뒤에 넣는 표 */
@@ -91,17 +91,22 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_pets: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.pet_id) && lineText(r.name ?? "", PET.name) !== null && int(r.hp, 0, PET.hp.max) && int(r.grow ?? 0, 0, 9999) && orNull(r.buff_to, okId) &&
     isTime(r.got_at) && isTime(r.hung_at) && int(r.hung_day ?? 0, 0, 1_000_000) && ["boolean", "undefined"].includes(typeof r.low) && orNull(r.alert_at, isTime) && orNull(r.alert_day, (x) => int(x, 0, 2_000_000)),
+  // 유대 · 뽑기 천장(W7-⑤ · 0042의 검사와 같은 끝)
+  w_bonds: (r) => okId(r.world_id) && okId(r.a) && okId(r.b) && (r.a as string) < (r.b as string) && int(r.n, 0, BOND.max.max),
+  w_gacha_pity: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.table_id) && int(r.n ?? 0, 0, 999),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
 export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: readonly Raw[]): StateRows {
   const char = new Map(chars.filter((c) => c.state === "ok" && c.owner_id).map((c) => [c.id as string, c.world_id as string]));
+  // 스킬의 주인은 승인을 기다리는 캐릭터여도 돼요(GM이 승인 전에 붙여 둔 것 — W7-⑤)
+  const owner = new Map(chars.filter((c) => c.owner_id).map((c) => [c.id as string, c.world_id as string]));
   const mine = (r: Raw) => char.get(r.character_id as string) === r.world_id;
   // 편지를 보낸 사람은 이름만 남은 캐릭터여도 돼요
   const anyone = new Map(chars.filter((c) => c.state === "ok").map((c) => [c.id as string, c.world_id as string]));
   const names = new Set<string>();
   const list = rows.w_list_items.flatMap((r): Raw[] => {
-    if (!worlds.has(r.world_id as string) || (r.owner_char && char.get(r.owner_char as string) !== r.world_id)) return [];
+    if (!worlds.has(r.world_id as string) || (r.owner_char && owner.get(r.owner_char as string) !== r.world_id)) return [];
     const name_key = worldNameKey(r.name as string);
     const k = `${r.world_id}\u0000${r.kind}\u0000${r.owner_char ?? ""}\u0000${name_key}`;
     if (names.has(k)) return [];
@@ -151,5 +156,8 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_pets: uniqBy(uniqBy(rows.w_pets.filter((r) => mine(r) && kindOf.get(r.pet_id as string) === `${r.world_id}\u0000pet`), (r) => r.id as string), (r) => r.character_id as string).map((r) =>
       r.buff_to && char.get(r.buff_to as string) !== r.world_id ? { ...r, buff_to: null } : r,
     ),
+    // 유대(W7-⑤)는 두 사람 다 주인이 이어진 같은 세계의 캐릭터 · 쌍마다 하나 / 뽑기 천장은 그 캐릭터 · 같은 세계의 뽑기 표만
+    w_bonds: uniqBy(rows.w_bonds.filter((r) => char.get(r.a as string) === r.world_id && char.get(r.b as string) === r.world_id), (r) => `${r.a}\u0000${r.b}`),
+    w_gacha_pity: uniqBy(rows.w_gacha_pity.filter((r) => mine(r) && kindOf.get(r.table_id as string) === `${r.world_id}\u0000gacha`), (r) => `${r.character_id}\u0000${r.table_id}`),
   };
 }

@@ -10,7 +10,9 @@
 import { withJosa } from "@/lib/text/josa";
 import { BAR, BAG, DAY_EDGE } from "../limits";
 import type { BarKey } from "../keys";
-import { applyEffects, effectLater } from "./apply";
+import { applyEffects, bondAmt, effectLater } from "./apply";
+import { bondAll, bondLines, bondOn, bondWith, type BondChange } from "./bond";
+import { UT } from "../textBond";
 import { learn } from "./know";
 import { givePet, petName } from "./lively";
 import { favorOn, favorSay } from "./mpc";
@@ -19,7 +21,7 @@ import { MT } from "../textMpc";
 import { LV } from "../textPet";
 import { nextClock } from "../letters";
 import { LT } from "../textLetter";
-import { amtText, type Amt, type Block, type BgmV, type EffectBV, type FlagV, type GainV, type LetterV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
+import { amtText, type Amt, type Block, type BgmV, type DrawV, type EffectBV, type FlagV, type GainV, type LetterV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
 import { validEffect } from "./valid";
 import { effectNameOf, fxLine } from "./happenText";
@@ -33,8 +35,8 @@ import type { PetDef } from "../pets";
 export type { GiveCard };
 
 /** 이 파일이 돌리는 블록 */
-export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" | "quest" | "letter" }>;
-export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm" || b.t === "quest" || b.t === "letter";
+export type HappenBlock = Extract<Block, { t: "effect" | "gain" | "lose" | "flag" | "bgm" | "quest" | "letter" | "draw" }>;
+export const isHappen = (b: Block): b is HappenBlock => b.t === "effect" || b.t === "gain" || b.t === "lose" || b.t === "flag" || b.t === "bgm" || b.t === "quest" || b.t === "letter" || b.t === "draw";
 
 /** 브금을 바꾼 것(문이 w_room_marks · w_world_state에 적어요) — v = null이면 세계 브금으로 돌아가기(바꾼 값을 지움) */
 export type BgmSet = { yt: string; list: string; title: string; by: string } | { off: true; by: string };
@@ -72,6 +74,8 @@ export type Hand = {
   /** [퀘스트](W6-② — 셈은 questBlock.ts): 정해진 사람들에게 주거나 완료해요 · 카드의 머리 */
   quest?: (v: QuestV, who: readonly string[], card: GiveCard | null) => void;
   questName?: (id: string) => string;
+  /** [뽑기](W7-⑤ — 셈은 drawBlock.ts): 보상이면 바로 결과 · 비용이 있으면 열린 카드 */
+  draw?: (v: DrawV, who: readonly string[], card: GiveCard | null) => void;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
   /** 소환 판정(W7-④) — 그 캐릭터가 굴려요(판정 줄까지) · 성공했나 */
@@ -157,6 +161,7 @@ export function doFor(h: Hand, kit: Kit, blk: HappenBlock, who: readonly string[
     return;
   }
   if (blk.t === "quest") return h.quest?.(blk.v, who, card);
+  if (blk.t === "draw") return h.draw?.(blk.v, who, card);
   if (blk.t === "letter") return letterBlock(h, kit, blk.v, who, card);
   if (blk.t === "gain") return gainBlock(h, kit, blk.v, who, card);
   if (blk.t === "lose") return loseBlock(h, kit, blk.v, who, card);
@@ -168,6 +173,7 @@ export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["
   if (blk.t === "gain") return { act: "gain", head: `[얻기] ${gainLabel(h, kit, blk.v)}` };
   if (blk.t === "lose") return { act: "lose", head: `[잃기] ${loseLabel(h, kit, blk.v)}` };
   if (blk.t === "quest") return { act: "quest", head: `[퀘스트] ${h.questName?.(blk.v.quest) ?? ""}` };
+  if (blk.t === "draw") return { act: "draw", head: UT.draw.head(kit.gacha?.(blk.v.table)?.n ?? "", blk.v.n) };
   if (blk.t === "letter") return { act: "letter", head: `[편지] ${kit.mpc?.(blk.v.from)?.n ?? h.sysName ?? ""}` };
   return { act: "fx", head: "[효과]" };
 }
@@ -356,6 +362,7 @@ function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: Gi
 export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: readonly string[], card: GiveCard | null): void {
   const world = { stats: kit.rules.stats, traits: kit.rules.traits, bars: Object.fromEntries(Object.entries(kit.rules.bars).map(([k, b]) => [k, { on: b.on }])) as Record<BarKey, { on: boolean }> };
   const list: Effect[] = [];
+  const bonds: Effect[] = [];
   for (const raw of v.list) {
     const got = validEffect(raw, { ctx: "reward" }, world);
     if (!got.ok) {
@@ -380,6 +387,12 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
         h.note(m ? MT.gm.favorOff(m.n) : MT.gm.favorGone);
         continue;
       }
+    }
+    // 유대(W7-⑤) — 사람마다가 아니라 사람들 사이의 일이라 따로 해요
+    if (got.value.k === "bond") {
+      if (bondOn(kit)) bonds.push(got.value);
+      else h.note(UT.gm.off);
+      continue;
     }
     // 생존 게이지 ± · 펫 얻기(W7-④) — 끈 시스템 · 목록에 없는 것은 GM에게만 한 줄
     if (got.value.k === "gauge" && !(kit.live?.gauges ?? []).some((g) => !got.value.pick || got.value.pick === ALL_GAUGES || g.id === got.value.pick)) {
@@ -423,14 +436,42 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
     }
   }
   if (card) h.card({ ...card, st: "done", cands: [], rows }, card.head);
+  for (const e of bonds) bondEffect(h, kit, e, who);
   if (!lines.length) return list.length && !fav ? h.note("바뀐 것이 없었어요(효과)") : undefined;
   h.say(lines.join(" · "));
+}
+/** 여러 캐릭터의 한 벌을 한꺼번에 고쳐요(유대는 두 사람의 것이 같이 바뀌어서) — 바뀐 사람만 돌려놔요 */
+function withSheets<T>(h: Hand, ids: readonly string[], work: (m: Map<string, Sheet>) => T): T {
+  const m = new Map(ids.flatMap((id): [string, Sheet][] => { const s = h.sheet(id); return s ? [[id, s]] : []; }));
+  const was = new Map(m);
+  const out = work(m);
+  for (const [id, s] of m) if (was.get(id) !== s) h.setSheet(id, s);
+  return out;
+}
+/**
+ * [효과: 유대] · 퀘스트 보상의 유대(W7-⑤ · D11-W7-4 5장) — 대상이 둘 이상이면 그 사람들끼리 모두, 한 명이면 그 사람과 같은 방 사람들.
+ * 값은 첫 사람으로 한 번만 정해요(주사위도 한 번). 줄은 방 전체에(유대는 세계 안 사람 모두가 봐요)
+ */
+export function bondMove(h: Hand, kit: Kit, who: readonly string[], amt: (me: Sheet) => number): BondChange[] {
+  const ids = [...new Set(who)].filter((id) => h.sheet(id)?.alive);
+  const first = ids[0] ? h.sheet(ids[0]) : undefined;
+  if (!first) return [];
+  const room = h.room().map((c) => c.id).filter((id) => h.sheet(id)?.alive);
+  if (ids.length === 1 && !room.some((id) => id !== ids[0])) return h.note(UT.gm.alone), [];
+  const by = amt(first);
+  return withSheets(h, [...new Set([...ids, ...room])], (m) => (ids.length > 1 ? bondAll(m, kit, ids, by) : bondWith(m, kit, ids[0]!, room, by)));
+}
+function bondEffect(h: Hand, kit: Kit, e: Effect, who: readonly string[]): void {
+  const got = bondMove(h, kit, who, (me) => bondAmt(e, me, kit));
+  for (const t of bondLines(got, (id) => h.sheet(id)?.name ?? "", kit)) h.say(t);
+  if (!got.length && h.room().length > 1) h.note(UT.gm.same);
 }
 /** 바뀐 것을 한 줄로(효과 블록 · 장소 효과 — W5-③-가가 내보냄) */
 export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
   return cs
     .map((c) => {
       if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
+      if (c.t === "bond") return ""; // 두 사람의 일이라 따로 한 줄(bondLine — W7-⑤)
       if (c.t === "recipe") return KT.learn(c.n);
       if (c.t === "gauge") return `${c.n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "pet") return LV.take(c.n, c.kept);

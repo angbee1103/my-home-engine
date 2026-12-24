@@ -5,7 +5,7 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②) · letter · radio(W7-③)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②) · letter · radio(W7-③) · gacha · skill(W7-⑤)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
 
@@ -82,7 +82,20 @@ export type LetterCard = { v: 1; t: "letter"; from: string; to: Who; body: strin
  * text = 그 방에 보이는 글(지지직이면 받는 방은 가린 글 — 원래 글은 GM 덧칸에만 · Y130) · fx = 지지직 연출
  */
 export type RadioCard = { v: 1; t: "radio"; dir: "in" | "out"; who: Who; room: string; kind: "open" | "closed" | "hidden"; text: string; fx: boolean };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard;
+/** 뽑기 표의 한 줄 — n = 물건(분류 전체면 "○○ 가운데 하나") · c = 개수 · r · k = 희귀도의 이름과 색 · p = % */
+export type GachaRate = { n: string; c: number; r: string; k: string; p: number };
+/**
+ * 뽑기(W7-⑤ · 시안 World-Cards "뽑기" · D11-W7-4 2장 ④) — 방 모두가 보는 것만: 표 이름 · 확률 · 비용 · 누가 뽑을 수 있나 · 결과.
+ * st: open 비용이 있어서 본인이 눌러 뽑는 카드 / done 결과(보상이면 바로). who = 뽑을 수 있는 사람(done이면 뽑은 사람 하나) · n = 한 번 누를 때 뽑는 수 · place = 카드가 생긴 때의 방의 장소(방이 떠나면 못 뽑아요) ·
+ * sure = 천장(N번 안에 그 희귀도 이상 — 남은 수는 그 사람과 GM 쪽에게만 문으로) · rows = 결과(t = 같은 것이 나온 수) · fx = 상자가 열리는 연출
+ */
+export type GachaCard = {
+  v: 1; t: "gacha"; st: "open" | "done"; table: string; name: string; n: number; place: string; who: Who[]; cost: string; sure: { n: number; r: string } | null;
+  rates: GachaRate[]; rows: { n: string; c: number; r: string; k: string; t: number }[]; fx: boolean;
+};
+/** 스킬을 씀(W7-⑤ · 시안 World-Cards) — pic = 그 스킬의 그림(주인이 넣은 것 · 없으면 null). 글은 줄의 글(text)로 */
+export type SkillCard = { v: 1; t: "skill"; who: Who; name: string; pic: string | null };
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -150,6 +163,19 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
       const w = who(c.who);
       const kind = one(c.kind, ["open", "closed", "hidden"] as const, "hidden");
       return w ? { v: 1, t: "radio", dir: c.dir === "out" ? "out" : "in", who: w, room: kind === "open" ? str(c.room, 40) : "", kind, text: str(c.text, 200), fx: c.fx === true } : null;
+    }
+    case "gacha": {
+      const list = (x: unknown, max: number): Record<string, unknown>[] => (Array.isArray(x) ? x.slice(0, max).map(obj).filter((o): o is Record<string, unknown> => !!o) : []);
+      const row = (o: Record<string, unknown>) => ({ n: str(o.n, 40), c: num(o.c, 1), r: str(o.r, 20), k: str(o.k, 12) });
+      const s = obj(c.sure);
+      return {
+        v: 1, t: "gacha", st: c.st === "open" ? "open" : "done", table: str(c.table, 80), name: str(c.name, 40), n: Math.max(1, num(c.n, 1)), place: str(c.place, 80), who: whos(c.who), cost: str(c.cost, 60),
+        sure: s && typeof s.r === "string" ? { n: num(s.n, 1), r: str(s.r, 20) } : null, rates: list(c.rates, 40).map((o) => ({ ...row(o), p: num(o.p) })), rows: list(c.rows, 99).map((o) => ({ ...row(o), t: Math.max(1, num(o.t, 1)) })), fx: c.fx === true,
+      };
+    }
+    case "skill": {
+      const w = who(c.who);
+      return w ? { v: 1, t: "skill", who: w, name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null } : null;
     }
     default:
       return null;

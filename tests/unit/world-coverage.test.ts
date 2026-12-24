@@ -7,11 +7,15 @@ import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
 import { readGauge, readPet } from "@/lib/world/pets";
+import { LAB_BOND_ITEMS, LAB_COOPS, LAB_SKILL, LAB_STAGES, labTables } from "@/lib/world/labBond";
+import { readStage, sortStages } from "@/lib/world/bonds";
+import { checkSkill, readCoop, readSkill } from "@/lib/world/skills";
+import { readGacha } from "@/lib/world/gacha";
 import { labFacs } from "@/lib/world/labBase";
 import { readFacility } from "@/lib/world/bases";
 import { farmWhole, readFarm, readRecipe, recipeWhole } from "@/lib/world/crafts";
@@ -26,12 +30,16 @@ import { entryMpc } from "@/lib/world/engine/mpc";
  * 빠짐 검사(28 문서 8-2) — 끝낸 묶음의 블록 · 시스템이 연습실에 다 있나. 목록은 tests/world/coverage.ts.
  * 연습 진입은 서버가 넣는 것과 같은 함수(readEntry)로 읽어서, 읽다가 떨어져 나가는 블록이 없는지도 봐요.
  */
-const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}`, recipe: (k: string) => `rc-${k}`, fac: (k: string) => `fc-${k}`, gauge: (k: string) => `gz-${k}`, pet: (k: string) => `pt-${k}` };
+const ids = { place: (k: string) => `pl-${k}`, flag: (k: string) => `fl-${k}`, item: (k: string) => `it-${k}`, mpc: (k: string) => `mp-${k}`, quest: (k: string) => `qs-${k}`, train: (k: string) => `tr-${k}`, recipe: (k: string) => `rc-${k}`, fac: (k: string) => `fc-${k}`, gauge: (k: string) => `gz-${k}`, pet: (k: string) => `pt-${k}`, table: (k: string) => `gc-${k}` };
 const made = { item: ids.item, stat: "s1", look: "s3", fac: "fc-bench", garden: "fc-garden" };
 const facs = labFacs({ item: ids.item, look: "s3", fac: ids.fac, rest: ids.place("rest") }).map((f) => readFacility(ids.fac(f.key), f.name, f.data));
 const recipes = labRecipes(made).map((r) => readRecipe(ids.recipe(r.key), r.name, r.data));
 const gauges = labGauges({ item: ids.item, stat: "s1", look: "s3" }).map((g) => readGauge(ids.gauge(g.key), LAB_GAUGE_NAME[g.key], g.data));
 const pets = labPets({ item: ids.item, stat: "s1", look: "s3" }).map((p) => readPet(ids.pet(p.key), LAB_PET_NAME[p.key], p.data));
+const tables = labTables({ item: ids.item }).map((t) => readGacha(ids.table(t.key), t.name, t.data));
+const stages = sortStages(LAB_STAGES.map((t, i) => readStage(`bs${i}`, t.name, t.data)));
+const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
+const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
 const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
@@ -98,6 +106,9 @@ describe("빠짐 검사", () => {
     // 펫 · 생존 게이지(W7-④): 목록의 줄이 상태 칸 · 시스템 탭에 떠요
     if (gauges.length && gauges.every((g) => g.n)) used.add("gauge");
     if (pets.length && pets.every((p) => p.n && p.hp > 0)) used.add("pet");
+    // 유대 · 스킬 · 뽑기(W7-⑤): 단계 · 스킬이 시스템 탭에 · 뽑기 표를 [뽑기]가 가리켜요
+    if (stages.length && coops.length && skill.eff.length) used.add("bond");
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "draw" && tables.some((t) => t.id === b.v.table && t.rows.length) && used.add("gacha")));
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -223,6 +234,23 @@ describe("빠짐 검사", () => {
       feedCat: pets.some((p) => p.feeds.some((f) => f.item.startsWith("cat:"))), feedBoth: pets.some((p) => p.feeds.some((f) => f.hp > 0 && f.grow > 0)), roleAtk: pets.some((p) => p.role === "atk"),
     };
     for (const p of LIVE_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W7-⑤의 칸(유대 · 스킬 · 뽑기)은 장소 연습실에 하나씩 있어요", () => {
+    const blocks: Block[] = [];
+    for (const e of read) walk(e.blocks, (b) => void blocks.push(b));
+    const fx = blocks.flatMap((b) => (b.t === "effect" ? b.v.list.filter((e) => e.k === "bond").map((e) => ({ who: b.v.who, sign: e.parts[0]!.sign })) : []));
+    const draws = blocks.flatMap((b) => (b.t === "draw" ? tables.filter((t) => t.id === b.v.table).map((t) => ({ t, n: b.v.n })) : []));
+    const has: Record<(typeof BOND_PARTS)[number]["key"], boolean> = {
+      each: blocks.some((b) => b.t === "roll" && b.v.who === "each"), fxUp: fx.some((f) => f.who === "room" && f.sign > 0), fxDown: fx.some((f) => f.sign < 0), fxOne: fx.some((f) => f.who === "presser"),
+      reward: labQuests(ids).some((q) => readQuest(ids.quest(q.key), q.name, q.data).rewB > 0), cond: read.some((e) => e.conds.some((c) => c.what === "bond" && c.name === "room")),
+      stages: stages.length === 3 && stages[0]!.at === 0, coop: coops.length === 2 && coops.every((c) => c.bond > 0), skill: (skill.eff as { tg: string }[]).some((e) => e.tg === "pick"), skillCost: skill.cost !== "none", skillDay: skill.cnt === "day",
+      free: draws.some((d) => d.t.cost === "reward"), coin: draws.some((d) => d.t.cost === "coin"), item: draws.some((d) => d.t.cost === "item" && d.t.costI !== ""), many: draws.some((d) => d.n > 1), ceil: draws.some((d) => d.t.ceil),
+      cat: draws.some((d) => d.t.rows.some((r) => r.i.startsWith("cat:"))), auto: draws.some((d) => d.t.autoW), luck: LAB_BOND_ITEMS.some((i) => (i.data.eff as { k: string }[]).some((e) => e.k === "gacha_luck")), egg: draws.some((d) => d.t.rows.some((r) => r.i === ids.item("egg2"))),
+    };
+    for (const p of BOND_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+    // 연습 스킬은 GM이 붙이는 창과 같은 검사를 지나요
+    expect(checkSkill({ ...LAB_SKILL.data, n: LAB_SKILL.name }, { stats: RULES_0.stats, traits: [], bars: { hp: { on: true }, pol: { on: true }, men: { on: true } } }, { item: () => true }).ok).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

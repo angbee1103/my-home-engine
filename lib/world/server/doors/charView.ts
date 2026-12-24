@@ -7,6 +7,7 @@ import type { CharBody, CharState } from "../../keys";
 import type { CharView, SkillReq } from "../../types";
 import { done, isFail, iso, peekWorld, type Raw } from "../common";
 import { shownRules } from "./char";
+import { skillView, type SkillPre } from "../skills";
 
 /**
  * 캐릭터 보기(시안 10-7/8) — "그 사람으로 내려가서" 읽어요. 볼 수 없는 캐릭터는 DB의 읽기 규칙(0022 read_w_characters)에서 이미 0줄이라,
@@ -17,6 +18,11 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
   mode: "read",
   open: "anyone",
   input: (args) => ({ ok: true, value: { id: args[0] } }),
+  // GM이 붙인 스킬(W7-⑤) — 목록 표는 GM 쪽만 직접 읽을 수 있어서 내려가기 전에 겉만 지어 둬요. 이 캐릭터를 읽을 수 있을 때만 아래에서 내보내요
+  prep: async (ctx, input, keep) => {
+    if (isIdLike(input.id)) keep.skill = await skillView(ctx.tx, input.id);
+    return {};
+  },
   run: async (ctx, input) => {
     const { tx, viewer: v } = ctx;
     const [r] = isIdLike(input.id) ? ((await tx`select * from app.w_characters where id = ${input.id}`) as unknown as Raw[]) : [];
@@ -31,6 +37,7 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
     const gm = gmSide(w.t.seat);
     const edit = worldCan(v, "char.edit", { ...w.t, own: mine, state });
     const decide = state === "wait" ? worldCan(v, "char.decide", w.t) : null;
+    const sk = ctx.pre.skill as SkillPre | undefined;
     const known = new Set(rules.pf.map((f) => f.id));
     const stopped = edit.result === "blocked" ? edit.reason : decide?.result === "blocked" ? decide.reason : null;
     return done({
@@ -49,8 +56,10 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
       stats: statsOf(r.stats, rules),
       traits: traitsOf(r.traits, rules),
       skill: (r.skill_req as SkillReq | null) ?? null,
+      skillSet: sk?.face ?? null,
+      skillRaw: gm ? (sk?.raw ?? null) : null,
       asked: iso(r.asked_at),
-      can: { edit: edit.result === "ok", decide: decide?.result === "ok", stop: stopped },
+      can: { edit: edit.result === "ok", decide: decide?.result === "ok", stop: stopped, skill: gm && !!sk?.on && owner !== null && worldCan(v, "skill.set", { ...w.t, state }).result === "ok", need: !!sk?.need },
     });
   },
 });

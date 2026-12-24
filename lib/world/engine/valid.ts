@@ -72,7 +72,7 @@ function readPart(raw: unknown, w: EffectWorld, ctx: EffectCtx): Part | null {
       return !who || !(BARS as readonly unknown[]).includes(r.v) || !w.bars[r.v as BarKey].on ? null : { sign, kind, v: r.v as string, who };
     }
     default:
-      // 받은 피해 합 · 유대 · 적 수 — 전투와 유대가 생기면(W7 · W8) 값이 들어와요. 그때까지는 0으로 쳐요
+      // 받은 피해 합 · 유대(나와 대상 사이 — W7-⑤) · 적 수 — 값은 쓸 때 셈해요. 피해 합과 적 수는 전투가 생기는 W8부터
       return { sign, kind, v: 0 };
   }
 }

@@ -1,5 +1,6 @@
 /** 상태 칸의 "무엇을 보여 줄까"(W3-①) — 화면과 떼어 시험해요(tests/unit/world-bag.test.ts). 되고 안 되고의 마지막 답은 늘 서버예요 */
 import { LV } from "./textPet";
+import { UT } from "./textBond";
 import { BAG } from "./limits";
 import { BT } from "./textBag";
 import type { BagItem, CharBag, FaceNews, FxView, PlayChar, PlayRoom, PlayView } from "./types";
@@ -24,6 +25,8 @@ export function fxEnd(f: Pick<FxView, "ends" | "left" | "until"> & { id?: string
   // 저장하지 않고 셀 때만 더하는 것(W7-④) — 펫과 함께 있는 동안 · 게이지가 0인 동안
   if (f.id?.startsWith("pet:")) return LV.end.pet;
   if (f.id?.startsWith("gz:")) return LV.end.gauge;
+  // 늘 붙어 있는 스킬(W7-⑤)
+  if (f.id?.startsWith("sk:")) return UT.when.always;
   if (f.ends === "turn") return BT.left("turn", f.left ?? 1);
   if (f.ends === "time") return f.until ? BT.left("hour", Math.max(1, Math.floor((Date.parse(f.until) - now) / 1000))) : "";
   return BT.end[f.ends];

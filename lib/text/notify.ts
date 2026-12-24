@@ -55,6 +55,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_ask: "승인 부탁",
   w_hand: "편지 · 통신",
   w_pet: "펫",
+  w_skill: "스킬",
 };
 
 const WHAT: Record<CoBackupWhat, string> = {
@@ -105,6 +106,8 @@ export function noteText(n: NotifyItem, today: string): string {
       return `세계 "${t}"에 승인을 기다리는 부탁이 있어요`;
     case "w_pet":
       return n.count > 1 ? `세계 "${t}"에서 펫을 살펴봐 주세요 (${n.count}번)` : `세계 "${t}"에서 펫을 살펴봐 주세요`;
+    case "w_skill":
+      return `세계 "${t}"에서 내 캐릭터의 스킬 효과를 GM이 정했어요`;
     case "w_hand":
       return n.count > 1 ? `세계 "${t}"에 편지 · 무전이 ${n.count}개 왔어요` : `세계 "${t}"에 편지나 무전이 왔어요`;
     case "w_done":
@@ -226,6 +229,8 @@ export const PUSH_TEXT = {
         return "승인을 기다리는 부탁이 있어요";
       case "w_pet":
         return "펫을 살펴봐 주세요";
+      case "w_skill":
+        return "내 캐릭터의 스킬 효과가 정해졌어요";
       case "w_hand":
         return count > 1 ? `편지 · 무전이 ${count}개 왔어요` : "편지나 무전이 왔어요";
       case "w_done":

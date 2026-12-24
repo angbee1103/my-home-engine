@@ -1,5 +1,7 @@
 /** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
 import type { HungerWhen, PetRole } from "./pets";
+import type { SkillCnt, SkillCost, SkillKind } from "./skills";
+import type { ActKind as SkillAct } from "./engine/acts";
 import type { WorldReason } from "./can";
 import type { CraftSet, FarmSet } from "./crafts";
 import type { BoxSet } from "./bases";
@@ -245,9 +247,12 @@ export type CharView = {
   stats: Scores;
   traits: Scores;
   skill: SkillReq | null;
+  /** GM이 붙인 스킬(W7-⑤ — 효과의 글 · 쓰는 때 · 횟수 · 비용 · 그림) · 아직이면 null / raw = 고치는 창에 채울 칸(GM 쪽에게만) */
+  skillSet: SkillFace | null;
+  skillRaw: SkillRaw | null;
   asked: string;
   /** 승인 · 거절할 수 있나(보이되 막힘이면 까닭) · 사진과 프로필을 고칠 수 있나 */
-  can: { edit: boolean; decide: boolean; stop: string | null };
+  can: { edit: boolean; decide: boolean; stop: string | null; /** 스킬 효과를 붙이고 고칠 수 있나(GM 쪽) · need = 붙여야 승인할 수 있음 */ skill: boolean; need: boolean };
 };
 
 /* ── 플레이 화면 · 대화방(W2-①) ── */
@@ -336,7 +341,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
+  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -634,3 +639,24 @@ export type PetView = {
     to: { id: string; n: string; away: boolean }; mates: { id: string; n: string; own: boolean }[];
   } | null;
 };
+
+/* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
+
+/** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; aims: boolean };
+/** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
+export type SkillRaw = { n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number };
+/**
+ * 유대 · 스킬창 — set · stages = 세계의 유대 설정과 단계 · others = 이 세계의 다른 캐릭터와의 유대(stage = 지금 단계의 이름 · open = 열린 협동 스킬) ·
+ * pins = 내가 이 캐릭터의 창에 고정한 사람(본인만 — Y142) · coopFrom = 협동 스킬이 처음 열리는 유대(없으면 null)
+ * skill = 내 스킬(그 캐릭터의 주인 · GM 쪽에게만 — 아니면 null): on 세계가 스킬을 쓰나 · wait 효과를 붙이기 전 · list · mates = 이 방에서 고를 수 있는 사람
+ */
+export type BondView = {
+  char: { id: string; name: string }; own: boolean; can: boolean;
+  set: { name: string; max: number; upChk: number }; stages: { n: string; at: number; d: string }[];
+  others: { id: string; n: string; v: number; stage: string; open: number[] }[]; pins: string[];
+  coops: { n: string; d: string; ppl: "2" | "3"; bond: number; eff: string; cnt: string; cost: string }[]; coopFrom: number | null;
+  skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; hpName: string } | null;
+};
+/** 뽑기 카드에서 그 사람 몫 — left = 천장까지 남은 수(천장이 없으면 null) · have = 가진 화폐 · 아이템의 글 · why = 못 뽑는 까닭 */
+export type DrawLook = { rows: { id: string; n: string; mine: boolean; left: number | null; have: string; why: WorldReason | null }[] };

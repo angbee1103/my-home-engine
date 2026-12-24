@@ -58,6 +58,13 @@ export async function noteAnswered(ctx: DoorCtx, w: WorldLine, to: string, charI
   if (done.length) queuePush(ctx, done);
 }
 
+/** GM이 스킬 효과를 붙이거나 고침 → 그 캐릭터의 주인(W7-⑤ · 끌 수 없는 종류 `w_skill`). 글에 캐릭터 · 스킬 이름은 안 적어요 */
+export async function noteSkill(ctx: DoorCtx, w: Pick<WorldLine, "id">, to: string, charId: string): Promise<void> {
+  if (to === ctx.viewer.id) return;
+  const done = await addNotes(ctx.tx, [to], { kind: "w_skill", ref_kind: "world", ref_id: w.id, group_key: `w_skill:${charId}`, actor_id: null }, ctx.now);
+  if (done.length) queuePush(ctx, done);
+}
+
 /**
  * 세계 알림이 가리키는 세계의 이름 · 갈 곳(알림 줄 번호 → 세계) — **지금도** 그 알림을 받을 자리일 때만:
  * 초대 = 초대받았거나 참여 중 / 신청 결과 = 이어져 있거나 내 캐릭터가 있음 / 승인 기다림 = 그 세계의 GM 쪽.
@@ -82,7 +89,7 @@ export async function worldsOfNotes(tx: Tx | Db, v: Viewer, notes: readonly { id
     const tied = r.part === "invited" || r.part === "in";
     const gm = r.gm === true || r.co_gm === true;
     // 투표(GM이 정할 동점) · 스토리 진행(세계 전체)은 참여 중이거나 GM 쪽(W4-③)
-    if (n.kind === "w_char_wait" ? gm : n.kind === "w_join" ? tied || gm || r.mine === true : n.kind === "w_vote" || n.kind === "w_story" ? tied || gm : tied) out.set(n.id, { name: r.name as string, board: r.board_id as string });
+    if (n.kind === "w_char_wait" ? gm : n.kind === "w_join" || n.kind === "w_skill" ? tied || gm || r.mine === true : n.kind === "w_vote" || n.kind === "w_story" ? tied || gm : tied) out.set(n.id, { name: r.name as string, board: r.board_id as string });
   }
   return out;
 }

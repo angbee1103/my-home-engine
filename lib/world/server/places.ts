@@ -80,7 +80,9 @@ export async function seerFor(tx: Tx, world: string, chars: readonly string[], r
       select flag_id, room_id, character_id from app.w_flag_values
        where world_id = ${world} and ((room_id is null and character_id is null) or room_id = any(${[...rooms]}) or character_id = any(${ids}))`,
     tx`select day from app.w_world_state where world_id = ${world}`,
-    rooms.length ? tx`select id, tz from app.w_rooms where id = any(${[...rooms]}) and world_id = ${world}` : Promise.resolve([]),
+    rooms.length ? tx`
+      select id, tz, array(select rc.character_id from app.w_room_chars rc join app.w_characters y on y.id = rc.character_id where rc.room_id = w_rooms.id and y.owner_id is not null and y.body <> 'dead') as mates
+        from app.w_rooms where id = any(${[...rooms]}) and world_id = ${world}` : Promise.resolve([]),
     ids.length ? tx`select character_id, ending_id from app.w_endings where character_id = any(${ids})` : Promise.resolve([]),
   ]);
   const [p] = pRows as unknown as Raw[];
@@ -91,6 +93,8 @@ export async function seerFor(tx: Tx, world: string, chars: readonly string[], r
   const day = Number(ws?.day ?? 1);
   // 방의 시간대(W5-③-가 — 조건 "시간대"는 그 방의 것 · 시간대를 끈 세계는 안 맞음)
   const tzOf = new Map(l.w.dayRules.tzOn ? (tzRows as unknown as Raw[]).map((r) => [r.id as string, tzFit(l.w.dayRules, Number(r.tz ?? 0))]) : []);
+  // 그 방의 살아 있는 캐릭터들(조건 "유대" — W7-⑤)
+  const matesOf = new Map((tzRows as unknown as Raw[]).map((r) => [r.id as string, r.mates as string[]]));
   const seen = new Set((seenRows as unknown as Raw[]).map((r) => `${r.character_id as string}:${r.ending_id as string}`));
   const flagOn = (room: string | null) => (flag: string, char: string | null): boolean => {
     const sc = scope.get(flag);
@@ -101,7 +105,7 @@ export async function seerFor(tx: Tx, world: string, chars: readonly string[], r
   };
   return {
     l, sheets: l.now, sys, scope: (f) => scope.get(f),
-    cond: (char, room, roomN, place) => ({ char, flagOn: flagOn(room), roomN, sysOn: (k) => sys[k], kit: l.w.kit, day, seen: (e, c) => seen.has(`${c}:${e}`), place, tz: room !== null ? (tzOf.get(room) ?? null) : null }),
+    cond: (char, room, roomN, place) => ({ char, flagOn: flagOn(room), roomN, sysOn: (k) => sys[k], kit: l.w.kit, day, seen: (e, c) => seen.has(`${c}:${e}`), place, tz: room !== null ? (tzOf.get(room) ?? null) : null, mates: room !== null ? (matesOf.get(room) ?? []) : [] }),
   };
 }
 /** 그 방(장소)에서 이 캐릭터들로 장소가 보이나 — spectator = 구경꾼 · 캐릭터 없는 사람(좁은 쪽) · by = 지역 줄을 찾을 곳(안쪽 장소는 지역도 보여야 — W5-②) */

@@ -111,6 +111,7 @@ export function itemRefs(list: readonly Block[]): string[] {
 export function recipeRefs(list: readonly Block[]): string[] {
   const out = new Set<string>();
   walk(list, (b) => {
+    if (b.t === "draw" && b.v.table) out.add(b.v.table); // 뽑기 표(W7-⑤)
     if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet") && b.v.name) out.add(b.v.name);
     if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
   });

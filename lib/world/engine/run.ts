@@ -27,6 +27,9 @@ import type { ChoiceCard, GmNote, JudgeCard, JudgeGm, JudgeRoll, RollRes } from 
 import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Speak, type Tw } from "./blocks";
 import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock, type LetterOut } from "./happen";
 import { check, check1, type CondCtx } from "./cond";
+import { dayKey } from "./dayKey";
+import { bondAll, bondLine } from "./bond";
+import { drawFor, drawOff } from "./drawBlock";
 import type { PlaceDef } from "./places";
 import { moveStep, sent } from "./move";
 export { mapMove, moveWhy, type MoveFail } from "./move";
@@ -141,7 +144,7 @@ export type Out = {
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -172,7 +175,7 @@ export type RunRes<T = unknown> = ({ ok: true } & T) | { ok: false; why: RunWhy;
 /* ── 횟수 · 하루 ── */
 
 /** 오늘(하루가 바뀌는 시각 · 한국 시각 — 세계 설정 › 채우는 시각 · 처음 값 새벽 5시 · W5-③-가) — "하루 N번"의 열쇠에 붙어요 */
-export const dayKey = (now: number, h: number = DAY_EDGE.hour): string => new Date(now + (DAY_EDGE.tz - h) * 3_600_000).toISOString().slice(0, 10);
+export { dayKey };
 /** 진입 횟수의 열쇠(없으면 무제한) */
 export function entryKey(e: Entry, char: string, room: string, now: number, day: number, h: number = DAY_EDGE.hour): string | null {
   if (e.cnt === "none") return null;
@@ -221,7 +224,7 @@ export const actors = (b: Board) => alive(b).filter((c) => c.busy === null);
 export function condCtx(b: Board, kit: Kit, char: string | null): CondCtx {
   return {
     char: char ? (b.sheets.get(char) ?? null) : null, flagOn: (f, c) => flagOn(b, f, c), roomN: b.chars.length, sysOn: (k) => b.sys[k], kit, day: b.day, seen: (e, c) => b.seen.has(`${c}:${e}`),
-    place: b.place, area: (b.place ? b.places.get(b.place)?.area : null) ?? null, tz: b.dayRules.tzOn ? b.tz : null,
+    place: b.place, area: (b.place ? b.places.get(b.place)?.area : null) ?? null, tz: b.dayRules.tzOn ? b.tz : null, mates: alive(b).map((c) => c.id),
   };
 }
 
@@ -493,6 +496,10 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       // 꺼진 시스템 · 빈 편지면 받을 사람을 묻지 않고 지나가요
       if (!b.sys.letter || !blk.v.body.trim()) return gmNote(b, kit, run, blk.id, b.sys.letter ? LT.gm.empty : LT.gm.off), next(run);
       return happenStep(b, kit, run, blk);
+    case "draw":
+      // 꺼진 시스템 · 없는 표 · 나올 것이 없는 표면 받을 사람을 묻지 않고 지나가요
+      { const no = drawOff(b, kit, blk.v.table); if (no) return gmNote(b, kit, run, blk.id, no), next(run); }
+      return happenStep(b, kit, run, blk);
     case "board":
       if (blk.v.fac) openFac(b, kit, run, blk.id, blk.v.fac);
       else openBoard(b, kit, run, blk.id, blk.v.board);
@@ -626,6 +633,7 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
     },
     quest: (v, who, card) => questBlock(b, kit, run, block, v, who, card),
     questName: (id) => kit.quest?.(id)?.n ?? "",
+    draw: (v, who, card) => drawFor(b, kit, run, block, v, who, card),
     letterOn: b.sys.letter,
     sysName: b.sysName,
     letter: (x) => sendLetter(b, kit, x),
@@ -885,6 +893,10 @@ function judged(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<W
           const t = s && markRoll(s, kit, v.stat);
           if (t && t !== s) b.sheets.set(c, t);
         }
+  // 같이 판정하면 유대가 올라요(W7-⑤ — 둘 이상이 굴린 [판정] · 성공했나는 안 봐요 · 숨긴 판정도). 줄은 단계가 바뀌거나 협동 스킬이 열릴 때만
+  const up = kit.bond?.on ? kit.bond.set.upChk : 0;
+  if (up && rollers.length > 1)
+    for (const c of bondAll(b.sheets, kit, rollers, up)) if (c.stage || c.open.length) sys1(b, kit, "room", bondLine(c, (id) => b.sheets.get(id)?.name ?? "", kit));
   run.rollers = rollers;
   run.wait = null;
   run.bound = [];

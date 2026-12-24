@@ -113,6 +113,14 @@ export type WorldReason =
   /* ── 펫(W7-④ · D11-W7-4) ── */
   | "pet_off" /** 그 시스템을 끈 세계 */
   | "pet_none" | "pet_feed" | "pet_full" | "pet_who" /** 함께하는 펫이 없음 · 줄 수 없는 먹이 · 배부르고 다 자람 · 이 방에 없는 사람(Y134 · Y135) */
+  /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
+  | "bond_off" | "gacha_off" /** 그 시스템을 끈 세계 */
+  | "skill_none" /** 효과를 아직 안 붙인 스킬 · 없는 스킬 · 남의 스킬(모두 같은 답 — Y139) */
+  | "skill_always" | "skill_bat" | "skill_cnt" | "skill_cost" /** 늘 붙어 있는 스킬 · 전투용 · 횟수 끝 · 비용 모자람(Y139 · R41) */
+  | "skill_need" /** 스킬 효과를 붙여야 승인할 수 있어요(D11-W7-4 2장 ②) */
+  | "pins_full" /** 더 고정할 수 없음 */
+  | "draw_gone" /** 뽑을 수 없는 카드(없음 · 받는 사람이 아님 · 이미 닫힘 — 모두 같은 답 · Y143) */
+  | "draw_away" | "draw_cost" /** 방이 그 장소를 떠남 · 비용 모자람 */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -223,6 +231,11 @@ type WorldTargets = {
   /** 제작(만들기 · 받기) · 키우기(심기 · 돌보기 · 거두기 · 비우기) — W7-① · 그 방에 든 살아 있는 내 캐릭터로 · GM도 자기 캐릭터로만 */
   "craft.act": ItemTarget;
   "pet.act": ItemTarget;
+  /** 스킬 쓰기 · 비용이 있는 뽑기(W7-⑤) — 위와 같은 자격 */
+  "bond.act": ItemTarget;
+  "gacha.act": ItemTarget;
+  /** 스킬 효과 붙이기 · 고치기(GM 쪽 — 기다리는 캐릭터와 승인된 캐릭터 · D6a 5-1) */
+  "skill.set": WorldTarget & { state: CharState };
   "farm.act": ItemTarget;
   /** 거점(짓기 · 올리기) · 공동 창고(넣기 · 꺼내기) — W7-② · 위와 같은 자격(창은 "bag.see"로 봐요 — 구경꾼 0 · Y113) */
   "base.act": ItemTarget;
@@ -312,6 +325,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
       return when(w.seat === "in" && playing(w) && (memberish(v) || v.role === "world_only"));
     case "char.decide":
       if (!memberish(v) || !gmSide(w.seat)) return HIDDEN;
+      return playing(w) ? OK : stop("world_done");
+    case "skill.set":
+      if (!memberish(v) || !gmSide(w.seat) || (target as WorldTargets["skill.set"]).state === "rejected") return HIDDEN;
       return playing(w) ? OK : stop("world_done");
     case "char.edit":
     case "char.cancel":
@@ -416,7 +432,9 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "store.act":
     case "letter.act":
     case "comm.act":
-    case "pet.act": {
+    case "pet.act":
+    case "bond.act":
+    case "gacha.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

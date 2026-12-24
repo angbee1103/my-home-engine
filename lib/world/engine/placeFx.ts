@@ -33,7 +33,8 @@ export function placeEffects(p: PlaceDef | undefined, kit: Kit, when: PlaceWhen)
   for (const raw of p.eff.list) {
     const got = validEffect(raw, { ctx: "place" }, w);
     if (!got.ok || got.value.dur !== when) continue;
-    if (effectLater(got.value)) later = true;
+    // 유대는 두 사람 사이의 일인데 장소 효과는 한 사람마다 걸려서 안 걸어요(GM 한 줄 — D11-W7-5)
+    if (effectLater(got.value) || got.value.k === "bond") later = true;
     else list.push(got.value);
   }
   return { list, later };
@@ -58,7 +59,7 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
 export function mergeText(all: readonly Change[], s: Sheet, kit: Kit): string {
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}`;
     const was = merged.get(key);
     merged.set(key, was && ((was.t === "bar" && c.t === "bar") || (was.t === "gauge" && c.t === "gauge")) ? { ...c, by: was.by + c.by } : c);
   }

@@ -73,4 +73,7 @@ export const R: Line[] = [
   { id: "R25-pet", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "world:두 방이 동시에 일차 +1 · 펫 배고픔", via: ["api"], expect: "ok", say: "두 방이 동시에 일차 +1: \"세계 일차마다\" 배고픈 펫 — 한 번만(R25의 펫 몫)", since: "W7-4" },
   { id: "R38", who: "co", seat: "in_room", action: "w_pet_feed", target: "item:먹이 하나를 두 기기에서", via: ["api"], expect: "ok", say: "같은 먹이 하나를 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만", since: "W7-4" },
   { id: "R40", who: ["co", "co2"], seat: "in_room", action: "w_item_use", target: "char:얻기와 알이 겹침", via: ["api"], expect: "ok", say: "[얻기: 펫]과 알 쓰기가 겹침 — 펫은 한 마리 · 나머지는 〈받을 것〉이나 알 그대로", since: "W7-4" },
+  // ── W7-⑤ 유대 · 스킬 · 뽑기(D11-W7-5 5장) — 해 보는 일은 tests/db/world-bond.test.ts ──
+  { id: "R39", who: "co", seat: "in_room", action: "w_draw", target: "item:비용이 있는 뽑기를 두 기기에서", via: ["api"], expect: "ok", say: "비용이 있는 뽑기를 두 기기에서 동시에(돈이 한 번 치만) · 같은 번호표로 두 번 — 비용도 결과도 한 번", since: "W7-5" },
+  { id: "R41", who: "co", seat: "in_room", action: "w_skill_use", target: "char:하루 1번 스킬을 두 기기에서", via: ["api"], expect: "ok", say: "하루 1번 스킬을 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만", since: "W7-5" },
 ];

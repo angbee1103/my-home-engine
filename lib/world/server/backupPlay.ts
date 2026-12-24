@@ -121,7 +121,7 @@ export function cleanRunCard(kind: unknown, card: unknown): unknown {
     const c = readFlow(kind, card);
     return c && c.t === "ask" ? { ...c, st: c.st === "wait" ? "void" : c.st } : null;
   }
-  if (kind === "ending" || kind === "day" || kind === "pause" || kind === "mpc" || kind === "quest" || kind === "board" || kind === "base" || kind === "letter" || kind === "radio") return readFlow(kind, card); // MPC 창 카드(W6-①) · 퀘스트 · 게시판 카드(W6-②) · 시설 카드(W7-②)는 겉만 — 다시 읽은 모양으로
+  if (kind === "ending" || kind === "day" || kind === "pause" || kind === "mpc" || kind === "quest" || kind === "board" || kind === "base" || kind === "letter" || kind === "radio" || kind === "gacha" || kind === "skill") return readFlow(kind, card); // MPC 창 카드(W6-①) · 퀘스트 · 게시판 카드(W6-②) · 시설 카드(W7-②)는 겉만 — 다시 읽은 모양으로
   if (kind === "acct") {
     const c = readRichCard(card);
     return c ? { v: 1, rich: c.rich, ...(c.notice ? { notice: true } : {}) } : null;

@@ -39,7 +39,6 @@ export const QT = {
       quest_day: (who: string, q: string) => `${who} — 퀘스트 "${q}"${josa(q, "을/를")} 오늘 이미 끝내서 건너뛰었어요`,
     },
     notGot: (who: string, q: string) => `${who} — 퀘스트 "${q}"${josa(q, "을/를")} 받지 않아서 완료 처리를 건너뛰었어요`,
-    later: (q: string) => `퀘스트 "${q}"의 보상 가운데 아직 이 세계에서 줄 수 없는 것(유대)은 건너뛰었어요`,
     boardOff: "퀘스트 시스템이 꺼져 있어서 게시판을 열지 않고 건너뛰었어요",
     boardGone: "목록 설정에 없는 게시판이라 열지 않고 건너뛰었어요",
     eduOff: (n: string) => `${n}의 교육이 꺼져 있어서(세계의 성장 시스템 · MPC의 교육) 건너뛰었어요`,

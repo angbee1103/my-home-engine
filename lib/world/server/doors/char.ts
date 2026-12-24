@@ -11,12 +11,13 @@ import type { CharState } from "../../keys";
 import { CHAR_LIMITS } from "../../limits";
 import { readRules, type CharRules } from "../../rules";
 import { bodyText } from "../../text-clean";
-import type { CharDesk, CharMade, CharSaved } from "../../types";
+import type { CharDesk, CharMade, CharSaved, SkillReq } from "../../types";
 import { DRAFT_REF, attachCharPic, dropCharPics, dropDraftPics, fileOf } from "../charPics";
 import { dropCharsOf, seatIn } from "../chars";
 import { done, isFail, iso, lockWorld, onceDoor, peekWorld, refuse, stop, type Raw, type WorldLine } from "../common";
 import { noteApplied, noteAnswered, recountWaiting } from "../note";
 import { beginState } from "../sheet";
+import { skillNeeds } from "../skills";
 
 /**
  * 캐릭터 만들기 · 고치기 · 승인(W1-③ · 시안 10-7/8 · D6a 5장 · 10-2 · 10-3 · 12장).
@@ -43,7 +44,7 @@ type CharLine = { id: string; world_id: string; owner_id: string | null; state: 
 const toChar = (r: Raw): CharLine => ({ id: r.id as string, world_id: r.world_id as string, owner_id: (r.owner_id as string | null) ?? null, state: r.state as CharState, name: r.name as string, pic: r.pic, asked: iso(r.asked_at), row: r });
 
 /** 캐릭터 번호로 세계를 찾아 세계 → 캐릭터 차례로 잠가요. 볼 수 없는 캐릭터(남의 기다림 · 거절 …) = 없는 것처럼 */
-async function lockChar(ctx: DoorCtx, id: unknown): Promise<{ w: WorldLine; c: CharLine } | Fail> {
+export async function lockChar(ctx: DoorCtx, id: unknown): Promise<{ w: WorldLine; c: CharLine } | Fail> {
   if (!isIdLike(id)) return NOT_FOUND;
   const [at] = (await ctx.tx`select world_id from app.w_characters where id = ${id}`) as unknown as Raw[];
   if (!at) return NOT_FOUND;
@@ -176,6 +177,9 @@ const cols = (tx: Tx, c: CharValue) => ({
   skill_req: c.skill === null ? null : tx.json(c.skill),
 });
 
+/** 주인이 적은 스킬 글이 그대로인가(DB는 칸의 차례를 바꿔 돌려줘서 칸마다 견줘요) */
+const sameSkill = (a: SkillReq | null, b: SkillReq | null) => (a?.n ?? "") === (b?.n ?? "") && (a?.d ?? "") === (b?.d ?? "");
+
 /** 같은 이름으로 동시에 만들어 DB 색인이 거절하면 그 물음만 되돌려요(늦은 쪽은 "이미 있는 이름" — R4) */
 async function uniqueName(tx: Tx, fn: (sp: Tx) => Promise<unknown>): Promise<boolean> {
   try {
@@ -224,6 +228,8 @@ export const w_char_make = defineDoor<Id & { redo: unknown; raw: unknown }, Char
           : sp`insert into app.w_characters ${sp({ ...set, id, world_id: w.id, owner_id: me(v), created_at: now } as never)}`,
       );
       if (!named) return invalid("name_taken");
+      // 고쳐서 다시 신청하며 스킬 글이 바뀌었으면 GM이 붙여 둔 효과를 지워요(다시 붙여야 승인돼요 — W7-⑤)
+      if (redo && !sameSkill(redo.row.skill_req as SkillReq | null, c.value.skill)) await tx`delete from app.w_list_items where kind = 'skill' and owner_char = ${id}`;
       await dropCharPics(ctx, [id], fileOf(c.value.pic));
       await tx`delete from app.w_char_drafts where world_id = ${w.id} and member_id = ${me(v)} and redo_of = ${redo?.id ?? ""}`;
       await dropDraftPics(ctx, me(v), w.id);
@@ -317,6 +323,8 @@ export const w_char_decide = defineDoor<Id & { asked: unknown; ok: unknown; why:
       } else {
         const [p] = (await tx`select part from app.w_world_people where world_id = ${w.id} and member_id = ${c.owner_id}`) as unknown as Raw[];
         if (p?.part !== "in" && w.people >= w.t.max!) return stop("full");
+        // 승인 받는 세계 — 주인이 적은 스킬에 효과를 붙여야 승인돼요(D11-W7-4 2장 ② · 유대 · 스킬 시스템을 켠 세계만)
+        if (await skillNeeds(tx, w.id, c.id, c.row.skill_req)) return stop("skill_need");
         await tx`update app.w_characters set state = 'ok', approved_by = ${me(v)}, approved_at = ${now}::timestamptz, updated_at = ${now}::timestamptz where id = ${c.id}`;
         await seatIn(tx, w.id, c.owner_id, now);
         await beginState(tx, w.id, c.id, now);

@@ -25,6 +25,7 @@ import { readBgmNow } from "../../bgm";
 import { readDayRules, tzFit, tzName } from "../../day";
 import { stayFaces } from "../stay";
 import { liveFaces } from "../lively";
+import { skillFaces } from "../skills";
 import { memberish } from "@/lib/auth/can";
 import { prepPlaces } from "../places";
 import type { DoorCtx } from "@/lib/server/door";
@@ -44,7 +45,7 @@ export async function roomPrep(ctx: DoorCtx, room: unknown): Promise<Record<stri
  * 안쪽 읽기 역할에는 쓴 계정 · 방의 차례 번호 칸이 없어서(칸마다 권한) `select *`를 쓰지 않고 칸을 적어요.
  */
 
-/** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만 */
+/** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만. 유대 · 스킬(W7-⑤)의 유대는 모두가 봐요 */
 const panesFor = (on: PlayView["panes"], inside: boolean): PlayView["panes"] => ({ ...on, base: on.base && inside, storage: on.storage && inside, letter: on.letter && inside, comm: on.comm && inside, growth: on.growth && inside, pet: on.pet && inside });
 /** 화면을 열 때 한 번에: 세계의 머리 · 규칙 · 캐릭터 · 읽을 수 있는 방 · 못 읽는 방의 자리 */
 export const w_play = defineDoor<{ id: unknown }, PlayView>({
@@ -62,10 +63,12 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.stay = await stayFaces(ctx.tx, w.id);
     // 생존 게이지 막대 · 0인 동안의 효과 · 펫 버프(W7-④)도 같은 길로 — 펫의 이름 · 종류는 안 실어요(P5-pet)
     keep.live = await liveFaces(ctx.tx, w.id, ctx.now);
+    // 늘 붙어 있는 스킬(W7-⑤)도
+    keep.skill = await skillFaces(ctx.tx, w.id);
     // 시스템 탭에 나오는 것(W6-②) — 켬/끔 하나뿐(규칙 묶음은 내려가서 못 읽어요)
     const [sy] = (await ctx.tx`select rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
     const on = readSys(sy?.sys);
-    keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet };
+    keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet, bond: on.bond };
     return got.set;
   },
   run: async (ctx, input) => {
@@ -73,6 +76,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const names = (ctx.pre.places ?? {}) as Record<string, string>;
     const stay = (ctx.pre.stay ?? {}) as Record<string, Outer["fx"]>;
     const lively = (ctx.pre.live ?? {}) as Awaited<ReturnType<typeof liveFaces>>;
+    const skill = (ctx.pre.skill ?? {}) as Awaited<ReturnType<typeof skillFaces>>;
     const w = await peekWorld(ctx, input.id);
     if (isFail(w)) return w;
     if (worldCan(v, "world.enter", w.t).result !== "ok") return NOT_FOUND;
@@ -83,7 +87,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       if (!f) return NO_FACE;
       const bars = barsOr0({ hp: f.hp as number | null, pol: f.pol as number | null, men: f.men as number | null }, rules);
       const lv = lively[id];
-      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false);
+      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? []), ...(skill[id] ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false);
       return lv?.gauges?.length ? { ...got, gauges: lv.gauges } : got;
     };
     const chars = ((await tx`
@@ -120,7 +124,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const day: PlayView["day"] = { n: Number(st?.day ?? 1) || 1, rules: readDayRules(st?.rules) };
     return done({
       day,
-      panes: panesFor((ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false }, gm || chars.some((c) => c.mine)),
+      panes: panesFor((ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false }, gm || chars.some((c) => c.mine)),
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
       joined: chars.some((c) => c.mine),

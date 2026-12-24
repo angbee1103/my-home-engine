@@ -1,5 +1,8 @@
 import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/lively";
 import { readGauge, readPet } from "@/lib/world/pets";
+import { BOND_0, readStage, sortStages } from "@/lib/world/bonds";
+import { readCoop } from "@/lib/world/skills";
+import { readGacha } from "@/lib/world/gacha";
 import { LV } from "@/lib/world/textPet";
 import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
 import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
@@ -54,6 +57,9 @@ export type SimWorld = {
   letter: boolean;
   /** W7-④: 생존 게이지 · 펫 시스템을 켰나 */
   live: boolean;
+  /** W7-⑤: 유대 · 뽑기 시스템을 켰나 */
+  bond: boolean;
+  gacha: boolean;
   /** 처음부터 심부름을 받은 채로 시작하는 캐릭터(완료 처리가 자주 밟히게) */
   got: string[];
 };
@@ -69,7 +75,7 @@ export function makeWorld(seed: number): SimWorld {
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
-    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85), live: on(0.85),
+    tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85), live: on(0.85), bond: on(0.85), gacha: on(0.85),
   };
 }
 
@@ -96,6 +102,31 @@ export function liveKitOf(p: Palette, rules: Kit["rules"]): NonNullable<Kit["liv
   const seen = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
   const pets = new Map(rows.filter((r) => r.kind === "pet").map((r) => [r.id, readPet(r.id, r.name, r.data)]));
   return { gauges: rows.filter((r) => r.kind === "gauge").map((r) => { const g = readGauge(r.id, r.name, r.data); return { ...g, ...splitZero(g.zeroE, seen) }; }), petOn: true, pet: (id) => pets.get(id), flow: NOW0, dayN: 0, from: 0, mates: new Map(), far: [], petFx: new Map() };
+}
+
+/** 뽑기 표 셋 · 유대 단계 둘 · 협동 스킬 하나 · 귀한 아이템의 목록 줄(W7-⑤) — 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
+export const bondRowsOf = (p: Palette): { id: string; kind: "gacha" | "bond_stage" | "coop_skill" | "item"; name: string; hidden: boolean; data: Record<string, unknown> }[] => {
+  const B = p.bond;
+  if (!B) return [];
+  const rows = [{ i: p.item, c: 2, w: 60 }, { i: B.rare, c: 1, w: 10 }, { i: "cat:c1", c: 1, w: 30 }, { i: p.itemGhost, c: 1, w: 500 }];
+  return [
+    { id: B.rare, kind: "item", name: "귀한 돌", hidden: false, data: { cat: "c3", rar: "r3", d: "", say: "", eff: [], when: "any", stack: 5 } },
+    { id: B.free, kind: "gacha", name: "보급 상자", hidden: false, data: { rows, cost: "reward", ceil: true, ceilN: 4, ceilR: "r3" } },
+    { id: B.coin, kind: "gacha", name: "행운 상자", hidden: false, data: { rows, cost: "coin", costN: 5, ceil: false } },
+    { id: B.hidden, kind: "gacha", name: `${CANARY.hide}-draw`, hidden: true, data: { rows, cost: "reward" } },
+    { id: "bs-fz-1", kind: "bond_stage", name: "낯섦", hidden: false, data: { at: 0 } },
+    { id: "bs-fz-2", kind: "bond_stage", name: "믿음", hidden: false, data: { at: 30 } },
+    { id: "cp-fz-1", kind: "coop_skill", name: "등 맞대기", hidden: false, data: { bond: 40, eff: [], cnt: "bat" } },
+  ];
+};
+function bondKitOf(p: Palette, on: boolean, item: ItemDef): Partial<Kit> {
+  const rows = bondRowsOf(p);
+  const of = (k: string) => rows.filter((r) => r.kind === k);
+  const tables = new Map(of("gacha").map((r) => [r.id, readGacha(r.id, r.name, r.data, r.hidden)]));
+  return {
+    bond: { on, set: BOND_0, stages: sortStages(of("bond_stage").map((r) => readStage(r.id, r.name, r.data))), coops: of("coop_skill").map((r) => readCoop(r.id, r.name, r.data)) },
+    gacha: (id) => tables.get(id), itemsOf: (c) => (c === "c1" ? [item] : []), hides: () => false, rars: LISTS_0.rars, catName: (c) => LISTS_0.cats.find((x) => x.id === c)?.n ?? "",
+  };
 }
 
 export type Req =
@@ -192,7 +223,7 @@ export class Sim {
       : undefined;
     this.kitBase = kit ?? {
       ...(base ? { base } : {}),
-      rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : undefined), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
+      rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : p.bond && id === p.bond.rare ? { ...ITEM(p.bond.rare), n: "귀한 돌", cat: "c3", rar: "r3", stack: 5 } : undefined), ...bondKitOf(p, world.bond, this.item), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
       recipe: (id) => recipes.find((r) => r.id === id),
       ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
@@ -208,7 +239,7 @@ export class Sim {
         on: new Set(world.flagsOn),
       },
       coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter, gauge: world.live, pet: world.live }), out: newOut(),
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter, gauge: world.live, pet: world.live, bond: world.bond, gacha: world.gacha }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -434,6 +465,13 @@ export class Sim {
     if (c.t === "mpc" && Object.keys(c).some((k) => !["v", "t", "mpc", "name", "what", "tab", "by"].includes(k))) bad("3-비밀", `MPC 카드에 겉 말고 다른 칸이 실렸어요(${Object.keys(c).join(",")})`);
     // 퀘스트 카드(W6-②)에는 겉만 — 진행도 · 호감도 보상이 실리면 안 돼요(Y100)
     if (c.t === "quest" && (Object.keys(c).some((k) => !["v", "t", "st", "name", "who", "goals", "rew"].includes(k)) || JSON.stringify(c.rew).includes("호감도"))) bad("3-비밀", `퀘스트 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(c)})`);
+    // 뽑기 카드(W7-⑤)에는 겉만 — 천장까지 남은 수 · 가중치가 실리면 안 돼요(P5-pity) · 확률은 더해서 100
+    if (c.t === "gacha") {
+      const g = c as unknown as { rates: { p: number }[]; rows: { t: number }[]; n: number; st: string };
+      if (/"(left|pity|w)"/.test(JSON.stringify(c))) bad("3-비밀", `뽑기 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(c)})`);
+      if (g.rates.length && Math.abs(g.rates.reduce((a, r) => a + r.p, 0) - 100) > 0.1) bad("3-모양", `확률이 더해서 100이 아니에요(${JSON.stringify(g.rates)})`);
+      if (g.st === "done" && g.rows.reduce((a, r) => a + r.t, 0) !== g.n) bad("3-모양", `뽑은 수와 결과 수가 달라요(${g.n})`);
+    }
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
     if ("hidden" in c && c.hidden === true) {
       const rolls = c.rolls as { dice: unknown; total: unknown; res: unknown }[];
@@ -468,6 +506,22 @@ export class Sim {
       if (s.fx.some((f) => /^(pet|gz):/.test(f.id))) bad("3-모양", `셀 때만 더하는 효과가 걸린 효과로 적혔어요(${s.id})`);
       if (s.pet) this.seen.add(s.pet.hp > 0 ? "pet" : "pet:gone");
       if (s.claims.some((c) => c.pet)) this.seen.add("pet:kept");
+    }
+    // 유대 · 뽑기 천장(W7-⑤): 유대는 두 사람의 값이 같고 0 ~ 끝 · 자기 자신과는 없어요 · 천장은 끝보다 작아요 · 끈 세계에서는 안 생겨요
+    for (const s of b.sheets.values()) {
+      const K = this.kitBase.bond;
+      for (const [o, n] of Object.entries(s.bonds ?? {})) {
+        if (!K?.on && n) bad("3-모양", `끈 세계에 유대가 생겼어요(${s.id} · ${o} · ${n})`);
+        if (o === s.id || !Number.isInteger(n) || n < 0 || n > (K?.set.max ?? 0)) bad("3-모양", `유대가 이상해요(${s.id} · ${o} · ${n})`);
+        const back = b.sheets.get(o);
+        if (back && (back.bonds?.[s.id] ?? 0) !== n) bad("3-모양", `두 사람의 유대가 달라요(${s.id} · ${o} · ${n} ≠ ${back.bonds?.[s.id]})`);
+        if (n) this.seen.add(n >= 40 ? "bond:coop" : "bond");
+      }
+      for (const [t, n] of Object.entries(s.pity ?? {})) {
+        const g = this.kitBase.gacha?.(t);
+        if (!b.sys.gacha || !g?.ceil || !Number.isInteger(n) || n < 0 || n >= g.ceilN) bad("3-모양", `뽑기 천장이 이상해요(${s.id} · ${t} · ${n})`);
+        if (n) this.seen.add("pity");
+      }
     }
     // 퀘스트(W6-②): 아는 퀘스트만 · 한 번짜리는 한 번만 · 진행도는 그 퀘스트의 완수 조건만 · 끝낸 뒤에는 비어 있어요
     for (const s of b.sheets.values())

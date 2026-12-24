@@ -58,4 +58,6 @@ export const P: Line[] = [
   { id: "P14-comm", who: "co", seat: "in_room", action: "w_radio_send", target: "char:다른 방의 진행에 묶인 캐릭터", via: ["api"], expect: "ok", say: "다른 방의 진행에 묶인 캐릭터의 무전 · 글만 있는 편지 = 됨 / 물건을 붙인 편지 = 막힘(P14의 통신 · 편지 몫)", since: "W7-3" },
   // ── W7-④ 펫 · 생존 게이지(D11-W7-4 8장) — 해 보는 일은 tests/db/world-pet.test.ts ──
   { id: "P5-pet", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_pet", target: "char:남의 펫", via: ["api"], expect: "absent", say: "남의 펫창 · 상태 칸의 펫 줄: 다른 참여자 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 없는 캐릭터와 같은 답 · 펫의 이름과 체력 0(대화방에 뜨는 얻음 · 자람 줄만 모두 · P5의 펫 몫)", since: "W7-4" },
+  // ── W7-⑤ 유대 · 스킬 · 뽑기(D11-W7-5 5장) — 해 보는 일은 tests/db/world-bond.test.ts ──
+  { id: "P5-pity", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_draw_look", target: "char:남의 뽑기 천장", via: ["api"], expect: "absent", say: "남의 뽑기 천장 · 가진 돈: 다른 참여자 · 구경꾼 · 참여자가 아닌 홈 주인 = 0(카드에는 남은 수가 없음 · 그 캐릭터의 주인 · GM 쪽만 · P5의 뽑기 몫)", since: "W7-5" },
 ];

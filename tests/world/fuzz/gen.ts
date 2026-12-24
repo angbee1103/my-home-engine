@@ -62,6 +62,8 @@ export type Palette = {
   recipe?: { on: string; start: string; ghost: string };
   /** 생존 게이지 · 펫(W7-④) — turn = 턴마다 줄고 0이면 체력이 깎이는 게이지 · day = 일차마다 · pet = 그냥 얻는 펫(턴마다 배고픔 · 버프) · summon = 소환 판정으로 얻는 펫 · ghost = 목록에 없는 번호 */
   live?: { turn: string; day: string; pet: string; summon: string; ghost: string };
+  /** 유대 · 뽑기(W7-⑤) — free = 보상으로 바로 나오는 표(천장 있음) · coin = 화폐가 드는 표(열린 카드) · hidden = 숨긴 표 · ghost = 목록에 없는 번호 / rare = 표에 든 귀한 아이템. 없으면 [뽑기]는 늘 없는 표 · 효과와 조건 "유대"도 안 만들어요 */
+  bond?: { free: string; coin: string; hidden: string; ghost: string; rare: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
   fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
@@ -72,6 +74,7 @@ export const PALETTE_MEM: Palette = {
   quest: { on: "qs-on", hard: "qs-hard", ghost: "qs-none", board: "bd1" },
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
+  bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
@@ -112,6 +115,8 @@ const anyFac = (c: Ctx): string => { const f = c.p.fac!; return c.r.pick([f.on, 
 function cond(c: Ctx): Raw {
   // 조건 "시설 레벨"(W7-② — 시설이 있는 재료만 · 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
   if (c.p.fac && c.seq % 13 === 7) return { what: "fac", name: anyFac(c), st: "", cmp: c.r.pick(["ge", "ge", "eq", "le"]), val: c.r.int(0, 3), at: c.p.places ? c.r.pick(["here", "here", c.p.places.here, c.p.places.other]) : "here" };
+  // 조건 "유대"(W7-⑤ — 같은 방 누구와든)
+  if (c.p.bond && c.seq % 19 === 6) return { what: "bond", name: "room", st: "", cmp: c.r.pick(["ge", "ge", "le"]), val: c.r.int(0, 40) };
   // 조건 "펫"(W7-④)
   if (c.p.live && c.seq % 17 === 3) return { what: "pet", name: "", st: c.seq % 2 ? "has" : "none", cmp: "eq", val: 0 };
   // 조건 "퀘스트 상태"(W6-② — 퀘스트가 있는 재료만)
@@ -133,7 +138,10 @@ const fx = (c: Ctx): Raw => {
   const pickOne = c.r.int(0, 4);
   // 생존 게이지 ± · 펫 얻기(W7-④ — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
   if (c.p.live && c.seq % 6 === 1) return { ...base, k: "gauge", pick: [c.p.live.turn, c.p.live.day, "all", c.p.live.ghost, c.p.live.turn][c.seq % 5], parts: [{ sign: c.seq % 4 ? -1 : 1, kind: "num", v: [10, 45, 100][c.seq % 3] }] };
-  if (c.p.live && c.seq % 23 === 4) return { ...base, k: "pet_get", pick: anyPet(c), parts: [] };
+  // 유대 · 뽑기 좋은 결과(W7-⑤)
+  if (c.p.bond && c.seq % 6 === 4) return { ...base, k: "bond", tg: c.r.pick(["me", "room", "pick"]), parts: [{ sign: c.seq % 4 ? 1 : -1, kind: "num", v: [5, 30, 100][c.seq % 3] }], unit: c.seq % 5 === 0 ? "p" : "n" };
+  if (c.p.bond && c.seq % 29 === 9) return { ...base, k: "gacha_luck", parts: [{ sign: 1, kind: "num", v: 100 }], unit: "p", dur: "next" };
+  if (c.p.live && c.seq % 11 === 4) return { ...base, k: "pet_get", pick: anyPet(c), parts: [] };
   switch (pickOne) {
     case 0: return { ...base, k: "hp", parts: [{ sign: -1, kind: "num", v: c.r.int(1, 30) }] };
     case 1: return { ...base, k: "hp", parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] };
@@ -190,7 +198,7 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   end: () => ({ v: {} }),
   effect: (c) => ({ v: { list: Array.from({ length: c.r.int(1, 2) }, () => fx(c)), who: c.r.pick(WHO5), ...aim(c) } }),
   gain: (c) => {
-    const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "recipe", "recipe"]);
+    const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "pet", "pet", "recipe", "recipe"]);
     const name = kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost;
     return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : name, title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
   },
@@ -245,7 +253,8 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
       },
     };
   },
-  draw: (c) => ({ v: { table: "g1", n: 1, to: c.r.pick(WHO5) } }),
+  // [뽑기](W7-⑤) — 보상으로 바로 · 화폐(열린 카드) · 숨긴 표 · 없는 표 / 한 번 · 세 번 · 묶여 보이는 열두 번
+  draw: (c) => ({ v: { table: c.p.bond ? [c.p.bond.free, c.p.bond.coin, c.p.bond.free, c.p.bond.hidden, c.p.bond.free, c.p.bond.ghost][c.seq % 6] : "g1", n: [1, 3, 12][c.seq % 3], to: c.r.pick(WHO5), ...aim(c) } }),
 };
 
 /** 종류를 고르는 무게 — 기다리는 블록 · 갈림길을 넉넉히(이어 붙이기에서만 나오는 버그를 찾으려고) */

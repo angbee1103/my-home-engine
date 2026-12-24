@@ -211,3 +211,29 @@ export const LIVE_PARTS: readonly { part: string; bundle: string; key: "hour" | 
   { part: "펫 — 먹이가 체력과 성장 둘 다", bundle: "W7-4", key: "feedBoth" },
   { part: "펫 — 직접 공격", bundle: "W7-4", key: "roleAtk" },
 ];
+
+/**
+ * W7-⑤(유대 · 스킬 · 뽑기 — D11-W7-5 8장)의 연습실 몫 — 장소 연습실의 목록 · 진입 · 물건에 하나씩 있어야 해요(시스템 "유대 · 스킬" · "뽑기"도 여기로 채워요)
+ */
+export const BOND_PARTS: readonly { part: string; bundle: string; key: "each" | "fxUp" | "fxDown" | "fxOne" | "reward" | "cond" | "stages" | "coop" | "skill" | "skillCost" | "skillDay" | "free" | "coin" | "item" | "many" | "ceil" | "cat" | "auto" | "luck" | "egg" }[] = [
+  { part: "유대 — 같이 판정하면", bundle: "W7-5", key: "each" },
+  { part: "[효과 · 유대] — 오르기 · 방 모두", bundle: "W7-5", key: "fxUp" },
+  { part: "[효과 · 유대] — 내려가기", bundle: "W7-5", key: "fxDown" },
+  { part: "[효과 · 유대] — 한 사람과 같은 방 사람들", bundle: "W7-5", key: "fxOne" },
+  { part: "퀘스트 보상 — 유대", bundle: "W7-5", key: "reward" },
+  { part: "조건 — 유대(같은 방 누구와든)", bundle: "W7-5", key: "cond" },
+  { part: "유대 단계 셋", bundle: "W7-5", key: "stages" },
+  { part: "협동 스킬", bundle: "W7-5", key: "coop" },
+  { part: "스킬 — 고른 한 명에게", bundle: "W7-5", key: "skill" },
+  { part: "스킬 — 비용", bundle: "W7-5", key: "skillCost" },
+  { part: "스킬 — 하루 횟수", bundle: "W7-5", key: "skillDay" },
+  { part: "[뽑기] — 보상으로 바로", bundle: "W7-5", key: "free" },
+  { part: "[뽑기] — 화폐", bundle: "W7-5", key: "coin" },
+  { part: "[뽑기] — 아이템", bundle: "W7-5", key: "item" },
+  { part: "[뽑기] — 여러 번", bundle: "W7-5", key: "many" },
+  { part: "뽑기 표 — 천장", bundle: "W7-5", key: "ceil" },
+  { part: "뽑기 표 — 분류 전체", bundle: "W7-5", key: "cat" },
+  { part: "뽑기 표 — 희귀도로 가중치 자동", bundle: "W7-5", key: "auto" },
+  { part: "효과 — 뽑기 좋은 결과", bundle: "W7-5", key: "luck" },
+  { part: "뽑기 표 — 알 아이템(펫)", bundle: "W7-5", key: "egg" },
+];

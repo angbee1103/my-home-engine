@@ -312,7 +312,8 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   // 놀이 상태: 새로 들인 세계의 것만 — 캐릭터 · 아이템 번호가 이미 다른 세계에 있으면(손으로 고친 파일) 그 줄은 안 들여요
   const own = new Set(((await tx`select id from app.w_characters where world_id = any(${[...ids]})`) as unknown as Raw[]).map((r) => r.id as string));
   const here = (x: Raw) => ids.has(x.world_id as string) && own.has(x.character_id as string);
-  await put("w_list_items", plan.w_list_items.filter((x) => ids.has(x.world_id as string)), "nothing");
+  // 스킬(W7-⑤)은 이번에 들인 캐릭터의 것만
+  await put("w_list_items", plan.w_list_items.filter((x) => ids.has(x.world_id as string) && (!x.owner_char || own.has(x.owner_char as string))), "nothing");
   const items = new Set(((await tx`select id from app.w_list_items where world_id = any(${[...ids]})`) as unknown as Raw[]).map((r) => r.id as string));
   await put("w_char_state", plan.w_char_state.filter(here), "nothing");
   await put("w_inventory", plan.w_inventory.filter((x) => here(x) && items.has(x.item_id as string)), "nothing");
@@ -328,6 +329,9 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_crafting", plan.w_crafting.filter((x) => here(x) && items.has(x.item_id as string)).map((x) => ({ ...x, recipe_id: items.has(x.recipe_id as string) ? x.recipe_id : null })), "nothing");
   // 펫(W7-④) — 이번에 들인 캐릭터 · 펫 종류만 · 버프 줄 사람이 안 들어갔으면 주인에게로
   await put("w_pets", plan.w_pets.filter((x) => here(x) && items.has(x.pet_id as string)).map((x) => ({ ...x, buff_to: own.has(x.buff_to as string) ? x.buff_to : null })), "nothing");
+  // 유대 · 뽑기 천장(W7-⑤) — 이번에 들인 캐릭터 · 뽑기 표만
+  await put("w_bonds", plan.w_bonds.filter((x) => ids.has(x.world_id as string) && own.has(x.a as string) && own.has(x.b as string)), "nothing");
+  await put("w_gacha_pity", plan.w_gacha_pity.filter((x) => here(x) && items.has(x.table_id as string)), "nothing");
   // 방과 글: 새로 들인 세계의, **이 홈에 없던** 방만 — 손으로 고친 파일이 이미 있는 방에 글이나 사람을 끼워 넣지 못하게
   const want = plan.w_rooms.filter((x) => ids.has(x.world_id as string)).map((x) => x.id as string);
   const old = new Set(((await tx`select id from app.w_rooms where id = any(${want})`) as unknown as Raw[]).map((r) => r.id as string));

@@ -44,6 +44,8 @@ export async function dropCharsOf(ctx: Pick<DoorCtx, "tx" | "store" | "afterComm
     await tx`
       update app.w_characters set owner_id = null, pic = null, profile = '{}'::jsonb, stats = '{}'::jsonb, traits = '{}'::jsonb, skill_req = null, updated_at = ${at}::timestamptz
        where id = any(${ok})`;
+  // 스킬(W7-⑤ — 목록의 내 스킬 줄)도 같이
+  if (ok.length) await tx`delete from app.w_list_items where kind = 'skill' and owner_char = any(${ok})`;
   await tx`delete from app.w_characters where owner_id = ${memberId} and state <> 'ok' ${here}`;
   // 지운 신청은 그 세계 GM 쪽 알림의 수에서 빠져요
   for (const w of [...new Set(rows.filter((r) => r.state === "wait").map((r) => r.world_id as string))].sort()) await recountWaiting(tx, w, at);

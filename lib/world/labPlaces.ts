@@ -8,6 +8,7 @@
 
 import { LAB_TIMBER, LAB_TIMBER_COIN, type LabFacKey } from "./labBase";
 import { labLetterEntries, labLetterQuest } from "./labLetter";
+import { LAB_BOND_ITEMS, labBondEntries, labBondQuest, type LabBondItemKey, type LabTableKey } from "./labBond";
 import { LAB_LIVE_ITEMS, labLiveEntries, type LabGaugeKey, type LabLiveItemKey, type LabPetKey } from "./labLive";
 import { LAB_CRAFT_ITEMS, LAB_PARCEL, type LabCraftItemKey, type LabRecipeKey } from "./labCraft";
 
@@ -16,10 +17,10 @@ export type LabPlaceKey = "gate" | "bunker" | "iso" | "alley" | "yard" | "secret
 /** 놓는 차례(지역 줄이 안쪽 장소보다 먼저 — 바깥 열쇠) */
 export const LAB_PLACE_KEYS: readonly LabPlaceKey[] = ["ruin", "gate", "bunker", "iso", "alley", "yard", "secret", "hall", "f1", "f2", "b1", "store", "herb", "swamp", "rad", "rest", "market"];
 export type LabFlagKey = "pass" | "wanted" | "lab" | "tut" | "ruin" | "exiled";
-export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger" | LabCraftItemKey | LabLiveItemKey;
+export type LabItemKey = "permit" | "stamp" | "pill" | "bar" | "candy" | "rot" | "band" | "ledger" | LabCraftItemKey | LabLiveItemKey | LabBondItemKey;
 export type LabMpcKey = "gran" | "guard" | "night" | "keeper" | "medic";
 /** 퀘스트 · 교육 · 게시판 연습(W6-②) */
-export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret" | "reply";
+export type LabQuestKey = "band" | "rest" | "rumor" | "warm" | "sweet" | "ledger" | "secret" | "reply" | "pair";
 export type LabTrainKey = "body" | "aid" | "herb";
 export type LabBoardKey = "notice" | "gossip";
 /** 플래그 — 통행 허가(그 대화방만) · 수배 중(그 캐릭터만) · 연구실 해금(세계) · 튜토리얼 끝(그 캐릭터만) */
@@ -47,6 +48,7 @@ export const LAB_PLACE_ITEMS: readonly { key: LabItemKey; name: string; data: Ra
   // 제작 · 키우기(W7-①)
   ...LAB_CRAFT_ITEMS,
   ...LAB_LIVE_ITEMS,
+  ...LAB_BOND_ITEMS,
 ];
 
 /**
@@ -86,6 +88,8 @@ export function labQuests(x: LabIds): { key: LabQuestKey; name: string; data: Ra
     { key: "secret", name: "단골만 아는 일", data: { d: "할머니가 믿는 사람에게만 맡기는 일.", from: "board", board: bd("notice"), conds: [bond(M("gran"), "ge", 20)], goals: [{ k: "place", x: x.place("store") }, { k: "roll", x: x.stat ?? "s1" }], rewC: 50, rep: "once", invite: false } },
     // 나중에 편지(W7-③) — 게시판 퀘스트라 보낸 MPC를 따로 골라요
     { key: "reply", ...labLetterQuest({ item: x.item, mpc: M, board: bd("notice") }) },
+    // 보상에 유대(W7-⑤) — 같이 완료한 사람들끼리 올라요
+    { key: "pair", ...labBondQuest(x.place("rest")) },
   ];
 }
 /** 장면 10의 기준 — 보통(거절 · 몰래 떠나기)부터 · 높음(허락 · 보급품)부터 */
@@ -145,7 +149,7 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string; /** 연습 게이지 · 펫(W7-④) */ gauge?: (k: LabGaugeKey) => string; pet?: (k: LabPetKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string; /** 연습 게이지 · 펫(W7-④) */ gauge?: (k: LabGaugeKey) => string; pet?: (k: LabPetKey) => string; /** 뽑기 표(W7-⑤) */ table?: (k: LabTableKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
@@ -346,6 +350,8 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     // ── 편지 · 통신 · 성장(W7-③ · D11-W7-3 7장) ──
     ...labLetterEntries({ item: I, mpc: M, board: "", stat: x.stat ?? "s1", look: x.look ?? x.stat ?? "s1" }, p),
     // ── 펫 · 생존 게이지(W7-④ · D11-W7-4 10장) ──
+    // 유대 · 뽑기(W7-⑤)
+    ...labBondEntries({ item: I, table: x.table ?? (() => "gc1"), quest: x.quest?.("pair") ?? "" }, p, stat),
     ...labLiveEntries({ item: I, gauge: x.gauge ?? (() => "gz1"), pet: x.pet ?? (() => "pt1") }, p),
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──
     { key: "keeper-help", place: "bunker", name: "관리인을 돕는다", kind: "act", data: { blocks: [{ id: b("kh"), t: "effect", v: { list: [favor(M("keeper"), 10)], who: "presser" } }, say(b("kh-t"), M("keeper"), "고맙네.", { to: "presser" })] } },

@@ -37,10 +37,11 @@ export async function attachCharPic(tx: Tx, me: string, worldId: string, pic: Im
   return true;
 }
 
-/** 캐릭터 한 명의 사진 가운데 지금 쓰지 않는 것을 지워요(keep = 지금 사진) */
-export async function dropCharPics(ctx: Files, charIds: readonly string[], keep: string | null = null): Promise<void> {
+/** 캐릭터 한 명의 사진 가운데 지금 쓰지 않는 것을 지워요(keep = 지금 사진 — 적으면 스킬 그림도 남겨요(W7-⑤) · 안 적으면 그 캐릭터의 것 전부) */
+export async function dropCharPics(ctx: Files, charIds: readonly string[], keep?: string | null): Promise<void> {
   if (!charIds.length) return;
-  const gone = (await ctx.tx`delete from app.files where state = 'w_char' and w_ref = any(${charIds as string[]}) and id is distinct from ${keep} returning id, state, type, variants`) as unknown as Raw[];
+  const gone = (await ctx.tx`delete from app.files where state = 'w_char' and w_ref = any(${charIds as string[]}) and id is distinct from ${keep ?? null}
+      ${keep === undefined ? ctx.tx`` : ctx.tx`and not exists (select 1 from app.w_list_items l where l.kind = 'skill' and l.owner_char = w_ref and l.data ->> 'pic' = app.files.id)`} returning id, state, type, variants`) as unknown as Raw[];
   await removeFiles(gone, ctx.store, ctx.afterCommit);
 }
 

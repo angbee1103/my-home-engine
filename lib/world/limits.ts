@@ -368,3 +368,23 @@ export const PET = {
   name: 12, hp: { min: 1, max: 999 }, stages: 6, stageN: 8, stageA: { min: 0, max: 999 }, stageH: 30, feeds: 6, feedHp: { min: 0, max: 999 }, feedGrow: { min: 0, max: 50 },
   withN: { min: 0, max: 20 }, dc: { min: 1, max: 100 }, hungerAmt: { min: 1, max: 999 }, low: 30, eff: 12,
 } as const;
+
+/* ── 유대 · 스킬 · 뽑기(W7-⑤ · 기획서 2장 · 10장 · 시안 World-Mgr `KD.bd` · `KD.sk` · `KD.cp` · `KD.ga` · World-Sys `sxBondV` · D11-W7-5) ── */
+
+/**
+ * 유대 — name = 유대 이름 · max(max0) = 범위의 끝 · up(chk0 · bat0 · heal0) = 같이 판정 · 전투 · 회복해 주면 오르는 양 · at = 단계의 기준 · stage · d = 단계 이름 · 설명 ·
+ * pins = 한 캐릭터가 고정하는 사람 수 · stages = 한 세계의 단계 수(안전 끝)
+ */
+export const BOND = { name: 8, max: { min: 10, max: 999 }, max0: 100, up: { min: 0, max: 20 }, chk0: 2, bat0: 3, heal0: 2, at: { min: 0, max: 999 }, stage: 10, d: 80, pins: 30, stages: 30 } as const;
+/**
+ * 스킬 · 협동 스킬 — eff = 효과 줄(작은 창은 세 줄까지 · D11-W7-4 2장 ②) · cntN = 하루 횟수 · costN = 비용 양 · coop · d = 협동 스킬의 이름 · 설명 · ppl = 참여 인원 · hpKeep = 체력 비용을 내고 남겨야 하는 체력
+ * dice = 작은 창에서 고르는 주사위 개수 · num = 숫자 칸의 끝
+ */
+export const SKILL = { eff: 3, cntN: { min: 1, max: 10 }, costN: { min: 1, max: 100 }, coop: 12, d: 120, hpKeep: 1, dice: { min: 1, max: 10 }, num: 100 } as const;
+/**
+ * 뽑기 표 — name = 이름 · rows · c · w = 나오는 것 줄 · 개수 · 가중치 · costN = 화폐 값 · costIN = 드는 아이템 개수 · ceilN = 천장(N번 안에) · per = 카드 안의 한 쪽(결과 · 확률 줄) ·
+ * merge = 이보다 많이 뽑으면 같은 결과를 묶어 보여 줘요 · parts = 확률을 고르는 눈금(백만분의 1)
+ */
+export const GACHA = {
+  name: 20, rows: 40, c: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, costN: { min: 1, max: 99_999 }, costIN: { min: 1, max: 20 }, ceilN: { min: 2, max: 300 }, per: 10, merge: 10, parts: 1_000_000,
+} as const;

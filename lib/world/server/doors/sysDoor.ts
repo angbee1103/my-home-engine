@@ -19,9 +19,9 @@ import { myChar } from "./bag";
  * 시스템 탭의 창들(제작 · 키우기 · 거점 · 공동 창고 · 편지 · 성장 · 펫)과 무전 창의 문이 같이 쓰는 겉(W7-①에서 갈라 냄 · W7-②).
  * 읽기 = 그 캐릭터의 주인 · GM 쪽만(가방과 같은 자격) / 쓰기 = 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 · 판 싣기 → 볼 때 계산 → 묶임 → 일 → 적기
  */
-export type SysDoorKey = "craft" | "farm" | "base" | "storage" | "letter" | "comm" | "growth" | "pet";
-const OFF: Record<SysDoorKey, WorldReason> = { craft: "craft_off", farm: "farm_off", base: "base_off", storage: "store_off", letter: "letter_off", comm: "comm_off", growth: "edu_off", pet: "pet_off" };
-const ACT = { craft: "craft.act", farm: "farm.act", base: "base.act", storage: "store.act", letter: "letter.act", comm: "comm.act", growth: "edu.take", pet: "pet.act" } as const;
+export type SysDoorKey = "craft" | "farm" | "base" | "storage" | "letter" | "comm" | "growth" | "pet" | "bond" | "gacha";
+const OFF: Record<SysDoorKey, WorldReason> = { craft: "craft_off", farm: "farm_off", base: "base_off", storage: "store_off", letter: "letter_off", comm: "comm_off", growth: "edu_off", pet: "pet_off", bond: "bond_off", gacha: "gacha_off" };
+const ACT = { craft: "craft.act", farm: "farm.act", base: "base.act", storage: "store.act", letter: "letter.act", comm: "comm.act", growth: "edu.take", pet: "pet.act", bond: "bond.act", gacha: "gacha.act" } as const;
 
 export type At = { id: string; name: string; can: boolean; s: Sheet; w: WorldKit; /** 그 캐릭터가 든, 지금 보는 방(다른 방을 보고 있으면 null) */ room: RoomLock | null; /** 그 방의 장소 */ place: string | null };
 /** 읽기 문의 겉 — 그 캐릭터를 볼 수 있는 사람인가 · 켠 시스템인가 · 지금 이 방에서 할 수 있나 */
@@ -56,14 +56,14 @@ export type In = { room: unknown; char: unknown; what: unknown; key: unknown };
 export type Work = { x: Loaded2; r: RoomLock; me: string; s: Sheet; gm: boolean };
 /** 일의 답 — after = 판을 적은 뒤에 할 일(새 줄의 번호를 가리키는 표) */
 export type Out = { res?: { win: boolean; text: string }; asked?: true; after?: () => Promise<void> };
-export function sysDoor(ctx: DoorCtx, name: string, sys: SysDoorKey, input: In, items: readonly string[] | ((world: string) => Promise<readonly string[]>), work: (w: Work) => Promise<Fail | Out> | Fail | Out) {
+export function sysDoor(ctx: DoorCtx, name: string, sys: SysDoorKey, input: In, items: readonly string[] | ((world: string) => Promise<readonly string[]>), work: (w: Work) => Promise<Fail | Out> | Fail | Out, /** 더 실을 횟수 열쇠(스킬의 횟수 — W7-⑤) */ counts?: (l: Loaded2["l"]) => readonly string[]) {
   return onceDoor<MakeDone>(ctx, name, input.key, async () => {
     if (!isIdLike(input.room)) return NOT_FOUND;
     const r = await lockRun(ctx, input.room, false);
     if (isFail(r)) return r;
     const me = await myChar(ctx, r, input.char, ACT[sys]);
     if (isFail(me)) return me;
-    const x = await loadBoard(ctx, r, true, { items: typeof items === "function" ? await items(r.w.id) : items });
+    const x = await loadBoard(ctx, r, true, { items: typeof items === "function" ? await items(r.w.id) : items, ...(counts ? { counts } : {}) });
     const kit = x.l.w.kit;
     if (settle(x.b, kit)) {
       tidyTimer(x.b, kit);

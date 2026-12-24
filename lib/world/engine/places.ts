@@ -30,7 +30,7 @@ export const COST_LATER: readonly (typeof COST_KINDS)[number][] = [];
  * 행동 횟수 비용을 셈하는 데 드는 것(W5-③-가) — kit = 캐릭터 규칙 · on = 그 종류의 시스템이 켜졌나.
  * 없으면(옛 부르는 곳) 행동 횟수 비용은 건너뛴 것으로 셈해요 — 꺼진 시스템 · 무제한(0)인 종류도 건너뛰어요
  */
-export type ActCtx = { kit: Pick<Kit, "rules" | "now" | "actAt" | "stay" | "where" | "item" | "live">; on: (k: ActKind) => boolean };
+export type ActCtx = { kit: Pick<Kit, "rules" | "now" | "actAt" | "stay" | "where" | "item" | "live" | "skillFx">; on: (k: ActKind) => boolean };
 
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 export type PinMode = (typeof PIN_MODES)[number];

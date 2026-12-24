@@ -11,6 +11,7 @@ import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, 
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
+import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { CharState, WorldStatus } from "./keys";
@@ -196,5 +197,16 @@ export const w_pet_feed = write<[string, string, string], MakeDone>("w_pet_feed"
 export const w_pet_name = write<[string, string, string], MakeDone>("w_pet_name");
 export const w_pet_buff = write<[string, string, string], MakeDone>("w_pet_buff");
 export const w_pet_free = write<[string, string], MakeDone>("w_pet_free");
+/* ── 유대 · 스킬 · 뽑기(W7-⑤) ── */
+export const w_bond = remote<(char: string, room: string | null) => Promise<Result<BondView>>>("w_bond");
+export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Promise<Result<{ pins: string[] }>>>("w_bond_pin");
+/** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
+export const w_skill_use = write<[string, string, string, string | null], MakeDone>("w_skill_use");
+/** (GM 쪽) 스킬 효과 붙이기 · 고치기 / (주인) 스킬 그림 */
+export const w_skill_set = write<[string, SkillRaw], { done: true }>("w_skill_set");
+export const w_skill_pic = write<[string, ImageRef | null], { done: true }>("w_skill_pic");
+/** 뽑기 카드 — 둘째(셋째) = 카드 줄의 번호 */
+export const w_draw_look = remote<(room: string, line: string) => Promise<Result<DrawLook>>>("w_draw_look");
+export const w_draw = write<[string, string, string], MakeDone>("w_draw");
 /** (제어판) 제때 오는 알림이 켜져 있나 */
 export const w_wake_look = remote<() => Promise<Result<WakeLook>>>("w_wake_look");
