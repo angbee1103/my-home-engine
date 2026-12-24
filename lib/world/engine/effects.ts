@@ -61,7 +61,7 @@ export const EFFECTS = {
   mat_keep: ["make", "p", "once"],
   harvest_rate: ["make", "p", "once"],
   harvest_amt: ["make", "N", "once"],
-  grow_fast: ["make", "p", "mod"],
+  grow_fast: ["make", "p", "once"],
   farm_slots: ["make", "N", "cap"],
   explore_bonus: ["make", "N", "once"],
   gauge: ["live", "n", "one", "gauge"],
@@ -103,7 +103,7 @@ export const ALL_GAUGES = "all";
 export const TARGETS = ["me", "pick", "room", "pet", "foe1", "foeN", "foes"] as const;
 export type TargetKey = (typeof TARGETS)[number];
 export const isFoe = (t: TargetKey): boolean => t === "foe1" || t === "foeN" || t === "foes";
-/** 지속: 즉시 / 다음 한 번 / N턴 / 이번 전투 / 오늘 하루 / 실제 N시간 / 장소 옮기기 전 / 다음 스토리 / 영구 / 켜져 있는 동안 / (장소) 들어올 때 · 턴마다 · 실제 N시간마다 */
+/** 지속: 즉시 / 다음 N번(durN — 없으면 한 번 · 실제로 쓰일 때만 줄어요) / N턴 / 이번 전투 / 오늘 하루 / 실제 N시간 / 장소 옮기기 전 / 다음 스토리 / 영구 / 켜져 있는 동안 / (장소) 들어올 때 · 턴마다 · 실제 N시간마다 */
 export const DURS = ["now", "next", "turn", "bat", "day", "hour", "move", "story", "perm", "always", "enter", "pturn", "phour"] as const;
 export type DurKey = (typeof DURS)[number];
 /** 효과의 조건: 없음 / 상태가 N 이하 · 이상 / 시간대 / 장소 / 전투 중만 / 전투 밖만 */
@@ -120,6 +120,12 @@ export type PartWho = (typeof PART_WHO)[number];
 export const EFFECT_CTX = ["item", "reward", "skill", "pet", "enemy", "trait", "equip", "fac", "ail", "mad", "gauge", "reach", "place"] as const;
 export type EffectCtx = (typeof EFFECT_CTX)[number];
 
+/**
+ * 턴으로 안 세는 일(제작 · 수확 · 심기 · 사기 · 뽑기)에 쓰이는 효과 — "N턴"을 못 골라요(그 일을 아무리 해도 안 줄어서 · 확정 2026-12-25 · D11-W7-5 12-7 ④).
+ * 전에 저장된 "N턴"은 읽을 때 "다음 N번"으로 바꿔 읽어요(valid.ts)
+ */
+export const NO_TURN: ReadonlySet<EffectKey> = new Set<EffectKey>(["roll_craft", "craft_rate", "grade_prob", "grade_score", "mat_keep", "harvest_rate", "harvest_amt", "grow_fast", "shop_price", "gacha_luck"]);
+
 /** 그 자리에서 고를 수 있는 지속(빈 목록 = 그 자리에는 못 넣는 효과) — 시안 `durIds` 그대로. 특성은 늘 켜져 있는 것이라 장착과 같은 규칙이에요 */
 export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
   const cls = classOf(k);
@@ -132,7 +138,7 @@ export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
   const battle = ["atk", "def", "bat", "roll", "stat"].includes(groupOf(k)) || k === "ail_resist" || k === "stun";
   const all: DurKey[] =
     cls === "cap" ? ["day", "hour", "story", "perm"] : cls === "state" ? ["turn", "bat", "hour"] : [...(cls === "once" ? (["next"] as const) : []), "turn", "bat", "hour", "move", "story", "perm"];
-  const out = all.filter((d) => d !== "bat" || (battle && ctx !== "reward"));
+  const out = all.filter((d) => (d !== "bat" || (battle && ctx !== "reward")) && (d !== "turn" || !NO_TURN.has(k)));
   return (ctx === "skill" || ctx === "pet") && cls !== "state" ? [...out, "always"] : out;
 }
 

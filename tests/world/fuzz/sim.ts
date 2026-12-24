@@ -1,4 +1,5 @@
 import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/lively";
+import { dayOver } from "@/lib/world/engine/sheet";
 import { readGauge, readPet } from "@/lib/world/pets";
 import { BOND_0, readStage, sortStages } from "@/lib/world/bonds";
 import { readCoop } from "@/lib/world/skills";
@@ -314,9 +315,34 @@ export class Sim {
       b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
       this.seen.add("gauge:zero");
     }
+    this.turns(this.board, b, req);
     this.commit(b);
     if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
     return res;
+  }
+
+  /**
+   * 턴이 줄어드는 때(W7-⑥ · D11-W7-5 12-7 ②): N턴 효과는 **그 사람이 누른 흐름이 끝난 요청에서만**, 누를 때 있던 것만 정확히 하나 줄어요.
+   * 일차로 끝나는 효과는 넘어간 일차의 것이 남아 있지 않고, 앞날의 것도 없어요(걸자마자 사라지지 않게)
+   */
+  private turns(was: Board, b: Board, req: Req): void {
+    const left = (x: Board, id: string) => new Map((x.sheets.get(id)?.fx ?? []).filter((f) => f.ends === "turn").map((f) => [f.id, f.left!]));
+    const over = was.run && was.run.id !== b.run?.id ? was.run : null;
+    for (const c of b.chars) {
+      const [x, y] = [left(was, c.id), left(b, c.id)];
+      const pressed = req.t === "press" && req.char === c.id && !was.run && b.run?.presser !== c.id;
+      const marks = over?.presser === c.id ? new Set(over.turn ?? []) : pressed ? new Set(x.keys()) : new Set<string>();
+      for (const [id, n] of x) if ((y.get(id) ?? 0) !== (marks.has(id) ? n - 1 : n)) bad("5-턴", `${c.id}의 남은 턴이 ${n} → ${y.get(id) ?? 0}(${marks.has(id) ? "하나 줄어야 해요" : "그대로여야 해요"} · ${req.t})`);
+      if (x.size && marks.size) this.seen.add("fx:turn");
+      if (x.size && b.run?.presser === c.id) this.seen.add("fx:turn:wait");
+      for (const f of b.sheets.get(c.id)?.fx ?? []) {
+        const dayN = b.sheets.has(c.id) ? (this.kitBase.live?.dayN ?? 0) + (b.out.day !== null ? 1 : 0) : 0;
+        if (dayOver(f, dayN) || (f.day ?? 0) > dayN) bad("5-일차", `${c.id}에게 일차 ${f.day}의 효과가 남았어요(지금 ${dayN})`);
+        if (f.ends === "story") this.seen.add("fx:story");
+        if (f.ends === "next") this.seen.add(f.uses ? "fx:next2" : "fx:next");
+        if (f.uses !== undefined && f.uses !== null && (f.ends !== "next" || f.uses < 2)) bad("3-모양", `남은 번이 이상해요(${c.id} · ${f.ends} · ${f.uses})`);
+      }
+    }
   }
 
   private commit(b: Board): void {
@@ -335,7 +361,9 @@ export class Sim {
     for (const e of b.out.lines) {
       if (this.lines.has(e.id)) bad("3-모양", `줄 번호가 겹쳐요(${e.id})`);
       if (!this.rooms.has(e.room) && !(e.room === "*" && (e.notice === true || e.kind === "day"))) bad("3-모양", `없는 방으로 간 줄(${e.room} · ${e.kind})`);
-      const inRoom = (c: string) => (this.rooms.get(e.room)?.chars ?? []).includes(c) || (before.get(e.room)?.chars ?? []).includes(c);
+      const inRoom = (c: string) => (this.rooms.get(e.room)?.chars ?? []).includes(c) || (before.get(e.room)?.chars ?? []).includes(c)
+        // 한 요청에 [이동]이 두 번이면 그사이 잠깐 있던 방의 줄도 있어요(씨앗 2568 — W7-⑥)
+        || b.out.moves.some((m) => m.t === "split" && m.room === e.room && m.chars.includes(c));
       if (e.scope === "chars" && (!e.to.length || e.to.some((c) => !inRoom(c)))) bad("3-모양", `"고른 캐릭터에게만" 줄의 받는 사람이 비었거나 방에 없어요(${e.text})`);
       if (e.scope !== "chars" && e.to.length) bad("3-모양", `방 전체 · GM 줄에 받는 사람이 있어요(${e.text})`);
       if (e.scope !== "gm") leak("줄", { text: e.text, rich: e.rich, card: e.card, name: e.name });

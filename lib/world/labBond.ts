@@ -1,6 +1,7 @@
 /**
  * 유대 · 스킬 · 뽑기의 연습 재료(W7-⑤ · D11-W7-4 10장 · D11-W7-5) — [장소 연습실 열기]가 다른 연습 것과 같이 놓아요(labPlaces.ts). 이름은 지어낸 것이에요.
  * - 유대가 오르는 진입 셋(같이 판정 · 효과 · 퀘스트 보상) · 단계 셋 · 협동 스킬 둘 · 유대가 있어야 열리는 진입
+ * - 겹치는 스킬(기합 — W7-⑥) — 스킬 글을 안 적은 캐릭터에게(같은 이름이 있으면 그대로)
  * - 스킬 하나(응급처치) — 이 방의 캐릭터 가운데 스킬 글을 안 적은 사람에게만 붙여요. 글을 적은 캐릭터는 GM이 [스킬 효과 붙이기]로 직접 붙여 봐요
  * - 뽑기 표 셋: 보상으로 바로(천장 있음) · 화폐(천장 · 분류 전체 · 알 아이템) · 아이템(희귀도로 가중치 자동)
  */
@@ -33,6 +34,10 @@ export const LAB_COOPS: readonly { name: string; data: Raw }[] = [
 export const LAB_SKILL: { name: string; data: Raw } = {
   name: "응급처치", data: { eff: [{ ...fx("hp", 5, { tg: "pick" }), parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }, { sign: 1, kind: "num", v: 5 }] }], cnt: "day", cntN: 2, cost: "bar", costB: "hp", costN: 5 },
 };
+/** 겹치는 연습 스킬(W7-⑥) — 숫자와 주사위 두 줄 · 무제한 · 세 겹까지(네 번째부터는 가장 오래된 겹이 새것으로). stat = 첫 주스탯 */
+export const labStackSkill = (stat: string): { name: string; data: Raw } => ({
+  name: "기합", data: { eff: [fx("stat", 2, { pick: stat, dur: "turn", durN: 3 }), { ...fx("stat", 1, { pick: stat, dur: "turn", durN: 3 }), parts: [{ sign: 1, kind: "dice", v: 1, m: 4 }] }], cnt: "inf", cntN: 1, cost: "none", stack: 3 },
+});
 type Item = (k: LabBondItemKey | "band" | "candy" | "egg2") => string;
 export function labTables(x: { item: Item }): { key: LabTableKey; name: string; data: Raw }[] {
   const I = x.item;

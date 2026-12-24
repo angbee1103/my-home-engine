@@ -19,7 +19,7 @@ import { facLv } from "./facLv";
 import { knows } from "./know";
 import { markRoll, payable, takeOpen } from "./quest";
 import { passed, rollOne, sys1, type Board, type JRoll } from "./run";
-import { endOf, sumOf } from "./sheet";
+import { sumOf, spendNext } from "./sheet";
 import { grant } from "./trade";
 import type { ItemDef, JobRow, Kit, Sheet } from "./types";
 
@@ -92,13 +92,12 @@ export function sayRoll(b: Board, kit: Kit, v: RollV, r: JRoll, dc = v.dc, bonus
   const stat = (kit.rules.stats.find((x) => x.id === v.stat) ?? kit.rules.traits.find((x) => x.id === v.stat))?.n ?? "";
   return { stat, v: r.stat, die: dieText(dieOf(b.roll, v.kind, v.dice)), dice: r.dice.reduce((a, x) => a + x, 0), bonus, total: r.dice.reduce((a, x) => a + x, 0) + r.stat + bonus, dc };
 }
-/** 이번 일에 걸린 효과의 값을 읽고 "다음 한 번"짜리는 써서 없애요 */
-export function spendFx(b: Board, kit: Kit, char: string, keys: readonly EffectKey[]): Partial<Record<EffectKey, { n: number; p: number }>> {
-  let s = b.sheets.get(char)!;
-  const out = Object.fromEntries(keys.map((k) => [k, sumOf(s, kit, k)]));
-  for (const k of keys) s = endOf(s, "next", k);
-  if (s !== b.sheets.get(char)) b.sheets.set(char, s);
-  return out;
+/** 걸린 효과의 값을 읽고 "다음 N번"짜리는 한 번 써요 — **그 값을 실제로 쓰는 자리에서만** 불러요(안 쓰인 것은 남아요 · D11-W7-5 12-7 ④) */
+export function spendFx(b: Board, kit: Kit, char: string, k: EffectKey): { n: number; p: number } {
+  const s = b.sheets.get(char)!;
+  const t = spendNext(s, kit, k);
+  if (t !== s) b.sheets.set(char, t);
+  return sumOf(s, kit, k);
 }
 /** 엔진이 주는 물건 — 가방에 다 안 들어가면 나머지는 〈받을 것〉에(그 사람에게만 한 줄) */
 export function give(b: Board, kit: Kit, char: string, it: ItemDef, n: number, src: string, grade: number | null = null): void {
@@ -121,14 +120,13 @@ export function doCraft(b: Board, kit: Kit, r: RecipeDef, char: string): MakeRes
   b.sheets.set(char, spendAct(b.sheets.get(char)!, kit, "craft", 1) ?? b.sheets.get(char)!);
   const v: RollV = { memo: "", once: "no", kind: "craft", stat: r.stat, dc: r.succ, dice: null, who: "presser", coop: 0, rule: "any", hide: false, hmsg: "", crit: false };
   const roll = rollOne(b, kit, v, char, name);
-  const fx = spendFx(b, kit, char, ["craft_rate", "grade_prob", "grade_score", "mat_keep"]);
   const own = passed(roll.res);
-  const luck = !own && chance(kit, fx.craft_rate!.p);
+  const luck = !own && chance(kit, spendFx(b, kit, char, "craft_rate").p);
   const said = sayRoll(b, kit, v, roll);
   if (own) b.sheets.set(char, markRoll(b.sheets.get(char)!, kit, r.stat));
   const pay = () => b.sheets.set(char, r.mats.reduce((s, m) => takeOpen(s, m.i, m.c), b.sheets.get(char)!));
   if (!own && !luck) {
-    const kept = chance(kit, fx.mat_keep!.p);
+    const kept = chance(kit, spendFx(b, kit, char, "mat_keep").p);
     if (!kept) pay();
     const it = !kept && r.fail ? kit.item(r.fail) : undefined;
     sys1(b, kit, "room", KT.line.fail(name, r.n, kept, it?.n ?? ""));
@@ -138,7 +136,7 @@ export function doCraft(b: Board, kit: Kit, r: RecipeDef, char: string): MakeRes
   }
   pay();
   const g = gradeRows(r, kit.craft);
-  const idx = !g ? 0 : g.how === "prob" ? pickWeight(kit, shiftBest(g.rows.map((x) => x.p), fx.grade_prob!.p)) : pickScore(g.rows.map((x) => x.p), roll.total + fx.grade_score!.n - r.succ);
+  const idx = !g ? 0 : g.how === "prob" ? pickWeight(kit, shiftBest(g.rows.map((x) => x.p), spendFx(b, kit, char, "grade_prob").p)) : pickScore(g.rows.map((x) => x.p), roll.total + spendFx(b, kit, char, "grade_score").n - r.succ);
   const gn = g?.rows[idx]?.n ?? "";
   const n = outCount(r, !!g);
   const it = kit.item(g ? g.rows[idx]!.item : plainOut(r).item)!;

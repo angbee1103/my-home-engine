@@ -65,7 +65,7 @@ export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> 
   const faces = on ? list.map((d) => skillFace(d, { rules }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "" })).filter((f) => f.kind !== "none") : [];
   return {
     on, need: on && !!c.skill_req && !faces.length, faces,
-    raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN })),
+    raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN, stack: d.stack })),
   };
 }
 

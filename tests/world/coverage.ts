@@ -237,3 +237,14 @@ export const BOND_PARTS: readonly { part: string; bundle: string; key: "each" | 
   { part: "효과 — 뽑기 좋은 결과", bundle: "W7-5", key: "luck" },
   { part: "뽑기 표 — 알 아이템(펫)", bundle: "W7-5", key: "egg" },
 ];
+
+/** W7-⑥(효과 규칙 — D11-W7-5 12-9)의 연습실 몫 — 연습 물건 · 블록 연습실 · 연습 스킬에 하나씩 있어야 해요 */
+export const FX_PARTS: readonly { part: string; bundle: string; key: "one" | "nextN" | "nextCraft" | "story" | "trap" | "layer" | "gear" }[] = [
+  { part: "1턴 판정 보너스 물건", bundle: "W7-6", key: "one" },
+  { part: "\"다음 2번\" 스탯 판정 물건", bundle: "W7-6", key: "nextN" },
+  { part: "\"다음 2번\" 제작 물건", bundle: "W7-6", key: "nextCraft" },
+  { part: "\"다음 스토리까지\" 물건", bundle: "W7-6", key: "story" },
+  { part: "1턴 기절 함정 진입", bundle: "W7-6", key: "trap" },
+  { part: "겹 스킬(숫자 + 주사위 두 줄)", bundle: "W7-6", key: "layer" },
+  { part: "턴으로 닳는 장비", bundle: "W7-6", key: "gear" },
+];

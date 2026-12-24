@@ -1,4 +1,5 @@
 /** 일어나는 일 블록이 대화에 내는 글의 조각(W4-②) — 효과 이름 · 걸린 효과 한 줄. 효과 이름의 원본은 lib/world/textEffect.ts */
+import { BT } from "../textBag";
 import { signed, EFFECT_NAME, BLOCK_NAME } from "../textEffect";
 import { isEffect, pickOf, unitOf, type BlockKey, type EffectKey } from "./effects";
 import type { FxRow, Kit } from "./types";
@@ -11,7 +12,7 @@ export function effectNameOf(k: unknown, kit: Pick<Kit, "rules">): string {
 
 const H = 3_600_000;
 /** 걸린 효과 한 줄 — "힘 +2 · 3턴 동안" · "행동 못 함 (아이템 쓰기) · 2턴 동안" */
-export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "left" | "until">, kit: Pick<Kit, "rules" | "now">): string {
+export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "left" | "until" | "uses">, kit: Pick<Kit, "rules" | "now">): string {
   const k = f.k as EffectKey;
   const kind = pickOf(k);
   const base = effectNameOf(k, kit);
@@ -21,9 +22,9 @@ export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "
   const end =
     f.ends === "turn" && f.left !== null ? `${f.left}턴 동안`
     : f.ends === "time" && f.until !== null ? `${Math.max(1, Math.round((f.until - kit.now) / H))}시간 동안`
-    : f.ends === "next" ? "다음 한 번"
+    : f.ends === "next" ? BT.nextN(f.uses ?? 1)
     : f.ends === "move" ? "장소 옮기기 전까지"
-    : f.ends === "story" ? "다음 스토리까지"
+    : f.ends === "story" ? "다음 일차까지"
     : "";
   return `${head}${amt}${end ? ` · ${end}` : ""}`;
 }

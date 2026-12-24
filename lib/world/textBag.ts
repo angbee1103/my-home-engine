@@ -28,7 +28,9 @@ export const BT = {
   fx: "버프 · 너프",
   fxOff: "조건이 맞을 때만",
   fxSay: (t: string, from: string, end: string) => `${t} · ${from}${end ? ` · ${end}` : ""}`,
-  end: { next: "다음 한 번", bat: "이번 전투", move: "장소 옮기기 전까지", story: "다음 스토리까지", perm: "계속", worn: "장착한 동안" } as const,
+  /** "다음 N번"의 남은 번 */
+  nextN: (n: number) => (n > 1 ? `다음 ${num(n)}번` : "다음 한 번"),
+  end: { bat: "이번 전투", move: "장소 옮기기 전까지", story: "다음 일차까지", perm: "계속", worn: "장착한 동안" } as const,
   left,
   gear: "장비칸",
   empty: "비어 있음",

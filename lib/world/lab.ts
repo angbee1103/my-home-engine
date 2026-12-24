@@ -18,7 +18,7 @@ export const LAB_BOOK = "응급처치 교본";
 /** 연습 화폐 · 연습용 그림형 장비칸의 이름 */
 export const LAB_MONEY = 100;
 export const LAB_SLOT = "장신구";
-/** 연습 물건이 스물두 칸이라 가방이 이보다 좁으면 넓혀요(넘치면 해제가 막혀서 연습이 안 돼요) */
+/** 연습 물건이 스물여섯 칸이라 가방이 이보다 좁으면 넓혀요(넘치면 해제가 막혀서 연습이 안 돼요) */
 export const LAB_BAG = 40;
 /**
  * [가방 채우고 보상 주기](W3-②) — 빈칸을 이 물건으로 채운 뒤 아래 보상을 엔진처럼 줘요(못 들어간 것은 〈받을 것〉으로).
@@ -50,6 +50,11 @@ export function labItems(r: Pick<CharRules, "stats" | "traits">, slots: { arm: s
     plain("학습지", "두 번째 주스탯이 영구히 1 올라요.", [eff("stat", [num(1)], { pick: s2, dur: "perm" })], { rar: "r3" }),
     plain("마지막 힘", "체력이 30 이하일 때만 첫 번째 주스탯 +3, 5턴 동안.", [eff("stat", [num(3)], { pick: s, dur: "turn", durN: 5, cond: "le", condP: "hp", condV: 30 })], { rar: "r3" }),
     plain("수면제", "2턴 동안 아이템을 못 써요.", [eff("stun", [], { pick: "item", dur: "turn", durN: 2 })]),
+    // W7-⑥ 효과 규칙 — 1턴이 그 진입의 판정에 붙나 · "다음 N번"은 쓰일 때만 줄어드나 · 일차가 넘어가면 끝나나
+    plain("집중 사탕", "조사 판정 +5, 1턴 동안.", [eff("roll_search", [num(5)], { dur: "turn", durN: 1 })], { rar: "r2" }),
+    plain("감각 연고", "두 번째 주스탯 판정 +3, 다음 2번.", [eff("roll_stat", [num(3)], { pick: s2, dur: "next", durN: 2 })], { rar: "r2" }),
+    plain("솜씨 시럽", "판정에 실패해도 제작이 성공해요, 다음 2번(실패했을 때만 줄어요).", [eff("craft_rate", [num(100)], { unit: "p", dur: "next", durN: 2 })], { rar: "r2" }),
+    plain("이야기 책갈피", "첫 번째 주스탯 +1, 일차가 넘어갈 때까지.", [eff("stat", [num(1)], { pick: s, dur: "story" })], { rar: "r2" }),
     plain("할머니의 사탕", "달콤해요. 먹어도 효과는 없어요.", [], { say: "사탕을 굴려 먹었다", noSell: true }),
     plain("섬광탄", "전투 중에만 써요.", [eff("hp", [num(1)])], { when: "bat" }, 1),
     gear("쇠파이프", "무기 · 첫 번째 주스탯 +2 · 3턴.", [eff("stat", [num(2)], { pick: s, ...on })], { slot: slots.arm }),

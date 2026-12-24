@@ -64,10 +64,15 @@ const HOUR = 3_600_000;
 export type Source = { ctx: EffectCtx; from: string; ref: string | null };
 /** 걸릴 줄 하나 — 값은 지금 정해져요(주사위도 지금 굴려요) */
 function fxOf(e: Effect, amt: number, src: Source, kit: Kit, dayEnd: number, ord: number): FxRow {
-  const until = e.dur === "hour" ? kit.now + (e.durN ?? 1) * HOUR : e.dur === "day" ? dayEnd : null;
+  // 행동 횟수를 세계 일차로 채우는 세계의 "오늘 하루"는 일차가 넘어갈 때 끝나요(T4 — 실제 하루로 채우는 세계는 채우는 시각까지)
+  const byDay = e.dur === "story" || (e.dur === "day" && !!kit.today?.startsWith("d:"));
+  if (byDay) return { ...fxOf0(e, amt, src, kit, ord), ends: "story", day: kit.live?.dayN ?? null };
+  return { ...fxOf0(e, amt, src, kit, ord), until: e.dur === "hour" ? kit.now + (e.durN ?? 1) * HOUR : e.dur === "day" ? dayEnd : null, ...(e.dur === "next" && (e.durN ?? 1) > 1 ? { uses: e.durN! } : {}) };
+}
+function fxOf0(e: Effect, amt: number, src: Source, kit: Kit, ord: number): FxRow {
   return {
     id: kit.id(), k: e.k, pick: e.pick, amt, unit: e.unit, cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null, ctx: src.ctx, from: src.from, ref: src.ref,
-    ends: ENDS[e.dur] ?? "perm", left: e.dur === "turn" ? (e.durN ?? 1) : null, until, ord,
+    ends: ENDS[e.dur] ?? "perm", left: e.dur === "turn" ? (e.durN ?? 1) : null, until: null, ord,
   };
 }
 
@@ -168,8 +173,9 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
         changes.push({ t: "score", who: id, k: e.k, id: e.pick, by: to - was, to });
       } else {
         if (unitOf(e.k) !== "x" && amt === 0) continue;
-        t = { ...t, fx: [...t.fx, fxOf(e, amt, src, kit, dayEnd, t.fx.reduce((a, f) => Math.max(a, f.ord), 0) + 1)] };
-        changes.push({ t: "fx", who: id, k: e.k });
+        const row = fxOf(e, amt, src, kit, dayEnd, t.fx.reduce((a, f) => Math.max(a, f.ord), 0) + 1);
+        t = { ...t, fx: [...t.fx, row] };
+        changes.push({ t: "fx", who: id, k: e.k, row });
       }
       now.set(id, t);
     }

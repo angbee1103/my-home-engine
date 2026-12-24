@@ -33,8 +33,8 @@ import { drawFor, drawOff } from "./drawBlock";
 import type { PlaceDef } from "./places";
 import { moveStep, resend, sent } from "./move";
 export { mapMove, moveWhy, type MoveFail } from "./move";
-import { turnOver, withPet } from "./lively";
-import { endOf, scoreOf, sumOf } from "./sheet";
+import { turnOver, turnStart, withPet } from "./lively";
+import { condOk, passTurn, scoreOf, sumOf, turnMarks, spendNext } from "./sheet";
 import { LV as PT } from "../textPet";
 import { ACT_SYS, actLeft, actMax, isAct, spendAct, type ActKind } from "./acts";
 import { placeEffects, placeOn } from "./placeFx";
@@ -71,6 +71,8 @@ export type Run = {
   day: number;
   /** 행동 횟수 "훈련"을 쓴 진입(W7-③) — 누른 캐릭터 · 쓴 횟수 · 그동안 영구히 오른 것(끝날 때 훈련 기록 한 줄) */
   grow?: { char: string; n: number; got: string[] };
+  /** 누를 때 누른 캐릭터에게 있던 N턴 효과 · 턴제 장비의 번호 — 흐름이 끝날 때 이것들만 한 턴 줄어요(sheet.ts의 turnMarks) */
+  turn?: string[];
 };
 /** 훈련 · 교육 기록 한 줄(W7-③ — 성장창의 "기록") */
 export type GrowOut = { char: string; k: "train" | "edu"; name: string; res: string; cost: string };
@@ -327,17 +329,21 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     // "행동 못 함"(모든 행동)에 걸려 있으면 못 누르지만 한 턴은 지나요(그래야 풀려요 — D6b 9장)
     const s = b.sheets.get(char);
     if (s?.fx.some((f) => f.k === "stun" && f.pick === "all")) {
+      // 흐름이 없어서 턴의 시작과 끝을 여기서 한꺼번에
       b.sheets.set(char, turnOver(s, kit));
       b.out.turned.add(char);
       return { ok: true, run: null, stuck: true };
     }
   } else if (b.run) return { ok: false, why: "room_busy", msg: b.run.name };
   if (key) bump(b, key);
+  let turn: string[] = [];
   if (char) {
     const s = b.sheets.get(char);
     let used: { k: ActKind; n: number; left: number; max: number } | null = null;
     if (s) {
-      let t = turnOver(s, kit);
+      // 턴의 시작만 — 걸린 효과와 장비의 남은 턴은 이 흐름이 끝날 때 줄어요(그래야 "1턴"이 이 진입의 판정에 붙어요 — B1)
+      turn = turnMarks(s);
+      let t = turnStart(s, kit);
       // 행동 횟수를 써요(위에서 남은 수를 봤어요 — 무제한이면 그대로)
       if (act) {
         const u = spendAct(t, kit, act.k, act.n);
@@ -368,7 +374,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
   const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : facTail(e) ?? questTail(b, kit, e) ?? e.blocks;
-  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day, ...(char && act?.k === "train" ? { grow: { char, n: act.n, got: [] } } : {}) };
+  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day, ...(turn.length ? { turn } : {}), ...(char && act?.k === "train" ? { grow: { char, n: act.n, got: [] } } : {}) };
   b.run = run;
   b.out.runChanged = true;
   go(b, kit);
@@ -430,7 +436,7 @@ export function go(b: Board, kit: Kit): void {
   for (let guard = 0; b.run && !b.run.wait && guard < 2000; guard++) {
     const run = b.run;
     const { list, i } = here(run);
-    if (i >= list.length) return finish(b);
+    if (i >= list.length) return finish(b, kit);
     const blk = list[i]!;
     const ok = onceKey(blk, run.presser, b.room);
     if (ok && countOf(b, ok) > 0) {
@@ -442,7 +448,14 @@ export function go(b: Board, kit: Kit): void {
     step(b, kit, run, blk);
   }
 }
-function finish(b: Board): void {
+/** 흐름의 끝은 여기 하나 — 누른 사람의 턴도 여기서 끝나요. 그사이 방을 떠나 판에 없으면 건너뛰어요. 배포 때 돌던 흐름 · 제한시간의 갈래에는 turn이 없어요 */
+function finish(b: Board, kit: Kit): void {
+  const { presser, turn } = b.run ?? {};
+  const s = presser && turn?.length ? b.sheets.get(presser) : undefined;
+  if (s) {
+    b.sheets.set(presser!, passTurn(s, kit.item, turn));
+    b.out.turned.add(presser!);
+  }
   const g = b.run?.grow;
   if (g) b.out.grow.push({ char: g.char, k: "train", name: b.run!.name, res: g.got.join(" · ") || GT.none, cost: GT.cost(g.n) });
   b.run = null;
@@ -482,7 +495,7 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return enter(run, yes ? "yes" : "no");
     }
     case "end":
-      return finish(b);
+      return finish(b, kit);
     case "effect":
     case "gain":
     case "lose":
@@ -789,7 +802,7 @@ function statOf(kit: Kit, s: Sheet | null, stat: string): { label: string; v: nu
   if (tr) return { label: tr.n, v: s ? scoreOf(s, kit, "trait", stat) : 0 };
   return { label: "", v: 0 };
 }
-/** 한 사람이 굴려요 — 보정은 그 판정 종류의 보너스 + 그 스탯의 보너스(D11 7장). "다음 한 번"으로 걸린 것은 여기서 써서 없어져요 */
+/** 한 사람이 굴려요 — 보정은 그 판정 종류의 보너스 + 그 스탯의 보너스(D11 7장). "다음 N번"은 여기서 쓰인 것만 하나씩 줄어요 */
 export function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name: string): JRoll {
   const s = char ? (b.sheets.get(char) ?? null) : null;
   const die = dieOf(b.roll, v.kind, v.dice);
@@ -800,15 +813,15 @@ export function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name:
   let bonus = 0;
   if (s && char) {
     let t = s;
-    const keys: Parameters<typeof sumOf>[2][] = [];
+    const keys: [Parameters<typeof sumOf>[2], string?][] = [];
     const k = BONUS[v.kind];
-    if (k) { bonus += sumOf(t, kit, k).n; keys.push(k); }
-    if (v.stat) { bonus += sumOf(t, kit, "roll_stat", v.stat).n; keys.push("roll_stat"); }
+    if (k) { bonus += sumOf(t, kit, k).n; keys.push([k]); }
+    if (v.stat) { bonus += sumOf(t, kit, "roll_stat", v.stat).n; keys.push(["roll_stat", v.stat]); }
     // 유리하게(두 번 굴려 좋은 쪽) · 다시 굴리기(실패하면 한 번 더) — 다음 한 번만
-    const adv = t.fx.some((f) => f.k === "dice_adv");
-    if (adv) { const d2 = throwIt(); if (sum(d2) > sum(dice)) dice = d2; keys.push("dice_adv"); }
-    if (t.fx.some((f) => f.k === "reroll") && sum(dice) + st.v + bonus < v.dc) { dice = throwIt(); keys.push("reroll"); }
-    for (const x of keys) t = endOf(t, "next", x);
+    const has = (x: "dice_adv" | "reroll") => t.fx.some((f) => f.k === x && condOk(f, t, kit));
+    if (has("dice_adv")) { const d2 = throwIt(); if (sum(d2) > sum(dice)) dice = d2; keys.push(["dice_adv"]); }
+    if (has("reroll") && sum(dice) + st.v + bonus < v.dc) { dice = throwIt(); keys.push(["reroll"]); }
+    for (const [x, pick] of keys) t = spendNext(t, kit, x, pick);
     if (t !== s) { b.sheets.set(char, t); b.out.turned.add(char); }
   }
   const total = sum(dice) + st.v + bonus;
@@ -1145,7 +1158,7 @@ export function voidRun(b: Board, kit: Kit, by?: { gm: true }): RunRes {
     }
   }
   if (by?.gm) sys1(b, kit, "room", `GM이 진행 중이던 "${run.name}"${josaOf("을/를", run.name)} 끝냈어요.`);
-  finish(b);
+  finish(b, kit);
   return { ok: true };
 }
 

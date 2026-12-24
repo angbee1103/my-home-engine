@@ -6,7 +6,7 @@ import { isIdLike } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
 import { freeOf, giveItem, take, usedSlots } from "../../engine/bag";
 import { realDay } from "../../engine/acts";
-import { endOf } from "../../engine/sheet";
+import { spendNext } from "../../engine/sheet";
 import { condCtx, emit, settle } from "../../engine/run";
 import { tidyTimer } from "../../engine/flow";
 import { buyLines, favorOf, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, sellLines, stageAt, stageBar, unitPrice, type ShopLine } from "../../engine/mpc";
@@ -278,8 +278,8 @@ export const w_shop_buy = defineDoor<In & { item: unknown; n: unknown }, MpcDone
           returning sold`) as unknown as Raw[];
         if (!ok.length) return stop("sold_out");
       }
-      // 상점 가격 "다음 한 번"은 한 번 산 뒤 풀려요(D11-W6-1 4장)
-      x.b.sheets.set(me, endOf({ ...got.s, money: s.money - cost }, "next", "shop_price"));
+      // 상점 가격 "다음 N번"은 한 번 살 때마다 줄어요(D11-W6-1 4장)
+      x.b.sheets.set(me, spendNext({ ...got.s, money: s.money - cost }, kit, "shop_price"));
       line(x, MT.line.buy(s.name, m.n, it.n, n, cost, x.l.w.lists.coin));
       return null;
     }),

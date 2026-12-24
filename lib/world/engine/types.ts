@@ -66,7 +66,8 @@ export type ItemDef = {
 export type BagRow = { id: string; item: string; grade: number | null; n: number; left: number | null; until: number | null; slot: string | null; at: number; ord: number };
 /**
  * 걸린 효과 한 줄 — amt = 걸린 순간에 정해진 값(주사위도 그때 굴려요 · 끝날 때까지 안 바뀜)
- * ends = 무엇으로 끝나나: turn(left) · time(until) · next · bat · day(until) · move · story · perm · worn(그 장비를 벗거나 다 쓰면)
+ * ends = 무엇으로 끝나나: turn(left) · time(until) · next(uses — 남은 번 · 없으면 1) · bat · move · story(day — 일차가 넘어가면) · perm · worn(그 장비를 벗거나 다 쓰면)
+ * day = 걸릴 때의 "일차가 넘어간 수"(kit.live.dayN) — 세계의 수가 더 크면 끝난 것(볼 때 계산 — D11-W7-5 12-7 ③)
  */
 export type FxEnd = "turn" | "time" | "next" | "bat" | "move" | "story" | "perm" | "worn";
 export type FxRow = {
@@ -85,6 +86,9 @@ export type FxRow = {
   ends: FxEnd;
   left: number | null;
   until: number | null;
+  uses?: number | null;
+  day?: number | null;
+  /** 걸린 차례 — 한 번 쓴 스킬이 그 사람에게 건 줄들은 같은 번호예요(겹 = 번호의 수 — skill.ts) */
   ord: number;
 };
 /**
@@ -238,7 +242,7 @@ export type Change =
   /** 행동 횟수 채우기(W5-③-가) — to = 채운 뒤 남은 수 · max = 가득 */
   | { t: "act"; who: string; k: string; to: number; max: number }
   | { t: "score"; who: string; k: "stat" | "trait"; id: string; by: number; to: number }
-  | { t: "fx"; who: string; k: EffectKey }
+  | { t: "fx"; who: string; k: EffectKey; row: FxRow }
   /** 레시피를 배움(W7-①) — n = 이름 */
   | { t: "recipe"; who: string; id: string; n: string }
   /** 생존 게이지 ±(W7-④) — n = 이름 */

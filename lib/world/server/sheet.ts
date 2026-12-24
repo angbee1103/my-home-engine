@@ -144,7 +144,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`,
     tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say from app.w_char_state where character_id = any(${list})`,
     tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
-    tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
+    tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, uses_n, day_n, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, item_id, grade, n, src, ord, pet from app.w_claims where character_id = any(${list}) order by ord, id`,
     // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
     tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`,
@@ -176,7 +176,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       fx: fxs.filter((f) => f.character_id === id).map((f): FxRow => ({
         id: f.id as string, k: f.k as FxRow["k"], pick: f.pick as string, amt: Number(f.amt), unit: f.unit as "n" | "p", cond: f.cond as FxRow["cond"], condP: (f.cond_p as FxRow["condP"]) ?? null,
         condV: (f.cond_v as number | string | null) ?? null, ctx: f.ctx as FxRow["ctx"], from: f.from_name as string, ref: (f.ref_id as string | null) ?? null, ends: f.ends as FxRow["ends"],
-        left: num(f.left_n), until: ms(f.until_at), ord: Number(f.ord),
+        left: num(f.left_n), until: ms(f.until_at), uses: num(f.uses_n), day: num(f.day_n), ord: Number(f.ord),
       })),
       claims: claims.filter((c) => c.character_id === id).map((c): ClaimRow => ({ id: c.id as string, item: c.item_id as string, grade: num(c.grade), n: Number(c.n), src: c.src as string, ord: Number(c.ord), ...(c.pet === true ? { pet: true as const } : {}) })),
       held: Object.fromEntries(held.filter((h) => h.from_char === id).map((h) => [h.row_id as string, Number(h.n)])),
@@ -200,7 +200,8 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   const at = now.getTime();
   // 볼 때 채우기(W5-③-가 · R25) — 열쇠가 바뀌었을 때만 한 번. 그사이 몇 번이 지났어도 한 번(가득으로)
   const key = w.kit.actAt ?? null;
-  const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at), key) : tidy(s, at));
+  const dayN = w.kit.live?.dayN ?? 0;
+  const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at, dayN), key) : tidy(s, at, dayN));
   const after = new Map([...before].map(([id, s]) => [id, fresh(s)]));
   await placeTime(tx, w, after, opt.room ?? null, new Map(states.map((x) => [x.character_id as string, (x.at_room as string | null) ?? null])));
   // 생존 게이지 · 펫(W7-④) — 버프를 달고, 밀린 만큼(실제 시간 · 넘어간 일차) 셈한 뒤 버프를 다시(성장 · 떠남이 바뀌었을 수 있어서)
@@ -318,13 +319,13 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     if (goneFx.length) await tx`delete from app.w_effects where id = any(${goneFx})`;
     for (const f of s.fx) {
       const o = oldFx.get(f.id);
-      if (o && o.left === f.left && o.until === f.until) continue;
-      if (o) await tx`update app.w_effects set left_n = ${f.left}, until_at = ${at(f.until)} where id = ${f.id}`;
+      if (o && o.left === f.left && o.until === f.until && (o.uses ?? null) === (f.uses ?? null)) continue;
+      if (o) await tx`update app.w_effects set left_n = ${f.left}, until_at = ${at(f.until)}, uses_n = ${f.uses ?? null} where id = ${f.id}`;
       else
         await tx`
-          insert into app.w_effects (id, world_id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, ord, created_at)
+          insert into app.w_effects (id, world_id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, uses_n, day_n, ord, created_at)
           values (${f.id}, ${world}, ${id}, ${f.k}, ${f.pick}, ${f.amt}, ${f.unit}, ${f.cond}, ${f.condP}, ${f.condV === null ? null : tx.json(f.condV)}, ${f.ctx}, ${f.from}, ${f.ref}, ${f.ends},
-                  ${f.left}, ${at(f.until)}, ${f.ord}, ${now}::timestamptz)`;
+                  ${f.left}, ${at(f.until)}, ${f.uses ?? null}, ${f.day ?? null}, ${f.ord}, ${now}::timestamptz)`;
     }
 
     // 호감도(W6-①) — 바뀐 MPC만(0이 돼도 줄은 남겨요 — 처음 값과 같아서 셈은 그대로)

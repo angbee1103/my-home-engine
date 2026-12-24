@@ -44,7 +44,7 @@ export function readFix(p: unknown): MsgLine | null {
 }
 const scores = (x: unknown): x is Record<string, number> => !!x && typeof x === "object" && !Array.isArray(x) && Object.values(x).every((n) => typeof n === "number");
 const fxOk = (f: Partial<FxView> | null): f is FxView =>
-  !!f && typeof f.id === "string" && typeof f.k === "string" && Object.hasOwn(EFFECTS, f.k) && typeof f.pick === "string" && typeof f.amt === "number" && typeof f.from === "string" && typeof f.ends === "string" && (f.left === null || typeof f.left === "number") && (f.until === null || typeof f.until === "string");
+  !!f && typeof f.id === "string" && typeof f.k === "string" && Object.hasOwn(EFFECTS, f.k) && typeof f.pick === "string" && typeof f.amt === "number" && typeof f.from === "string" && typeof f.ends === "string" && (f.left === null || typeof f.left === "number") && (f.until === null || typeof f.until === "string") && (f.uses === undefined || typeof f.uses === "number");
 /** 바뀐 겉들(막대 · 점수 · 장착 · 걸린 효과) — 모양이 틀린 것은 빼요 */
 export function readFaces(p: unknown): FaceNews[] {
   const list = (p as { c?: unknown } | null)?.c;

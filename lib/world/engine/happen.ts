@@ -421,14 +421,14 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
       const s = got.all.get(id)!;
       all.set(id, s);
       h.setSheet(id, s);
-      const t = changeText(mine, s, kit);
+      const t = changeText(mine, kit);
       if (t) {
         rows.push({ id, n: s.name, t });
         lines.push(`${s.name} ${t}`);
       }
       // 호감도는 그 캐릭터의 주인 · GM 쪽에게만 한 줄씩(Y86 — 방 전체 줄 · 카드에는 안 실어요)
       for (const c of mine)
-        if (c.t === "score") h.scored?.(id, changeText([c], s, kit));
+        if (c.t === "score") h.scored?.(id, changeText([c], kit));
         else if (c.t === "favor") {
           fav = true;
           h.say(favorSay(c, kit.mpc?.(c.mpc)?.n ?? "", s.name), [id]);
@@ -467,7 +467,7 @@ function bondEffect(h: Hand, kit: Kit, e: Effect, who: readonly string[]): void 
   if (!got.length && h.room().length > 1) h.note(UT.gm.same);
 }
 /** 바뀐 것을 한 줄로(효과 블록 · 장소 효과 — W5-③-가가 내보냄) */
-export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
+export function changeText(cs: readonly Change[], kit: Kit): string {
   return cs
     .map((c) => {
       if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
@@ -481,8 +481,7 @@ export function changeText(cs: readonly Change[], s: Sheet, kit: Kit): string {
         const n = (c.k === "stat" ? kit.rules.stats : kit.rules.traits).find((x) => x.id === c.id)?.n ?? "";
         return `${n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)}`;
       }
-      const f = [...s.fx].reverse().find((x) => x.k === c.k);
-      return f ? fxLine(f, kit) : effectNameOf(c.k, kit);
+      return fxLine(c.row, kit); // 걸린 그 줄로 — 같은 종류가 둘이어도(힘 +2 · 힘 +1) 저마다 제 값이 나와요
     })
     .filter((t) => t)
     .join(" · ");

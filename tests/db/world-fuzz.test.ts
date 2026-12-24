@@ -196,7 +196,7 @@ function digest(b: Board): Rec {
     // 그 방에 든 캐릭터의 것만(흐름이 [이동]으로 새 방에 가면 메모리 판은 떠난 방 사람의 한 벌도 들고 있어요 — W5-②)
     sheets: [...b.sheets.values()].filter((s) => b.chars.some((c) => c.id === s.id)).map((s) => ({
       id: s.id, alive: s.alive, money: s.money, bars: s.bars, stats: s.stats,
-      bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
+      bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left, f.uses ?? null])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
       know: [...(s.know ?? [])].sort(),
       gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,

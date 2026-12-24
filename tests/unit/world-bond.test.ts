@@ -74,7 +74,7 @@ describe("스킬", () => {
   it("붙이기 검사: 한 군데라도 틀리면 통째로 거절 · 모르는 칸은 떨어져요", () => {
     const ok = { n: " 응급처치 ", eff: [fx("hp", 10, { tg: "pick", evil: 1 })], cnt: "day", cntN: 2, cost: "bar", costB: "men", costN: 5, pic: "x", owner: "b" };
     const got = checkSkill(ok, W, has);
-    expect(got.ok && Object.keys(got.value).sort()).toEqual(["cnt", "cntN", "cost", "costA", "costB", "costI", "costN", "eff", "n"]);
+    expect(got.ok && Object.keys(got.value).sort()).toEqual(["cnt", "cntN", "cost", "costA", "costB", "costI", "costN", "eff", "n", "stack"]);
     expect(got.ok && "evil" in got.value.eff[0]!).toBe(false);
     const why = (o: object) => { const r = checkSkill({ ...ok, ...o }, W, has); return r.ok ? "ok" : r.why; };
     expect([

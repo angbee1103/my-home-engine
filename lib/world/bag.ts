@@ -28,7 +28,7 @@ export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: C
     traits: Object.fromEntries(rules.traits.map((x) => [x.id, scoreOf(s, kit, "trait", x.id)])),
     worn,
     fx: s.fx.map((f): FxView => ({
-      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
+      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), ...((f.uses ?? 1) > 1 ? { uses: f.uses! } : {}), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
     })),
     end: end === null ? null : new Date(end).toISOString(),
   };

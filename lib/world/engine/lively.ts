@@ -61,7 +61,7 @@ function drain(s0: Sheet, kit: Kit, g: GaugeUse, times: number): Sheet {
     all.push(...got.ch);
     if (!got.ch.length) break; // 0인데 더 바뀔 것이 없으면 그만
   }
-  return hit || all.length ? say(s, LV.zero(g.n, hit, mergeText(all, s, kit))) : s;
+  return hit || all.length ? say(s, LV.zero(g.n, hit, mergeText(all, kit))) : s;
 }
 /** 게이지 하나를 by만큼(효과 · 채우는 아이템 · 이동 비용) — 0이 되면 "0이 되면 효과"도. 바뀐 양을 돌려줘요 */
 export function moveGauge(s: Sheet, kit: Kit, id: string, by: number): { s: Sheet; by: number; to: number; n: string } | null {
@@ -73,7 +73,7 @@ export function moveGauge(s: Sheet, kit: Kit, id: string, by: number): { s: Shee
   let t = setRow(s, g.id, { ...r, v });
   if (v === 0) {
     const got = zeroHit(t, kit, g);
-    t = say(got.s, LV.zero(g.n, true, mergeText(got.ch, got.s, kit)));
+    t = say(got.s, LV.zero(g.n, true, mergeText(got.ch, kit)));
   }
   return { s: t, by: v - r.v, to: v, n: g.n };
 }
@@ -149,9 +149,13 @@ export function liveDue(rows: Readonly<Record<string, GaugeRow>>, gauges: readon
   const h = pet?.def?.hunger;
   return !!h && on(h.when) && owed(pet!, h.when, h.every, clock).n > 0;
 }
-/** 이 캐릭터의 턴이 하나 지났어요 — 걸린 효과의 남은 턴 + "턴마다" 게이지와 펫의 배고픔(펫은 주인의 턴 — D11 8-5) */
-export function turnOver(s0: Sheet, kit: Kit): Sheet {
-  let s = passTurn(s0, kit.item);
+/**
+ * 턴의 시작과 끝을 한꺼번에(막힌 누름 · 장소 옮기기 · 연습실) — 진입은 누를 때 turnStart, 흐름이 끝날 때 passTurn(run.ts의 finish · D11-W7-5 12-7 ②)
+ */
+export const turnOver = (s: Sheet, kit: Kit): Sheet => passTurn(turnStart(s, kit), kit.item);
+/** 턴의 시작 — "턴마다" 게이지와 펫의 배고픔(펫은 주인의 턴 — D11 8-5). 걸린 효과의 남은 턴은 여기서 안 줄어요 */
+export function turnStart(s0: Sheet, kit: Kit): Sheet {
+  let s = s0;
   if (!kit.live || !s.alive) return s;
   for (const g of kit.live.gauges) if (g.when === "turn") s = drain(s, kit, g, 1);
   const p = alivePet(s, kit);

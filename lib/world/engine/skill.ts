@@ -2,6 +2,7 @@
  * 스킬 쓰기 · 늘 붙어 있는 스킬(W7-⑤ · 기획서 2장 · 시안 World-Sys `sxBondV` · D11-W7-4 5장 · D11-W7-5) — 한 벌(Sheet)만 읽고 바꿔요.
  *
  * - 쓰는 차례: 갈래(효과를 붙였나 · 전투용 · 늘 붙음) → 횟수 → 비용 → 효과. **바뀔 것이 없으면 횟수도 비용도 안 써요**(가방 아이템과 같게).
+ * - 겹: 이어지는 효과는 또 쓰면 겹치고(더해지고), 스킬마다 GM이 정한 겹 수를 넘으면 가장 오래된 겹이 새것으로 바뀌어요.
  * - 전투용 스킬 · 협동 스킬은 W8에서 이 파일이 넓혀요. 턴으로 안 세요(D11-W7-4 9장 5번).
  */
 import type { BarKey } from "../keys";
@@ -63,7 +64,29 @@ export function useSkill(all: ReadonlyMap<string, Sheet>, cast: Cast, d: SkillDe
   const eff = effOf(d, kit);
   if (skillAims(eff) && !cast.pick) return { ok: false, why: "need_target" };
   const got = applyEffects(eff, new Map(all).set(cast.me, paySkill(me, d, kit)!), cast, { ctx: "skill", from: d.n, ref: d.id }, kit, dayEnd);
-  return got.changes.length ? { ok: true, all: got.all, changes: got.changes } : { ok: false, why: "no_change" };
+  if (!got.changes.length) return { ok: false, why: "no_change" };
+  for (const id of new Set(got.changes.flatMap((c) => (c.t === "fx" ? [c.who] : [])))) got.all.set(id, layer(got.all.get(id)!, all.get(id), d));
+  return { ok: true, all: got.all, changes: got.changes };
+}
+/** 같은 스킬 · 같은 효과(종류 · 무엇에 · 끝나는 법)인가 */
+const sameFx = (a: FxRow, b: FxRow): boolean => a.k === b.k && a.pick === b.pick && a.ends === b.ends;
+/**
+ * 겹(D11-W7-5 12-7 ⑤) — 한 번 써서 이 사람에게 걸린 줄들에 같은 차례 번호를 줘서 "쓴 번"을 세요(숫자 + 주사위 두 줄짜리 스킬도 한 번 쓰면 한 겹).
+ * 같은 효과가 stack겹을 넘으면 가장 오래된 겹부터 새것으로 바뀌어요. 아이템 · 블록으로 건 것은 안 세요
+ */
+function layer(s: Sheet, was: Sheet | undefined, d: Pick<SkillDef, "id" | "stack">): Sheet {
+  const old = new Set((was?.fx ?? []).map((f) => f.id));
+  const fresh = s.fx.filter((f) => !old.has(f.id));
+  const ord = Math.min(...fresh.map((f) => f.ord));
+  let fx = s.fx.map((f) => (old.has(f.id) ? f : { ...f, ord }));
+  const mine = (f: FxRow) => f.ctx === "skill" && f.ref === d.id;
+  for (const x of fresh) {
+    const casts = [...new Set(fx.filter((f) => mine(f) && sameFx(f, x)).map((f) => f.ord))].sort((a, b) => b - a);
+    const gone = new Set(casts.slice(d.stack));
+    if (gone.size) fx = fx.filter((f) => !(mine(f) && sameFx(f, x) && gone.has(f.ord)));
+  }
+  // DB에서 다시 읽는 차례(ord · 번호)와 같게
+  return { ...s, fx: fx.sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1)) };
 }
 
 /**

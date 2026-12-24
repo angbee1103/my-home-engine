@@ -47,7 +47,7 @@ describe("효과 종류 예순넷", () => {
     const D = (c: EffectCtx, k: EffectKey) => durationsOf(c, k).join();
     expect([D("item", "hp"), D("place", "hp"), D("equip", "hp"), D("ail", "hp")]).toEqual(["now", "enter,pturn,phour", "", "now"]);
     expect([D("item", "stat"), D("reward", "stat"), D("skill", "stat"), D("equip", "stat")]).toEqual(["turn,bat,hour,move,story,perm", "turn,hour,move,story,perm", "turn,bat,hour,move,story,perm,always", "always"]);
-    expect([D("item", "roll_search"), D("item", "shop_price"), D("item", "reroll"), D("equip", "reroll")]).toEqual(["next,turn,bat,hour,move,story,perm", "next,turn,hour,move,story,perm", "next", ""]);
+    expect([D("item", "roll_search"), D("item", "shop_price"), D("item", "reroll"), D("equip", "reroll")]).toEqual(["next,turn,bat,hour,move,story,perm", "next,hour,move,story,perm", "next", ""]);
     expect([D("item", "act_max"), D("item", "stun"), D("ail", "stun"), D("equip", "stun"), D("skill", "stun")]).toEqual(["day,hour,story,perm", "turn,bat,hour", "always", "", "turn,bat,hour"]);
     // 어느 자리에서도 못 쓰는 효과는 없어요
     for (const k of EFFECT_KEYS) expect(EFFECT_CTX.some((c) => durationsOf(c, k).length), k).toBe(true);
@@ -278,11 +278,11 @@ describe("아이템 · 목록 설정 · 규칙", () => {
     expect(readLists(undefined)).toEqual(LISTS_0);
     expect(readLists({ cats: [{ id: "c1", n: "물약", m: "use" }], rars: "x", coin: "골드" })).toEqual({ boards: [], cats: [{ id: "c1", n: "물약", m: "use", a: "" }], rars: LISTS_0.rars, coin: "골드", loveW: true });
   });
-  it("연습 물건 스물두 가지가 모두 검사를 지나요(처음 세계의 규칙 + 켠 상태 + 그림형 장비칸 · W3-②의 주고받기 끈 도장 · 돌멩이 포함)", () => {
+  it("연습 물건 스물여섯 가지가 모두 검사를 지나요(처음 세계의 규칙 + 켠 상태 + 그림형 장비칸 · W3-②의 주고받기 끈 도장 · 돌멩이 포함)", () => {
     const eq3 = [...eq, { id: "e3", n: LAB_SLOT }];
     const list = labItems(RULES_0, { arm: "e1", body: "e2", ring: "e3" });
-    expect(list.length).toBe(22);
-    expect(new Set(list.map((x) => x.n)).size).toBe(22);
+    expect(list.length).toBe(26);
+    expect(new Set(list.map((x) => x.n)).size).toBe(26);
     for (const x of list) expect(checkItem("i", { ...x.data, n: x.n }, LISTS_0, W, eq3), x.n).toMatchObject({ ok: true });
   });
   it("세계 규칙의 새 칸: 처음 값 · 틀린 값 · 캐릭터가 있을 때 잠긴 것 · 옛 특성 줄도 읽혀요", () => {

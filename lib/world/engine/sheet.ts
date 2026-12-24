@@ -45,8 +45,11 @@ export const fxNow = (s: Pick<Sheet, "fx" | "gauges"> & { id?: string }, kit: Pi
   return st.length ? [...s.fx, ...st] : s.fx;
 };
 
-/** 시간이 지난 것을 치워요(끝나는 때를 적어 두고 **볼 때** 계산 — D6b 22장 E). 장착한 시간제 장비가 끝났으면 그 장비와 효과도 */
-export function tidy(s: Sheet, now: number): Sheet {
+/** 일차가 넘어가 끝난 줄인가("다음 스토리까지" · 세계 일차로 세는 "오늘 하루") — dayN = 세계의 일차가 넘어간 수 */
+export const dayOver = (f: Pick<FxRow, "ends" | "day">, dayN: number): boolean => f.ends === "story" && typeof f.day === "number" && f.day < dayN;
+/** 시간이 지난 것 · 일차가 넘어가 끝난 것을 치워요(끝나는 때를 적어 두고 **볼 때** 계산 — D6b 22장 E · D11-W7-5 12-7 ③). 장착한 시간제 장비가 끝났으면 그 장비와 효과도 */
+export function tidy(s0: Sheet, now: number, dayN = 0): Sheet {
+  const s = s0.fx.some((f) => dayOver(f, dayN)) ? { ...s0, fx: s0.fx.filter((f) => !dayOver(f, dayN)) } : s0;
   const over = (until: number | null) => until !== null && until <= now;
   const gone = new Set(s.bag.filter((b) => b.slot !== null && over(b.until)).map((b) => b.id));
   if (!gone.size && !s.fx.some((f) => over(f.until))) return s;
@@ -74,27 +77,42 @@ export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | 
   return Math.max(0, round(base + add.n + (base * add.p) / 100));
 }
 
-/** 한 번 쓰면 끝나는 줄 · 일로 끝나는 줄을 끝내요(전투 끝 · 장소 옮김 · 다음 스토리 — 그 일이 생기는 묶음이 불러요) */
-export const endOf = (s: Sheet, what: "bat" | "move" | "story" | "next", k?: EffectKey): Sheet => {
-  const fx = s.fx.filter((f) => f.ends !== what || (k !== undefined && f.k !== k));
+/** 일로 끝나는 줄을 끝내요(전투 끝 · 장소 옮김 · 일차가 넘어감 — 그 일이 생기는 묶음이 불러요) */
+export const endOf = (s: Sheet, what: "bat" | "move" | "story"): Sheet => {
+  const fx = s.fx.filter((f) => f.ends !== what);
   return fx.length === s.fx.length ? s : { ...s, fx };
 };
+/**
+ * "다음 N번"을 한 번 썼어요 — 그 값이 **실제로 셈에 들어간 때만** 불러요(D11-W7-5 12-7 ④). 지금 조건이 맞아서 세어진 줄만 하나씩 줄고, 다 쓰면 사라져요.
+ * pick = 어느 스탯의 판정이었나(sumOf와 같은 규칙 — 민첩 판정 보너스는 힘 판정에서 안 줄어요)
+ */
+export function spendNext(s: Sheet, kit: Pick<Kit, "battle" | "rules" | "where">, k: EffectKey, pick = ""): Sheet {
+  const hit = (f: FxRow) => f.ends === "next" && f.k === k && (f.pick === pick || f.pick === "" || f.pick === ALL_GAUGES) && condOk(f, s, kit);
+  if (!s.fx.some(hit)) return s;
+  return { ...s, fx: s.fx.flatMap((f) => (!hit(f) ? [f] : (f.uses ?? 1) > 1 ? [{ ...f, uses: f.uses! > 2 ? f.uses! - 1 : null }] : [])) };
+}
 
 /**
- * 이 캐릭터의 턴이 하나 지났어요(진입 한 번 · 장소 옮기기 한 번 · 전투 라운드 한 번 — W4 · W5 · W8이 불러요).
- * N턴 효과와 장착 중인 턴제 장비의 남은 횟수가 하나 줄고, 0이 되면 사라져요
+ * 진입을 누를 때 적어 두는 표 — 그 흐름이 끝날 때 한 턴 줄어들 것(걸린 N턴 효과 · 장착 중인 턴제 장비)의 번호.
+ * 흐름 중에 새로 걸린 것은 여기에 없어서 그 흐름 끝에서 안 줄어요 — "걸린 뒤 내 진입 N번"(확정 2026-12-25 · D11-W7-5 12-8 ⓐ ⓑ)
  */
-export function passTurn(s: Sheet, item: Kit["item"]): Sheet {
+export const turnMarks = (s: Sheet): string[] => [...s.fx.flatMap((f) => (f.ends === "turn" ? [f.id] : [])), ...s.bag.flatMap((b) => (b.slot !== null && b.left !== null && b.until === null ? [b.id] : []))];
+/**
+ * 이 캐릭터의 턴이 하나 끝났어요(진입의 흐름이 끝남 · 장소 옮기기 한 번 · 전투 라운드 한 번 — W4 · W5 · W8이 불러요).
+ * N턴 효과와 장착 중인 턴제 장비의 남은 횟수가 하나 줄고, 0이 되면 사라져요. marks = 줄어들 것(없으면 모두)
+ */
+export function passTurn(s: Sheet, item: Kit["item"], marks?: readonly string[]): Sheet {
+  const mine = marks && new Set(marks);
   const worn = new Set<string>();
   const bag = s.bag.flatMap((b) => {
-    if (b.slot === null || b.left === null || b.until !== null || item(b.item)?.unit === "hour") return [b];
+    if (b.slot === null || b.left === null || b.until !== null || item(b.item)?.unit === "hour" || (mine && !mine.has(b.id))) return [b];
     if (b.left > 1) return [{ ...b, left: b.left - 1 }];
     worn.add(b.id);
     return [];
   });
   const fx = s.fx.flatMap((f) => {
     if (f.ends === "worn" && f.ref !== null && worn.has(f.ref)) return [];
-    if (f.ends !== "turn") return [f];
+    if (f.ends !== "turn" || (mine && !mine.has(f.id))) return [f];
     return (f.left ?? 0) > 1 ? [{ ...f, left: f.left! - 1 }] : [];
   });
   return { ...s, bag, fx };

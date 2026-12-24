@@ -65,6 +65,8 @@ export async function restartClock(tx: Tx, worlds: readonly string[], now: Date)
     await tx`
       update app.w_pets set alert_at = alert_at + (${new Date(c.flow)}::timestamptz - hung_at), alert_day = alert_day + ${c.dayN}::integer - hung_day, hung_at = ${new Date(c.flow)}::timestamptz, hung_day = ${c.dayN}::integer
        where world_id = ${world} and hp > 0`;
+    // 옛 백업의 "다음 스토리까지"에는 일차 수가 없어요 — 지금부터 다음 일차까지로(W7-⑥)
+    await tx`update app.w_effects set day_n = ${c.dayN}::integer where world_id = ${world} and ends = 'story' and day_n is null`;
   }
 }
 
@@ -142,12 +144,17 @@ export async function tickPets(tx: Tx, world: string, now: Date): Promise<void> 
   if (got.length) await tx`update app.w_pets set alert_at = null, alert_day = null where character_id = any(${got}) and (alert_at <= ${new Date(c.flow)} or alert_day <= ${c.dayN})`;
   await sendFaces(tx, news);
 }
-/** 그 세계의 캐릭터 모두의 밀린 게이지 · 배고픔 — 누가 세계를 열 때 · 일차가 넘어간 뒤. 밀린 것이 있는 캐릭터만 실어요 */
+/** 그 세계의 캐릭터 모두의 밀린 게이지 · 배고픔 · 일차가 넘어가 끝난 효과 — 누가 세계를 열 때 · 일차가 넘어간 뒤. 밀린 것이 있는 캐릭터만 실어요 */
 export async function tickWorld(tx: Tx, world: string, now: Date): Promise<void> {
   const [w] = (await tx`select w.status, p.rules -> 'sys' as sys from app.w_worlds w join app.w_world_private p on p.world_id = w.id where w.id = ${world}`) as unknown as Raw[];
   const sys = readSys(w?.sys);
-  if (w?.status !== "live" || (!sys.gauge && !sys.pet)) return;
+  if (w?.status !== "live") return;
   const clock = await readClock(tx, world, now);
+  // 일차가 넘어가 끝난 효과를 치우고 보는 사람들의 화면에도(W7-⑥ — 게이지 · 펫을 끈 세계도)
+  const over = ((await tx`
+    select distinct e.character_id as id from app.w_effects e join app.w_characters c on c.id = e.character_id
+     where e.world_id = ${world} and e.ends = 'story' and e.day_n < ${clock.dayN} and c.state = 'ok' and c.owner_id is not null order by 1 limit ${WAKE.each}`) as unknown as Raw[]).map((r) => r.id as string);
+  if (!sys.gauge && !sys.pet) return sendFaces(tx, (await catchUp(tx, world, over, now)).news);
   const defs = (await tx`select id, name, kind, data from app.w_list_items where world_id = ${world} and kind in ('gauge', 'pet') and (kind = 'pet' or not hidden) order by ord, name, id`) as unknown as Raw[];
   const gauges = sys.gauge ? defs.filter((d) => d.kind === "gauge").slice(0, GAUGE.max).map((d) => readGauge(d.id as string, d.name as string, d.data)) : [];
   const pets = new Map(sys.pet ? defs.filter((d) => d.kind === "pet").map((d): [string, PetDef] => [d.id as string, readPet(d.id as string, d.name as string, d.data)]) : []);
@@ -155,7 +162,7 @@ export async function tickWorld(tx: Tx, world: string, now: Date): Promise<void>
     select c.id, s.gauges, p.pet_id, p.hp, p.hung_at, p.hung_day from app.w_characters c join app.w_char_state s on s.character_id = c.id left join app.w_pets p on p.character_id = c.id
      where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' order by c.id limit ${WAKE.each}`) as unknown as Raw[];
   const ids = rows.filter((r) => liveDue(gaugesOf(r.gauges), gauges, r.pet_id && Number(r.hp) > 0 ? { def: pets.get(r.pet_id as string), t: ms(r.hung_at), d: Number(r.hung_day) } : null, clock)).map((r) => r.id as string);
-  await sendFaces(tx, (await catchUp(tx, world, ids, now)).news);
+  await sendFaces(tx, (await catchUp(tx, world, [...new Set([...ids, ...over])], now)).news);
 }
 
 /* ── 플레이 화면의 겉 ── */

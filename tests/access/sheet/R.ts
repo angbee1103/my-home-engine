@@ -76,4 +76,6 @@ export const R: Line[] = [
   // ── W7-⑤ 유대 · 스킬 · 뽑기(D11-W7-5 5장) — 해 보는 일은 tests/db/world-bond.test.ts ──
   { id: "R39", who: "co", seat: "in_room", action: "w_draw", target: "item:비용이 있는 뽑기를 두 기기에서", via: ["api"], expect: "ok", say: "비용이 있는 뽑기를 두 기기에서 동시에(돈이 한 번 치만) · 같은 번호표로 두 번 — 비용도 결과도 한 번", since: "W7-5" },
   { id: "R41", who: "co", seat: "in_room", action: "w_skill_use", target: "char:하루 1번 스킬을 두 기기에서", via: ["api"], expect: "ok", say: "하루 1번 스킬을 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만", since: "W7-5" },
+  { id: "R42", who: "co", seat: "in_room", action: "w_craft", target: "char:다음 2번 제작 효과를 두 기기에서", via: ["api"], expect: "ok", say: "\"다음 2번\" 제작 효과가 걸린 캐릭터로 두 기기에서 동시에 제작 · 같은 번호표로 두 번 — 번마다 하나씩만 줄고 두 번 뒤에는 없음", since: "W7-6" },
+  { id: "R43", who: "co", seat: "in_room", action: "w_skill_use", target: "char:겹 끝에 닿은 스킬을 두 기기에서", via: ["api"], expect: "ok", say: "겹 끝에 닿은 스킬을 두 기기에서 동시에 — 겹 수를 안 넘음(오래된 겹부터 바뀜)", since: "W7-6" },
 ];

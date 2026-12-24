@@ -9,7 +9,7 @@ import { begin, giveItem } from "../../engine/bag";
 import { tidy } from "../../engine/sheet";
 import { readSys } from "../../rollRules";
 import { turnOver } from "../../engine/lively";
-import { LAB_COOPS, LAB_SKILL, LAB_STAGES, labTables } from "../../labBond";
+import { LAB_COOPS, LAB_SKILL, LAB_STAGES, labStackSkill, labTables } from "../../labBond";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets, type LabLiveItemKey } from "../../labLive";
 import { restartClock, tickWorld } from "../lively";
 import type { Sheet } from "../../engine/types";
@@ -355,6 +355,16 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
       await tx`
         insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord, created_at, updated_at)
         values (${newId()}, ${world}, 'skill', ${LAB_SKILL.name}, ${worldNameKey(LAB_SKILL.name)}, ${tx.json(LAB_SKILL.data as never)}, ${c.id as string}, 100, ${now}::timestamptz, ${now}::timestamptz)`;
+  // 겹치는 연습 스킬(W7-⑥) — 스킬이 이미 있는 캐릭터에게도(글을 적은 사람은 GM이 창으로 붙여 봐요)
+  const layer = labStackSkill(was.stats[0]?.id ?? "s1");
+  if (room && was.skill)
+    for (const c of (await tx`
+      select c.id from app.w_characters c join app.w_room_chars rc on rc.character_id = c.id
+       where rc.room_id = ${room} and c.owner_id is not null and c.skill_req is null
+         and not exists (select 1 from app.w_list_items l where l.kind = 'skill' and l.owner_char = c.id and l.name = ${layer.name}) order by c.id`) as unknown as Raw[])
+      await tx`
+        insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord, created_at, updated_at)
+        values (${newId()}, ${world}, 'skill', ${layer.name}, ${worldNameKey(layer.name)}, ${tx.json(layer.data as never)}, ${c.id as string}, 101, ${now}::timestamptz, ${now}::timestamptz)`;
   // 교육(W6-②) — MPC가 가리켜서 먼저
   const trains = new Map<string, string>();
   for (const [i, t] of labTrains(x).entries()) trains.set(t.key, await putList("training", t.name, { ...t.data, lab_key: t.key }, 100 + i));

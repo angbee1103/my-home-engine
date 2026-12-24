@@ -15,7 +15,7 @@ import { chance, give, pickWeight, sayAct, sayRoll, spendFx, type MakeRes } from
 import { facLv } from "./facLv";
 import { markRoll, payable, takeOpen } from "./quest";
 import { passed, rollOne, sys1, type Board } from "./run";
-import { sumOf } from "./sheet";
+import { sumOf, spendNext } from "./sheet";
 import type { Kit, PlotRow, Sheet } from "./types";
 
 const H = 3_600_000;
@@ -88,6 +88,7 @@ export function doPlant(b: Board, kit: Kit, f: FarmDef, char: string, at: number
   spend(b, kit, char);
   b.sheets.set(char, takeOpen(b.sheets.get(char)!, f.seed, 1));
   const fast = Math.min(FARM.fast, Math.max(0, sumOf(b.sheets.get(char)!, kit, "grow_fast").p));
+  b.sheets.set(char, spendNext(b.sheets.get(char)!, kit, "grow_fast"));
   put(b, char, { id: kit.id(), farm: f.id, place, k: f.fk, at, from: kit.now, ends: kit.now + growSpan(f, fast), fast, care: 0, careAt: null, got: 0 });
   sys1(b, kit, "room", KT.line.plant(b.sheets.get(char)!.name, f.n, f.fk === "ani"));
   sayAct(b, kit, char, "farm");
@@ -112,11 +113,12 @@ export function doReap(b: Board, kit: Kit, f: FarmDef, p: PlotRow, char: string)
     const r = rollOne(b, kit, v, char, name);
     ok = passed(r.res);
     if (ok) b.sheets.set(char, markRoll(b.sheets.get(char)!, kit, f.hs));
-    const rate = spendFx(b, kit, char, ["harvest_rate"]).harvest_rate!.p;
-    if (!ok && chance(kit, rate)) ok = luck = true;
+    if (!ok && chance(kit, spendFx(b, kit, char, "harvest_rate").p)) ok = luck = true;
     text = KT.res.reap(sayRoll(b, kit, v, r, f.hv, r.bonus + bonus), ok, luck);
   }
-  const plus = Math.round(spendFx(b, kit, char, ["harvest_amt"]).harvest_amt!.n) + (f.careB === "amt" ? care : 0);
+  // 수확량 보너스는 거둘 것이 실제로 나올 때만 써요(실패해서 하나도 안 나오면 남아요)
+  const out = ok || f.failY === "half";
+  const plus = (out && f.yield.length ? Math.round(spendFx(b, kit, char, "harvest_amt").n) : 0) + (f.careB === "amt" ? care : 0);
   const list = f.ymode === "one" && f.yield.length ? [f.yield[pickWeight(kit, f.yield.map((y) => y.w))]!] : f.yield;
   const got = list.flatMap((y) => {
     const it = kit.item(y.i);

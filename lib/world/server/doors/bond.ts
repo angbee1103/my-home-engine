@@ -169,7 +169,7 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | null }, 
         const name = (id: string) => got.all.get(id)?.name ?? "";
         const bonds = got.changes.filter((c): c is BondChange => c.t === "bond");
         const whos = [...new Set(got.changes.filter((c) => c.t !== "bond").map((c) => c.who))];
-        const fx = whos.flatMap((id) => { const t = changeText(got.changes.filter((c) => c.who === id && c.t !== "bond"), got.all.get(id)!, kit); return t ? [whos.length === 1 && id === me ? t : `${name(id)} ${t}`] : []; });
+        const fx = whos.flatMap((id) => { const t = changeText(got.changes.filter((c) => c.who === id && c.t !== "bond"), kit); return t ? [whos.length === 1 && id === me ? t : `${name(id)} ${t}`] : []; });
         // 나오는 차례(확정 2026-12-24): 세계의 대사 → "대사" → 설명 → 바뀐 것
         const card: SkillCard = { v: 1, t: "skill", who: { id: me, n: s.name }, name: d.n, pic: d.pic, head: skillHead(x.l.w.rules.skillSay, s.name, d.n), say: d.say, desc: d.desc, fx };
         emit(x.b, kit, { room: x.b.room, kind: "skill", scope: "room", to: [], by: null, name: "", text: skillText(card), card });

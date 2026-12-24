@@ -53,17 +53,17 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
     all.push(...mine);
     n++;
   }
-  return all.length ? { s: t, text: `${s.name} ${mergeText(all, t, kit)}`, n } : { s: t, text: "", n: 0 };
+  return all.length ? { s: t, text: `${s.name} ${mergeText(all, kit)}`, n } : { s: t, text: "", n: 0 };
 }
 /** 바뀐 것 여럿을 한 줄로 — 같은 상태 · 게이지가 여러 번 바뀌었으면 합으로(한 줄 — 9장 13번) */
-export function mergeText(all: readonly Change[], s: Sheet, kit: Kit): string {
+export function mergeText(all: readonly Change[], kit: Kit): string {
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}:${c.row.pick}`;
     const was = merged.get(key);
     merged.set(key, was && ((was.t === "bar" && c.t === "bar") || (was.t === "gauge" && c.t === "gauge")) ? { ...c, by: was.by + c.by } : c);
   }
-  return changeText([...merged.values()], s, kit);
+  return changeText([...merged.values()], kit);
 }
 
 /**

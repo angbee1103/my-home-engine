@@ -2,7 +2,7 @@
  * 스킬 · 협동 스킬(시스템 "유대 · 스킬" — W7-⑤ · 기획서 2장 · 시안 11-3 `KD.sk` · `KD.cp` · D11-W7-5).
  *
  * - ★ 열쇠(배포 뒤 못 바꿔요):
- *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · pic(주인이 넣은 그림) · say(주인이 적은 대사) · desc(주인이 적은 설명)
+ *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · stack(최대 몇 겹 · 없으면 5) · pic(주인이 넣은 그림) · say(주인이 적은 대사) · desc(주인이 적은 설명)
  *   협동 스킬(목록 `coop_skill`): d(설명) · ppl("2" 두 명 · "3" 세 명 이상) · bond(쓸 수 있는 유대) + 위의 eff ~ costN
  *   `costA`(어느 행동 횟수인지)는 시안에 고르는 칸이 없어서 더한 것이에요(D11-W7-5 3장).
  * - 효과의 검사는 붙일 때 한 번(checkSkill) · 쓸 때 또 한 번(세계의 스탯이 그사이 없어졌을 수 있어서).
@@ -21,7 +21,7 @@ export type SkillCnt = (typeof SKILL_CNT)[number];
 export const SKILL_COST = ["none", "bar", "item", "act"] as const;
 export type SkillCost = (typeof SKILL_COST)[number];
 /** 스킬과 협동 스킬이 같이 쓰는 칸 */
-export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number };
+export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number; /** 최대 몇 겹(쓴 번으로 셈 — D11-W7-5 12-7 ⑤) */ stack: number };
 export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null; /** 쓸 때 나오는 대사 · 설명(주인이 적음 · 비울 수 있음) */ say: string; desc: string };
 export type CoopDef = SkillUse & { id: string; n: string; d: string; ppl: "2" | "3"; bond: number };
 
@@ -39,7 +39,7 @@ const text = (x: unknown, max: number): string => (typeof x === "string" ? (line
 function readUse(d: Raw): SkillUse {
   return {
     eff: Array.isArray(d.eff) ? d.eff.slice(0, S.eff) : [], cnt: one(d.cnt, SKILL_CNT, "bat"), cntN: num(d.cntN, S.cntN, 1), cost: one(d.cost, SKILL_COST, "none"),
-    costB: one(d.costB, BARS, "hp"), costI: typeof d.costI === "string" && ID.test(d.costI) ? d.costI : "", costA: one(d.costA, ACTS, "search"), costN: num(d.costN, S.costN, 1),
+    costB: one(d.costB, BARS, "hp"), costI: typeof d.costI === "string" && ID.test(d.costI) ? d.costI : "", costA: one(d.costA, ACTS, "search"), costN: num(d.costN, S.costN, 1), stack: num(d.stack, S.stack, S.stack0),
   };
 }
 export function readSkill(id: string, name: string, raw: unknown, owner: string): SkillDef {
@@ -78,6 +78,7 @@ export function checkSkill(raw: unknown, w: EffectWorld, has: { item: (id: strin
   const use = readUse(d);
   const within = (x: unknown, r: { min: number; max: number }) => typeof x === "number" && Number.isInteger(x) && x >= r.min && x <= r.max;
   if (!(SKILL_CNT as readonly unknown[]).includes(d.cnt) || (use.cnt === "day" && !within(d.cntN, S.cntN)) || !(SKILL_COST as readonly unknown[]).includes(d.cost)) return { ok: false, why: "cost" };
+  if (d.stack !== undefined && !within(d.stack, S.stack)) return { ok: false, why: "cost" };
   if (use.cost !== "none") {
     if (!within(d.costN, S.costN)) return { ok: false, why: "cost" };
     if (use.cost === "bar" && (use.costB !== d.costB || !w.bars[use.costB].on)) return { ok: false, why: "cost" };

@@ -142,6 +142,10 @@ const fx = (c: Ctx): Raw => {
   if (c.p.bond && c.seq % 6 === 4) return { ...base, k: "bond", tg: c.r.pick(["me", "room", "pick"]), parts: [{ sign: c.seq % 4 ? 1 : -1, kind: "num", v: [5, 30, 100][c.seq % 3] }], unit: c.seq % 5 === 0 ? "p" : "n" };
   if (c.p.bond && c.seq % 29 === 9) return { ...base, k: "gacha_luck", parts: [{ sign: 1, kind: "num", v: 100 }], unit: "p", dur: "next" };
   if (c.p.live && c.seq % 11 === 4) return { ...base, k: "pet_get", pick: anyPet(c), parts: [] };
+  // 효과 규칙(W7-⑥) — 1턴 판정 보너스 · "다음 2번" 스탯 판정 · "다음 스토리까지"
+  if (c.seq % 13 === 2) return { ...base, k: "roll_search", parts: [{ sign: 1, kind: "num", v: 3 }], dur: "turn", durN: 1 + (c.seq % 2) };
+  if (c.seq % 13 === 6) return { ...base, k: "roll_stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "next", durN: 2 };
+  if (c.seq % 13 === 8 || c.seq % 13 === 3) return { ...base, k: "stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 1 }], dur: "story" };
   switch (pickOne) {
     case 0: return { ...base, k: "hp", parts: [{ sign: -1, kind: "num", v: c.r.int(1, 30) }] };
     case 1: return { ...base, k: "hp", parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] };

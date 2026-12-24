@@ -27,7 +27,7 @@ const T = (id: string, body: string, v: Raw = {}) => ({ id, t: "text", v: { body
 const flagOn = (f: string, st: "on" | "off" = "on") => ({ what: "flag", name: f, st, cmp: "eq", val: 0 });
 
 /** 효과 한 줄(연습용 — 체력 · 첫 주스탯) */
-const fx = (k: "hp" | "stat", v: number, o: Raw = {}) => ({ k, pick: "", tg: "me", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
+const fx = (k: "hp" | "stat" | "stun", v: number, o: Raw = {}) => ({ k, pick: "", tg: "me", parts: v ? [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }] : [], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
 
 /**
  * 연습 진입 전부(차례대로) — f = 연습 플래그 번호 · bandage = 붕대 아이템 번호(없으면 null) · stat = 첫 주스탯 번호 ·
@@ -111,6 +111,7 @@ export function labEntries(f: LabFlagIds, bandage: string | null, p: string, sta
     { name: "효과 · 누른 사람 체력 −10", kind: "act", data: { blocks: [{ id: b("f1"), t: "effect", v: { list: [fx("hp", -10)], who: "presser" } }] } },
     { name: "효과 · 모두 체력 +5", kind: "act", data: { blocks: [{ id: b("f2"), t: "effect", v: { list: [fx("hp", 5)], who: "room" } }] } },
     { name: "효과 · 정한 사람 힘 +2(3턴)", kind: "act", data: { blocks: [{ id: b("f3"), t: "effect", v: { list: [fx("stat", 2, { pick: stat, dur: "turn", durN: 3 })], who: "picked" } }] } },
+    { name: "효과 · 함정 기절(1턴)", kind: "act", data: { blocks: [T(b("f3s"), "발밑의 덫이 튀어 올랐어요. 다음 행동 한 번이 막혀요."), { id: b("f3t"), t: "effect", v: { list: [fx("stun", 0, { pick: "all", dur: "turn", durN: 1 })], who: "presser" } }] } },
     {
       name: "효과 · 판정 성공한 사람만", kind: "search",
       data: { blocks: [roll("f4", { who: "each", rule: "any", dc: 0 }, [{ k: "ok", ch: [{ id: b("f4-o"), t: "effect", v: { list: [fx("hp", 3)], who: "branch" } }] }])] },

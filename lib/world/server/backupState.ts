@@ -55,6 +55,8 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_effects: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && isEffect(r.k) && Math.abs(Number(r.amt)) <= EFFECT.num * 100 && ["n", "p"].includes(r.unit as string) &&
     ["turn", "time", "next", "bat", "move", "story", "perm", "worn"].includes(r.ends as string) && (r.ends === "turn") === int(r.left_n, 1, EFFECT.dur.max) && (r.ends === "time") === isTime(r.until_at) &&
+    // "다음 N번"의 남은 번 · 일차로 끝나는 줄의 일차 수(W7-⑥ · 0043의 검사와 같은 끝 — 옛 백업에는 칸이 없어요)
+    orNull(r.uses_n, (x) => int(x, EFFECT.uses.min, EFFECT.uses.max) && r.ends === "next") && orNull(r.day_n, (x) => int(x, 0, 1_000_000) && r.ends === "story") &&
     (r.ends !== "worn" || okId(r.ref_id)) && lineText(r.from_name ?? "", 60) !== null,
   w_claims: (r) => okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && typeof r.src === "string" && /^[a-z]{1,12}$/.test(r.src) && ["boolean", "undefined"].includes(typeof r.pet),
   // 호감도 · 상점 재고(W6-① · 0035의 검사와 같은 끝)

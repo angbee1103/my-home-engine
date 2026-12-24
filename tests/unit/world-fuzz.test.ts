@@ -95,6 +95,8 @@ describe("블록 무작위 조합", () => {
       "letter:now", "letter:way", "letter:item", "letter:quest", "gauge:zero", "pet", "pet:gone", "pet:kept",
       // 유대 · 뽑기(W7-⑤): 오른 유대 · 협동 스킬이 열릴 만큼 · 뽑기 결과와 열린 카드 · 쌓인 천장
       "bond", "bond:coop", "gacha:done", "gacha:open", "pity",
+      // 효과 규칙(W7-⑥): 흐름 끝에 줄어든 턴 · 기다리는 동안의 턴 효과 · 다음 2번 · 한 번 남은 것 · 일차로 끝나는 것
+      "fx:turn", "fx:turn:wait", "fx:next2", "fx:next", "fx:story",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

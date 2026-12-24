@@ -5,6 +5,7 @@
  * 정해지는 거래에서 지워요 — 그래서 익명 투표의 "누가 무엇을"은 마감하면 어디에도 안 남아요(P20 · D11-W4-3 6장 1번).
  */
 import { liveFresh, sleepOver } from "./lively";
+import { endOf } from "./sheet";
 import { LV } from "../textPet";
 import { lineText } from "../text-clean";
 import { dayLine, tzFit, tzLine, tzName, tzNext, tzOf } from "../day";
@@ -357,6 +358,8 @@ export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
   b.day++;
   run.day = b.day;
   b.out.day = b.day;
+  // "다음 스토리까지"는 일차가 넘어갈 때 끝나요(D11-W7-5 12-7 ③) — 이 뒤로 걸리는 줄은 새 일차의 것이에요. 이 방에 없는 캐릭터는 실을 때 치워요
+  for (const [id, s] of b.sheets) b.sheets.set(id, endOf(s, "story"));
   // 일차가 바뀐 순간(D11 6장) — "세계 일차마다" 게이지와 펫의 배고픔. 이 방에 없는 캐릭터는 실을 때 넘어간 수로 따라와요
   if (kit.live) {
     kit.live.dayN++;

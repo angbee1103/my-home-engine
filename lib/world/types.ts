@@ -430,7 +430,7 @@ export type BagItem = {
   quest: number; questBy: string[];
 };
 /** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
-export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; good: boolean; on: boolean };
+export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; /** "다음 N번"의 남은 번(한 번이면 없음) */ uses?: number; good: boolean; on: boolean };
 /** 쓰기 · 장착 · 해제 · 버리기의 답 — stuck = "행동 못 함"에 걸려 못 했어요(그래도 한 턴이 지나요) */
 export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간을 안 쓰는 홈에서도 내 화면이 바로 바뀌게) */ news: FaceNews[]; stuck?: true };
 /** (GM) 세계 설정에서 고르는 아이템 한 줄 */
@@ -646,7 +646,7 @@ export type PetView = {
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
 export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; aims: boolean };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
-export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number };
+export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number };
 /**
  * 유대 · 스킬창 — set · stages = 세계의 유대 설정과 단계 · others = 이 세계의 다른 캐릭터와의 유대(stage = 지금 단계의 이름 · open = 열린 협동 스킬) ·
  * pins = 내가 이 캐릭터의 창에 고정한 사람(본인만 — Y142) · coopFrom = 협동 스킬이 처음 열리는 유대(없으면 null)

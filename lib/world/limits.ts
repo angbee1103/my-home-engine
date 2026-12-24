@@ -165,7 +165,7 @@ export const ITEM_LIMITS = {
  */
 export const EFFECT = {
   parts: 6, num: 99_999, mul: { min: 0, max: 99 }, dice: { min: 1, max: 20 }, sides: [4, 6, 8, 10, 12, 20, 100],
-  dur: { min: 1, max: 999 }, foes: { min: 1, max: 99 }, pct: { min: 1, max: 100 }, per: { min: 0.01, max: 1000 },
+  dur: { min: 1, max: 999 }, /** "다음 N번"(D11-W7-5 12-7) */ uses: { min: 1, max: 99 }, foes: { min: 1, max: 99 }, pct: { min: 1, max: 100 }, per: { min: 0.01, max: 1000 },
 } as const;
 
 /* ── 블록 엔진 · 진입(W4-① · D6b 5-2 · 5-3 · 시안 World-Blocks `BT`) ── */
@@ -379,7 +379,7 @@ export const BOND = { name: 8, max: { min: 10, max: 999 }, max0: 100, up: { min:
 /**
  * 스킬 · 협동 스킬 — eff = 효과 줄(작은 창은 세 줄까지 · D11-W7-4 2장 ②) · per = 한 캐릭터의 스킬 수(규칙이 아니라 안전 끝) · page = 스킬창 한 쪽의 스킬 수 · head = 세계의 스킬 출력 대사 · say · desc = 주인이 적는 대사 · 설명 · cntN = 하루 횟수 · costN = 비용 양 · coop · d = 협동 스킬의 이름 · 설명 · ppl = 참여 인원 · hpKeep = 체력 비용을 내고 남겨야 하는 체력
  */
-export const SKILL = { eff: 3, per: 100, page: 8, head: 80, say: 200, desc: 300, cntN: { min: 1, max: 10 }, costN: { min: 1, max: 100 }, coop: 12, d: 120, hpKeep: 1 } as const;
+export const SKILL = { eff: 3, per: 100, page: 8, head: 80, say: 200, desc: 300, cntN: { min: 1, max: 10 }, costN: { min: 1, max: 100 }, coop: 12, d: 120, hpKeep: 1, /** 최대 몇 겹(쓴 번으로 세요) · 처음 값 — D11-W7-5 12-7 ⑤ */ stack: { min: 1, max: 99 }, stack0: 5 } as const;
 /**
  * 뽑기 표 — name = 이름 · rows · c · w = 나오는 것 줄 · 개수 · 가중치 · costN = 화폐 값 · costIN = 드는 아이템 개수 · ceilN = 천장(N번 안에) · per = 카드 안의 한 쪽(결과 · 확률 줄) ·
  * merge = 이보다 많이 뽑으면 같은 결과를 묶어 보여 줘요 · parts = 확률을 고르는 눈금(백만분의 1)

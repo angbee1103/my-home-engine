@@ -4,7 +4,7 @@
  */
 import { BARS, type BarKey, type ItemWhen } from "../keys";
 import { EFFECT as L } from "../limits";
-import { ACTS, ALL_GAUGES, BLOCKS, EFFECT_CONDS, PART_KINDS, PART_WHO, TARGETS, durationsOf, isEffect, isFoe, pickOf, unitOf, type EffectCtx, type EffectKey, type EffectPick } from "./effects";
+import { ACTS, ALL_GAUGES, BLOCKS, EFFECT_CONDS, NO_TURN, PART_KINDS, PART_WHO, TARGETS, durationsOf, isEffect, isFoe, pickOf, unitOf, type EffectCtx, type EffectKey, type EffectPick } from "./effects";
 import type { Effect, Part } from "./types";
 
 export type EffectFault =
@@ -138,9 +138,13 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   if (min === undefined || max === undefined) why.add("parts");
   else if (min !== null && max !== null && min > max) why.add("range");
 
-  const dur = durs.find((d) => d === r.dur) ?? null;
+  // 전에 저장된 "제작 성공률 · 3턴" 같은 것은 "다음 3번"으로 바꿔 읽어요(D11-W7-5 12-7 ④)
+  const was = r.dur === "turn" && NO_TURN.has(k) && durs.includes("next");
+  const dur = was ? "next" : (durs.find((d) => d === r.dur) ?? null);
   if (durs.length && !dur) why.add("dur");
-  const durN = dur === "turn" || dur === "hour" || dur === "phour" ? int(r.durN, L.dur.min, L.dur.max) : undefined;
+  const uses = dur === "next" ? int(was && typeof r.durN === "number" ? Math.min(r.durN, L.uses.max) : (r.durN ?? 1), L.uses.min, L.uses.max) : undefined;
+  // "다음 한 번"은 durN을 안 적어요(옛 코드도 그대로 읽게)
+  const durN = dur === "turn" || dur === "hour" || dur === "phour" ? int(r.durN, L.dur.min, L.dur.max) : uses === 1 ? undefined : uses;
   if (durN === null) why.add("dur");
   if (dur === "bat" && ctx === "item" && at.when !== "bat") why.add("bat_when");
 

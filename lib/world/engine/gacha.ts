@@ -10,7 +10,7 @@ import { GACHA } from "../limits";
 import type { GachaDef } from "../gacha";
 import { UT } from "../textBond";
 import { payable, takeOpen } from "./quest";
-import { endOf, sumOf } from "./sheet";
+import { sumOf, spendNext } from "./sheet";
 import { grant } from "./trade";
 import type { ItemDef, Kit, Sheet } from "./types";
 
@@ -86,7 +86,8 @@ export function draw(s0: Sheet, g: GachaDef, n: number, kit: Kit): { s: Sheet; g
     s = put.s;
     if (put.kept) kept.set(x.it.id, (kept.get(x.it.id) ?? 0) + put.kept);
   }
-  if (luck) s = endOf(s, "next", "gacha_luck");
+  // 몇 장을 뽑든 한 번 뽑기 = 한 번 쓴 것
+  s = spendNext(s, kit, "gacha_luck");
   if (top && pity !== (s.pity?.[g.id] ?? 0)) s = { ...s, pity: { ...(s.pity ?? {}), [g.id]: pity } };
   return { s, got, kept };
 }
