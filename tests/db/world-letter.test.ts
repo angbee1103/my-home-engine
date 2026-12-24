@@ -208,7 +208,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await good<EntryView>("co2", "w_entries", R.open)).dueNext).toBeNull();
     await no(() => call("co2", "w_letter_read", id), NONE, "읽음 표시");
     await no(() => call("co2", "w_letter_take", id, key()), NONE, "받기");
-    if (live) expect(JSON.stringify(await sentAll(sql))).not.toMatch(/CANARY-L/);
+    if (live) expect(JSON.stringify(await sentAll(sql))).not.toMatch(/CANARY-L(?!ATE)/); // 실시간 기록은 파일끼리 이어져요 — 다른 파일의 "CANARY-LATE"는 아니에요
     // 보낸 사람 · GM에게는 가는 중
     expect((await lv("co", P.one)).sent[0]).toMatchObject({ came: false, arrive: new Date(at).toISOString(), read: null, taken: null });
     expect((await lv("member1")).inbox[0]).toMatchObject({ came: false });
