@@ -13,7 +13,8 @@ import { signed } from "@/lib/world/textEffect";
 import type { FaceNews, PlayRoom, PlayView } from "@/lib/world/types";
 import { FaceButton } from "../char/parts";
 import world from "../world.module.css";
-import { Bag, Bars, Effects, Gear } from "./BagPane";
+import { Bag, Effects, Gear } from "./BagPane";
+import { Gauges } from "./Gauges";
 import { LabBox } from "./LabBox";
 import { Members } from "./Members";
 import bagCss from "./bag.module.css";
@@ -76,7 +77,7 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
             <h2>{c.name}</h2>
             {PT.bodyTag[c.body] ? <span className={styles.tag}>{PT.bodyTag[c.body]}</span> : null}
           </div>
-          <Bars v={v} c={c} />
+          <Gauges key={c.id} v={v} c={c} />
           {see && bag?.pet ? (
             <p className={bagCss.petRow} data-low={bag.pet.low ? "1" : undefined} data-testid="pet-row">
               {LV.title} · {LV.mine(bag.pet.n, bag.pet.hp, bag.pet.max)}

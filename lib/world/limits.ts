@@ -130,8 +130,8 @@ export const RT_ROOMS = 20;
 
 /* ── 상태 · 가방 · 장비 · 효과(W3-① · D1 4-7 `CHAR_RULE_MAX` · `BAG` · `LIST_MAX` · `EFFECT_PARTS` · 시안 11-1 · 11-3) ── */
 
-/** 상태 하나(체력 · 오염도 · 정신력)의 범위 · 이름의 글자 수 · 설정의 − + 한 번 */
-export const BAR = { min: 0, max: 100, name: 6, step: 5 } as const;
+/** 상태 하나(체력 · 오염도 · 정신력)의 범위 · 이름의 글자 수 · 설정의 − + 한 번 · low · high = 상태 칸에서 위험 색이 되는 값(이하 · 오염도는 이상) */
+export const BAR = { min: 0, max: 100, name: 6, step: 5, low: 20, high: 80 } as const;
 /**
  * 소지(세계 설정 › 캐릭터 규칙 › 소지 · 프로필과 시작)
  * - bag = 가방 칸(0 = 제한 없음) · bag0 = 처음 값 · page = 상태 칸에서 한 쪽에 보이는 칸 · safe = "제한 없음"일 때도 넘지 않는 끝
@@ -358,8 +358,8 @@ export const WAKE = { each: 200, pingH: 24, worlds: 50 } as const;
 
 /* ── 펫 · 생존 게이지(W7-④ · 기획서 10장 · 시안 World-Mgr `KD.pt` · `KD.gg` · D11 16장 · D11-W7-4) ── */
 
-/** 생존 게이지 — v = 값의 범위 · max = 한 세계의 게이지 수(안전 끝) · hours = 실제 N시간마다 · amt = 한 번에 줄어드는 양 · fill · fillV = 채우는 아이템 줄과 양 · catchUp = 며칠 만에 와도 한꺼번에 셈하는 횟수의 끝 */
-export const GAUGE = { name: 8, v: { min: 0, max: 100 }, max: 12, hours: { min: 1, max: 72 }, amt: { min: 1, max: 100 }, fill: 10, fillV: { min: 1, max: 100 }, catchUp: 300 } as const;
+/** 생존 게이지 — v = 값의 범위 · max = 한 세계의 게이지 수(안전 끝) · hours = 실제 N시간마다 · amt = 한 번에 줄어드는 양 · fill · fillV = 채우는 아이템 줄과 양 · catchUp = 며칠 만에 와도 한꺼번에 셈하는 횟수의 끝 · ring = 상태 칸에서 막대 대신 고리가 되는 개수 · row · page = 고리 한 줄 · 한 쪽의 개수 */
+export const GAUGE = { name: 8, v: { min: 0, max: 100 }, max: 12, hours: { min: 1, max: 72 }, amt: { min: 1, max: 100 }, fill: 10, fillV: { min: 1, max: 100 }, catchUp: 300, ring: 3, row: 4, page: 8 } as const;
 /**
  * 펫 — name = 종류 · 지어 준 이름 · hp = 체력 · stages · stageN · stageA · stageH = 성장 단계(이름 · 기준 · 도움 글) · feeds · feedHp · feedGrow = 먹이 줄 · withN = 함께하면 성장 +N · dc = 소환 성공수치 ·
  * hungerAmt = 한 번에 깎이는 체력 · low = 배고픔 알림(체력이 이 % 아래로 내려가는 순간 한 번 — D11 16장 `PET_HUNGRY`) · eff = 효과 줄

@@ -455,3 +455,51 @@
   border-color: var(--k-hl);
   border-radius: 0;
 }
+
+/* 게이지(확정 2026-12-24) — 비스듬한 막대 · 빛 · 끝의 밝은 선 / 아래가 열린 계기판 · 바깥 조준선 */
+.look[data-style] [data-k="gline"],
+.look[data-style] [data-k="gring"] {
+  --g1: color-mix(in srgb, var(--g) 55%, var(--w-bg));
+  --g0: color-mix(in srgb, var(--g) 14%, var(--w-bg));
+}
+
+.look[data-style] [data-k="gline"] {
+  --gh: 9px;
+}
+
+.look[data-style] [data-k="gline"][data-b="hp"] {
+  --gh: 12px;
+}
+
+.look[data-style] [data-k="gtrack"] {
+  display: flex;
+  gap: 4px;
+  margin: 0 4px;
+  transform: skewX(-28deg);
+}
+
+.look[data-style] [data-k="gtrack"]::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  background-color: var(--g);
+}
+
+.look[data-style] [data-k="gedge"] {
+  flex: 1;
+  min-width: 0;
+  padding: 1px;
+  border: 1px solid var(--k-hl);
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="gwell"] > i {
+  min-width: 0;
+  border-right: 2px solid var(--w-tx);
+  border-radius: 0;
+  box-shadow: 0 0 9px var(--g);
+}
+
+.look[data-style] [data-k="garc"] {
+  filter: drop-shadow(0 0 3px var(--g));
+}

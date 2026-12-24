@@ -1,0 +1,216 @@
+/* 상태 칸의 게이지(확정 2026-12-24) — 배치는 하나예요. 여기 모양이 현대이고, 나머지 테마의 꾸밈은 look-*.module.css에 있어요(data-k로 짚어요).
+   색은 세계 색 다섯에서만 뽑아요: --g = 찬 색 · --g1 = 그라데이션의 옅은 끝 · --g0 = 빈 자리 */
+.box {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.one {
+  --g: var(--w-ac);
+  --g1: color-mix(in srgb, var(--g) 55%, var(--w-sf));
+  --g0: color-mix(in srgb, var(--g) 16%, var(--w-sf));
+  --gw: color-mix(in srgb, var(--w-wn) 72%, var(--w-tx));
+
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.one[data-b="men"] {
+  --g: color-mix(in srgb, var(--w-ac) 48%, var(--w-tx));
+}
+
+.one[data-b="pol"],
+.one[data-bad] {
+  --g: var(--w-wn);
+}
+
+.one > span {
+  color: var(--mu);
+}
+
+.one b {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.one[data-bad] b {
+  color: var(--gw);
+}
+
+/* ── 막대 ── */
+.line {
+  --gh: 8px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.line[data-b="hp"] {
+  --gh: 12px;
+
+  grid-column: 1 / -1;
+}
+
+.line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line > b {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.line[data-b="hp"] > b {
+  font-size: 19px;
+}
+
+.track {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.edge {
+  height: var(--gh);
+  border-radius: 999px;
+  background-color: var(--g0);
+  box-sizing: border-box;
+}
+
+.well {
+  position: relative;
+  height: 100%;
+}
+
+.well > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: var(--gh);
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, var(--g1), var(--g));
+  box-sizing: border-box;
+  transition: width 0.4s;
+}
+
+.one[data-none] .well > i {
+  display: none;
+}
+
+/* ── 고리 ── */
+.rings {
+  display: grid;
+  gap: 14px 6px;
+}
+
+.ring {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ring > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.face {
+  position: relative;
+  width: min(100%, 68px);
+}
+
+.face > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+}
+
+.face > b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.disc {
+  fill: transparent;
+}
+
+.rest {
+  stroke: var(--g0);
+}
+
+.arc {
+  stroke: var(--g);
+}
+
+.one[data-none] .arc,
+.one[data-none] .tip {
+  display: none;
+}
+
+/* 0 — 빈 자리와 안쪽이 붉게 차요 */
+.box .one[data-zero][data-b] {
+  --g0: color-mix(in srgb, var(--w-wn) 34%, var(--w-sf));
+}
+
+.one[data-zero] .disc,
+.one[data-zero] .dia {
+  fill: color-mix(in srgb, var(--w-wn) 24%, var(--w-sf));
+}
+
+/* 테마의 고리에만 있는 선들 */
+.scope {
+  stroke: var(--k-hl);
+  stroke-width: 1;
+}
+
+.tip {
+  stroke: var(--w-tx);
+  stroke-width: 2;
+}
+
+.foot {
+  fill: var(--g);
+}
+
+.dia {
+  fill: transparent;
+  stroke: var(--k-gl);
+  stroke-width: 1.5;
+}
+
+.one[data-bad] .dia {
+  stroke: var(--gw);
+}
+
+.dots {
+  fill: var(--g);
+}
+
+.rim {
+  stroke: var(--w-tx);
+  stroke-width: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .well > i {
+    transition: none;
+  }
+}

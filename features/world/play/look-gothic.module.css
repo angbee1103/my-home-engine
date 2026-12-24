@@ -484,3 +484,63 @@
   border-color: var(--k-gl);
   border-radius: 0;
 }
+
+/* 게이지(확정 2026-12-24) — 양끝이 뾰족한 테 막대 · 끝의 구슬 / 마름모 선 안의 숫자 */
+.look[data-style] [data-k="gline"],
+.look[data-style] [data-k="gring"] {
+  --g1: color-mix(in srgb, var(--g) 55%, var(--w-bg));
+  --g0: color-mix(in srgb, var(--g) 14%, var(--w-bg));
+}
+
+.look[data-style] [data-k="gline"] {
+  --gh: 12px;
+  --gc: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+}
+
+.look[data-style] [data-k="gline"][data-b="hp"] {
+  --gh: 15px;
+}
+
+.look[data-style] [data-k="gtrack"] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.look[data-style] [data-k="gtrack"]::before,
+.look[data-style] [data-k="gtrack"]::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--k-gl);
+}
+
+.look[data-style] [data-k="gedge"] {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 0;
+  background-color: var(--k-gl);
+  clip-path: var(--gc);
+}
+
+.look[data-style] [data-k="gedge"]::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  background-color: var(--w-bg);
+  clip-path: var(--gc);
+}
+
+.look[data-style] [data-k="gwell"] {
+  background-color: var(--g0);
+  clip-path: var(--gc);
+}
+
+.look[data-style] [data-k="gwell"] > i {
+  min-width: 0;
+  border-radius: 0;
+}

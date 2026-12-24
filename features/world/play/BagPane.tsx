@@ -1,12 +1,10 @@
 "use client";
-/** 상태 칸의 막대 · 장비칸 · 가방(시안 10-9 오른쪽 · W3-①). 다른 사람에게는 가방 · 돈 · 장비의 남은 횟수가 아예 안 와서 그릴 것도 없어요 */
+/** 상태 칸의 걸린 효과 · 장비칸 · 가방(시안 10-9 오른쪽 · W3-①). 다른 사람에게는 가방 · 돈 · 장비의 남은 횟수가 아예 안 와서 그릴 것도 없어요 */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { bagCells, bagPages, canAct, doingOf, fxEnd, leftText } from "@/lib/world/bagView";
 import { w_item_drop, w_item_equip, w_item_unequip, w_item_use, w_trade_answer } from "@/lib/world/data";
-import { BAR } from "@/lib/world/limits";
-import { barsOn } from "@/lib/world/rules";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
 import { QT } from "@/lib/world/textQuest";
@@ -21,42 +19,6 @@ import type { useBag } from "./useBag";
 
 type Api = ReturnType<typeof useBag>;
 type P = { v: PlayView; c: PlayChar; room: PlayRoom | null; api: Api; now: number };
-
-export function Bars({ v, c }: { v: PlayView; c: PlayChar }) {
-  return (
-    <div className={bagCss.bars} data-testid="bars">
-      {barsOn(v.rules).map((k) => {
-        const n = v.rules.bars[k].n;
-        const val = c.face.bars[k] ?? v.rules.bars[k].start;
-        return (
-          <div key={k} className={bagCss.bar} data-k="bar" role="meter" aria-label={n} aria-valuemin={BAR.min} aria-valuemax={BAR.max} aria-valuenow={val} data-testid={`bar-${k}`}>
-            <span>{n}</span>
-            <div className={bagCss.bt} data-k="bt" data-b={k}>
-              <i style={{ width: `${val}%` }} />
-            </div>
-            <em>
-              {val}
-              {BT.barTo}
-            </em>
-          </div>
-        );
-      })}
-      {/* 생존 게이지(W7-④) — 이름과 개수는 GM이 정해요 · 체력처럼 모두가 봐요 */}
-      {(c.face.gauges ?? []).map((g) => (
-        <div key={g.id} className={bagCss.bar} data-k="bar" data-zero={g.v <= 0 ? "1" : undefined} role="meter" aria-label={g.n} aria-valuemin={BAR.min} aria-valuemax={BAR.max} aria-valuenow={g.v} data-testid="gauge">
-          <span>{g.n}</span>
-          <div className={bagCss.bt} data-k="bt" data-b="gauge">
-            <i style={{ width: `${g.v}%` }} />
-          </div>
-          <em>
-            {g.v}
-            {BT.barTo}
-          </em>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** 걸린 효과 — 수치와 남은 길이까지 모두가 봐요(확정 2026-12-18) */
 export function Effects({ v, c, now }: { v: PlayView; c: PlayChar; now: number }) {

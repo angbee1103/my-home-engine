@@ -350,7 +350,7 @@ test("테마 넷: 상태 칸의 모양이 서로 다르고 · PC와 폰에서 �
       expect(await fits(p), `${style} ${where}`).toBe(true);
       // 글이 칸 밖으로 안 나가요(가방의 긴 이름은 두 줄에서 …으로 줄여요)
       const over = await p.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('[data-testid="status"] [data-k="bar"], [data-testid="status"] [data-k="chips"] li, [data-testid="status"] [data-k="eq"], [data-testid="status"] [data-k="eqt"], [data-testid="status"] [data-k="is"], [data-testid="status"] [data-k="pick"], [data-testid="status"] [data-k="mem"], [data-testid="status"] h3')]
+        [...document.querySelectorAll<HTMLElement>('[data-testid="status"] [data-k="bar"], [data-testid="status"] [data-k="gline"], [data-testid="status"] [data-k="gring"], [data-testid="status"] [data-k="chips"] li, [data-testid="status"] [data-k="eq"], [data-testid="status"] [data-k="eqt"], [data-testid="status"] [data-k="is"], [data-testid="status"] [data-k="pick"], [data-testid="status"] [data-k="mem"], [data-testid="status"] h3')]
           .filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1)
           .map((e) => `${e.dataset.k ?? e.tagName}:${e.textContent?.slice(0, 20)}`),
       );
@@ -368,7 +368,7 @@ test("테마 넷: 상태 칸의 모양이 서로 다르고 · PC와 폰에서 �
       await p.keyboard.press("Escape");
       await expect(p.getByTestId("char-pop")).not.toBeVisible();
     }
-    seen.add(await a.page.evaluate(() => ["bt", "is", "eqt", "pick", "mem"].map((k) => { const s = getComputedStyle(document.querySelector(`[data-testid="status"] [data-k="${k}"]`)!); return [s.border, s.borderRadius, s.clipPath, s.boxShadow, s.backgroundImage].join(); }).join("|")));
+    seen.add(await a.page.evaluate(() => ["gedge", "bt", "is", "eqt", "pick", "mem"].map((k) => { const s = getComputedStyle(document.querySelector(`[data-testid="status"] [data-k="${k}"]`)!); return [s.border, s.borderRadius, s.clipPath, s.boxShadow, s.backgroundImage].join(); }).join("|")));
   }
   expect(seen.size, "네 테마의 모양이 모두 달라요").toBe(LOOKS.length);
   for (const p of [g, a, m]) expect([...p.w.errors, ...p.w.csp]).toEqual([]);

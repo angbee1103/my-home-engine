@@ -25,7 +25,6 @@ export const BT = {
 
   /* 상태 칸 */
   barOf: (n: string, v: number) => `${n} ${v} / ${BAR.max}`,
-  barTo: ` / ${BAR.max}`,
   fx: "버프 · 너프",
   fxOff: "조건이 맞을 때만",
   fxSay: (t: string, from: string, end: string) => `${t} · ${from}${end ? ` · ${end}` : ""}`,
@@ -44,6 +43,8 @@ export const BT = {
   page: (i: number, n: number) => `${i} / ${n}쪽`,
   prev: "앞쪽",
   next: "다음 쪽",
+  gaugePrev: "게이지 앞쪽",
+  gaugeNext: "게이지 다음 쪽",
   loadFail: "가방을 불러오지 못했어요",
   retry: "다시 불러오기",
 

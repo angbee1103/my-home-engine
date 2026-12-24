@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { person } from "./helpers";
 
 /**
- * 세계형 W7-④ 화면 시험(진짜 서버 + 흉내 실시간 서버) — 상태 칸의 생존 게이지 막대(새로 고침 없이) · 0인 동안의 효과 · 채우는 아이템 · 펫 얻기와 펫창(먹이 · 이름 · 버프 줄 사람 · 놓아주기) ·
+ * 세계형 W7-④ 화면 시험(진짜 서버 + 흉내 실시간 서버) — 상태 칸의 생존 게이지(새로 고침 없이) · 개수마다의 모양(막대 · 고리 · 쪽) · 0인 동안의 효과 · 채우는 아이템 · 펫 얻기와 펫창(먹이 · 이름 · 버프 줄 사람 · 놓아주기) ·
  * 〈받을 것〉의 펫 · 떠난 펫 · 끈 세계 · 제어판 [다시 확인]의 반응 · 테마 넷(PC · 폰). 이름과 글은 지어낸 것이에요.
  */
 test.describe.configure({ mode: "serial" });
@@ -106,7 +106,8 @@ test("생존 게이지: 상태 칸에 GM이 지은 이름의 막대 넷 · 진�
   await expect(gauge(m.page, "배고픔")).toHaveAttribute("aria-valuenow", "100");
   await pressChip(m.page, "구호 상자를 연다");
   await expect(gauge(m.page, "배고픔")).toHaveAttribute("aria-valuenow", "95");
-  await expect(gauge(m.page, "체온")).toContainText("80 / 100");
+  await expect(gauge(m.page, "체온")).toHaveAttribute("aria-valuenow", "80");
+  await expect(gauge(m.page, "체온")).toHaveText(/80/);
   await shot(m.page, "01-gauge");
   await pressChip(m.page, "찬바람을 맞는다");
   await pressChip(m.page, "찬바람을 맞는다");
@@ -275,6 +276,61 @@ test("테마 넷: 게이지 막대 · 펫창이 PC와 폰에서 안 넘쳐요", 
       expect(small, `${at} 누르는 자리`).toEqual([]);
       expect(await fits(p), at).toBe(true);
     }
+  }
+  for (const p of [g, a, p2]) expect([...p.w.errors, ...p.w.csp]).toEqual([]);
+});
+
+test("생존 게이지 1 · 2개는 막대, 3개부터 고리, 8개를 넘으면 쪽 — 테마 넷 · PC · 폰에서 안 넘치고 스탯 칸은 그대로예요", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const [g, a, p2] = [await person(browser, GM), await person(browser, M2), await person(browser, M2, phone)];
+  await open(g.page);
+  // 세계의 게이지는 넷이라, 받은 자료의 줄 수만 바꿔 그려 봐요(긴 이름 · 0 · 위험 · 가득 포함 · 정신력도 켠 모습으로)
+  const LIST = [["배고픔", 50], ["체온", 0], ["여덟글자게이지는", 15], ["땔감", 100], ["갈증", 97], ["졸림", 75], ["청결", 20], ["산소", 21], ["불빛", 3], ["신앙심", 30], ["평판", 65], ["연료", 10]] as const;
+  let n = 1;
+  for (const x of [a, p2])
+    await x.page.route(/\/api\/door\/(w_play|_batch)$/, async (route) => {
+      const res = await route.fetch();
+      // 읽기 문은 한 요청에 모여 오기도 해서, 답 안의 캐릭터 겉(face)을 모두 찾아 바꿔요
+      const body = JSON.parse(await res.text(), (key, val) => (key === "men" && typeof val?.on === "boolean" ? { ...val, on: true } : key === "face" && val?.bars ? { ...val, gauges: LIST.slice(0, n).map(([name, v], i) => ({ id: `g${i}`, n: name, v })) } : val));
+      await route.fulfill({ response: res, json: body });
+    });
+  const stats = new Map<string, string>();
+  for (const [style, pal] of LOOKS) {
+    const d = (await door<Gm>(g.page, "w_get", [world], false)).design;
+    if (d.style !== style) await door(g.page, "w_save", [world, { style: { from: d.style, to: style }, pal: { from: d.pal, to: pal } }]);
+    for (const [p, where] of [[a.page, "pc"], [p2.page, "phone"]] as const)
+      for (n of [1, 2, 3, 12]) {
+        const at = `${style} ${where} ${n}개`;
+        await open(p);
+        await expect(p.getByTestId("play")).toHaveAttribute("data-style", style);
+        if (where === "phone") await p.getByTestId("play-tab-status").click();
+        const box = p.getByTestId("bars").filter({ visible: true });
+        await expect(box.getByTestId("gauge"), at).toHaveCount(Math.min(n, 8));
+        await expect(box.locator('[data-testid="gauge"][data-k="gring"]'), at).toHaveCount(n < 3 ? 0 : Math.min(n, 8));
+        await expect(box.getByTestId("bar-hp")).toBeVisible();
+        if (n === 1) {
+          const [one, pol] = await Promise.all([box.getByTestId("gauge").boundingBox(), box.getByTestId("bar-pol").boundingBox()]);
+          expect([Math.round(one!.x), Math.round(one!.width)], `${at} 왼쪽 자리`).toEqual([Math.round(pol!.x), Math.round(pol!.width)]);
+        }
+        await shot(p, `30-${style}-${where}-${n}`);
+        // 레트로 막대 끝의 도트는 막대 밖으로 이어지고 우물이 잘라요 — 잘리는 것은 넘침이 아니에요
+        const over = await box.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")].filter((e) => e.offsetParent && [e, e.parentElement!].every((x) => getComputedStyle(x).overflowX === "visible") && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => `${e.className} ${e.textContent?.slice(0, 20)}`));
+        expect(over, at).toEqual([]);
+        expect(await fits(p), at).toBe(true);
+        if (n === 12) {
+          await box.getByTestId("gauge-next").click();
+          await expect(box.getByTestId("gauge"), at).toHaveCount(4);
+          await expect(box.getByTestId("gauge").first()).toHaveAttribute("aria-label", "불빛");
+          await expect(box.getByTestId("gauge-next")).toBeDisabled();
+          const small = await box.evaluate((el) => [...el.querySelectorAll<HTMLElement>("button")].map((b) => Math.min(b.offsetWidth, b.offsetHeight)).filter((x) => x < 43.5));
+          expect(small, at).toEqual([]);
+        }
+        // 스탯 칸은 게이지 수와 상관없이 같은 모양 · 같은 크기
+        const st = await p.getByTestId("stats").filter({ visible: true }).evaluate((el) => [...el.children].map((e) => { const s = getComputedStyle(e); return [(e as HTMLElement).offsetWidth, (e as HTMLElement).offsetHeight, s.border, s.borderRadius, s.fontSize].join(); }).join("|"));
+        const key = `${style} ${where}`;
+        expect(st, `${at} 스탯`).toBe(stats.get(key) ?? st);
+        stats.set(key, st);
+      }
   }
   for (const p of [g, a, p2]) expect([...p.w.errors, ...p.w.csp]).toEqual([]);
 });
