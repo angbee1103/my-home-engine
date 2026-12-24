@@ -39,7 +39,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   join: ["people", "join"], max: ["people", "join"], per_char: ["people", "join"], spec: ["people", "join"], sys_name: ["people", "join"], sys_pic: ["people", "join"],
   style: ["design", "theme"], pal: ["design", "theme"], cust: ["design", "theme"], font: ["design", "font"], tfont: ["design", "font"],
   bgmOn: ["design", "bgm"], bgmYt: ["design", "bgm"], bgmList: ["design", "bgm"], bgmT: ["design", "bgm"], bgmVol: ["design", "bgm"],
-  stats: ["chr", "stat"], traits: ["chr", "trait"], total: ["chr", "make"], trMode: ["chr", "make"], trN: ["chr", "make"], approve: ["chr", "make"], skill: ["chr", "make"], pf: ["chr", "pf"],
+  stats: ["chr", "stat"], traits: ["chr", "trait"], total: ["chr", "make"], trMode: ["chr", "make"], trN: ["chr", "make"], approve: ["chr", "make"], skill: ["chr", "make"], skillSay: ["chr", "make"], pf: ["chr", "pf"],
   bars: ["chr", "bar"], items: ["chr", "pf"], money: ["chr", "pf"], bag: ["chr", "bag"], eq: ["chr", "bag"],
   acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"],
   dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
@@ -116,6 +116,8 @@ export function say(key: WorldFieldKey, v: unknown): string {
       return String(v);
     case "bag":
       return v === 0 ? BT.set.bag.free : `${Number(v)}${BT.set.bag.unit}`;
+    case "skillSay":
+      return v ? short(String(v)) : CT.set.make.sayNone;
     case "stats":
     case "traits":
     case "pf":

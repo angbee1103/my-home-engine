@@ -69,14 +69,15 @@ export function useSkill(all: ReadonlyMap<string, Sheet>, cast: Cast, d: SkillDe
 /**
  * 늘 붙어 있는 스킬의 줄 — 저장하지 않고 셀 때만 더해요(펫 버프 · 장소 효과와 같은 방식). 값은 그 캐릭터의 원래 점수와 지금 상태로(걸린 효과는 안 봐요 — 서로 부르지 않게 · 보는 화면과 같은 값이 되게)
  */
-export function skillRows(d: SkillDef | undefined, s: Sheet, kit: Kit): FxRow[] {
-  const eff = d ? effOf(d, kit) : [];
-  if (!d || !s.alive || !eff.length || eff.some((e) => e.dur !== "always")) return [];
+export const skillRows = (list: readonly SkillDef[], s: Sheet, kit: Kit): FxRow[] => list.flatMap((d, i) => rowsOf(d, i, s, kit));
+function rowsOf(d: SkillDef, nth: number, s: Sheet, kit: Kit): FxRow[] {
+  const eff = effOf(d, kit);
+  if (!s.alive || !eff.length || eff.some((e) => e.dur !== "always")) return [];
   const bare: Sheet = { ...s, fx: [] };
   const even: Kit = { ...kit, live: undefined, stay: undefined, skillFx: undefined, roll: (n, m) => Math.round((n * (m + 1)) / 2) };
   return eff.flatMap((e, i): FxRow[] => {
     const amt = e.parts.length ? amountOf(e, bare, bare, even) : 0;
     if (e.parts.length && amt === 0) return [];
-    return [{ id: `sk:${i}`, k: e.k, pick: e.pick, amt, unit: e.unit, cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null, ctx: "skill", from: d.n, ref: null, ends: "perm", left: null, until: null, ord: 50_000 + i }];
+    return [{ id: `sk:${nth}:${i}`, k: e.k, pick: e.pick, amt, unit: e.unit, cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null, ctx: "skill", from: d.n, ref: null, ends: "perm", left: null, until: null, ord: 50_000 + nth * SKILL.eff + i }];
   });
 }

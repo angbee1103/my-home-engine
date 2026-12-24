@@ -2,7 +2,7 @@
  * 스킬 · 협동 스킬(시스템 "유대 · 스킬" — W7-⑤ · 기획서 2장 · 시안 11-3 `KD.sk` · `KD.cp` · D11-W7-5).
  *
  * - ★ 열쇠(배포 뒤 못 바꿔요):
- *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · pic(주인이 넣은 그림)
+ *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · pic(주인이 넣은 그림) · say(주인이 적은 대사) · desc(주인이 적은 설명)
  *   협동 스킬(목록 `coop_skill`): d(설명) · ppl("2" 두 명 · "3" 세 명 이상) · bond(쓸 수 있는 유대) + 위의 eff ~ costN
  *   `costA`(어느 행동 횟수인지)는 시안에 고르는 칸이 없어서 더한 것이에요(D11-W7-5 3장).
  * - 효과의 검사는 붙일 때 한 번(checkSkill) · 쓸 때 또 한 번(세계의 스탯이 그사이 없어졌을 수 있어서).
@@ -14,7 +14,7 @@ import { effectLater } from "./engine/apply";
 import { validEffect, type EffectWorld } from "./engine/valid";
 import { BARS, type BarKey } from "./keys";
 import { BOND, CHAR_LIMITS, SKILL as S } from "./limits";
-import { lineText } from "./text-clean";
+import { bodyText, lineText } from "./text-clean";
 
 export const SKILL_CNT = ["bat", "day", "world", "inf"] as const;
 export type SkillCnt = (typeof SKILL_CNT)[number];
@@ -22,7 +22,7 @@ export const SKILL_COST = ["none", "bar", "item", "act"] as const;
 export type SkillCost = (typeof SKILL_COST)[number];
 /** 스킬과 협동 스킬이 같이 쓰는 칸 */
 export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number };
-export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null };
+export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null; /** 쓸 때 나오는 대사 · 설명(주인이 적음 · 비울 수 있음) */ say: string; desc: string };
 export type CoopDef = SkillUse & { id: string; n: string; d: string; ppl: "2" | "3"; bond: number };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -44,7 +44,7 @@ function readUse(d: Raw): SkillUse {
 }
 export function readSkill(id: string, name: string, raw: unknown, owner: string): SkillDef {
   const d = obj(raw);
-  return { id, owner, n: text(name, CHAR_LIMITS.skill.n), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, ...readUse(d) };
+  return { id, owner, n: text(name, CHAR_LIMITS.skill.n), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, say: bodyText(d.say, S.say) ?? "", desc: bodyText(d.desc, S.desc) ?? "", ...readUse(d) };
 }
 export function readCoop(id: string, name: string, raw: unknown): CoopDef {
   const d = obj(raw);

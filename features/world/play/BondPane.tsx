@@ -6,19 +6,22 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { Pager } from "@/components/common/list/Pager";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { useDoor } from "@/lib/data/useDoor";
 import { bondStageAt } from "@/lib/world/bonds";
 import { w_bond, w_bond_pin, w_skill_use } from "@/lib/world/data";
+import { SKILL } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { UT as T } from "@/lib/world/textBond";
 import { KT } from "@/lib/world/textCraft";
 import type { BondView } from "@/lib/world/types";
 import { SkillPicButtons, SkillPicView } from "../char/SkillPic";
+import { SkillTextButton } from "../char/SkillText";
 import world from "../world.module.css";
 import play from "./play.module.css";
 import styles from "./quest.module.css";
-import { Bar, Facts, PaneWait, WhoPick, useFresh, useMake, useWho, type PaneProps } from "./SysParts";
+import { Bar, Facts, PaneWait, Row, WhoPick, useFresh, useMake, useWho, type PaneProps } from "./SysParts";
 
 type Tab = keyof typeof T.tabs;
 type Skill = NonNullable<BondView["skill"]>["list"][number];
@@ -70,12 +73,45 @@ function Skills({ at, got, s, onDone, refetch }: { at: string; got: BondView; s:
           {s.wait ? T.why.wait : T.noSkill}
         </p>
       ) : (
-        s.list.map((k) => <SkillCard key={k.id} at={at} got={got} s={s} k={k} onDone={onDone} refetch={refetch} />)
+        <SkillList at={at} got={got} s={s} onDone={onDone} refetch={refetch} />
       )}
     </>
   );
 }
-function SkillCard({ at, got, s, k, onDone, refetch }: { at: string; got: BondView; s: NonNullable<BondView["skill"]>; k: Skill; onDone: () => void; refetch: () => void }) {
+type SkillsProps = { at: string; got: BondView; s: NonNullable<BondView["skill"]>; onDone: () => void; refetch: () => void };
+/** 하나면 펼친 채 · 여럿이면 이름 줄을 눌러 펼쳐요(많으면 쪽으로) */
+function SkillList(p: SkillsProps) {
+  const { list } = p.s;
+  const [open, setOpen] = useState<string | null>(list[0]?.id ?? null);
+  const [page, setPage] = useState(1);
+  const one = list[0]!;
+  if (list.length === 1)
+    return (
+      <section className={styles.it} data-k="qit" aria-label={one.n} data-testid="skill-card">
+        <div className={styles.petHead}>
+          <span>
+            <b data-testid="skill-name">{one.n}</b>
+          </span>
+        </div>
+        <SkillBody key={one.id} {...p} k={one} />
+      </section>
+    );
+  const pages = Math.ceil(list.length / SKILL.page);
+  const at = Math.min(page, pages);
+  return (
+    <>
+      <ul className={styles.list} data-testid="skill-list">
+        {list.slice((at - 1) * SKILL.page, at * SKILL.page).map((k) => (
+          <Row key={k.id} testId="skill-row" name={k.n} sub={k.eff} mark={k.cnt} open={open === k.id} onOpen={() => setOpen(open === k.id ? null : k.id)}>
+            <SkillBody {...p} k={k} />
+          </Row>
+        ))}
+      </ul>
+      {pages > 1 ? <Pager page={at} pages={pages} onGo={setPage} /> : null}
+    </>
+  );
+}
+function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill }) {
   const me = got.char.id;
   const [to, setTo] = useState("");
   const act = useMake(onDone);
@@ -83,14 +119,9 @@ function SkillCard({ at, got, s, k, onDone, refetch }: { at: string; got: BondVi
   const pick = s.mates.some((m) => m.id === to) ? to : (s.mates.find((m) => m.id === me)?.id ?? s.mates[0]?.id ?? "");
   const why = k.kind === "always" ? T.why.always : k.why === "skill_bat" ? T.why.bat : k.why === "skill_cnt" ? (k.day ? T.why.cntDay : T.why.cnt) : k.why === "skill_cost" ? T.why.cost : k.why ? whyText(k.why, KT.actFail) : "";
   return (
-    <section className={styles.it} data-k="qit" aria-label={k.n} data-testid="skill-card">
-      <div className={styles.petHead}>
-        <span>
-          <b data-testid="skill-name">{k.n}</b>
-        </span>
-      </div>
+    <>
       <SkillPicView name={k.n} file={k.pic} />
-      <Facts rows={[[T.rows.eff, k.eff], [T.rows.when, k.when], ...(k.cnt ? ([[T.rows.cnt, k.cnt]] as const) : []), ...(k.cost ? ([[T.rows.cost, k.cost]] as const) : []), [T.rows.pic, k.pic ? T.picHas : T.picNone]]} />
+      <Facts rows={[...(k.say ? ([[T.textRows.say, k.say]] as const) : []), ...(k.desc ? ([[T.textRows.desc, k.desc]] as const) : []), [T.rows.eff, k.eff], [T.rows.when, k.when], ...(k.cnt ? ([[T.rows.cnt, k.cnt]] as const) : []), ...(k.cost ? ([[T.rows.cost, k.cost]] as const) : []), [T.rows.pic, k.pic ? T.picHas : T.picNone]]} />
       {k.kind === "use" && got.own ? (
         <>
           {k.aims ? (
@@ -117,8 +148,13 @@ function SkillCard({ at, got, s, k, onDone, refetch }: { at: string; got: BondVi
           {why}
         </p>
       ) : null}
-      {got.own ? <SkillPicButtons id={me} name={k.n} file={k.pic} onDone={refetch} /> : null}
-    </section>
+      {got.own ? (
+        <div className={styles.acts}>
+          <SkillTextButton id={me} k={k} onDone={refetch} />
+          <SkillPicButtons id={me} skill={k.id} name={k.n} file={k.pic} onDone={refetch} />
+        </div>
+      ) : null}
+    </>
   );
 }
 

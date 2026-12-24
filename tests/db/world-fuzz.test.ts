@@ -139,7 +139,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skill: k.skill, skillFx: k.skillFx }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 

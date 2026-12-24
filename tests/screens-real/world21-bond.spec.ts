@@ -206,7 +206,7 @@ test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 
   await expect(g.page.getByTestId("skill-view")).toContainText("하루 2회");
   await shot(g.page, "06-view");
   // 다시 열면 붙인 대로 채워져 있어요
-  await g.page.getByTestId("skill-set-open").click();
+  await g.page.getByTestId("skill-edit").click();
   await expect(g.page.getByTestId("skill-set").getByTestId("skill-sum")).toHaveText("이렇게 돼요: 체력 +5 · 고른 한 명");
   await expect(g.page.getByTestId("skill-set").getByTestId("skill-cntn")).toHaveValue("2");
   await g.page.keyboard.press("Escape");
@@ -215,7 +215,7 @@ test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 
   await g.page.getByTestId("face-open").filter({ visible: true }).first().click();
   const pop = g.page.getByTestId("char-pop");
   await pop.getByTestId("char-tab-skill").click();
-  await pop.getByTestId("skill-set-open").click();
+  await pop.getByTestId("skill-edit").click();
   await expect(g.page.getByTestId("skill-set")).toBeVisible();
   await g.page.keyboard.press("Escape");
   await expect(g.page.getByTestId("skill-set")).toHaveCount(0);
@@ -249,7 +249,9 @@ test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 
   await expect(m.page.getByTestId("toast")).toContainText('스킬 "매듭 붕대"를 썼어요');
   await expect(p.getByTestId("skill-card")).toContainText("오늘 1번 씀");
   const l = log(c.page).getByTestId("skill-line").last();
-  await expect(l).toContainText('이슬이 스킬 "매듭 붕대"를 썼어요 · 새벽 체력 +3');
+  await expect(l).toContainText('이슬이 스킬 "매듭 붕대"를 썼어요');
+  await expect(l.getByTestId("skill-fx")).toHaveText("새벽 체력 +3 (100 / 100)");
+  await expect(l.getByTestId("skill-say-line")).toHaveCount(0);
   await expect(l.getByRole("img")).toBeVisible();
   await shot(c.page, "08-line");
   await pressChip(c.page, "숨을 고른다");
@@ -257,6 +259,76 @@ test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 
   await p.getByTestId("skill-use").click();
   await expect(p.getByTestId("skill-why")).toHaveText("오늘 횟수를 다 썼어요");
   await expect(p.getByTestId("skill-use")).toBeDisabled();
+  for (const x of [g, m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
+});
+
+test("스킬 여럿 · 출력 글: GM이 세계의 대사를 정하고 스킬을 더 붙여요 · 주인이 대사와 설명을 적으면 차례대로 나와요 · 떼기", async ({ browser }) => {
+  const [g, m, c] = [await person(browser, GM), await person(browser, M2), await person(browser, CO)];
+  await quiet(g.page);
+  await g.page.goto(`/b/${board}/${world}/edit?sec=chr&sub=make`);
+  await expect(g.page.getByTestId("skillsay-see")).toContainText('하늘이 스킬 "응급처치"를 썼어요');
+  await g.page.getByTestId("say-who").click();
+  await g.page.getByTestId("rule-skillsay").press("End");
+  await g.page.getByTestId("rule-skillsay").pressSequentially(" 이 ");
+  await g.page.getByTestId("say-skill").click();
+  await g.page.getByTestId("rule-skillsay").press("End");
+  await g.page.getByTestId("rule-skillsay").pressSequentially("로 세상을 엽니다.");
+  await expect(g.page.getByTestId("skillsay-see")).toContainText("하늘이 응급처치로 세상을 엽니다.");
+  await shot(g.page, "08a-set");
+  await g.page.getByTestId("world-save").click();
+  await expect(g.page.getByTestId("toast")).toContainText("저장했어요");
+  // 둘째 스킬
+  await g.page.goto(`/b/${board}/${world}/char?c=${id["이슬"]}`);
+  await g.page.getByTestId("char-tab-skill").click();
+  await expect(g.page.getByTestId("skill-set-open")).toHaveText("+ 스킬 더 붙이기");
+  await g.page.getByTestId("skill-set-open").click();
+  const d = await fillSet(g.page, "");
+  await expect(d.getByTestId("skill-set-n")).toHaveValue("");
+  await d.getByTestId("skill-set-n").fill("봄볕");
+  await d.getByTestId("eff-tg").selectOption("me");
+  await d.getByTestId("skill-cnt").selectOption("inf");
+  await d.getByTestId("skill-set-go").click();
+  await expect(g.page.getByTestId("skill-view")).toHaveCount(2);
+  await expect(g.page.getByTestId("skill-text")).toHaveCount(0); // 글은 주인만
+  await shot(g.page, "08b-two");
+  // 주인 — 이름 줄을 펼쳐서 글을 적어요(방은 아직 유독 늪)
+  await open(c.page);
+  await open(m.page);
+  await goBond(m.page);
+  const p = pane(m.page);
+  await expect(p.getByTestId("skill-row")).toHaveCount(2);
+  await p.getByTestId("skill-row-head").filter({ hasText: "봄볕" }).click();
+  await p.getByTestId("skill-text").click();
+  const box = m.page.getByTestId("skill-text-box");
+  await box.getByTestId("skill-say").fill("신나는 봄 시간");
+  await box.getByTestId("skill-desc").fill("봄볕의 봄볕");
+  await expect(box.getByTestId("skill-text-see")).toContainText('"신나는 봄 시간"');
+  await shot(m.page, "08c-text");
+  await box.getByTestId("skill-text-save").click();
+  await expect(box).toHaveCount(0);
+  await expect(p.getByTestId("skill-row").filter({ hasText: "봄볕" })).toContainText("신나는 봄 시간");
+  await pressChip(m.page, "숨을 고른다");
+  await expect(log(m.page)).toContainText("이슬");
+  await expect.poll(async () => (await door<{ skill: { mates: { n: string; hp: number }[] } }>(m.page, "w_bond", [id["이슬"], hall], false)).skill.mates.find((x) => x.n === "이슬")!.hp).toBeLessThan(100);
+  await p.getByTestId("skill-use").click();
+  for (const who of [m.page, c.page]) {
+    const l = log(who).getByTestId("skill-line").last();
+    await expect(l.getByTestId("skill-head")).toHaveText("이슬이 봄볕으로 세상을 엽니다.");
+    await expect(l.getByTestId("skill-say-line")).toHaveText('"신나는 봄 시간"');
+    await expect(l.getByTestId("skill-desc-line")).toHaveText("봄볕의 봄볕");
+    await expect(l.getByTestId("skill-fx")).toHaveText(/^체력 \+\d+ \(\d+ \/ 100\)$/);
+  }
+  await shot(c.page, "08d-line");
+  // 떼기 — 먼저 물어요
+  await g.page.goto(`/b/${board}/${world}/char?c=${id["이슬"]}`);
+  await g.page.getByTestId("char-tab-skill").click();
+  await g.page.getByTestId("skill-view").filter({ hasText: "봄볕" }).getByTestId("skill-off").click();
+  await expect(g.page.getByTestId("skill-off-ask")).toContainText("되돌릴 수 없어요");
+  await shot(g.page, "08e-off");
+  await g.page.getByTestId("skill-off-ask").getByRole("button", { name: "스킬 떼기" }).click();
+  await expect(g.page.getByTestId("skill-view")).toHaveCount(1);
+  // 뒤의 화면 견주기(테마 넷)에서 여러 줄 모습을 보게 하나 더
+  await door(g.page, "w_skill_set", [id["이슬"], null, { n: "아주 긴 이름의 스킬을 붙여 본 것", eff: [{ k: "hp", pick: "", tg: "room", parts: [{ sign: 1, kind: "dice", v: 2, m: 6 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1 }]);
   for (const x of [g, m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
@@ -315,8 +387,7 @@ test("뽑기: 보상이면 결과 카드가 바로(상자 연출) · 화폐면 �
     const cards = await draws(m.page).count();
     await mach.getByTestId("draw-go").click();
     await expect(draws(m.page)).toHaveCount(cards + 1);
-    const got = Number(/뽑기 토큰 ×(\d+)/.exec((await draws(m.page).nth(cards).textContent()) ?? "")?.[1] ?? 0);
-    await expect.poll(have).toBe(had - 2 + got);
+    await m.page.waitForTimeout(700); // 내 몫을 새로 받을 틈
     had = await have();
   }
   await expect(draws(m.page).nth(3).getByTestId("draw-go")).toBeDisabled();

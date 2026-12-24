@@ -17,7 +17,6 @@ export const UT = {
         ...(open.length ? [`협동 스킬 ${open.map((n) => `"${n}"`).join(" · ")}${josa(open[open.length - 1]!, "이/가")} 열렸어요`] : []),
       ].filter(Boolean).join(" · "),
     many: (who: readonly string[], name: string, by: number | null) => `${who.join(" · ")} — 서로의 ${withJosa(name, "이/가")} ${by === null ? "바뀌었어요" : `${sign(by)}씩 바뀌었어요`}`,
-    skill: (who: string, n: string, fx: string) => `${withJosa(who, "이/가")} 스킬 "${n}"${josa(n, "을/를")} 썼어요${fx ? ` · ${fx}` : ""}`,
     draw: (name: string, who: string, got: string) => `[뽑기] ${name} — ${withJosa(who, "이/가")} ${withJosa(got, "을/를")} 얻었어요`,
     drawMany: (name: string, who: string, n: number) => `[뽑기] ${name} — ${withJosa(who, "이/가")} ${num(n)}번 뽑았어요`,
     open: (name: string) => `[뽑기] ${name}`,
@@ -47,6 +46,13 @@ export const UT = {
   costBar: (n: string, pol: boolean, v: number) => `${n} ${pol ? "+" : "−"}${num(v)}`,
   costItem: (n: string, v: number) => `${n} ×${num(v)}`,
   costAct: (n: string, v: number) => `행동 횟수 "${n}" ${num(v)}번`,
+  textRows: { say: "대사", desc: "설명" },
+  text: {
+    open: "대사 · 설명 쓰기", edit: "대사 · 설명 고치기", title: (n: string) => `"${n}" 대사 · 설명`,
+    say: "대사", sayPh: "예: 조금만 참아.", desc: "스킬 설명", descPh: "예: 낡은 붕대를 단단히 감는다.",
+    note: "스킬을 쓰면 세계의 대사 다음에 대사 → 설명 → 효과 차례로 대화방에 나와요. 비워 둔 것은 안 나와요. 대사는 따옴표를 저절로 붙여요.",
+    see: "이렇게 이어서 나와요", save: "저장", done: (n: string) => `"${n}" 스킬의 글을 저장했어요`,
+  },
   picHas: "있음 — 쓸 때 대화방에 같이 나와요",
   picNone: "없음 — 글만 나와요",
   picWho: "그림은 이 캐릭터 주인이 넣어요",
@@ -126,7 +132,13 @@ export const UT = {
   /* GM의 스킬 효과 붙이기 */
   set: {
     open: "스킬 효과 붙이기",
+    more: "+ 스킬 더 붙이기",
     edit: "스킬 효과 고치기",
+    off: "스킬 떼기",
+    offAsk: (n: string) => `"${n}" 스킬을 뗄까요?`,
+    offBody: "주인이 넣은 그림과 대사, 설명도 같이 지워져요. 되돌릴 수 없어요.",
+    offDone: (n: string) => `"${n}" 스킬을 뗐어요`,
+    dead: "지금 쓸 수 있는 효과가 없어요 — 효과를 고쳐 주세요.",
     need: "스킬 효과를 붙여야 승인할 수 있어요 — 스킬 탭에 주인이 적은 글이 있어요.",
     needShort: "스킬 효과를 붙이면 승인할 수 있어요 — [보기]에서 붙여요",
     late: "바로 참여한 캐릭터라 스킬 효과가 아직 없어요 — 붙이기 전엔 쓸 수 없어요.",
@@ -177,6 +189,6 @@ export const UT = {
     done: "스킬 효과를 붙였어요 · 주인에게 알림이 가요",
     saved: "스킬 효과를 고쳤어요 · 주인에게 알림이 가요",
     fail: "스킬 효과를 못 붙였어요",
-    foot: "이미 걸린 효과는 끝날 때까지 예전 값이에요. 주인이 적은 글은 그대로 남아요.",
+    foot: "이미 걸린 효과는 끝날 때까지 예전 값이에요. 주인이 적은 글과 그림은 그대로 남아요.",
   },
 } as const;

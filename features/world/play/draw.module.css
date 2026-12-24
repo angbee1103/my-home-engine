@@ -102,9 +102,32 @@
 .skill {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  max-width: 100%;
-  margin: 0 auto;
+  gap: 10px;
+  width: 100%;
+}
+
+.skill [data-testid="skill-fx"] {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.skill p {
+  margin: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.skill .say {
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.skill .desc {
+  line-height: 1.7;
 }
 
 .skill .skillPic {

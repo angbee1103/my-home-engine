@@ -108,10 +108,10 @@ describe("스킬", () => {
   it("늘 붙어 있는 스킬은 셀 때만 더해요 — 죽으면 없음 · 값은 원래 점수로", () => {
     const d = SK({ eff: [fx("stat", 0, { pick: "s1", dur: "always", parts: [{ sign: 1, kind: "stat", v: "s2", mul: 1, who: "me" }] })], cost: "none" });
     const s = sheet("a");
-    const rows = skillRows(d, s, kitOf());
-    expect(rows).toMatchObject([{ id: "sk:0", k: "stat", pick: "s1", amt: 3, from: "응급처치", ends: "perm" }]);
+    const rows = skillRows([d], s, kitOf());
+    expect(rows).toMatchObject([{ id: "sk:0:0", k: "stat", pick: "s1", amt: 3, from: "응급처치", ends: "perm" }]);
     expect(scoreOf(s, kitOf({ skillFx: new Map([["a", rows]]) }), "stat", "s1")).toBe(8);
-    expect([skillRows(d, { ...s, alive: false }, kitOf()), skillRows(SK(), s, kitOf()), skillRows(undefined, s, kitOf())]).toEqual([[], [], []]);
+    expect([skillRows([d], { ...s, alive: false }, kitOf()), skillRows([SK()], s, kitOf()), skillRows([], s, kitOf())]).toEqual([[], [], []]);
   });
   it("효과의 글: 무엇을 · 얼마 동안 · 누구에게", () => {
     const t = (e: object) => effectText(e as never, RULES, () => "배고픔");

@@ -40,7 +40,7 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
   const [big, setBig] = useState(false);
   const [ask, setAsk] = useState<AskSpec | null>(null);
   const [busy, setBusy] = useState(false);
-  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || c.rules.skill || c.skill || c.skillSet);
+  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || c.rules.skill || c.skill || c.skills.length > 0);
   const gone = c.owner === null;
   const notes: { t: string; warn?: boolean }[] = [];
   if (c.state === "wait") notes.push({ t: c.mine ? CT.waitMine : CT.waitGm(c.owner ?? "") });
@@ -49,7 +49,7 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
   // 스킬 효과(W7-⑤) — 승인을 기다리면 붙여야 승인 · 바로 참여한 캐릭터면 아직 못 쓴다는 한 줄
   const need = c.state === "wait" && c.can.need;
   if (c.gm && need) notes.push({ t: UT.set.need, warn: true });
-  if (c.gm && c.state === "ok" && c.can.skill && c.skill && !c.skillSet) notes.push({ t: UT.set.late, warn: true });
+  if (c.gm && c.state === "ok" && c.can.skill && c.skill && !c.skills.length) notes.push({ t: UT.set.late, warn: true });
   if (c.can.stop) notes.push({ t: whyText(c.can.stop, WT.failed) });
 
   const cancel = () =>

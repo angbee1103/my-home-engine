@@ -13,6 +13,8 @@ import { stunned } from "../../engine/sheet";
 import { turnOver } from "../../engine/lively";
 import type { CharBody } from "../../keys";
 import { BOND } from "../../limits";
+import type { SkillCard } from "../../flowCards";
+import { skillHead, skillText } from "../../skillSay";
 import { UT } from "../../textBond";
 import { RT } from "../../textRun";
 import type { BondView, MakeDone } from "../../types";
@@ -70,8 +72,8 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
     });
     // 협동 스킬 — 이 캐릭터에게 하나라도 열린 것만 내용을 보내요(아직 안 열린 것은 처음 열리는 유대만)
     const opened = new Set(others.flatMap((o) => o.open));
-    const def = kit.skill?.(id);
-    const uses = [...K.coops.filter((_, i) => opened.has(i)), ...(see && def ? [def] : [])];
+    const defs = kit.skills?.(id) ?? [];
+    const uses = [...K.coops.filter((_, i) => opened.has(i)), ...(see ? defs : [])];
     const gauges = new Map((kit.live?.gauges ?? []).map((g) => [g.id, g.n]));
     const items = await namesIn(ctx, w.id, uses.flatMap((u) => (u.cost === "item" && u.costI ? [u.costI] : [])));
     const names = { item: (x: string) => items.get(x) ?? UT.draw.noItem, gauge: (x: string) => gauges.get(x) ?? "" };
@@ -84,10 +86,12 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
     const can = !!here && own && worldCan(v, "bond.act", { ...w.t, done: at!.done, own, in_room: true, body: here.body as CharBody }).result === "ok";
     let skill: BondView["skill"] = null;
     if (see) {
-      const key = def ? skillKey(def, id, kit) : null;
-      const [n] = key ? ((await tx`select n from app.w_counters where world_id = ${w.id} and k = ${key}`) as unknown as Raw[]) : [];
-      const used = Number(n?.n ?? 0);
-      const list = def ? [skillFace(def, kit, l.w.rules, names, used)].filter((f) => f.kind !== "none").map((f) => ({ ...f, why: skillWhy(def, s, used, kit), day: def.cnt === "day" })) : [];
+      const keys = defs.flatMap((d) => skillKey(d, id, kit) ?? []);
+      const cnts = new Map((keys.length ? ((await tx`select k, n from app.w_counters where world_id = ${w.id} and k = any(${keys})`) as unknown as Raw[]) : []).map((r) => [r.k as string, Number(r.n)]));
+      const list = defs.map((d) => {
+        const used = cnts.get(skillKey(d, id, kit) ?? "") ?? 0;
+        return { ...skillFace(d, kit, l.w.rules, names, used), why: skillWhy(d, s, used, kit), day: d.cnt === "day" };
+      }).filter((f) => f.kind !== "none");
       const live = (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body !== "dead");
       const bars = live.length && list.some((f) => f.aims) ? new Map(((await tx`select character_id, hp from app.w_char_state where character_id = any(${live.map((x) => x.id)})`) as unknown as Raw[]).map((x) => [x.character_id as string, Number(x.hp)])) : new Map<string, number>();
       skill = { on: l.w.rules.skill, wait: l.w.rules.skill && !list.length && !!c.skill_req, list, mates: live.map((x) => ({ id: x.id, n: x.name, hp: bars.get(x.id) ?? l.w.rules.bars.hp.start })), hpName: l.w.rules.bars.hp.on ? l.w.rules.bars.hp.n : "" };
@@ -143,9 +147,9 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | null }, 
       ctx, "w_skill_use", "bond", input, [],
       ({ x, me, s }) => {
         const kit = x.l.w.kit;
-        const d = kit.skill?.(me);
+        const d = kit.skills?.(me).find((k) => k.id === input.what);
         // 남의 스킬 · 없는 스킬 · 효과를 안 붙인 스킬 = 모두 같은 답(Y139)
-        if (!d || d.id !== input.what) return stop("skill_none");
+        if (!d) return stop("skill_none");
         // "행동 못 함"(모든 행동)이면 못 쓰고, 그렇게 누른 것도 한 턴이에요(가방과 같게 — D6b 9장)
         if (stunned(s, "talk") && s.fx.some((f) => f.k === "stun" && f.pick === "all")) {
           x.b.sheets.set(me, turnOver(s, kit));
@@ -165,11 +169,13 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | null }, 
         const name = (id: string) => got.all.get(id)?.name ?? "";
         const bonds = got.changes.filter((c): c is BondChange => c.t === "bond");
         const whos = [...new Set(got.changes.filter((c) => c.t !== "bond").map((c) => c.who))];
-        const fx = whos.flatMap((id) => { const t = changeText(got.changes.filter((c) => c.who === id && c.t !== "bond"), got.all.get(id)!, kit); return t ? [`${name(id)} ${t}`] : []; }).join(" · ");
-        emit(x.b, kit, { room: x.b.room, kind: "skill", scope: "room", to: [], by: null, name: "", text: UT.line.skill(s.name, d.n, fx), card: { v: 1, t: "skill", who: { id: me, n: s.name }, name: d.n, pic: d.pic } });
+        const fx = whos.flatMap((id) => { const t = changeText(got.changes.filter((c) => c.who === id && c.t !== "bond"), got.all.get(id)!, kit); return t ? [whos.length === 1 && id === me ? t : `${name(id)} ${t}`] : []; });
+        // 나오는 차례(확정 2026-12-24): 세계의 대사 → "대사" → 설명 → 바뀐 것
+        const card: SkillCard = { v: 1, t: "skill", who: { id: me, n: s.name }, name: d.n, pic: d.pic, head: skillHead(x.l.w.rules.skillSay, s.name, d.n), say: d.say, desc: d.desc, fx };
+        emit(x.b, kit, { room: x.b.room, kind: "skill", scope: "room", to: [], by: null, name: "", text: skillText(card), card });
         for (const t of bondLines(bonds, name, kit)) emit(x.b, kit, { room: x.b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: t });
         return { res: { win: true, text: UT.used(d.n) } };
       },
-      (l) => { const own = l.w.kit.skill?.(String(input.char)); const k = own ? skillKey(own, String(input.char), l.w.kit) : null; return k ? [k] : []; },
+      (l) => (l.w.kit.skills?.(String(input.char)) ?? []).filter((k) => k.id === input.what).flatMap((k) => skillKey(k, String(input.char), l.w.kit) ?? []),
     ),
 });

@@ -11,7 +11,7 @@
 import { lineText } from "./text-clean";
 import { ACTS, TRAIT_EFFECTS, unitOf, type EffectKey } from "./engine/effects";
 import { BARS, EQ_KINDS, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
-import { BAG, BAR, EFFECT, RULE_LIMITS as R, TIME } from "./limits";
+import { BAG, BAR, EFFECT, RULE_LIMITS as R, SKILL, TIME } from "./limits";
 
 export type StatDef = { id: string; n: string; d: string };
 /** e = 효과 종류(빈 글자 = 없음) · u = 숫자 / % · v = 1점당 값 */
@@ -31,13 +31,13 @@ export const REFILLS = ["day", "gm", "both"] as const;
 /** 채우는 기준(★ D11 7장 · 13-6 `refillBase`): 실제 하루 / 세계 일차 */
 export const REFILL_BASES = ["real", "day"] as const;
 export type CharRules = {
-  stats: StatDef[]; traits: TraitDef[]; total: number; trMode: TraitMode; trN: number; skill: boolean; pf: PfDef[];
+  stats: StatDef[]; traits: TraitDef[]; total: number; trMode: TraitMode; trN: number; skill: boolean; /** 스킬을 쓸 때 대화방에 나오는 세계의 대사(★ skillSay.ts — 비우면 처음 글) */ skillSay: string; pf: PfDef[];
   bars: Record<BarKey, BarDef>; items: StartItem[]; money: number; /** 0 = 제한 없음 */ bag: number; eq: EqDef[];
   /** 행동 횟수 — 종류마다 하루 몇 번(0 = 무제한) · 채우기 · 채우는 시각(한국 시각) · 채우는 기준 */
   acts: Record<ActKind, number>; refill: (typeof REFILLS)[number]; refillH: number; refillBase: (typeof REFILL_BASES)[number];
 };
 export type RuleKey = keyof CharRules;
-export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase"];
+export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "skillSay", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase"];
 /** 상태의 원래 이름(설정 화면 · 이름을 비웠을 때) */
 export const BAR_NAME: Record<BarKey, string> = { hp: "체력", pol: "오염도", men: "정신력" };
 
@@ -58,6 +58,7 @@ export const RULES_0: CharRules = {
   trMode: "none",
   trN: R.trN0,
   skill: true,
+  skillSay: "",
   pf: [
     { id: "p1", n: "키", ml: false },
     { id: "p2", n: "특징", ml: true },
@@ -168,6 +169,8 @@ export function checkRule(key: RuleKey, raw: unknown): { value: CharRules[RuleKe
       return wrap((TRAIT_MODES as readonly unknown[]).includes(raw) ? (raw as TraitMode) : null);
     case "skill":
       return wrap(typeof raw === "boolean" ? raw : null);
+    case "skillSay":
+      return wrap(lineText(raw, SKILL.head));
     case "bars":
       return wrap(readBars(raw));
     case "items":
@@ -215,7 +218,7 @@ export function readRules(raw: unknown): CharRules {
   };
   const stats = get("stats");
   const lim = totalRange(stats.length);
-  return { stats, traits: get("traits"), total: Math.min(lim.max, Math.max(lim.min, get("total"))), trMode: get("trMode"), trN: get("trN"), skill: get("skill"), pf: get("pf"), bars: get("bars"), items: get("items"), money: get("money"), bag: get("bag"), eq: get("eq"),
+  return { stats, traits: get("traits"), total: Math.min(lim.max, Math.max(lim.min, get("total"))), trMode: get("trMode"), trN: get("trN"), skill: get("skill"), skillSay: get("skillSay"), pf: get("pf"), bars: get("bars"), items: get("items"), money: get("money"), bag: get("bag"), eq: get("eq"),
     acts: get("acts"), refill: get("refill"), refillH: get("refillH"), refillBase: get("refillBase") };
 }
 

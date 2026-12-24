@@ -56,8 +56,8 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
       stats: statsOf(r.stats, rules),
       traits: traitsOf(r.traits, rules),
       skill: (r.skill_req as SkillReq | null) ?? null,
-      skillSet: sk?.face ?? null,
-      skillRaw: gm ? (sk?.raw ?? null) : null,
+      skills: (sk?.faces ?? []).map((f) => (gm || mine ? f : { ...f, say: "" })),
+      skillRaws: gm ? (sk?.raws ?? []) : [],
       asked: iso(r.asked_at),
       can: { edit: edit.result === "ok", decide: decide?.result === "ok", stop: stopped, skill: gm && !!sk?.on && owner !== null && worldCan(v, "skill.set", { ...w.t, state }).result === "ok", need: !!sk?.need },
     });

@@ -588,9 +588,28 @@
 }
 
 .skillBtns {
+  margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.skillRows dd,
+.see {
+  white-space: pre-wrap;
+}
+
+.skill:has(.skillRows) {
+  padding-bottom: 14px;
+}
+
+.see {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border: var(--w-bd, 1.5px) solid var(--w-ln, currentColor);
+  border-radius: var(--w-rd, 6px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 img.skillPic,

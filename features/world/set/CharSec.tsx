@@ -8,8 +8,9 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { Pager } from "@/components/common/list/Pager";
 import { WORLD_APPROVE, TRAIT_MODES } from "@/lib/world/keys";
-import { CHAR_PER, RULE_LIMITS as R } from "@/lib/world/limits";
+import { CHAR_PER, RULE_LIMITS as R, SKILL } from "@/lib/world/limits";
 import { ruleId, totalRange, type PfDef, type StatDef, type TraitDef } from "@/lib/world/rules";
+import { SAY_SKILL, SAY_WHO, skillHead } from "@/lib/world/skillSay";
 import { CT, TRAIT_MODE_NAME } from "@/lib/world/textChar";
 import type { WorldDetail } from "@/lib/world/types";
 import { Toggle } from "@/features/admin/home/parts";
@@ -149,6 +150,22 @@ export function MakeSub({ dr, d }: P) {
       <Segs label={S.make.approve} items={WORLD_APPROVE.map((a) => [a, S.make.approveName[a]] as const)} value={f.approve} onPick={(approve) => put({ approve })} testId="rule-approve" />
       <h3>{S.make.skill}</h3>
       <Toggle on={f.skill} label={S.make.skill} sub={f.skill ? S.make.skillOn : S.make.skillOff} onChange={(skill) => put({ skill })} testId="rule-skill" />
+      {f.skill ? (
+        <>
+          <CountField label={S.make.say} value={f.skillSay} max={SKILL.head} placeholder={S.make.sayPh} hint={S.make.sayHint} onChange={(skillSay) => put({ skillSay })} testId="rule-skillsay" />
+          <div className={styles.btns}>
+            {([[SAY_WHO, S.make.sayWho], [SAY_SKILL, S.make.saySkill]] as const).map(([t, label]) => (
+              <Button key={t} disabled={[...(f.skillSay + t)].length > SKILL.head} onClick={() => put({ skillSay: f.skillSay + t })} data-testid={t === SAY_WHO ? "say-who" : "say-skill"}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <p data-testid="skillsay-see">
+            <span className={styles.small}>{S.make.saySee}: </span>
+            <b>{skillHead(f.skillSay, S.make.sayWhoEx, S.make.saySkillEx)}</b>
+          </p>
+        </>
+      ) : null}
       {lock ? <p className={styles.small}>{S.make.live}</p> : null}
       <p className={styles.small}>{S.later}</p>
     </>

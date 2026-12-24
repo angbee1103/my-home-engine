@@ -193,7 +193,7 @@ export type Kit = {
   live?: LiveKit;
   /** 유대 · 협동 스킬(W7-⑤ — 없거나 on이 아니면 시스템을 끈 것) · 캐릭터의 스킬(실은 캐릭터 것만) · 늘 붙어 있는 스킬의 줄(셀 때만 더해요) */
   bond?: BondKit;
-  skill?: (char: string) => SkillDef | undefined;
+  skills?: (char: string) => readonly SkillDef[];
   skillFx?: ReadonlyMap<string, readonly FxRow[]>;
   /** 뽑기 표(W7-⑤ — 실은 것만) · 분류의 아이템(숨긴 것 빼고 · 실은 분류만) · 숨긴 아이템인가 · 희귀도(낮은 것부터) · 분류의 이름 */
   gacha?: (id: string) => GachaDef | undefined;

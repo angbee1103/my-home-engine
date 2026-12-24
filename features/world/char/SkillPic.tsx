@@ -14,13 +14,13 @@ const SLOT = [{ key: "skill", label: T.rows.pic, ratio: null }];
 export function SkillPicView({ name, file }: { name: string; file: string | null }) {
   return file ? <CroppedImage img={{ file }} ratio={null} alt={T.picAlt(name)} className={styles.skillPic} /> : null;
 }
-export function SkillPicButtons({ id, name, file, onDone }: { /** 캐릭터 */ id: string; name: string; file: string | null; onDone?: () => void }) {
+export function SkillPicButtons({ id, skill, name, file, onDone }: { /** 캐릭터 */ id: string; skill: string; name: string; file: string | null; onDone?: () => void }) {
   const act = useAct();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const put = async (next: { file: string } | null) => {
     setBusy(true);
-    await act(() => w_skill_pic(id, next), next ? T.picDone(name) : T.picGone(name));
+    await act(() => w_skill_pic(id, skill, next), next ? T.picDone(name) : T.picGone(name));
     onDone?.();
     setBusy(false);
   };

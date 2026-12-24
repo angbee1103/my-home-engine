@@ -69,14 +69,14 @@ function Num({ label, value, max, onChange, testId }: { label: string; value: st
   );
 }
 
-export function SkillSetDialog({ c, onClose }: { c: CharView; onClose: () => void }) {
+/** raw = 고칠 스킬(없으면 새로 붙여요) */
+export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw | null; onClose: () => void }) {
   const act = useAct();
   const [busy, setBusy] = useState(false);
-  const raw = c.skillRaw;
   const q = useDoor("w_items", [c.world.id], () => w_items(c.world.id));
   const items = q.data?.ok ? q.data.data.items : [];
   const gauges = q.data?.ok ? q.data.data.gauges : [];
-  const [n, setN] = useState(raw?.n || c.skill?.n || "");
+  const [n, setN] = useState(raw?.n || (c.skillRaws.length ? "" : c.skill?.n) || "");
   const [eff, setEff] = useState<Line[]>(() => (raw?.eff.length ? raw.eff.map(lineOf) : [LINE_0]));
   const [cond, setCond] = useState<EffectCond>(() => (raw?.eff[0] as Effect | undefined)?.cond ?? "none");
   const [use, setUse] = useState<Omit<SkillRaw, "n" | "eff" | "cntN" | "costN"> & { cntN: string; costN: string }>(() => ({ cnt: raw?.cnt ?? "bat", cntN: String(raw?.cntN ?? 1), cost: raw?.cost ?? "none", costB: raw?.costB ?? "hp", costI: raw?.costI ?? "", costA: raw?.costA ?? "explore", costN: String(raw?.costN ?? 5) }));
@@ -107,7 +107,7 @@ export function SkillSetDialog({ c, onClose }: { c: CharView; onClose: () => voi
   const go = async () => {
     if (busy || !checked.ok) return;
     setBusy(true);
-    const ok = await act(() => w_skill_set(c.id, send), raw ? T.saved : T.done, T.fail);
+    const ok = await act(() => w_skill_set(c.id, raw?.id ?? null, send), raw ? T.saved : T.done, T.fail);
     setBusy(false);
     if (ok) onClose();
   };

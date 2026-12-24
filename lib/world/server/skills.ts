@@ -14,10 +14,10 @@ import { readSkill, skillKind, type SkillDef, type SkillUse } from "../skills";
 import type { SkillFace, SkillRaw } from "../types";
 import type { Raw } from "./common";
 
-/** 스킬의 안쪽 일(W7-⑤) — 캐릭터마다 하나(목록의 `skill` 줄 가운데 첫 줄 · 나머지는 목록 관리가 생기는 W9-②에서) */
-export async function skillOf(tx: Tx, char: string, lock = false): Promise<SkillDef | null> {
-  const [r] = (await tx`select id, name, data from app.w_list_items where kind = 'skill' and owner_char = ${char} and not hidden order by ord, name, id limit 1 ${lock ? tx`for update` : tx``}`) as unknown as Raw[];
-  return r ? readSkill(r.id as string, r.name as string, r.data, char) : null;
+/** 스킬의 안쪽 일(W7-⑤) — 그 캐릭터의 스킬 모두(목록의 `skill` 줄 · GM이 붙인 차례). 수의 끝은 없어요(SKILL.per는 잘못 눌러 끝없이 쌓이지 않게 두는 안전 끝 — 확정 2026-12-24) */
+export async function skillsOf(tx: Tx, char: string, lock = false): Promise<SkillDef[]> {
+  const rows = (await tx`select id, name, data from app.w_list_items where kind = 'skill' and owner_char = ${char} and not hidden order by ord, name, id ${lock ? tx`for update` : tx``}`) as unknown as Raw[];
+  return rows.map((r) => readSkill(r.id as string, r.name as string, r.data, char));
 }
 /** 승인하려면 먼저 효과를 붙여야 하나 — 스킬을 쓰는 세계(세계 설정 "스킬" + 시스템 "유대 · 스킬") · 주인이 스킬을 적음 · 아직 쓸 수 있는 효과가 없음 */
 export async function skillNeeds(tx: Tx, world: string, char: string, req: unknown): Promise<boolean> {
@@ -25,8 +25,7 @@ export async function skillNeeds(tx: Tx, world: string, char: string, req: unkno
   const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
   const rules = readRules(p?.rules);
   if (!rules.skill || !readSys((p?.rules as Raw | undefined)?.sys).bond) return false;
-  const d = await skillOf(tx, char);
-  return !d || !effOf(d, { rules }).length;
+  return !(await skillsOf(tx, char)).some((d) => effOf(d, { rules }).length);
 }
 
 /** 스킬 글을 적은 신청 가운데 아직 효과를 안 붙인 것(GM 탭의 승인 목록 — skillNeeds와 같은 답) */
@@ -34,7 +33,7 @@ export async function skillNeedsOf(tx: Tx, raw: unknown, chars: readonly string[
   const rules = readRules(raw);
   if (!chars.length || !rules.skill || !readSys((raw as Raw | null)?.sys).bond) return new Set();
   const rows = (await tx`select id, name, data, owner_char from app.w_list_items where kind = 'skill' and owner_char = any(${[...chars]}) and not hidden order by ord, name, id`) as unknown as Raw[];
-  return new Set(chars.filter((c) => { const r = rows.find((x) => x.owner_char === c); return !r || !effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules }).length; }));
+  return new Set(chars.filter((c) => !rows.some((r) => r.owner_char === c && effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules }).length)));
 }
 
 export type NameOf = { item: (id: string) => string; gauge: (id: string) => string };
@@ -46,28 +45,27 @@ export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<
   return UT.costNone;
 }
 /** 화면에 보이는 스킬 — 효과의 글 · 쓰는 때 · 횟수 · 비용(효과의 안쪽 칸은 안 보내요) */
-export function skillFace(d: Omit<SkillDef, "owner" | "pic"> & { pic?: string | null }, kit: Pick<Kit, "rules">, rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
+export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; say?: string; desc?: string }, kit: Pick<Kit, "rules">, rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
   const eff = effOf(d, kit);
   const kind = skillKind(d, eff);
   return {
     id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge)).join(" · "), when: UT.when[kind], cnt: kind === "always" ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: kind === "always" ? "" : costOf(d, rules, names), pic: d.pic ?? null, aims: skillAims(eff),
+    cost: kind === "always" ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff),
   };
 }
-export type SkillPre = { on: boolean; need: boolean; face: SkillFace | null; raw: SkillRaw | null };
-/** 캐릭터 보기에 실을 스킬 — on = 스킬을 쓰는 세계 · need = 아직 붙이기 전(승인을 기다리는 캐릭터면 승인도 막힘) · 서버 그대로 읽어요 */
+export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
+/** 캐릭터 보기에 실을 스킬들 — on = 스킬을 쓰는 세계 · need = 아직 하나도 붙이기 전(승인을 기다리는 캐릭터면 승인도 막힘) · 서버 그대로 읽어요 */
 export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> {
   const [c] = (await tx`select c.world_id, c.skill_req, p.rules from app.w_characters c join app.w_world_private p on p.world_id = c.world_id where c.id = ${char}`) as unknown as Raw[];
   if (!c) return null;
   const rules = readRules(c.rules);
   const on = rules.skill && readSys((c.rules as Raw | null)?.sys).bond;
-  const d = await skillOf(tx, char);
-  const names = d ? new Map(((await tx`select id, name from app.w_list_items where world_id = ${c.world_id as string} and (kind = 'gauge' or id = ${d.costI})`) as unknown as Raw[]).map((r) => [r.id as string, r.name as string])) : new Map<string, string>();
-  const face = d && on ? skillFace(d, { rules }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "" }) : null;
-  const has = face !== null && face.kind !== "none";
+  const list = await skillsOf(tx, char);
+  const names = list.length ? new Map(((await tx`select id, name from app.w_list_items where world_id = ${c.world_id as string} and (kind = 'gauge' or id = any(${list.map((d) => d.costI)}))`) as unknown as Raw[]).map((r) => [r.id as string, r.name as string])) : new Map<string, string>();
+  const faces = on ? list.map((d) => skillFace(d, { rules }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "" })).filter((f) => f.kind !== "none") : [];
   return {
-    on, need: on && !!c.skill_req && !has, face: has ? face : null,
-    raw: d ? { n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN } : null,
+    on, need: on && !!c.skill_req && !faces.length, faces,
+    raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN })),
   };
 }
 
@@ -79,18 +77,21 @@ export async function skillFaces(tx: Tx, world: string): Promise<Record<string, 
   const rows = (await tx`
     select c.id, c.name, c.stats, c.traits, s.hp, s.pol, s.men, l.id as sid, l.name as sname, l.data, p.rules
       from app.w_characters c join app.w_world_private p on p.world_id = c.world_id left join app.w_char_state s on s.character_id = c.id
-      join lateral (select id, name, data from app.w_list_items where kind = 'skill' and owner_char = c.id and not hidden order by ord, name, id limit 1) l on true
-     where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' and l.data -> 'eff' @> '[{"dur":"always"}]'::jsonb`) as unknown as Raw[];
+      join app.w_list_items l on l.kind = 'skill' and l.owner_char = c.id and not l.hidden and l.data -> 'eff' @> '[{"dur":"always"}]'::jsonb
+     where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' order by c.id, l.ord, l.name, l.id`) as unknown as Raw[];
   if (!rows.length) return {};
   const rules = readRules(rows[0]!.rules);
   if (!rules.skill || !readSys((rows[0]!.rules as Raw | null)?.sys).bond) return {};
   const kit = { rules, item: () => undefined, method: () => "use", now: 0, roll: (n: number) => n, id: () => "face", battle: false } as unknown as Kit;
-  return Object.fromEntries(rows.flatMap((x): [string, FxRow[]][] => {
+  const by = new Map<string, Raw[]>();
+  for (const x of rows) by.set(x.id as string, [...(by.get(x.id as string) ?? []), x]);
+  return Object.fromEntries([...by.values()].flatMap((own): [string, FxRow[]][] => {
+    const x = own[0]!;
     const s: Sheet = {
       id: x.id as string, name: x.name as string, alive: true, stats: statsOf(x.stats, rules), traits: traitsOf(x.traits, rules),
       bars: x.hp === null ? bars0(rules) : { hp: Number(x.hp), pol: Number(x.pol), men: Number(x.men) }, money: 0, bag: [], fx: [], held: {}, claims: [],
     };
-    const fx = skillRows(readSkill(x.sid as string, x.sname as string, x.data, s.id), s, kit);
+    const fx = skillRows(own.map((r) => readSkill(r.sid as string, r.sname as string, r.data, s.id)), s, kit);
     return fx.length ? [[s.id, fx]] : [];
   }));
 }

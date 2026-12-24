@@ -161,6 +161,7 @@ export type WorldFields = {
   trMode: CharRules["trMode"];
   trN: number;
   skill: boolean;
+  skillSay: string;
   pf: CharRules["pf"];
   bars: CharRules["bars"];
   items: CharRules["items"];
@@ -247,9 +248,9 @@ export type CharView = {
   stats: Scores;
   traits: Scores;
   skill: SkillReq | null;
-  /** GM이 붙인 스킬(W7-⑤ — 효과의 글 · 쓰는 때 · 횟수 · 비용 · 그림) · 아직이면 null / raw = 고치는 창에 채울 칸(GM 쪽에게만) */
-  skillSet: SkillFace | null;
-  skillRaw: SkillRaw | null;
+  /** GM이 붙인 스킬(W7-⑤ — 효과의 글 · 쓰는 때 · 횟수 · 비용 · 그림) · 여럿 · 붙인 차례(대사 `say`는 주인과 GM 쪽에게만 — 쓸 때 대화방에 나와요) / raws = 고치는 창에 채울 칸(GM 쪽에게만) */
+  skills: SkillFace[];
+  skillRaws: SkillRaw[];
   asked: string;
   /** 승인 · 거절할 수 있나(보이되 막힘이면 까닭) · 사진과 프로필을 고칠 수 있나 */
   can: { edit: boolean; decide: boolean; stop: string | null; /** 스킬 효과를 붙이고 고칠 수 있나(GM 쪽) · need = 붙여야 승인할 수 있음 */ skill: boolean; need: boolean };
@@ -643,9 +644,9 @@ export type PetView = {
 /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
 
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
-export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; aims: boolean };
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; aims: boolean };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
-export type SkillRaw = { n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number };
+export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number };
 /**
  * 유대 · 스킬창 — set · stages = 세계의 유대 설정과 단계 · others = 이 세계의 다른 캐릭터와의 유대(stage = 지금 단계의 이름 · open = 열린 협동 스킬) ·
  * pins = 내가 이 캐릭터의 창에 고정한 사람(본인만 — Y142) · coopFrom = 협동 스킬이 처음 열리는 유대(없으면 null)

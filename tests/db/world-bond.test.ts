@@ -8,7 +8,7 @@ import { _setHashCostForTests } from "@/lib/server/password";
 import { _setStorageForTests } from "@/lib/server/storage";
 import type { GachaCard, SkillCard } from "@/lib/world/flowCards";
 import { LAB_SKILL } from "@/lib/world/labBond";
-import { BOND } from "@/lib/world/limits";
+import { BOND, SKILL } from "@/lib/world/limits";
 import { _setRollForTests } from "@/lib/world/server/sheet";
 import type { BondView, CharView, DrawLook, EntryView, MsgPage, PlayView } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
@@ -87,13 +87,15 @@ const bv = (who: Person = "co", char: string = P.one, room: string | null = R.op
 /* ── 스킬 ── */
 const eff = (k: string, v: number, o: object = {}) => ({ k, pick: "", tg: "me", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
 const RAW = { n: "응급처치", ...LAB_SKILL.data, eff: [eff("hp", 10, { tg: "pick" })] };
-const setRaw = (raw: object, char: string = P.one, who: Person = "member1") => call(who, "w_skill_set", char, raw, key());
+/** 첫 스킬을 고쳐요(없으면 새로) */
+const setRaw = async (raw: object, char: string = P.one, who: Person = "member1") => { const id = await skillId(char); return call(who, "w_skill_set", char, id === "no-skill" ? null : id, raw, key()); };
+const addSkill = async (raw: object, char: string = P.one) => (await good<{ id: string }>("member1", "w_skill_set", char, null, raw, key())).id;
 const skillSet = async (raw: object = RAW, char: string = P.one, who: Person = "member1") => {
   const r = await setRaw(raw, char, who);
   expect(r.ok, `스킬 효과 붙이기 ${JSON.stringify(r)}`).toBe(true);
   return r;
 };
-const skillId = async (char: string = P.one) => ((await sql`select id from app.w_list_items where kind = 'skill' and owner_char = ${char}`)[0]?.id ?? "no-skill") as string;
+const skillId = async (char: string = P.one) => ((await sql`select id from app.w_list_items where kind = 'skill' and owner_char = ${char} order by ord, name, id`)[0]?.id ?? "no-skill") as string;
 const castIt = async (o: { who?: Person; char?: string; what?: string; to?: string | null; room?: string; k?: string } = {}) =>
   call(o.who ?? "co", "w_skill_use", o.room ?? R.open, o.char ?? P.one, o.what ?? (await skillId()), o.to === undefined ? P.two : o.to, o.k ?? key());
 const usedOf = async () => (await sql`select n from app.w_counters where world_id = ${W.guest} and k like 'k:%'`).map((r) => Number(r.n));
@@ -226,14 +228,53 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await sql`select state from app.w_characters where id = 'c-w'`)[0]!.state).toBe("wait");
     expect((await skillSet(RAW, "c-w")).ok).toBe(true);
     const v2 = await asked();
-    expect([v2.can.need, v2.skillSet!.n, v2.skill]).toEqual([false, "응급처치", v.skill]);
+    expect([v2.can.need, v2.skills[0]!.n, v2.skill]).toEqual([false, "응급처치", v.skill]);
     const r = await call("member1", "w_char_decide", "c-w", v2.asked, true, null, key());
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+  },
+  "Y140-del": async () => {
+    await skillSet();
+    await skillSet(RAW, P.two);
+    const [id, other] = [await skillId(), await skillId(P.two)];
+    for (const who of peopleOf(line("Y140-del"))) await no(() => call(who, "w_skill_del", P.one, id, key()), expect.objectContaining({ ok: false }), who);
+    for (const x of [other, "no-such", await listOf("gacha", "보급 상자")]) await no(() => call("member1", "w_skill_del", P.one, x, key()), stop("skill_none"), x);
+    await no(() => call("member1", "w_skill_del", P.one, null, key()), INVALID, "번호 없음");
+    // 고치기도 남의 스킬 번호로는 안 돼요
+    await no(() => call("member1", "w_skill_set", P.one, other, RAW, key()), stop("skill_none"), "남의 스킬 고치기");
+    // 떼면 그림 파일도 같이 · 캐릭터 사진과 다른 스킬의 그림은 남아요
+    const two = await addSkill({ ...RAW, n: "둘째" });
+    for (const f of ["f-a", "f-b"]) await tempPic(sql, f, PERSON_ID.co!);
+    await good("co", "w_skill_pic", P.one, id, { file: "f-a" }, key());
+    await good("co", "w_skill_pic", P.one, two, { file: "f-b" }, key());
+    expect((await bv()).skill!.list.map((k) => k.pic)).toEqual(["f-a", "f-b"]);
+    await good("member1", "w_skill_del", P.one, id, key());
+    expect([(await bv()).skill!.list.map((k) => [k.n, k.pic]), (await sql`select id from app.files where w_ref = ${P.one}`).map((f) => f.id)]).toEqual([[["둘째", "f-b"]], ["f-b"]]);
+  },
+  "Y141-text": async () => {
+    await skillSet();
+    await skillSet(RAW, P.two);
+    const id = await skillId();
+    const put = (who: Person, o: unknown, skill: string = id, char: string = P.one) => call(who, "w_skill_text", char, skill, o, key());
+    const T = { say: "조금만 참아", desc: "붕대를 감는다" };
+    for (const who of peopleOf(line("Y141-text"))) await no(() => put(who, T), who === "guest" ? expect.objectContaining({ ok: false }) : FORBID, who);
+    await no(async () => put("co", T, await skillId(P.two)), stop("skill_none"), "남의 스킬 번호");
+    await no(() => put("co", { ...T, say: "가".repeat(SKILL.say + 1) }), INVALID, "너무 긴 대사");
+    await no(() => put("co", { ...T, desc: "가".repeat(SKILL.desc + 1) }), INVALID, "너무 긴 설명");
+    for (const x of [null, "글", { say: 3, desc: "" }]) await no(() => put("co", x), INVALID, JSON.stringify(x));
+    expect((await put("co", T)).ok).toBe(true);
+    const see = async (who: Person) => (await good<CharView>(who, "w_char_get", P.one)).skills.map((k) => [k.say, k.desc]);
+    for (const who of ["co", "member1"] as const) expect(await see(who), who).toEqual([[T.say, T.desc]]);
+    for (const who of ["co2", "guest"] as const) expect(await see(who), who).toEqual([["", T.desc]]);
+    // GM이 효과를 고쳐도 주인의 글은 남고 · 주인은 비울 수 있어요
+    await skillSet({ ...RAW, n: "빠른 응급처치" });
+    expect(await see("co")).toEqual([[T.say, T.desc]]);
+    expect((await put("co", { say: " ", desc: "" })).ok).toBe(true);
+    expect(await see("co")).toEqual([["", ""]]);
   },
   Y141: async () => {
     await skillSet();
     for (const [id, who] of [["f-one", "co"], ["f-two", "co2"], ["f-gm", "member1"]] as const) await tempPic(sql, id, PERSON_ID[who]!);
-    const pic = (who: Person, file: string | null, char: string = P.one) => call(who, "w_skill_pic", char, file && { file }, key());
+    const pic = async (who: Person, file: string | null, char: string = P.one) => call(who, "w_skill_pic", char, await skillId(char), file && { file }, key());
     await no(() => pic("co2", "f-two"), FORBID, "남의 캐릭터");
     await no(() => pic("member1", "f-gm"), FORBID, "GM이 넣기");
     await no(() => pic("guest", "f-one"), expect.objectContaining({ ok: false }), "손님");
@@ -251,7 +292,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 쓰면 대화방에 같이 · 바꾸면 옛 그림은 지워져요(캐릭터 사진은 남음)
     await castIt();
     const l = (await msgs("co2")).filter((x) => x.kind === "skill").at(-1)!;
-    expect(l.flow as SkillCard).toEqual({ v: 1, t: "skill", who: { id: P.one, n: "하나" }, name: "빠른 응급처치", pic: "f-one" });
+    expect(l.flow as SkillCard).toEqual({ v: 1, t: "skill", who: { id: P.one, n: "하나" }, name: "빠른 응급처치", pic: "f-one", head: '하나가 스킬 "빠른 응급처치"를 썼어요', say: "", desc: "", fx: ["두울 체력 +10 (60 / 100)"] });
     await tempPic(sql, "f-face2", PERSON_ID.co!);
     await good("co", "w_char_edit", P.one, { pic: { file: "f-face2" } }, key());
     expect((await pic("co", null)).ok).toBe(true);
@@ -466,6 +507,51 @@ describe("스킬", () => {
   });
 });
 
+describe("스킬 여럿 · 쓸 때 나오는 글(확정 2026-12-24)", () => {
+  const cards = async (who: Person = "guest") => (await msgs(who)).filter((l) => l.kind === "skill");
+  it("GM이 셋을 붙이면 셋 다 보이고 · 하나씩 쓰고 · 횟수는 스킬마다 따로 세요", async () => {
+    await skillSet({ ...RAW, cntN: 1 });
+    const b = await addSkill({ ...RAW, n: "기합", eff: [eff("hp", 3)], cost: "none", cntN: 1 });
+    await addSkill({ ...RAW, n: "끈기", eff: [eff("stat", 2, { pick: "s1", dur: "always" })], cost: "none" });
+    await addSkill({ ...RAW, n: "근성", eff: [eff("stat", 1, { pick: "s1", dur: "always" })], cost: "none" });
+    expect((await bv()).skill!.list.map((k) => [k.n, k.kind, k.why])).toEqual([["응급처치", "use", null], ["기합", "use", null], ["끈기", "always", "skill_always"], ["근성", "always", "skill_always"]]);
+    expect((await castIt({ what: b, to: null })).ok).toBe(true);
+    await no(() => castIt({ what: b, to: null }), stop("skill_cnt"), "기합은 끝");
+    expect((await bv()).skill!.list.map((k) => k.why)).toEqual([null, "skill_cnt", "skill_always", "skill_always"]);
+    expect((await castIt()).ok, "응급처치는 아직").toBe(true);
+    // 늘 붙는 스킬 둘이 같이 더해져요(모두에게 같은 겉)
+    for (const who of ["guest", "co"] as const) expect((await good<PlayView>(who, "w_play", W.guest)).chars.find((c) => c.id === P.one)!.face.fx.map((f) => [f.from, f.amt]), who).toEqual([["끈기", 2], ["근성", 1]]);
+    expect((await good<CharView>("member1", "w_char_get", P.one)).skillRaws.map((r) => r.n)).toEqual(["응급처치", "기합", "끈기", "근성"]);
+    expect((await good<CharView>("guest", "w_char_get", P.one)).skillRaws).toEqual([]);
+  });
+  it("세계의 대사 → 대사 → 설명 → 바뀐 것 차례로 · 비운 것은 안 나와요 · 세계의 대사는 GM만 정해요", async () => {
+    const say = "(닉네임) 이 (스킬)로 세상을 엽니다.";
+    for (const who of ["co", "guest"] as const) expect((await call(who, "w_save", W.guest, { skillSay: { from: "", to: say } }, key())).ok, who).toBe(false);
+    await good("member1", "w_save", W.guest, { skillSay: { from: "", to: say } }, key());
+    await skillSet({ ...RAW, n: "봄볕", eff: [eff("hp", 7)], cost: "none", cntN: 3 });
+    const id = await skillId();
+    await good("co", "w_skill_text", P.one, id, { say: "신나는 봄 시간", desc: "봄볕의\n봄볕" }, key());
+    await castIt({ to: null });
+    const a = (await cards()).at(-1)!;
+    expect(a.flow).toMatchObject({ head: "하나가 봄볕으로 세상을 엽니다.", say: "신나는 봄 시간", desc: "봄볕의\n봄볕", fx: ["체력 +7 (57 / 100)"] });
+    expect(a.text).toBe('하나가 봄볕으로 세상을 엽니다.\n"신나는 봄 시간"\n봄볕의\n봄볕\n체력 +7 (57 / 100)');
+    await good("co", "w_skill_text", P.one, id, { say: "", desc: "봄볕" }, key());
+    await castIt({ to: null });
+    expect((await cards()).at(-1)!.text).toBe("하나가 봄볕으로 세상을 엽니다.\n봄볕\n체력 +7 (64 / 100)");
+    // 여러 사람에게 걸리면 사람마다 한 줄
+    await skillSet({ ...RAW, n: "봄볕", eff: [eff("hp", 7, { tg: "room" })], cost: "none", cntN: 9 });
+    await castIt({ to: null });
+    expect(((await cards()).at(-1)!.flow as SkillCard).fx).toEqual(["하나 체력 +7 (71 / 100)", "두울 체력 +7 (57 / 100)"]);
+  });
+  it("안전 끝까지는 붙고 그 뒤는 거절돼요", async () => {
+    await skillSet();
+    await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord) select 'sk-' || i, ${W.guest}, 'skill', '스킬' || i, 'k' || i, ${sql.json(LAB_SKILL.data as never)}, ${P.one}, i + 1 from generate_series(1, ${SKILL.per - 1}) i`;
+    expect((await bv()).skill!.list.length).toBe(SKILL.per);
+    await no(() => call("member1", "w_skill_set", P.one, null, RAW, key()), stop("skill_full"), "끝");
+    expect((await skillSet({ ...RAW, n: "고치기는 돼요" })).ok).toBe(true);
+  });
+});
+
 describe("뽑기", () => {
   it("보상이면 결과가 바로 · 가방에 들어감 · 천장은 끝에 꼭 · 분류 전체에서도 나와요", async () => {
     // 늘 첫 줄(천장이 없으면 붕대만)
@@ -495,6 +581,8 @@ describe("홈 백업 — 유대 · 스킬 · 천장", () => {
   it("들어가고 되돌아와요 · 고정한 사람은 화면 설정이라 안 넣어요 · 틀린 줄은 버려요", async () => {
     await setBond(P.one, P.two, 33);
     await skillSet();
+    await good("co", "w_skill_text", P.one, await skillId(), { say: "참아", desc: "붕대" }, key());
+    await addSkill({ ...RAW, n: "기합" });
     const gc = await listOf("gacha", "보급 상자");
     await sql`insert into app.w_gacha_pity (world_id, character_id, table_id, n) values (${W.guest}, ${P.one}, ${gc}, 4)`;
     await good("co", "w_bond_pin", P.one, P.two, true);
@@ -514,7 +602,7 @@ describe("홈 백업 — 유대 · 스킬 · 천장", () => {
     for (const how of ["replace", "merge"] as const) expect(await run(cut.data, async (tx) => {
       expect((await tx`select a, b, n from app.w_bonds`).map((r) => ({ ...r }))).toEqual([{ a: pair(P.one, P.two)[0], b: pair(P.one, P.two)[1], n: 33 }]);
       expect((await tx`select character_id, table_id, n from app.w_gacha_pity`).map((r) => ({ ...r }))).toEqual([{ character_id: P.one, table_id: gc, n: 4 }]);
-      expect((await tx`select name, owner_char from app.w_list_items where kind = 'skill'`).map((r) => ({ ...r }))).toEqual([{ name: "응급처치", owner_char: P.one }]);
+      expect((await tx`select name, owner_char, data ->> 'say' as say, data ->> 'desc' as d from app.w_list_items where kind = 'skill' order by ord`).map((r) => ({ ...r }))).toEqual([{ name: "응급처치", owner_char: P.one, say: "참아", d: "붕대" }, { name: "기합", owner_char: P.one, say: null, d: null }]);
     }, how), how).toBe(0);
     // 틀린 줄: 끝을 넘음 · 차례가 거꾸로 · 다른 세계의 캐릭터 · 없는 표 · 남의 세계 캐릭터의 스킬
     const bad = JSON.parse(JSON.stringify(cut.data)) as typeof cut.data;

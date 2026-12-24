@@ -82,16 +82,16 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const recipes = new Map(lq.filter((r) => r.kind === "recipe").map((r) => [r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const farms = new Map(lq.filter((r) => r.kind === "farm").map((r) => [r.id as string, readFarm(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const pets = new Map(lq.filter((r) => r.kind === "pet").map((r) => [r.id as string, readPet(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  // 유대 단계 · 협동 스킬 · 캐릭터의 스킬(첫 줄 하나) · 뽑기 표(W7-⑤)
+  // 유대 단계 · 협동 스킬 · 캐릭터의 스킬(여럿) · 뽑기 표(W7-⑤)
   const stages = sortStages(lq.filter((r) => r.kind === "bond_stage").map((r) => readStage(r.id as string, r.name as string, r.data)));
   const coops = lq.filter((r) => r.kind === "coop_skill").map((r) => readCoop(r.id as string, r.name as string, r.data)).filter((c) => c.n).sort((a, b) => a.bond - b.bond);
-  const skills = new Map<string, SkillDef>();
-  for (const r of lq.filter((x) => x.kind === "skill" && x.hidden !== true)) if (!skills.has(r.owner_char as string)) skills.set(r.owner_char as string, readSkill(r.id as string, r.name as string, r.data, r.owner_char as string));
+  const skills = new Map<string, SkillDef[]>();
+  for (const r of lq.filter((x) => x.kind === "skill" && x.hidden !== true)) skills.set(r.owner_char as string, [...(skills.get(r.owner_char as string) ?? []), readSkill(r.id as string, r.name as string, r.data, r.owner_char as string)]);
   const gachas = new Map(lq.filter((r) => r.kind === "gacha").map((r) => [r.id as string, readGacha(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const drawn = [...gachas.values()].map(gachaRefs);
   const cats = [...new Set(drawn.flatMap((g) => g.cats))];
   // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
-  const qItems = [...drawn.flatMap((g) => g.items), ...[...skills.values(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
+  const qItems = [...drawn.flatMap((g) => g.items), ...[...[...skills.values()].flat(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
   const sys = readSys(raw.sys);
   // 거점(W7-② — 시설 · 레벨 · 베이스캠프)도 같이(거점을 끈 세계는 안 물어요)
   const [itemRows, base] = await Promise.all([
@@ -127,7 +127,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw), base,
       live: { gauges: sys.gauge ? gaugeUses(lq.filter((r) => r.kind === "gauge"), seen) : [], petOn: sys.pet, pet: (id) => pets.get(id), ...clockOf(ws, now), mates: new Map(), far: [], petFx: new Map() },
       // 스킬은 "유대 · 스킬" 시스템과 세계 설정의 "스킬"을 둘 다 켠 세계에서만(W7-⑤)
-      bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skill: (char) => (sys.bond && rules.skill ? skills.get(char) : undefined),
+      bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
     },
@@ -208,7 +208,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   for (const p of pets) L.mates.set(p.char, p.together);
   Object.assign(L, { far: pets.filter((p) => !before.has(p.char) && p.ok && p.together && p.row.hp > 0).map((p) => ({ owner: p.char, pet: p.row })) });
   // 늘 붙어 있는 스킬(W7-⑤) — 셀 때만 더하는 줄. 값은 원래 점수와 지금 상태로만 셈해서 한 번이면 돼요
-  Object.assign(w.kit, { skillFx: new Map([...after].flatMap(([id, s]): [string, FxRow[]][] => { const k = skillRows(w.kit.skill?.(id), s, w.kit); return k.length ? [[id, k]] : []; })) });
+  Object.assign(w.kit, { skillFx: new Map([...after].flatMap(([id, s]): [string, FxRow[]][] => { const k = skillRows(w.kit.skills?.(id) ?? [], s, w.kit); return k.length ? [[id, k]] : []; })) });
   syncPets(w.kit, after);
   const live = new Set<string>();
   for (const [id, s] of after) {

@@ -16,6 +16,7 @@ import { w_draw, w_draw_look } from "@/lib/world/data";
 import type { GachaCard, SkillCard } from "@/lib/world/flowCards";
 import { GACHA } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
+import { quoteSay } from "@/lib/world/skillSay";
 import { UT } from "@/lib/world/textBond";
 import { KT } from "@/lib/world/textCraft";
 import type { MsgLine } from "@/lib/world/types";
@@ -176,14 +177,41 @@ function Box() {
   );
 }
 
-/** 스킬을 쓴 줄 — 글은 시스템 줄과 같은 모습 · 주인이 그림을 넣어 둔 스킬이면 그림도 같이 */
+/** 스킬을 쓴 줄 — 그림(주인이 넣어 둔 스킬만) → 세계의 대사 → "대사" → 설명 → 바뀐 것. 비어 있는 것은 안 그려요(확정 2026-12-24) */
 export function SkillLineView({ c, text }: { c: SkillCard; text: string }) {
   return (
     <div className={styles.skill} data-k="skill" data-testid="skill-line">
       {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={null} alt={UT.picAlt(c.name)} className={styles.skillPic} /> : null}
-      <p className={play.sys} data-k="sys">
-        {text}
-      </p>
+      {c.head ? (
+        <>
+          <p className={play.sys} data-k="sys" data-testid="skill-head">
+            {c.head}
+          </p>
+          {c.say ? (
+            <p className={styles.say} data-testid="skill-say-line">
+              {quoteSay(c.say)}
+            </p>
+          ) : null}
+          {c.desc ? (
+            <p className={styles.desc} data-testid="skill-desc-line">
+              {c.desc}
+            </p>
+          ) : null}
+          {c.fx.length ? (
+            <div data-testid="skill-fx">
+              {c.fx.map((t, i) => (
+                <p key={i} className={play.sys} data-k="sys">
+                  {t}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <p className={play.sys} data-k="sys">
+          {text}
+        </p>
+      )}
     </div>
   );
 }
