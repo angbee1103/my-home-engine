@@ -15,6 +15,7 @@ import { ringDue } from "../letters";
 import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { readLists } from "../../items";
+import { readSys } from "../../rollRules";
 import { BT } from "../../textBag";
 import type { BagDone, CharBag, FaceNews, ItemPick } from "../../types";
 import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
@@ -56,8 +57,8 @@ export const w_bag = defineDoor<{ char: unknown }, CharBag>({
   },
 });
 
-/** (GM 쪽) 세계 설정에서 고르는 아이템 — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
-export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string }>({
+/** (GM 쪽) 세계 설정 · 스킬 효과 붙이기 창에서 고르는 아이템과 생존 게이지(그 시스템을 켠 세계만 — W7-⑤) — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
+export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string; gauges: { id: string; n: string }[] }>({
   name: "w_items",
   mode: "read",
   open: "signed_in",
@@ -67,10 +68,11 @@ export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: st
     const w = await peekWorld(ctx, id);
     if (isFail(w)) return w;
     if (!gmSide(w.t.seat) || worldCan(v, "world.config", w.t).result !== "ok") return FORBIDDEN;
-    const [p] = (await tx`select rules -> 'lists' as lists from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
+    const [p] = (await tx`select rules -> 'lists' as lists, rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
     const lists = readLists(p?.lists);
     const rows = (await tx`select id, name, data ->> 'cat' as cat from app.w_list_items where world_id = ${w.id} and kind = 'item' and not hidden order by ord, name, id`) as unknown as Raw[];
-    return done({ items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
+    const gauges = readSys(p?.sys).gauge ? ((await tx`select id, name from app.w_list_items where world_id = ${w.id} and kind = 'gauge' and not hidden order by ord, name, id`) as unknown as Raw[]) : [];
+    return done({ gauges: gauges.map((g) => ({ id: g.id as string, n: g.name as string })), items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
   },
 });
 

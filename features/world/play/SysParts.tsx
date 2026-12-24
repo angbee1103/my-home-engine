@@ -16,21 +16,36 @@ import play from "./play.module.css";
 import styles from "./quest.module.css";
 
 /** 제작 · 키우기로 바뀌면 새로 받는 문 — 두 창 · 가방 · 진입 줄(딱지 · 조건) · 퀘스트의 진행도 · MPC 창의 가진 물건 */
-const DOORS: readonly unknown[] = ["w_craft", "w_farm", "w_bag", "w_entries", "w_quests", "w_board", "w_mpc", "w_base", "w_store", "w_letters", "w_growth", "w_radio", "w_pet"];
+const DOORS: readonly unknown[] = ["w_craft", "w_farm", "w_bag", "w_entries", "w_quests", "w_board", "w_mpc", "w_base", "w_store", "w_letters", "w_growth", "w_radio", "w_pet", "w_bond", "w_draw_look"];
 type Prop = { v: PlayView; room: PlayRoom | null };
 export type PaneProps = Prop & { tick: string; onDone: () => void };
 
-/** 누구의 창인가 — 내 캐릭터 · GM 모드면 이 방의 캐릭터 모두를 보기만 */
-export function useWho({ v, room }: Prop): { list: PlayChar[]; c: PlayChar | undefined; pick: (id: string) => void } {
+/** 누구의 창인가 — 내 캐릭터 · GM 모드면 이 방의 캐릭터 모두를 보기만 · all = 모두가 보는 창이라 내 캐릭터가 없는 사람(구경꾼)은 이 세계의 캐릭터 모두에서(W7-⑤) */
+export function useWho({ v, room, all }: Prop & { all?: boolean }): { list: PlayChar[]; c: PlayChar | undefined; pick: (id: string) => void } {
   const gmOn = useGmOn(v.gm);
   const mine = v.chars.filter((c) => c.mine && !c.gone);
-  const list = gmOn ? [...mine, ...v.chars.filter((c) => !c.mine && !c.gone && room?.chars.includes(c.id))] : mine;
+  const list = gmOn ? [...mine, ...v.chars.filter((c) => !c.mine && !c.gone && room?.chars.includes(c.id))] : all && !mine.length ? v.chars.filter((c) => !c.gone) : mine;
   const [at, pick] = useState("");
   const first = firstShown(v, room);
   return { list, c: list.find((x) => x.id === at) ?? list.find((x) => x.id === first?.id) ?? list[0], pick };
 }
+const WHO_BTNS = 6;
 export function WhoPick({ list, c, pick, label }: ReturnType<typeof useWho> & { label: string }) {
   if (list.length < 2) return null;
+  // 여럿이면(구경꾼 · 사람이 많은 방) 버튼 줄이 창을 다 차지하지 않게 고르는 칸으로
+  if (list.length > WHO_BTNS)
+    return (
+      <label className={styles.pickRow}>
+        <small>{label}</small>
+        <select className={world.input} value={c?.id ?? ""} onChange={(e) => pick(e.target.value)} data-testid="who-pick">
+          {list.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
   return (
     <div className={play.seg} data-k="seg" role="group" aria-label={label}>
       {list.map((x) => (

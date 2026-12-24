@@ -15,12 +15,13 @@ import { DiceCardView } from "./DiceLine";
 import { TradeCardView, type TradeSide } from "./TradeCard";
 import { ChoiceCardView, GiveCardView, JudgeCardView, RichText, type CardWho } from "./RunCards";
 import { AskCardView, BaseCardView, BoardCardView, EndingCardView, LetterCardView, MpcCardView, RadioCardView, QuestCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
+import { DrawCardView, SkillLineView } from "./DrawCard";
 import type { BaseCard, BoardCard, MpcCard } from "@/lib/world/flowCards";
 import { DAY_RULES_0, dayLabel, type DayRules } from "@/lib/world/day";
 import type { Act } from "@/lib/world/engine/run";
 import { RT } from "@/lib/world/textRun";
 
-const NOBODY: CardWho = { mine: [], gm: false, room: [] };
+const NOBODY: CardWho = { mine: [], gm: false, room: [], at: "", place: "", draws: "" };
 import { EditBox } from "./EditBox";
 import lines from "./lines.module.css";
 import { Media } from "./Media";
@@ -178,7 +179,7 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
         </div>
       </div>
     );
-  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "radio") && (l.flow || l.gone)) {
+  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "radio" || l.kind === "gacha") && (l.flow || l.gone)) {
     body = (
       <div className={styles.msg} data-k="msg" data-testid="run-card">
         <div className={`${styles.b} ${lines.wide}`}>
@@ -197,6 +198,8 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
               <LetterCardView c={l.flow} who={cardWho ?? NOBODY} onOpen={acts.letter} />
             ) : l.flow?.t === "radio" ? (
               <RadioCardView c={l.flow} gm={l.gm} />
+            ) : l.flow?.t === "gacha" ? (
+              <DrawCardView c={l.flow} l={l} who={cardWho ?? NOBODY} can={canTrade} onDone={acts.nums} />
             ) : null)}
           {top}
           {under}
@@ -219,7 +222,8 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
         </p>
       </>
     );
-  } else if (l.kind === "pause") body = null;
+  } else if (l.kind === "skill" && l.flow?.t === "skill" && !l.gone) body = <SkillLineView c={l.flow} text={l.text} />;
+  else if (l.kind === "pause") body = null;
   else if (l.kind === "item" && (l.give || l.gone))
     body = (
       <div className={styles.msg} data-k="msg" data-testid="run-card">

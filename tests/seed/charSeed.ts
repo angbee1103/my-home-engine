@@ -29,6 +29,14 @@ export async function addChar(sql: Sql, o: Over & { id: string; owner: string | 
       insert into app.w_world_people (world_id, member_id, part, joined_at, created_at) values (${world}, ${o.owner}, 'in', ${at}, ${at})
       on conflict (world_id, member_id) do update set part = 'in', joined_at = excluded.joined_at`;
 }
+/** 승인 받는 세계에서 승인할 수 있게 — GM이 스킬 효과를 붙여 둔 모습(W7-⑤ · 붙이기 문은 tests/db/world-bond.test.ts가 봐요). 이미 붙였으면 그대로 */
+export async function readySkill(sql: Sql, char: string): Promise<void> {
+  const data = { eff: [{ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "day", cntN: 1, cost: "none" };
+  await sql`
+    insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char)
+    select ${`sk-${char}`}, world_id, 'skill', '응급처치', '응급처치', ${sql.json(data)}, id from app.w_characters where id = ${char}
+    on conflict do nothing`;
+}
 export async function addPic(sql: Sql, id: string, ref: string, owner: string | null, world: string = W.closed): Promise<void> {
   await sql`insert into app.files (id, owner_id, state, world_id, w_ref, type, bytes, w, h, name, variants) values (${id}, ${owner}, 'w_char', ${world}, ${ref}, 'image/png', 100, 10, 10, '사진', ${["orig", "view", "thumb"]})`;
 }

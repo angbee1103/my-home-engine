@@ -12,13 +12,15 @@ import { AskDialog, type AskSpec } from "@/features/admin/members/AskDialog";
 import { ROUTES } from "@/lib/routes";
 import { w_char_cancel, w_char_edit } from "@/lib/world/data";
 import { WT, whyText } from "@/lib/world/text";
+import { UT } from "@/lib/world/textBond";
 import { CHAR_STATE_NAME, CT } from "@/lib/world/textChar";
 import type { CharView } from "@/lib/world/types";
 import { introHref } from "../ToList";
 import { useAct } from "../useAct";
 import world from "../world.module.css";
 import { PfFields } from "./MakeSteps";
-import { CharPicButtons, Face, FaceButton, ProfileRows, SkillRow, StatRows } from "./parts";
+import { CharPicButtons, Face, FaceButton, ProfileRows, StatRows } from "./parts";
+import { SkillSetButton, SkillTab } from "./SkillTab";
 import styles from "./char.module.css";
 import { useDecide } from "./useDecide";
 
@@ -38,12 +40,16 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
   const [big, setBig] = useState(false);
   const [ask, setAsk] = useState<AskSpec | null>(null);
   const [busy, setBusy] = useState(false);
-  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || c.rules.skill || c.skill);
+  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || c.rules.skill || c.skill || c.skillSet);
   const gone = c.owner === null;
   const notes: { t: string; warn?: boolean }[] = [];
   if (c.state === "wait") notes.push({ t: c.mine ? CT.waitMine : CT.waitGm(c.owner ?? "") });
   if (c.state === "rejected") notes.push({ t: c.mine ? CT.why(c.why ?? "") : CT.redoGm(c.why ?? ""), warn: true }, ...(c.mine ? [{ t: CT.redoMine }] : []));
   if (c.state === "ok" && c.mine && c.can.edit) notes.push({ t: CT.lockMine });
+  // 스킬 효과(W7-⑤) — 승인을 기다리면 붙여야 승인 · 바로 참여한 캐릭터면 아직 못 쓴다는 한 줄
+  const need = c.state === "wait" && c.can.need;
+  if (c.gm && need) notes.push({ t: UT.set.need, warn: true });
+  if (c.gm && c.state === "ok" && c.can.skill && c.skill && !c.skillSet) notes.push({ t: UT.set.late, warn: true });
   if (c.can.stop) notes.push({ t: whyText(c.can.stop, WT.failed) });
 
   const cancel = () =>
@@ -110,7 +116,8 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
                 <Button disabled={!c.can.decide} onClick={() => decide.reject(one)} data-testid="char-reject-open">
                   {CT.reject}
                 </Button>
-                <Button tone="solid" disabled={!c.can.decide} onClick={() => decide.approve(one)} data-testid="char-approve">
+                {c.can.skill ? <SkillSetButton c={c} /> : null}
+                <Button tone="solid" disabled={!c.can.decide || need} onClick={() => decide.approve(one)} data-testid="char-approve">
                   {CT.approve}
                 </Button>
               </>
@@ -152,10 +159,7 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
             ) : tab === "stat" ? (
               <StatRows v={c} rules={c.rules} />
             ) : (
-              <>
-                <SkillRow v={c} />
-                {c.skill ? <p className={world.small}>{CT.skillWait}</p> : null}
-              </>
+              <SkillTab c={c} />
             )}
           </>
         )}

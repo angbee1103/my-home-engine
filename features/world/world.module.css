@@ -16,7 +16,7 @@
   font-family: var(--w-fn);
 }
 
-.themed :is(button, a, input, textarea):not(.tabs button) {
+.themed :is(button, a, input, select, textarea):not(.tabs button) {
   border-radius: var(--w-rd);
 }
 

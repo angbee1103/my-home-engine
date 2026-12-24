@@ -59,7 +59,7 @@ export function labBondEntries(x: { item: Item; table: (k: LabTableKey) => strin
     { key: "supply", place: "market", name: "보급 상자를 뜯는다", kind: "act", data: { blocks: [draw("ug1", "supply", 3, "presser")] } },
     { key: "lucky", place: "market", name: "행운 상자 앞에 선다", kind: "act", data: { blocks: [say("ug2", "상자 옆에 동전 구멍이 나 있다."), draw("ug3", "lucky", 1, "room")] } },
     { key: "machine", place: "market", name: "뽑기 기계를 찾아간다", kind: "act", data: { blocks: [draw("ug4", "machine", 2, "presser")] } },
-    { key: "token", place: "market", name: "뽑기 토큰을 줍는다", kind: "act", data: { blocks: [gain("ug5", "token", 4), gain("ug6", "charm", 1)] } },
+    { key: "token", place: "market", name: "뽑기 토큰을 줍는다", kind: "act", data: { blocks: [gain("ug5", "token", 4), gain("ug6", "charm", 1), { id: b("ug7"), t: "gain", v: { kind: "coin", cnt: 30, to: "presser" } }] } },
   ];
 }
 export const labBondQuest = (rest: string): { name: string; data: Raw } => ({ name: "함께 하는 청소", data: { d: "쉼터를 같이 치우자.", from: "block", goals: [{ k: "place", x: rest }], rewC: 5, rewB: 5, rep: "again" } });

@@ -33,8 +33,8 @@ export function RichText({ runs }: { runs: readonly Rich[] }) {
   );
 }
 
-/** 카드를 누르는 사람이 될 수 있는 것 — mine = 이 방에 든 살아 있는 내 캐릭터 · gm = GM 쪽인가 · room = 이 방의 살아 있는 캐릭터(방에서 정한 사람 고르기) */
-export type CardWho = { mine: PlayChar[]; gm: boolean; room: PlayChar[] };
+/** 카드를 누르는 사람이 될 수 있는 것 — mine = 이 방에 든 살아 있는 내 캐릭터 · gm = GM 쪽인가 · room = 이 방의 살아 있는 캐릭터(방에서 정한 사람 고르기) · at · place = 이 방과 지금 장소의 번호(뽑기 카드 — W7-⑤) · draws = 지금 누르는 뽑기 카드의 번호들(같은 뽑기가 여럿이면 가장 새 것만 — 지난 카드마다 서버에 묻지 않게) */
+export type CardWho = { mine: PlayChar[]; gm: boolean; room: PlayChar[]; at: string; place: string; draws: string };
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;
 
 /** 남은 초(1초마다) — 0이 되면 한 번 onEnd */

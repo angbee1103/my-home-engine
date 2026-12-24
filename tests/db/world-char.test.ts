@@ -5,7 +5,7 @@ import { RULES_0 } from "@/lib/world/rules";
 import type { CharDesk, CharView, WorldDetail } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
 import { PEOPLE, peopleOf, type Person } from "../access/types";
-import { C, addChar, addPic, goodChar, seedChars, tempPic } from "../seed/charSeed";
+import { C, addChar, addPic, goodChar, seedChars, tempPic, readySkill } from "../seed/charSeed";
 import { PERSON_ID } from "../seed/people";
 import { SEED_HASH_LOGN, delegatesOf } from "../seed/seedDb";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
@@ -45,6 +45,11 @@ const noLeak = (n: string, body: unknown, who: string) => {
 };
 const ch = async (cid: string) => (await sql`select * from app.w_characters where id = ${cid}`)[0];
 const asked = async (cid: string) => ((await ch(cid))!.asked_at as Date).toISOString();
+/** 스킬 효과를 붙여 둔 뒤 승인(W7-⑤ — 붙이기 전이면 승인이 안 돼요) */
+const approve = async (who: Person, c: string) => {
+  await readySkill(sql, c);
+  return call(who, "w_char_decide", c, await asked(c), true, null, key());
+};
 const part = async (world: string, who: Person) => (await sql`select part from app.w_world_people where world_id = ${world} and member_id = ${id(who)}`)[0]?.part as string | undefined;
 const people = async (world: string) => (await sql`select count(*)::int as n from app.w_world_people where world_id = ${world} and part = 'in'`)[0]!.n as number;
 const chars = async (world: string) => (await sql`select count(*)::int as n from app.w_characters where world_id = ${world}`)[0]!.n as number;
@@ -134,7 +139,7 @@ const PROBES: Record<string, () => Promise<void>> = {
   },
   "O1-decide": async () => {
     for (const who of peopleOf(line("O1-decide"))) {
-      const r = await call(who, "w_char_decide", C.wait, await asked(C.wait), true, null, key());
+      const r = await approve(who, C.wait);
       expect([JSON.stringify(DENY), JSON.stringify(NONE)], who).toContain(JSON.stringify(r));
       expect(r, "신청한 본인은 자기 캐릭터가 보이니까 거절").toEqual(who === "member2" || who === "guest" ? DENY : NONE);
     }
@@ -396,7 +401,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 승인을 기다리던 둘을 동시에 승인
     await sql`update app.w_worlds set gm_id = ${id("member1")} where id = ${W.orphan}`;
     for (const who of ["member2", "co"] as const) await addChar(sql, { id: `c-r5-${who}`, world: W.orphan, owner: id(who), name: `기다림 ${who}`, state: "wait" });
-    const ds = await Promise.all((["member2", "co"] as const).map(async (who) => call("member1", "w_char_decide", `c-r5-${who}`, await asked(`c-r5-${who}`), true, null, key())));
+    const ds = await Promise.all((["member2", "co"] as const).map(async (who) => approve("member1", `c-r5-${who}`)));
     expect(ds.filter((r) => r.ok).length).toBe(1);
     expect(ds.find((r) => !r.ok)).toEqual(stop("full"));
     expect(await people(W.orphan)).toBe(1);
@@ -406,6 +411,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       const c = `c-r6-${i}`;
       await addChar(sql, { id: c, owner: id("owner"), name: `겹쳐${i}`, state: "wait" });
       const at = await asked(c);
+      await readySkill(sql, c);
       const rs = await Promise.all([call("member1", "w_char_decide", c, at, true, null, key()), call("co", "w_char_decide", c, at, false, "안 돼요", key())]);
       expect(rs.filter((r) => r.ok).length).toBe(1);
       expect(rs.find((r) => !r.ok)).toEqual(stop("late"));
@@ -414,6 +420,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     }
     await addChar(sql, { id: "c-r6-x", owner: id("member2"), name: "취소겹침", state: "wait" });
     const at = await asked("c-r6-x");
+    await readySkill(sql, "c-r6-x");
     const [d, x] = await Promise.all([call("member1", "w_char_decide", "c-r6-x", at, true, null, key()), call("member2", "w_char_cancel", "c-r6-x", key())]);
     expect([d.ok, x.ok].filter(Boolean).length).toBe(1);
     if (d.ok) expect(x).toEqual(stop("late"));
@@ -477,7 +484,7 @@ describe("캐릭터의 흐름", () => {
     expect(await make("member2", W.guest, goodChar("둘째이름", { stats: { s1: 10, s2: 10, s3: 4, s4: 1 } }), c)).toEqual({ ok: true, data: { id: c, state: "wait" } });
     expect(((await call("member2", "w_char_desk", W.guest, null)).data as CharDesk).draft!.name, "새로 만들던 것은 그대로").toBe("다른것");
     expect(await ch(c)).toMatchObject({ name: "둘째이름", reject_reason: null, stats: { s1: 10, s2: 10, s3: 4, s4: 1 } });
-    expect((await call("member1", "w_char_decide", c, await asked(c), true, null, key())).ok).toBe(true);
+    expect((await approve("member1", c)).ok).toBe(true);
     expect(await ch(c)).toMatchObject({ state: "ok", approved_by: id("member1") });
     expect([await people(W.guest), await part(W.guest, "member2")]).toEqual([1, "in"]);
     expect(await notes("member2")).toEqual([{ kind: "w_join", what: "rejected", count: 1 }, { kind: "w_join", what: "approved", count: 1 }]);
@@ -493,7 +500,7 @@ describe("캐릭터의 흐름", () => {
     const apply = async (who: Person, name: string) => ((await make(who, W.guest, goodChar(name))).data as { id: string }).id;
     const a = await apply("member2", "하나");
     expect([await open("member1"), await open("co")]).toEqual([[1], [1]]);
-    expect((await call("member1", "w_char_decide", a, await asked(a), true, null, key())).ok).toBe(true);
+    expect((await approve("member1", a)).ok).toBe(true);
     expect([await open("member1"), await open("co")], "알림을 안 눌러도 읽음(공동 GM도)").toEqual([[], []]);
     const b = await apply("owner", "둘");
     expect(await open("member1"), "이미 승인한 것은 안 세요").toEqual([1]);
@@ -508,7 +515,7 @@ describe("캐릭터의 흐름", () => {
     expect((await call("member1", "notify_read", "all")).ok).toBe(true);
     await apply("owner", "다섯");
     expect([await open("member1"), await open("co")], "읽은 GM은 1 · 안 읽은 공동 GM은 2").toEqual([[1], [2]]);
-    expect((await call("co", "w_char_decide", d, await asked(d), true, null, key())).ok).toBe(true);
+    expect((await approve("co", d)).ok).toBe(true);
     expect([await open("member1"), await open("co")]).toEqual([[1], [1]]);
     // 나가면 기다리던 신청도 빠져요
     await apply("co2", "여섯");
@@ -545,7 +552,7 @@ describe("캐릭터의 흐름", () => {
 
   it("완결한 세계: 승인 · 프로필 고치기는 막혀요(보이되 까닭) · 신청 취소는 돼요", async () => {
     await sql`update app.w_worlds set status = 'done' where id = ${W.closed}`;
-    expect(await call("member1", "w_char_decide", C.wait, await asked(C.wait), true, null, key())).toEqual(stop("world_done"));
+    expect(await approve("member1", C.wait)).toEqual(stop("world_done"));
     expect(await call("co2", "w_char_edit", C.ok, { profile: {} }, key())).toEqual(stop("world_done"));
     expect(await call("member2", "w_char_desk", W.closed, C.rej)).toMatchObject({ ok: true, data: { stop: "world_done" } });
     expect(await make("member2", W.closed, goodChar("늦음"), C.rej)).toEqual(stop("world_done"));

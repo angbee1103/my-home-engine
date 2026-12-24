@@ -34,7 +34,7 @@ export function readStage(id: string, name: string, raw: unknown): BondStage {
 /** 단계는 기준이 낮은 것부터(이름이 빈 줄은 빼요) */
 export const sortStages = (list: readonly BondStage[]): BondStage[] => list.filter((s) => s.n).slice(0, B.stages).sort((a, b) => a.at - b.at);
 /** 지금 단계의 차례(첫 기준에 못 미치면 −1) */
-export function bondStageAt(stages: readonly BondStage[], n: number): number {
+export function bondStageAt(stages: readonly Pick<BondStage, "at">[], n: number): number {
   let at = -1;
   stages.forEach((s, i) => { if (n >= s.at) at = i; });
   return at;

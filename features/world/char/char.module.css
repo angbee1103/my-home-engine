@@ -563,3 +563,92 @@
     height: 80px;
   }
 }
+
+/* 스킬 효과(W7-⑤) — 붙인 효과의 겉 · 그림 · GM의 붙이기 창 */
+.skillRows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.skillRows > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.skillRows dt {
+  opacity: 0.75;
+}
+
+.skillRows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.skillBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+img.skillPic,
+.skillPic {
+  display: block;
+  width: auto;
+  max-width: min(260px, 100%);
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: var(--w-rd, 6px);
+}
+
+.eff {
+  display: grid;
+  gap: 12px;
+}
+
+.eff p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.effLine {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--w-rd);
+}
+
+.effLine > legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.effGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.effField {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.effField > small {
+  font-size: 12px;
+}
+
+.effField > input,
+.effField > select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch, 44px);
+}

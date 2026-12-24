@@ -24,6 +24,6 @@ export const durText = DUR;
 export function effectText(e: Effect, r: CharRules, gauge: (id: string) => string): string {
   const base = placeFxFace(e, r).text;
   const head = e.k === "gauge" || e.k === "gauge_slow" ? `${!e.pick || e.pick === ALL_GAUGES ? "모든 게이지" : gauge(e.pick)} · ${base}` : e.k === "act_refill" || e.k === "act_max" ? base.replace("행동 횟수", `행동 횟수 "${e.pick && e.pick in ACT_NAME ? ACT_NAME[e.pick as ActKind] : "모두"}"`) : base;
-  const tg = e.tg === "me" ? (e.dur === "always" ? "" : UT.set.tgs.me) : e.tg === "pick" ? UT.set.tgs.pick : e.tg === "room" ? UT.set.tgs.room : "적";
+  const tg = e.tg === "me" ? (e.dur === "always" ? "" : UT.set.tgs.me) : e.tg === "pick" ? UT.set.tgs.pick : e.tg === "room" ? UT.set.tgs.room : e.tg === "foe1" ? UT.set.tgs.foe1 : e.tg === "foes" ? UT.set.tgs.foes : "적";
   return [head, DUR(e), tg].filter(Boolean).join(" · ");
 }

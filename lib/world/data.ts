@@ -100,7 +100,7 @@ export const w_room_done = write<[string, boolean], { done: true }>("w_room_done
 
 /* ── 가방 · 장비(W3-①) ── 무엇을 · 누구에게만 보내요(효과의 값 · 주사위 · 남은 개수는 서버가) */
 export const w_bag = remote<(char: string) => Promise<Result<CharBag>>>("w_bag");
-export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string }>>>("w_items");
+export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[] }>>>("w_items");
 export const w_item_use = write<[string, string, string, string | null], BagDone | null>("w_item_use");
 export const w_item_equip = write<[string, string, string, number | null], BagDone | null>("w_item_equip");
 export const w_item_unequip = write<[string, string, string], BagDone | null>("w_item_unequip");

@@ -109,7 +109,7 @@ test("제작창: 목록 → 재료로 찾기 → 만들기(결과 글 · 방 줄
   await open(c.page);
   await open(m.page);
   await sysTab(m.page).click();
-  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(8); // 퀘스트 · 제작 · 키우기 · 거점 · 공동 창고(W7-②) · 편지 · 성장(W7-③)
+  await expect(m.page.getByTestId("sys-list").filter({ visible: true }).getByRole("listitem")).toHaveCount(9); // 유대 · 스킬 · 퀘스트 · 제작 · 키우기 · 거점 · 공동 창고(W7-②) · 편지 · 성장(W7-③)
   await shot(m.page, "01-sys-list");
   await goSys(m.page, "craft");
   const p = pane(m.page, "craft");
