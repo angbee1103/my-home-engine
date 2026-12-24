@@ -6,7 +6,7 @@ import { readGacha } from "@/lib/world/gacha";
 import { LV } from "@/lib/world/textPet";
 import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
 import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
-import { actors, alive, answer, blockOf, boardBase, newOut, press, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
+import { actors, alive, answer, blockOf, boardBase, newOut, press, regroup, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
 import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf } from "@/lib/world/items";
 import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
@@ -133,6 +133,8 @@ export type Req =
   | { t: "press"; char: string | null; day: number | null }
   | { t: "answer"; block: string; char: string | null; act: Act }
   | { t: "tick" }
+  /** 방의 사람이 바뀐 바로 뒤 — 서버가 스스로 다시 세요(lib/world/server/regroup.ts) */
+  | { t: "crowd" }
   | { t: "end" }
   | { t: "stop" };
 export type Res = { ok: true; settled: boolean } | { ok: false; why: string };
@@ -286,7 +288,7 @@ export class Sim {
     }
     let res: Res;
     try {
-      if (settle(b, kit)) {
+      if (req.t === "crowd" ? regroup(b, kit) : settle(b, kit)) {
         tidyTimer(b, kit);
         res = { ok: true, settled: true };
       } else {
@@ -604,6 +606,15 @@ export class Sim {
       b.run = null;
     }
   }
+  /** 나간 사람을 아직 기다리나(고침 2026-12-24) — 행동할 사람이 하나라도 남았으면 기다리는 명단 · 표 · 모인 사람에 없어야 하고, 남은 사람이 다 냈으면 이미 끝났어야 해요 */
+  gone(id: string): void {
+    const w = this.board.run?.wait;
+    const live = actors(this.board).map((c) => c.id);
+    if (!w || !live.length) return;
+    const inIt = w.t === "roll" ? [...w.need.filter((c) => !w.got.some((g) => g.id === c)), ...w.joined] : (w.t === "vote" && !w.gm) || w.t === "choice" ? Object.keys(w.votes) : [];
+    if (inIt.includes(id)) bad("5-나간 사람", `방에서 나간 사람을 아직 기다려요(${w.t})`);
+    if (w.t === "roll" && w.mode === "each" && w.need.every((c) => w.got.some((g) => g.id === c))) bad("5-나간 사람", "남은 사람이 다 굴렸는데 안 끝났어요");
+  }
   join(c: SimChar): void {
     if (this.board.chars.some((x) => x.id === c.id)) return;
     this.board.chars.push({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: null });
@@ -797,14 +808,23 @@ export function runSeed(seed: number, data: unknown, o: DriveOpt = {}, each?: (s
 }
 /** 걸음 하나를 메모리 판에(요청이 아니면 null) */
 export function applyStep(sim: Sim, s: Step, dice: Rng): Res | null {
+  const roll = (n: number, m: number) => Array.from({ length: n }, () => dice.int(1, Math.max(1, m))).reduce((x, y) => x + y, 0);
+  const crowd = () => void sim.request({ t: "crowd" }, roll);
   if (s.t === "req") {
     if (s.adv) sim.now += s.adv;
-    return sim.request(s.req, (n, m) => Array.from({ length: n }, () => dice.int(1, Math.max(1, m))).reduce((x, y) => x + y, 0));
+    return sim.request(s.req, roll);
   }
   if (s.t === "kill") sim.kill(s.char);
-  else if (s.t === "leave") sim.leave(s.char);
+  else if (s.t === "leave") {
+    sim.leave(s.char);
+    crowd();
+    sim.gone(s.char);
+  }
   else if (s.t === "busy" || s.t === "free") sim.busy(s.char, s.t === "busy");
-  else if (s.t === "join") sim.join(s.char);
+  else if (s.t === "join") {
+    sim.join(s.char);
+    crowd();
+  }
   else if (s.t === "deadend") {
     sim.deadEnds.push(s.what);
     sim.request({ t: "end" }, () => 1);

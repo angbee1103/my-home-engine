@@ -20,7 +20,7 @@ import { writeAudit } from "@/lib/server/audit";
  *   나가는 순간에 만들던 캐릭터가 주인 없이 남지 않아요.
  * 휴지통에 있는 세계도 같이 봐요(되살렸을 때 없는 사람이 GM이면 안 되니까).
  */
-export type LeaveCtx = Pick<DoorCtx, "tx" | "store" | "afterCommit" | "now">;
+export type LeaveCtx = DoorCtx;
 
 export async function leaveWorlds(ctx: LeaveCtx, memberId: string, how: "self" | "removed"): Promise<void> {
   await lockMyWorlds(ctx, memberId);

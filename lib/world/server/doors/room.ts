@@ -15,6 +15,7 @@ import { sysLine } from "../lines";
 import { dropRoomNotes } from "../roomNotes";
 import { voidWaits } from "../asks";
 import { voidRuns, voidTimers } from "../board";
+import { regroupLater } from "../regroup";
 import { lockRoom, namesJosa, type RoomLock } from "../rooms";
 import { placeSet, seerFor, type PlaceSet } from "../places";
 import { whereIs } from "../where";
@@ -193,6 +194,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
         if (r.place) await tx`update app.w_char_state set at_room = ${r.id} where character_id = any(${add.map((c) => c.id)})`;
         await sendRoomNews(tx, { room: r.id });
       }
+      if (out.length || add.length) regroupLater(ctx, [r.id]); // 기다리던 판정 · 투표를 지금 있는 사람으로 바로 다시 세요
       return done({ n: left.length + add.length });
     }),
 });

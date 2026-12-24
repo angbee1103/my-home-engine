@@ -31,14 +31,14 @@ export async function charStats(tx: Tx, worldId: string): Promise<{ any: boolean
  * - 들어 있던 대화방에서는 빠지고, 만든 방은 GM 쪽이 맡아요(leaveRooms)
  * - 기다리던 · 거절된 캐릭터와 만들던 캐릭터: 줄째 지워요
  */
-export async function dropCharsOf(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, memberId: string, at: Date, world?: string): Promise<void> {
+export async function dropCharsOf(ctx: DoorCtx, memberId: string, at: Date, world?: string): Promise<void> {
   const { tx } = ctx;
   const here = world === undefined ? tx`` : tx`and world_id = ${world}`;
   const rows = (await tx`select id, state, world_id from app.w_characters where owner_id = ${memberId} ${here} order by id for update`) as unknown as Raw[];
   const ids = rows.map((r) => r.id as string);
   const ok = rows.filter((r) => r.state === "ok").map((r) => r.id as string);
   await dropCharPics(ctx, ids);
-  await leaveRooms(tx, memberId, ok, at, world);
+  await leaveRooms(ctx, memberId, ok, at, world);
   await dropStates(tx, ids, at);
   if (ok.length)
     await tx`

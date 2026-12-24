@@ -31,7 +31,7 @@ import { dayKey } from "./dayKey";
 import { bondAll, bondLine } from "./bond";
 import { drawFor, drawOff } from "./drawBlock";
 import type { PlaceDef } from "./places";
-import { moveStep, sent } from "./move";
+import { moveStep, resend, sent } from "./move";
 export { mapMove, moveWhy, type MoveFail } from "./move";
 import { turnOver, withPet } from "./lively";
 import { endOf, scoreOf, sumOf } from "./sheet";
@@ -1096,6 +1096,31 @@ function settleRun(b: Board, kit: Kit): boolean {
   // 협동: 아직 안 모인 사람이 빠져서, 모인 사람이 지금 행동할 수 있는 사람 전부가 됐으면 굴려요
   if (w.t === "roll" && w.mode === "coop" && w.joined.length) return coopDone(b, kit, run);
   return false;
+}
+/**
+ * 방의 사람이 바뀐 뒤(빠짐 · 들어옴) — 볼 때 계산을 하고, 그래도 기다리면 카드의 사람(아직 안 낸 사람 · 고를 사람 · 받을 사람)을 지금 방에 맞춰요.
+ * 안 그러면 다음에 누가 누를 때까지 나간 사람을 기다려요(남은 사람이 다 낸 뒤면 누를 사람이 없어서 그대로 멈춤 — 고침 2026-12-24). 적을 것이 있으면 true.
+ */
+export function regroup(b: Board, kit: Kit): boolean {
+  if (settle(b, kit)) return true;
+  const run = b.run;
+  const w = run?.wait;
+  // 행동할 사람이 아무도 없으면 그대로 둬요(GM이 먼저 누르고 사람을 넣는 쓰임 — D11-review-4 5장 ①)
+  if (!run || !w || !actors(b).length) return false;
+  const blk = blockOf(run, w.block);
+  const cands = alive(b).map((c) => ({ id: c.id, n: c.name }));
+  if (w.t === "vote" && !w.gm) tallyVote(b, kit, run, false);
+  else if (w.t === "choice" && w.who === "major") tally(b, kit, run, false);
+  else if (w.t === "roll" && w.mode === "coop" && blk?.t === "roll") {
+    const { card, gm } = judgeCard(b, kit, run, blk.id, blk.v, w, [], null, "wait");
+    b.out.fixes.push({ room: b.room, id: w.card, card, gm, text: cardText(b, kit, blk.v, [], null, "wait") });
+  } else if (w.t === "pick" && blk && isHappen(blk)) {
+    const { act, head } = pickHead(hand(b, kit, run, blk.id), kit, blk);
+    b.out.fixes.push({ room: b.room, id: w.card, card: { v: 1, run: run.id, block: blk.id, act, head, rows: [], cands, st: "wait" }, text: `${head} — 받을 사람을 정해요` });
+  } else if (w.t === "send" && blk?.t === "move") resend(b, run, blk, w.card);
+  else return false;
+  b.out.runChanged = true;
+  return true;
 }
 /** 결과 없이 끝내요(GM의 [강제로 끝내기] · 누른 사람이 빠짐) — 어느 갈래도 안 돌고 카드는 "끝남" */
 export function voidRun(b: Board, kit: Kit, by?: { gm: true }): RunRes {

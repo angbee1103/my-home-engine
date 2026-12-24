@@ -15,6 +15,7 @@ import { loadSheets } from "./sheet";
 import { lockedRooms } from "./locked";
 export { noteLocked, lockedRooms } from "./locked";
 import { voidWaits } from "./asks";
+import { regroupLater } from "./regroup";
 
 /**
  * 장소에서 내보내기(W5-② · D11 9-3 · 2장 ⑧ · D11-W5-2 6장 3번 · 4번).
@@ -150,6 +151,7 @@ export async function applyKicks(ctx: DoorCtx, world: string, changed: readonly 
       if (owner) await dropRoomNotes(tx, [id], [owner]);
       await cut(tx, { room: id });
       await sendRoomNews(tx, { room: id });
+      regroupLater(ctx, [id]); // 그 방이 이 사람을 기다리고 있었으면 바로 다시 세요
     }
     if (placed === null && dest) {
       const [open] = (await tx`select count(*)::int as n from app.w_rooms where world_id = ${world} and done_at is null`) as unknown as Raw[];

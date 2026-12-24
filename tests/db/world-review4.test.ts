@@ -169,3 +169,47 @@ describe("협동 판정 — 진짜 문으로", () => {
     expect((await good<RunDone>("co", "w_tick", R.open, key())).run).toBeNull();
   });
 });
+
+describe("방에서 나간 사람을 기다리지 않아요 — 진짜 문으로(고침 2026-12-24)", () => {
+  const EACH = (id: string, more: unknown[] = []) => [{ id, t: "roll", v: { kind: "search", stat: "", dc: 0, who: "each", rule: "any" }, br: [{ k: "ok", ch: [T(`${id}-o`, "CANARY-EACH"), ...more] }] }];
+  const judge = async (room: string) => (await lines("co", room)).filter((l) => l.kind === "judge").at(-1)!.judge!;
+  const waits = async (room: string) => (await sql`select 1 from app.w_runs where room_id = ${room}`).length;
+  it("다 굴리고 한 명만 남았을 때 그 사람을 빼면, 아무도 더 안 눌러도 바로 결과가 나와요 · 빠졌다는 줄 다음에", async () => {
+    await addEntry("e-e", "수레", EACH("j2"));
+    await good("co", "w_press", R.open, "e-e", P.one, 1, key());
+    await good("co", "w_answer", R.open, "j2", { t: "roll" }, P.one, key());
+    expect((await judge(R.open)).need.map((x) => x.id)).toEqual([P.two]);
+    await good("co", "w_room_chars", R.open, { remove: [P.two] }, key());
+    expect([await waits(R.open), (await judge(R.open)).st, await count(R.open, "CANARY-EACH")]).toEqual([0, "done", 1]);
+    const all = await lines("co", R.open);
+    expect(all.at(-1)!.text).toBe("CANARY-EACH");
+    expect(all.at(-2)!.text).toContain("두울");
+  });
+  it("아직 안 굴린 사람이 있으면 카드에서 나간 사람만 빠지고, 남은 사람의 굴림이 한 번에 먹혀요", async () => {
+    await addEntry("e-e", "수레", EACH("j2"));
+    await good("co", "w_press", R.open, "e-e", P.one, 1, key());
+    await good("co", "w_room_chars", R.open, { remove: [P.two] }, key());
+    expect([await waits(R.open), (await judge(R.open)).need.map((x) => x.id)]).toEqual([1, [P.one]]);
+    expect(await good<RunDone>("co", "w_answer", R.open, "j2", { t: "roll" }, P.one, key())).toEqual({ settled: false, run: null });
+    expect(await count(R.open, "CANARY-EACH")).toBe(1);
+  });
+  it("세계에서 나간 사람도 — 나간 사람은 그 방을 더 못 보지만 방은 이어져요 · 다른 방에 닿는 공지도 제대로", async () => {
+    await addEntry("e-e", "수레", EACH("j2", [T("j2-n", "CANARY-NEWS", { dest: "all" })]));
+    // 공동 GM은 먼저 자리에서 내려와야 나갈 수 있어요
+    await sql`update app.w_world_people set co_gm = false where world_id = ${W.guest} and member_id = (select owner_id from app.w_characters where id = ${P.two})`;
+    await good("co", "w_press", R.open, "e-e", P.one, 1, key());
+    await good("co", "w_answer", R.open, "j2", { t: "roll" }, P.one, key());
+    await good("co2", "w_leave", W.guest, key());
+    expect([await waits(R.open), await count(R.open, "CANARY-EACH"), await count(R.open, "CANARY-NEWS"), await count(R.duo, "CANARY-NEWS")]).toEqual([0, 1, 1, 1]);
+  });
+  it("빼기와 굴리기가 같은 순간에 와도 결과는 한 번", async () => {
+    await addEntry("e-e", "수레", EACH("j2"));
+    for (let i = 0; i < 5; i++) {
+      await good("co", "w_press", R.open, "e-e", P.one, 1, key());
+      await Promise.all([call("co", "w_answer", R.open, "j2", { t: "roll" }, P.one, key()), call("co", "w_room_chars", R.open, { remove: [P.two] }, key())]);
+      if (await waits(R.open)) await good("co", "w_answer", R.open, "j2", { t: "roll" }, P.one, key());
+      expect([await waits(R.open), await count(R.open, "CANARY-EACH")]).toEqual([0, i + 1]);
+      await good("co", "w_room_chars", R.open, { add: [P.two] }, key());
+    }
+  });
+});

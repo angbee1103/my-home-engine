@@ -48,7 +48,7 @@ export type Loaded2 = {
 };
 
 /** 방을 잠가요 — notice = 그 흐름에 "모든 대화방 공지"가 있음(세계의 열린 방을 번호 차례로 모두 먼저) */
-export async function lockRun(ctx: DoorCtx, room: string, notice: boolean): Promise<RoomLock | Fail> {
+export async function lockRun(ctx: DoorCtx, room: string, notice: boolean, sys = false): Promise<RoomLock | Fail> {
   const { tx } = ctx;
   const [at] = (await tx`select world_id from app.w_rooms where id = ${room}`) as unknown as Raw[];
   if (!at) return { ok: false, error: "notfound" };
@@ -66,7 +66,7 @@ export async function lockRun(ctx: DoorCtx, room: string, notice: boolean): Prom
   noteLocked(ctx, got.rooms);
   const again = await kickRoomsFor(tx, world, await inRoom());
   if (again.some((r) => !got.rooms.includes(r))) return stop("late");
-  return peekRoom(ctx, room);
+  return peekRoom(ctx, room, undefined, sys);
 }
 
 /** 그 방에 뜨는 진입 — 장소 없는 진입(모든 방) + 그 방의 장소에 달린 진입(W5-①). 장소 없는 방에는 장소 없는 진입만 */

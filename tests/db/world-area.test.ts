@@ -353,3 +353,18 @@ describe("기능 테스트 세계", () => {
     expect(await roomPlace(R.open)).toBe(b1);
   });
 });
+
+describe("내보내진 사람을 기다리지 않아요(고침 2026-12-24)", () => {
+  it("다른 방에서 도장을 잃어 내보내지면, 그 사람의 굴림만 남아 있던 방은 바로 결과가 나와요", async () => {
+    const { a, b } = await bunkerRooms();
+    const blocks = [{ id: "k1", t: "roll", v: { kind: "search", stat: "", dc: 0, who: "each", rule: "any" }, br: [{ k: "ok", ch: [{ id: "k2", t: "text", v: { body: [{ t: "CANARY-KICK" }] } }] }] }];
+    await sql`insert into app.w_entries (id, world_id, place_id, name, kind, ord, data) values ('e-kick', ${W.guest}, null, '같이 민다', 'act', 99, ${sql.json({ blocks } as never)})`;
+    expect((await press("co2", "e-kick", P.two, b)).ok).toBe(true);
+    await good("co2", "w_answer", b, "k1", { t: "roll" }, P.two, key());
+    expect((await sql`select 1 from app.w_runs where room_id = ${b}`).length).toBe(1);
+    expect((await press("co", await entryOf("도장을 버린다"), P.one, a)).ok).toBe(true);
+    expect(await charsOf(b)).toEqual([P.two]);
+    expect((await sql`select 1 from app.w_runs where room_id = ${b}`).length).toBe(0);
+    expect((await texts("co2", b)).at(-1)).toBe("CANARY-KICK");
+  });
+});

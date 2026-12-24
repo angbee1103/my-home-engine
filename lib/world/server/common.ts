@@ -100,11 +100,11 @@ async function readLine(tx: Tx, v: Viewer, id: string): Promise<WorldLine | null
 }
 
 /** (읽기 문) 잠그지 않고 세계 한 줄 — 세계형을 껐으면 닫힘 · 볼 수 없으면 "없음" */
-export async function peekWorld(ctx: DoorCtx, id: unknown): Promise<WorldLine | Fail> {
+export async function peekWorld(ctx: DoorCtx, id: unknown, /** 서버가 방을 정리하는 일(regroup.ts) — 볼 수 있나를 안 봐요 */ sys = false): Promise<WorldLine | Fail> {
   if (!(await readWorldHome(ctx.tx)).on) return WORLD_OFF;
   if (!isIdLike(id)) return NOT_FOUND;
   const w = await readLine(ctx.tx, ctx.viewer, id);
-  return w && seeWorld(ctx.viewer, w.t) ? w : NOT_FOUND;
+  return w && (sys || seeWorld(ctx.viewer, w.t)) ? w : NOT_FOUND;
 }
 
 /** 세계 줄을 잠그고 읽어요 — 볼 수 없으면 "없음"(주인만 하는 일은 asOwner로 — 볼 수 있나를 안 봐요) */

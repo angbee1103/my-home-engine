@@ -1,0 +1,55 @@
+import "server-only";
+import type { Db, Tx } from "@/lib/server/db";
+import type { DoorCtx } from "@/lib/server/door";
+import { tidyTimer } from "../engine/flow";
+import { regroup } from "../engine/run";
+import { loadBoard, lockRun, needsNotice, saveBoard } from "./board";
+import { isFail, type Raw } from "./common";
+import { isRetryable } from "./once";
+
+/**
+ * 방의 사람이 바뀌면(빼기 · 넣기 · 세계에서 나감 · 탈퇴와 내보내기 · 장소의 내보내기) 그 방에서 **기다리던 것**을 지금 있는 사람으로 바로 다시 세요(고침 2026-12-24).
+ *
+ * - 전에는 다음에 누가 그 방에 요청을 보낼 때만 셌어요(D11-review-4 5장 ⑥). 남은 사람이 다 낸 뒤에 한 명이 나가면 더 누를 사람이 없어서 그대로 멈췄어요.
+ * - 사람이 바뀐 거래가 **저장된 뒤에 새 거래로** 해요 — 이어지는 흐름이 다른 방(공지 · 일차 · 같이 하는 퀘스트)도 잠글 수 있어서, 이미 캐릭터 줄을 쥔 거래에서 하면 잠금의 차례(세계 → 방 → 캐릭터)가 깨져요.
+ * - 답을 보내기 전에 끝나요. 여기서 실패해도 사람을 뺀 것은 그대로고, 다음에 누가 그 방에서 누를 때 다시 세요(전과 같은 길).
+ */
+export type RegroupCtx = DoorCtx;
+const TRIES = 3;
+class Again extends Error {}
+
+export function regroupLater(ctx: RegroupCtx, rooms: readonly string[]): void {
+  if (!rooms.length) return;
+  const ids = [...new Set(rooms)].sort();
+  ctx.afterCommit(async (db) => {
+    // 기다리는 흐름이 있는 방만(대개는 물음 하나로 끝나요)
+    const rows = (await db`select room_id from app.w_runs where room_id = any(${ids}::text[]) order by room_id`) as unknown as Raw[];
+    for (const r of rows) await one(ctx, db, r.room_id as string);
+  });
+}
+
+async function one(from: DoorCtx, db: Db, room: string): Promise<void> {
+  for (let n = 1; ; n++) {
+    try {
+      await db.begin(async (sql) => {
+        const ctx: DoorCtx = { ...from, tx: sql as unknown as Tx };
+        const notice = await needsNotice(ctx.tx, room, null);
+        const r = await lockRun(ctx, room, notice, true);
+        if (isFail(r)) {
+          if (r.error === "blocked" && r.reason === "late") throw new Again();
+          return; // 그사이 지운 방 · 세계
+        }
+        if (!notice && (await needsNotice(ctx.tx, room, null))) throw new Again();
+        // 닫힌 방 · 완결한 세계에서는 아무것도 안 해요(시간 끝 신호와 같게)
+        if (r.done || (r.w.status !== "live" && r.w.status !== "rest")) return;
+        const x = await loadBoard(ctx, r);
+        if (!regroup(x.b, x.l.w.kit)) return;
+        tidyTimer(x.b, x.l.w.kit);
+        if (await saveBoard(ctx, x)) throw new Again();
+      });
+      return;
+    } catch (err) {
+      if (n >= TRIES || !(err instanceof Again || isRetryable(err))) throw err;
+    }
+  }
+}

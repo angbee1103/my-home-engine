@@ -162,6 +162,29 @@ test("유대: 같이 판정하면 오르고(줄 없이) · 쉼터에서 이야�
   for (const x of [g, m, c, o]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
+test("같이 굴리다가 한 명이 방에서 나가면 그 사람을 기다리지 않고 바로 결과가 나와요", async ({ browser }) => {
+  const [g, m] = [await person(browser, GM), await person(browser, M2)];
+  await g.page.goto("/");
+  await goTo(g.page, "장터");
+  await open(m.page);
+  await pressChip(m.page, "수레를 함께 민다");
+  const card = log(m.page).getByTestId("judge-card").last();
+  await card.getByTestId("judge-roll-btn").click();
+  await expect(card.getByTestId("judge-roll-btn")).toHaveCount(0);
+  await expect(card).toContainText("새벽");
+  await expect(card).toHaveAttribute("data-st", "wait");
+  await door(m.page, "w_room_chars", [hall, { remove: [id["새벽"]] }]);
+  await expect(card).toHaveAttribute("data-st", "done");
+  await expect(log(m.page)).toContainText(/수레가 (덜컹이며 언덕을 넘었다|제자리로 미끄러졌다)/);
+  await shot(m.page, "05-left");
+  // 다시 눌러도 막혀 있지 않아요
+  await expect(m.page.getByTestId("entry-bar").getByTestId("entry-chip").first()).toBeEnabled();
+  // 뒤의 시험을 위해 제자리로
+  await door(g.page, "w_room_chars", [hall, { add: [id["새벽"]] }]);
+  await goTo(g.page, "쉼터");
+  for (const x of [g, m]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
+});
+
 test("스킬: GM이 창에서 효과를 붙이면 주인에게 알림 · 그림 넣기 · 고른 사람에게 쓰면 대화방에 그림과 줄 · 횟수가 줄어요", async ({ browser }) => {
   const [g, m, c] = [await person(browser, GM), await person(browser, M2), await person(browser, CO)];
   await quiet(g.page);
@@ -281,13 +304,20 @@ test("뽑기: 보상이면 결과 카드가 바로(상자 연출) · 화폐면 �
   await expect(o.page.getByTestId("draw-me")).toHaveCount(0);
   expect(o.w.bodies.join("")).not.toContain('"left":');
   await shot(o.page, "12-watch");
-  // 아이템이 드는 뽑기(두 번 · 토큰 두 개) — 넷이라 두 번 누르면 끝
+  // 아이템이 드는 뽑기(두 번 · 토큰 두 개) — 넷에서 시작 · 한 번에 둘씩 줄어요. 상자와 기계에서 토큰이 나올 수도 있어서(분류 전체) 남은 것을 읽어 가며 모자랄 때까지
   await pressChip(m.page, "뽑기 기계를 찾아간다");
-  const mach = draws(m.page).last();
+  const mach = draws(m.page).nth(3);
   await expect(mach).toContainText("한 번 누르면 2번 · 뽑기 토큰 ×2");
-  for (const left of [2, 0]) {
-    await draws(m.page).nth(3).getByTestId("draw-go").click();
-    await expect(draws(m.page).nth(3).getByTestId("draw-me")).toContainText(`뽑기 토큰 ×${left}`);
+  const have = async () => Number(/뽑기 토큰 ×(\d+)/.exec((await mach.getByTestId("draw-me").textContent()) ?? "")?.[1] ?? 0);
+  await expect.poll(have).toBeGreaterThanOrEqual(4);
+  for (let had = await have(), i = 0; had >= 2; i++) {
+    expect(i, "끝없이 나오지는 않아요").toBeLessThan(20);
+    const cards = await draws(m.page).count();
+    await mach.getByTestId("draw-go").click();
+    await expect(draws(m.page)).toHaveCount(cards + 1);
+    const got = Number(/뽑기 토큰 ×(\d+)/.exec((await draws(m.page).nth(cards).textContent()) ?? "")?.[1] ?? 0);
+    await expect.poll(have).toBe(had - 2 + got);
+    had = await have();
   }
   await expect(draws(m.page).nth(3).getByTestId("draw-go")).toBeDisabled();
   await shot(m.page, "13-lack");

@@ -38,8 +38,7 @@ export function moveStep(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
       gmNote(b, kit, run, blk.id, "떼어 보낼 사람이 없어서 [이동]을 건너뛰었어요");
       return next(run);
     }
-    const card: SendCard = { v: 1, t: "send", run: run.id, block: blk.id, place: to.name, cands, sent: [], st: "wait" };
-    const line = emit(b, kit, { room: b.room, kind: "send", scope: "room", to: [], by: null, name: "", text: `"${to.name}"${josaOf("으로/로", to.name)} 떼어 보낼 사람을 정해요`, card });
+    const line = emit(b, kit, { room: b.room, kind: "send", scope: "room", to: [], by: null, name: "", ...sendFace(run, blk.id, to.name, cands) });
     run.wait = { t: "send", block: blk.id, card: line.id };
     if (run.presser) run.bound = [run.presser];
     b.out.runChanged = true;
@@ -197,6 +196,17 @@ export function arrive(b: Board, kit: Kit, room: string, to: PlaceDef, first: bo
     if (got.text) texts.push(got.text);
   }
   if (texts.length) emit(b, kit, { room, kind: "sys", scope: "room", to: [], by: null, name: "", text: TT.fxLine(to.name, texts.join(" · ")) });
+}
+/** 떼어 보낼 사람을 정하는 카드(기다리는 모습) */
+const sendFace = (run: Run, block: string, place: string, cands: SendCard["cands"]): { text: string; card: SendCard } => ({
+  text: `"${place}"${josaOf("으로/로", place)} 떼어 보낼 사람을 정해요`,
+  card: { v: 1, t: "send", run: run.id, block, place, cands, sent: [], st: "wait" },
+});
+/** 방의 사람이 바뀌었어요 — 고를 사람을 지금 방에 맞춰요(run.ts의 regroup) */
+export function resend(b: Board, run: Run, blk: Extract<Block, { t: "move" }>, id: string): void {
+  const raw = b.places.get(blk.v.place);
+  const to = raw?.isArea ? startOf(raw, b.places) : raw;
+  b.out.fixes.push({ room: b.room, id, ...sendFace(run, blk.id, to?.name ?? "", alive(b).map((c) => ({ id: c.id, n: c.name }))) });
 }
 /** 떼어 보낼 사람이 정해졌어요 */
 export function sent(b: Board, kit: Kit, run: Run, chars: readonly string[]): void {

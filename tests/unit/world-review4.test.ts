@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readEntry, type Entry } from "@/lib/world/engine/blocks";
-import { answer, boardBase, newOut, press, settle, type BChar, type Board } from "@/lib/world/engine/run";
+import { answer, boardBase, newOut, press, regroup, settle, type BChar, type Board } from "@/lib/world/engine/run";
 import type { Kit, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf } from "@/lib/world/items";
 import { LOCK_MAX, ROOM_LIMITS } from "@/lib/world/limits";
@@ -187,5 +187,64 @@ describe("스토리 진행 알림", () => {
 describe("잠금의 끝", () => {
   it("한 번에 잠글 수 있는 방 수가 한 세계의 열린 방 수보다 커요(공지 · 일차 +1 · 세계 전체 엔딩은 열린 방을 모두 잠가요)", () => {
     expect(LOCK_MAX.rooms).toBeGreaterThan(ROOM_LIMITS.open);
+  });
+});
+
+describe("방에서 나간 사람을 기다리지 않아요 — 사람이 바뀐 바로 뒤에 다시 세기(고침 2026-12-24)", () => {
+  const card = (b: Board) => b.out.fixes.at(-1)!.card as unknown as Record<string, unknown>;
+  const ids = (x: unknown) => (x as { id: string }[]).map((c) => c.id);
+  /** 누르고 · 답하고 · 한 명이 나간 뒤 다시 세기 */
+  const out = (blocks: unknown[], acts: [string, Parameters<typeof answer>[5]][], who: string, sys = readSys({ vote: true })) => {
+    const b = boardOf(["a", "b", "c"], { sys });
+    press(b, kitOf(), entry(blocks), "a");
+    const block = b.run!.wait!.block;
+    for (const [c, act] of acts) expect(answer(b, kitOf(), block, c, false, act).ok, c).toBe(true);
+    const n = again(b);
+    leave(n, who);
+    return { b: n, did: regroup(n, kitOf()) };
+  };
+  const R = { t: "roll" } as const;
+  it("전원 각자 판정: 남은 사람이 다 굴렸으면 바로 끝나고 다음 블록으로 · 아직이면 카드의 기다리는 사람에서만 빠져요", () => {
+    const end = out([ROLL({ who: "each", rule: "any" })], [["a", R], ["b", R]], "c");
+    expect([end.did, end.b.run, texts(end.b)]).toEqual([true, null, ["성공 갈래"]]);
+    const more = out([ROLL({ who: "each", rule: "any" })], [["a", R]], "c");
+    expect([more.did, more.b.run?.wait?.t, ids(card(more.b).need)]).toEqual([true, "roll", ["b"]]);
+    // 줄어든 뒤의 굴림은 "밀린 계산"에 먹히지 않고 바로 굴려져요
+    const n = again(more.b);
+    expect(settle(n, kitOf())).toBe(false);
+    expect(answer(n, kitOf(), "j", "b", false, R).ok).toBe(true);
+    expect(n.run).toBeNull();
+  });
+  it("협동: 모인 사람이 남은 전부면 굴리고 · 모였던 사람이 나가면 모인 수에서 빠져요", () => {
+    const end = out([ROLL({ who: "coop", coop: 3 })], [["a", { t: "join" }], ["b", { t: "join" }]], "c");
+    expect(end.b.run).toBeNull();
+    const more = out([ROLL({ who: "coop", coop: 2 })], [["b", { t: "join" }]], "b");
+    expect([more.did, more.b.run?.wait?.t, card(more.b).joined]).toEqual([true, "roll", []]);
+  });
+  const CH = { id: "p", t: "choice", v: { q: "어디로", who: "major", opts: [{ t: "왼쪽" }, { t: "오른쪽" }] } };
+  const VO = { id: "p", t: "vote", v: { q: "누구", cand: "list", opts: ["가", "나"], open: true, closeBy: "all" } };
+  it("다수결 · 투표: 남은 사람이 다 냈으면 바로 정해지고 · 아직이면 세는 사람 수와 나간 사람의 표가 줄어요", () => {
+    for (const [blk, act] of [[CH, { t: "pick", n: 0 }], [VO, { t: "vote", n: 0 }]] as const) {
+      expect(out([blk], [["a", act], ["b", act]], "c").b.run, blk.t).toBeNull();
+      const more = out([blk], [["b", act]], "b");
+      expect([more.did, more.b.run?.wait?.t, ids(card(more.b).voters)], blk.t).toEqual([true, blk.t, ["a", "c"]]);
+      expect((more.b.run!.wait as { votes: object }).votes, blk.t).toEqual({});
+    }
+  });
+  it("들어온 사람은 다수결 카드의 고를 사람에 바로 들어가요 · 받을 사람 단추에서 나간 사람이 빠져요", () => {
+    const b = boardOf(["a", "b"]);
+    press(b, kitOf(), entry([CH]), "a");
+    const n = again(b);
+    n.chars.push(ch("c"));
+    n.sheets.set("c", sheet("c"));
+    expect(regroup(n, kitOf())).toBe(true);
+    expect(ids(card(n).voters)).toEqual(["a", "b", "c"]);
+    const pick = out([{ id: "p", t: "effect", v: { who: "picked", list: [{ k: "hp", v: "-5" }] } }], [], "b");
+    expect([pick.did, pick.b.run?.wait?.t, ids(card(pick.b).cands)]).toEqual([true, "pick", ["a", "c"]]);
+  });
+  it("기다리는 것이 없거나 · 누른 사람만 고르는 선택지면 아무것도 안 적어요", () => {
+    expect(regroup(boardOf(["a"]), kitOf())).toBe(false);
+    const one = out([{ ...CH, v: { ...CH.v, who: "presser" } }], [], "b");
+    expect([one.did, one.b.out.fixes.length, one.b.run?.wait?.t]).toEqual([false, 0, "choice"]);
   });
 });
