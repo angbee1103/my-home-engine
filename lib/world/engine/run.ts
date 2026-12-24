@@ -817,7 +817,7 @@ export function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name:
     const k = BONUS[v.kind];
     if (k) { bonus += sumOf(t, kit, k).n; keys.push([k]); }
     if (v.stat) { bonus += sumOf(t, kit, "roll_stat", v.stat).n; keys.push(["roll_stat", v.stat]); }
-    // 유리하게(두 번 굴려 좋은 쪽) · 다시 굴리기(실패하면 한 번 더) — 다음 한 번만
+    // 유리하게(두 번 굴려 좋은 쪽) · 다시 굴리기(실패하면 한 번 더) — "다음 N번"도 됨
     const has = (x: "dice_adv" | "reroll") => t.fx.some((f) => f.k === x && condOk(f, t, kit));
     if (has("dice_adv")) { const d2 = throwIt(); if (sum(d2) > sum(dice)) dice = d2; keys.push(["dice_adv"]); }
     if (has("reroll") && sum(dice) + st.v + bonus < v.dc) { dice = throwIt(); keys.push(["reroll"]); }

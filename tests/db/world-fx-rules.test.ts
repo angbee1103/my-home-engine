@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { TransactionSql } from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { takeSnapshot } from "../../db/snapshot.mjs";
@@ -16,7 +18,7 @@ import { addBag, seedState } from "../seed/stateSeed";
 import { PERSON_ID } from "../seed/people";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
-import { asReader, connect, rolledBack } from "./helpers";
+import { MIGRATIONS, asReader, connect, rolledBack } from "./helpers";
 import { canSend, fakeLiveEnv, sentAll } from "./live";
 import { memoryStore } from "./memStore";
 
@@ -270,6 +272,16 @@ describe("일차로 끝나는 효과(B4 · T4)", () => {
 });
 
 describe("DB의 검사 · 백업", () => {
+  it("0043은 전부터 걸려 있던 '다음 스토리까지'에 지금의 일차 수를 채워요 · 여러 번 돌려도 같아요 · GM 창에는 겹 수가 그대로", async () => {
+    await eat("이야기 책갈피");
+    const file = readFileSync(join(MIGRATIONS, "0043_w_fx_rules.sql"), "utf8");
+    await sql`update app.w_effects set day_n = null where character_id = ${P.one}`;
+    await sql.unsafe(file);
+    await sql.unsafe(file);
+    expect((await fxOf()).map((f) => [f.ends, f.day_n])).toEqual([["story", await dayN()]]);
+    expect((await setSkill(RAW)).ok).toBe(true);
+    expect((await good<CharView>("member1", "w_char_get", P.one)).skillRaws.map((r) => [r.n, r.stack])).toEqual([["기합", 3]]);
+  });
   it("남은 번은 '다음 N번'에만 · 일차 수는 '다음 스토리까지'에만", async () => {
     const add = (o: Record<string, unknown>) => rolledBack(sql, (tx) => tx`insert into app.w_effects ${tx({ id: "f-x", world_id: W.guest, character_id: P.one, k: "stat", pick: "s1", ctx: "item", ends: "next", ...o } as never)}`);
     await add({ uses_n: 2 });
