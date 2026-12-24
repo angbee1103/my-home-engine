@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 /** 진짜 서버 화면 시험이 같이 쓰는 것 — 시험 자료(tests/seed)의 지어낸 계정 · 막힌 것 모으기 */
 export const PW = "practice1234";
@@ -44,4 +44,18 @@ export async function person(browser: Browser, id: string | null, size = { width
   const w = await watch(page);
   if (id) await loginFromNewPlace(page, id);
   return { page, w };
+}
+
+/**
+ * 가방의 쪽을 넘기며 물건 칸을 찾아요. 방금 얻은 것은 가방이 새로 올 때까지 조금 늦게 보여서, 끝 쪽이면 [다음 쪽]을 누르지 않고 올 때까지 다시 봐요
+ * (끝 쪽에서 누르면 꺼진 버튼이 켜지기만 기다리다 떨어져요 — 확인 2026-12-24).
+ */
+export async function findInBag(page: Page, slot: Locator): Promise<void> {
+  await expect(page.getByTestId("bag")).toBeVisible();
+  const next = page.getByTestId("bag-next");
+  await expect(async () => {
+    if (await slot.count()) return;
+    if ((await next.count()) && (await next.isEnabled())) await next.click({ timeout: 1_000 });
+    expect(await slot.count()).toBeGreaterThan(0);
+  }).toPass({ timeout: 15_000, intervals: [50, 100, 250, 500] });
 }

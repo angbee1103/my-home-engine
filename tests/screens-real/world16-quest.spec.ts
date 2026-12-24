@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { person } from "./helpers";
+import { findInBag, person } from "./helpers";
 
 /**
  * 세계형 W6-② 화면 시험(진짜 서버 + 흉내 실시간 서버) — 게시판 창 · 퀘스트창(PC 왼쪽 칸 · 폰 아래 탭) · 초대 딱지 · MPC 창의 교육 · 퀘스트 탭 ·
@@ -187,7 +187,7 @@ test("떠돌이 의사: 퀘스트 탭이 바로 열림 · 붕대 배달(잠금 �
   await expect(m.page.getByTestId("toast")).toContainText("샀어요");
   await m.page.keyboard.press("Escape");
   const slot = m.page.getByTestId("bag").getByRole("button", { name: /깨끗한 붕대/ });
-  for (let i = 0; i < 5 && !(await slot.count()); i++) await m.page.getByTestId("bag-next").click();
+  await findInBag(m.page, slot);
   await slot.first().click();
   await expect(m.page.getByTestId("quest-lock")).toContainText("붕대 배달");
   await expect(m.page.getByTestId("item-go")).toBeEnabled();

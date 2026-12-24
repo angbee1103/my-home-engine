@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { person } from "./helpers";
+import { findInBag, person } from "./helpers";
 
 /**
  * 세계형 W3-② 화면 시험(진짜 서버 + 흉내 실시간 서버) — 주기 · 교환 카드 · 교환 수락 창 · 잠긴 물건 · 받을 것 · 시스템 연습실의 새 단추 · 테마 넷
@@ -45,8 +45,7 @@ const open = async (page: Page) => {
 };
 const slot = (page: Page, name: string) => page.getByTestId("bag").getByRole("button", { name: new RegExp(`^${name},`) }).first();
 const choose = async (page: Page, name: string) => {
-  await expect(page.getByTestId("bag")).toBeVisible();
-  for (let i = 0; i < 4 && !(await slot(page, name).count()); i++) await page.getByTestId("bag-next").click();
+  await findInBag(page, slot(page, name));
   await slot(page, name).click();
 };
 const toast = (page: Page) => page.getByTestId("toast");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { solidPng } from "../screens/png";
-import { person } from "./helpers";
+import { findInBag, person } from "./helpers";
 
 /**
  * 세계형 W3-① 화면 시험(진짜 서버 + 흉내 실시간 서버) — 상태 막대 · 가방 · 장비 · 걸린 효과 · 시스템 연습실 · 세계 설정의 새 칸 · 테마 넷
@@ -50,8 +50,7 @@ const bar = (page: Page, k: string) => status(page).getByTestId(`bar-${k}`);
 const slot = (page: Page, name: string) => page.getByTestId("bag").getByRole("button", { name: new RegExp(`^${name},`) }).first();
 /** 가방의 쪽을 넘기며 찾아서 골라요 */
 const choose = async (page: Page, name: string) => {
-  await expect(page.getByTestId("bag")).toBeVisible();
-  for (let i = 0; i < 4 && !(await slot(page, name).count()); i++) await page.getByTestId("bag-next").click();
+  await findInBag(page, slot(page, name));
   await slot(page, name).click();
 };
 const toast = (page: Page) => page.getByTestId("toast");
