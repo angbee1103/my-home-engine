@@ -8,6 +8,7 @@ import { _setHashCostForTests } from "@/lib/server/password";
 import { _setStorageForTests } from "@/lib/server/storage";
 import type { GachaCard, SkillCard } from "@/lib/world/flowCards";
 import { LAB_SKILL } from "@/lib/world/labBond";
+import { BOND } from "@/lib/world/limits";
 import { _setRollForTests } from "@/lib/world/server/sheet";
 import type { BondView, CharView, DrawLook, EntryView, MsgPage, PlayView } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
@@ -289,6 +290,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(await good("co", "w_bond_pin", P.one, P.two, true)).toEqual({ pins: [P.two] });
     expect(await good("co", "w_bond_pin", P.one, P.dead, true)).toEqual({ pins: [P.two, P.dead] });
     expect(await good("co", "w_bond_pin", P.one, P.two, false)).toEqual({ pins: [P.dead] });
+    // 고정하는 사람 수의 끝
+    for (let i = 0; i < BOND.pins; i++) await addChar(sql, { id: `c-pin${i}`, owner: PERSON_ID.member2!, name: `고정${i}`, world: W.guest });
+    await sql`update app.w_prefs set bond_pins = ${sql.json({ [P.one]: Array.from({ length: BOND.pins }, (_, i) => `c-pin${i}`) })} where member_id = ${PERSON_ID.co!} and world_id = ${W.guest}`;
+    await no(() => call("co", "w_bond_pin", P.one, P.two, true), stop("pins_full"), "끝까지 고정함");
+    expect((await call("co", "w_bond_pin", P.one, "c-pin0", true)).ok, "이미 고정한 사람").toBe(true);
     // 다른 사람의 화면 설정에는 0
     expect((await sql`select member_id from app.w_prefs where bond_pins <> '{}'`).map((r) => r.member_id)).toEqual([PERSON_ID.co]);
   },

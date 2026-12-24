@@ -62,6 +62,8 @@ describe("유대", () => {
     expect(bondLines(bondAll(map(sheet("a", { bonds: { b: 28 } }), sheet("b", { bonds: { a: 28 } })), kit, ["a", "b"], 5), (x) => x, kit)).toEqual(['a · b 유대 +5 (33) · "믿음"이 됐어요 · 협동 스킬 "등 맞대기"가 열렸어요']);
     const s = sheet("a", { bonds: { b: 12, c: 40 } });
     expect([bondTop(s, ["a", "b"], kit), bondTop(s, ["b", "c"], kit), bondTop(s, ["a"], kit), bondTop(s, [], kit)]).toEqual([12, 40, null, null]);
+    // 끈 세계에서는 0이 아니라 "모름" — "N 이하" 조건도 안 맞아요
+    expect(bondTop(s, ["b"], kitOf({ bond: { on: false, set: BOND_0, stages: [], coops: [] } }))).toBeNull();
   });
 });
 
