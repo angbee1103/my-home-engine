@@ -5,7 +5,8 @@
  *   세계 규칙 `rules.combat` = item(전투 중 아이템 쓰기) · atk · def(주스탯 번호 · 비우면 첫 주스탯) · turn(턴 제한시간 분) · miss(skip 공격 안 함 · hit 그대로 받음) ·
  *     wipe(rule 사망 그대로 · faint 정한 장소에서 깨어남) · wipeTo(그 장소) · wipeHp · log(full · short) · crHow(range 주사위 최고값 · pct 확률 · both) · crPct · crEff(x2 · add 주사위 하나 더)
  *   세계 규칙 `rules.heal` = 상태마다(hp · pol · men) { who(all 누구나 · off 못 함), where(both · out 전투 밖에서만), stat(주스탯 · 특성 번호), dice[단계마다 "1D4"] }
- * - 펫의 전투(`combat.pet`)는 펫이 전투에 나오는 W8-①-나 · 페어만(`who: pair`)은 페어가 생기는 W8-③이 더해요.
+ *     pet(펫도 전투에 나와요 — W8-①-나가 더한 칸이라 없으면 켬)
+ * - 페어만(`who: pair`)은 페어가 생기는 W8-③이 더해요.
  */
 import { BARS, type BarKey } from "./keys";
 import { BATTLE as B, HEAL as H } from "./limits";
@@ -20,11 +21,11 @@ export const HEAL_WHO = ["all", "off"] as const;
 export const HEAL_WHERE = ["both", "out"] as const;
 export type CombatSet = {
   item: boolean; atk: string; def: string; turn: number; miss: (typeof MISS)[number]; wipe: (typeof WIPE)[number]; wipeTo: string; wipeHp: number; log: (typeof B_LOG)[number];
-  crHow: (typeof CR_HOW)[number]; crPct: number; crEff: (typeof CR_EFF)[number];
+  crHow: (typeof CR_HOW)[number]; crPct: number; crEff: (typeof CR_EFF)[number]; pet: boolean;
 };
 export type HealBar = { who: (typeof HEAL_WHO)[number]; where: (typeof HEAL_WHERE)[number]; stat: string; dice: string[] };
 export type HealSet = Record<BarKey, HealBar>;
-export const COMBAT_SET_0: CombatSet = { item: true, atk: "", def: "", turn: B.turn0, miss: "skip", wipe: "rule", wipeTo: "", wipeHp: B.wake0, log: "full", crHow: "range", crPct: B.pct0, crEff: "x2" };
+export const COMBAT_SET_0: CombatSet = { item: true, atk: "", def: "", turn: B.turn0, miss: "skip", wipe: "rule", wipeTo: "", wipeHp: B.wake0, log: "full", crHow: "range", crPct: B.pct0, crEff: "x2", pet: true };
 const bar0 = (dice: string[]): HealBar => ({ who: "all", where: "both", stat: "s4", dice });
 export const HEAL_SET_0: HealSet = { hp: bar0(["1D4", "1D10", "2D10"]), pol: bar0(["1D4", "1D10", "2D10"]), men: bar0(["1D4", "1D6"]) };
 
@@ -37,9 +38,10 @@ const ref = (x: unknown) => x === "" || (typeof x === "string" && ID.test(x));
 
 /** 저장 검사 — 모르는 칸이 있거나 하나라도 틀리면 null(장소 · 스탯이 이 세계의 것인지는 저장하는 문이 봐요) */
 export function checkCombatSet(raw: unknown): CombatSet | null {
-  const r = obj(raw);
+  // 펫 칸이 없던 때의 저장값 · 열어 둔 옛 화면은 처음 값으로 채워 읽어요
+  const r: Raw = { pet: COMBAT_SET_0.pet, ...obj(raw) };
   if (Object.keys(r).sort().join() !== Object.keys(COMBAT_SET_0).sort().join()) return null;
-  if (typeof r.item !== "boolean" || !ref(r.atk) || !ref(r.def) || !ref(r.wipeTo) || !int(r.turn, B.turn) || !int(r.wipeHp, B.wake) || !int(r.crPct, B.pct)) return null;
+  if (typeof r.item !== "boolean" || typeof r.pet !== "boolean" || !ref(r.atk) || !ref(r.def) || !ref(r.wipeTo) || !int(r.turn, B.turn) || !int(r.wipeHp, B.wake) || !int(r.crPct, B.pct)) return null;
   if (!has(MISS, r.miss) || !has(WIPE, r.wipe) || !has(B_LOG, r.log) || !has(CR_HOW, r.crHow) || !has(CR_EFF, r.crEff)) return null;
   return r.wipe === "faint" && !r.wipeTo ? null : (Object.fromEntries(Object.keys(COMBAT_SET_0).map((k) => [k, r[k]])) as CombatSet);
 }

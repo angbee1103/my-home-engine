@@ -111,7 +111,7 @@ describe("말이 안 되는 조합(M · B2 · B5 · S2)", () => {
   });
   it("모든 자리에서 고를 수 있는 것은 저장도 돼요(고르는 목록과 검사가 어긋나지 않게)", () => {
     for (const c of EFFECT_CTX as readonly EffectCtx[]) for (const k of EFFECT_KEYS.filter(checkable)) for (const dur of durationsOf(c, k)) {
-      const tg: TargetKey = c === "place" ? "room" : FOE_ONLY.has(k) && ["item", "skill", "pet"].includes(c) ? "foe1" : k === "revive" ? "room" : "me";
+      const tg: TargetKey = c === "place" ? "room" : FOE_ONLY.has(k) && ["item", "skill", "pet"].includes(c) ? "foe1" : k === "revive" || k === "cover" ? "room" : "me";
       const e = { ...base(k), dur, durN: 2, tg, ...(c === "enemy" ? { pct: 50 } : {}) };
       expect(why(e, { ctx: c, when: "bat", save: true }), `${c} ${k} ${dur}`).toEqual([]);
     }
@@ -140,13 +140,13 @@ describe("고른 여러 명(G)", () => {
     const use = (list: string[]) => castSkill(all(), { me: "a", pick: list[0] ?? null, picks: list, room }, d, 0, kitOf(), NOW);
     const got = use(["a", "c"]);
     expect(got.ok && room.map((x) => got.all.get(x)!.bars.hp)).toEqual([55, 50, 55, 50]);
-    expect(got.ok && [got.all.get("a")!.bars.men, got.changes.length]).toEqual([45, 2]);
+    expect(got.ok && [got.all.get("a")!.bars.men, got.changes.filter((c) => c.t !== "bond").length]).toEqual([45, 2]);
     expect(use(["b"]).ok).toBe(true);
     expect(use([])).toEqual({ ok: false, why: "need_target" });
     // 한 사람은 이미 가득이어도 나머지에게는 걸려요 · 모두 가득이면 안 써요
     const full = { bars: { hp: 100, pol: 0, men: 100 } };
     const part = castSkill(map(sheet("a"), sheet("b", full), sheet("c")), { me: "a", pick: "b", picks: ["b", "c"], room }, d, 0, kitOf(), NOW);
-    expect(part.ok && part.changes.map((c) => c.who)).toEqual(["c"]);
+    expect(part.ok && part.changes.filter((c) => c.t !== "bond").map((c) => c.who)).toEqual(["c"]);
     expect(castSkill(map(sheet("a"), sheet("b", full)), { me: "a", pick: "b", picks: ["b"], room }, d, 0, kitOf(), NOW)).toEqual({ ok: false, why: "no_change" });
   });
   it("주사위는 사람마다 따로 · 유대는 나와 고른 사람들 하나하나 · 겹도 사람마다", () => {
@@ -172,17 +172,23 @@ describe("고른 여러 명(G)", () => {
 });
 
 describe("스킬의 갈래(M4 · M5 · S3)", () => {
-  const kind = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf" }, eff as Effect[]);
+  const kind = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf", use: "any" }, eff as Effect[]);
   it("읽는 곳이 아직 없는 효과가 하나라도 있으면 '아직 안 됨' — 전투용과 갈라요", () => {
     for (const k of SKILL_KEYS) {
-      const want = ["revive", "mut_cure", "mut_delay", "heal_dice", "heal_amt", "explore_bonus"].includes(k) || ["atk", "def", "bat"].includes(groupOf(k));
+      const want = ["mut_cure", "mut_delay"].includes(k); // 변이는 W8-②부터 · 전투용은 W8-①-나부터 돼요
       expect(skillLater(base(k) as Effect), k).toBe(want);
-      expect(kind([base("hp"), base(k)]), k).toBe(want ? "later" : "use");
+      expect(kind([base("hp"), base(k)]), k).toBe(want ? "later" : FOE_ONLY.has(k) ? "bat" : "use");
     }
-    expect([kind([base("hp", { tg: "foe1" })]), kind([base("stun", { pick: "battle" })]), kind([base("stun")]), kind([base("hp")], "bat"), kind([base("hp", { cond: "inBat" })]), kind([base("stat", { dur: "bat" })])]).toEqual(["later", "later", "use", "bat", "bat", "bat"]);
+    expect([kind([base("hp", { tg: "foe1" })]), kind([base("stun", { pick: "battle" })]), kind([base("stun")]), kind([base("hp")], "bat"), kind([base("hp", { cond: "inBat" })]), kind([base("stat", { dur: "bat" })])]).toEqual(["bat", "use", "use", "bat", "bat", "use"]);
     const d = readSkill("k", "부활", { eff: [base("revive", { tg: "pick" })], cnt: "world" }, "a");
-    expect(skillWhy(d, sheet("a"), 0, kitOf())).toBe("skill_later");
-    expect(castSkill(map(sheet("a"), sheet("b")), { me: "a", pick: "b", room: ["a", "b"] }, d, 0, kitOf(), NOW)).toEqual({ ok: false, why: "skill_later" });
+    // 부활(W8-①-나) — 끈 세계에서는 없는 스킬과 같고, 켠 세계에서는 사망한 사람에게만
+    expect(skillWhy(d, sheet("a"), 0, kitOf())).toBe("skill_none");
+    const k = kitOf();
+    const on = { ...k, rules: { ...k.rules, revive: "gm" as const, reviveV: 50 } } as typeof k;
+    const cast = { me: "a", pick: "b", room: ["a", "b"] };
+    expect(castSkill(map(sheet("a"), sheet("b")), cast, d, 0, on, NOW)).toEqual({ ok: false, why: "no_change" });
+    const got = castSkill(map(sheet("a"), { ...sheet("b"), alive: false, bars: { hp: 0, pol: 0, men: 100 } }), cast, d, 0, on, NOW);
+    expect(got.ok && [got.all.get("b")!.alive, got.all.get("b")!.bars.hp]).toEqual([true, 50]);
   });
   it("전투 중에는 쓸 일이 없는 효과", () => {
     expect((["craft_rate", "harvest_amt", "shop_price", "gacha_luck", "farm_slots", "roll_search", "act_refill"] as const).every(outOfBattle)).toBe(true);

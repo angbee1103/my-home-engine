@@ -2,7 +2,14 @@ import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/live
 import { dayOver } from "@/lib/world/engine/sheet";
 import { readGauge, readPet } from "@/lib/world/pets";
 import { BOND_0, readStage, sortStages } from "@/lib/world/bonds";
-import { readCoop } from "@/lib/world/skills";
+import { readCoop, readSkill } from "@/lib/world/skills";
+import { readAil } from "@/lib/world/ailments";
+import { battleMine } from "@/lib/world/engine/battle";
+import { takeAil } from "@/lib/world/engine/ail";
+import { fxWorldOf } from "@/lib/world/engine/fxWorld";
+import type { EffectWorld } from "@/lib/world/engine/valid";
+import { ailKit } from "@/lib/world/server/ails";
+import { AT } from "@/lib/world/textAil";
 import { readGacha } from "@/lib/world/gacha";
 import { COMBAT_SET_0, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
@@ -16,7 +23,7 @@ import { LV } from "@/lib/world/textPet";
 import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
 import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
 import { actors, alive, answer, blockOf, boardBase, newOut, press, regroup, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
-import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
+import type { ItemDef, Kit, PetRow, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf, readItem, type Lists } from "@/lib/world/items";
 import { GUN_EQ } from "@/lib/world/bag";
 import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
@@ -75,6 +82,12 @@ export type SimWorld = {
   /** W8-①: 전투 설정(처음 값에서 바꾼 칸) · 총을 낀 채로 시작하는 캐릭터와 탄환 수 */
   fight: Partial<CombatSet>;
   guns: Record<string, number>;
+  /** W8-①-나: 상태이상 시스템을 켰나 · 부활을 켰나 */
+  body: boolean;
+  revive: boolean;
+  /** 처음부터 같이 싸우는 펫이 있는 캐릭터 · 처음부터 골절인 캐릭터 */
+  crow: string[];
+  hurt: string[];
 };
 
 /** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
@@ -89,8 +102,9 @@ export function makeWorld(seed: number): SimWorld {
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
     tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85), live: on(0.85), bond: on(0.85), gacha: on(0.85),
-    fight: { miss: r.pick(["skip", "hit"]), wipe: r.pick(["rule", "faint"]), item: on(0.8), log: r.pick(["full", "short"]), crHow: r.pick(["range", "pct", "both"]), crPct: 30, crEff: r.pick(["x2", "add"]), turn: r.pick([1, 10]) },
+    fight: { miss: r.pick(["skip", "hit"]), wipe: r.pick(["rule", "faint"]), item: on(0.8), log: r.pick(["full", "short"]), crHow: r.pick(["range", "pct", "both"]), crPct: 30, crEff: r.pick(["x2", "add"]), turn: r.pick([1, 10]), pet: seed % 5 !== 0 },
     guns: Object.fromEntries(chars.filter(() => on(0.4)).map((c) => [c.id, r.pick([0, 1, 5])])),
+    body: on(0.85), revive: on(0.7), crow: chars.filter(() => on(0.25)).map((c) => c.id), hurt: chars.filter(() => on(0.25)).map((c) => c.id),
   };
 }
 
@@ -114,6 +128,7 @@ export const gunBag = (id: string, n: number, p: Palette): Sheet["bag"] =>
     ? [
         { id: `gun-${id}`, item: p.fight.gun, grade: null, n: 1, left: null, until: null, slot: GUN_SLOT, at: 0, ord: 2 },
         ...(n ? [{ id: `am-${id}`, item: p.fight.ammo, grade: null, n, left: null, until: null, slot: null, at: 0, ord: 3 }] : []),
+        ...(p.body ? [{ id: `sh-${id}`, item: p.body.shot, grade: null, n: 2, left: null, until: null, slot: null, at: 0, ord: 5 }, { id: `bo-${id}`, item: p.body.bomb, grade: null, n: 2, left: null, until: null, slot: null, at: 0, ord: 6 }] : []),
         { id: `ao-${id}`, item: p.fight.other, grade: null, n: 2, left: null, until: null, slot: null, at: 0, ord: 4 },
       ]
     : [];
@@ -131,6 +146,43 @@ const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   bag: c.items ? [{ id: `bag-${c.id}`, item: p.item, grade: null, n: Math.min(c.items, 10), left: null, until: null, slot: null, at: 0, ord: 1 }] : [], fx: [], held: {}, claims: [],
 });
 
+/* ── 상태이상 · 부활 · 전투 스킬(W8-①-나) — 상태이상 셋 · 부활약 · 폭탄 · 캐릭터마다 같은 스킬 여덟. 진짜 DB와 견주는 시험도 이 줄을 넣어요 ── */
+const ONE = (k: string, v: number | null, o: object = {}) => ({ k, pick: "", tg: "me", parts: v === null ? [] : [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
+export const bodyRowsOf = (p: Palette): { id: string; kind: "ailment" | "item"; name: string; data: Record<string, unknown> }[] => {
+  const B = p.body;
+  if (!B) return [];
+  const it = { cat: "c1", rar: "r1", d: "", say: "", when: "any", stack: 10 };
+  return [
+    { id: B.bleed, kind: "ailment", name: "출혈", data: { mark: "혈", dur: "turn", durN: 2, auto: 20, stack: "up", stackN: 3, tick: "turn", eff: [ONE("hp", -4)], cureI: [{ i: p.item }], cureA: "" } },
+    { id: B.bone, kind: "ailment", name: "골절", data: { mark: "골", dur: "cure", auto: 10, stack: "no", tick: "turn", eff: [ONE("stat", -1, { pick: p.stat, dur: "always" }), ONE("dodge", 20, { unit: "p", dur: "always" })], cureI: [], cureA: "" } },
+    { id: B.daze, kind: "ailment", name: "기절", data: { mark: "절", dur: "turn", durN: 1, auto: 0, stack: "time", tick: "turn", eff: [ONE("stun", null, { pick: "all", dur: "always" })], cureI: [], cureA: "" } },
+    { id: B.shot, kind: "item", name: "부활약", data: { ...it, eff: [ONE("revive", null, { tg: "pick" })] } },
+    { id: B.bomb, kind: "item", name: "폭탄", data: { ...it, when: "bat", eff: [ONE("aoe", 7, { tg: "foes" })] } },
+  ];
+};
+export const skillRowsOf = (p: Palette): { key: string; name: string; data: Record<string, unknown> }[] => {
+  const B = p.body;
+  if (!B) return [];
+  const use = { cnt: "inf", cntN: 1, cost: "none", stack: 2, use: "any" };
+  return [
+    { key: "taunt", name: "도발", data: { ...use, cnt: "bat", eff: [ONE("taunt", null, { dur: "turn", durN: 1 }), ONE("dmg_cut", 50, { unit: "p", dur: "turn", durN: 2 })] } },
+    { key: "cover", name: "감싸기", data: { ...use, eff: [ONE("cover", null, { tg: "pick", dur: "turn", durN: 2 })] } },
+    { key: "multi", name: "몰아치기", data: { ...use, cost: "bar", costB: "hp", costN: 3, eff: [ONE("multi", 2, { dur: "next", durN: 1 }), ONE("sure_crit", null, { dur: "next" })] } },
+    { key: "counter", name: "반격", data: { ...use, cnt: "world", eff: [ONE("counter", 50, { unit: "p", dur: "bat" })] } },
+    { key: "slash", name: "베기", data: { ...use, cnt: "day", cntN: 2, eff: [ONE("hp", -6, { tg: "foe1" }), ONE("foe_ail", null, { tg: "foe1", pick: B.bleed }), ONE("def", -3, { tg: "foe1", dur: "turn", durN: 2 })] } },
+    { key: "daze", name: "눈속임", data: { ...use, eff: [ONE("foe_ail", null, { tg: "foes", pick: B.daze }), ONE("counter", 100, { tg: "foe1", unit: "p", dur: "bat" })] } },
+    { key: "stone", name: "돌팔매", data: { ...use, eff: [ONE("aoe", 5, { tg: "foeN", tgN: 2 }), ONE("pet_atk", 2, { tg: "foeN", tgN: 2 })] } },
+    { key: "pump", name: "가슴 압박", data: { ...use, eff: [ONE("revive", null, { tg: "pick" }), ONE("hp", 5, { tg: "pick" })] } },
+  ];
+};
+/** 세계 규칙에 더하는 칸(부활 · 저절로 회복) */
+export const bodyRulesOf = (w: Pick<SimWorld, "revive">) => ({ revive: w.revive ? ("self" as const) : ("off" as const), reviveV: 40, bars: { ...RULES_0.bars, hp: { ...RULES_0.bars.hp, regen: 10 } } });
+function bodyKitOf(p: Palette, w: SimWorld, rules: Kit["rules"]): { kit: Partial<Kit>; seen: EffectWorld } {
+  const defs = bodyRowsOf(p).filter((r) => r.kind === "ailment").map((r) => readAil(r.id, r.name, r.data));
+  const seen = fxWorldOf(rules, { ails: w.body ? (id) => defs.some((d) => d.id === id) : null, crit: w.fight.crEff ?? "x2" });
+  return { seen, kit: { ails: ailKit(defs, w.body, seen), skills: (c) => (w.bond ? skillRowsOf(p).map((s) => readSkill(`sk-${s.key}-${c}`, s.name, s.data, c)) : []) } };
+}
+
 /** 생존 게이지 둘 · 펫 둘의 목록 줄(W7-④) — 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
 export const liveRowsOf = (p: Palette): { id: string; kind: "gauge" | "pet"; name: string; data: Record<string, unknown> }[] =>
   p.live
@@ -138,9 +190,11 @@ export const liveRowsOf = (p: Palette): { id: string; kind: "gauge" | "pet"; nam
         { id: p.live.turn, kind: "gauge", name: "배고픔", data: { start: 20, when: "turn", amt: 10, zeroE: [{ ...FX("hp", -5, "now"), tg: "me" }, { ...FX("stat", -1, "always"), tg: "me", pick: p.stat }], fill: [{ i: p.item, v: 30 }] } },
         { id: p.live.day, kind: "gauge", name: "기분", data: { start: 50, when: "day", amt: 30, zeroE: [], fill: [] } },
         { id: p.live.pet, kind: "pet", name: "강아지", data: { hp: 8, role: "buff", buff: [{ ...FX("stat", 1, "always"), tg: "me", pick: p.stat }], withN: 3, hunger: { when: "turn", amt: 4 }, feeds: [], stages: [{ n: "새끼", a: 0, h: "" }, { n: "어른", a: 3, h: "" }] } },
-        { id: p.live.summon, kind: "pet", name: "까마귀", data: { hp: 9, role: "atk", get: "summon", ss: p.stat, sv: 8, hunger: { when: "day", every: 1, amt: 9 }, feeds: [] } },
+        { id: p.live.summon, kind: "pet", name: "까마귀", data: { hp: 9, role: "atk", atk: [{ sign: 1, kind: "dice", v: 1, m: 4 }], get: "summon", ss: p.stat, sv: 8, hunger: { when: "day", every: 1, amt: 9 }, feeds: [] } },
       ]
     : [];
+/** 처음부터 함께하는 까마귀(직접 공격) */
+const crowOf = (id: string, p: Palette): PetRow => ({ id: `pet-${id}`, pet: p.live!.summon, name: "", hp: 9, grow: 0, buff: null, at: NOW0, t: NOW0, d: 0, low: false, note: null, alertT: null, alertD: null });
 export function liveKitOf(p: Palette, rules: Kit["rules"]): NonNullable<Kit["live"]> {
   const rows = liveRowsOf(p);
   const seen = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
@@ -229,6 +283,9 @@ export class Sim {
   constructor(world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
     this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: (data as { kind?: string }).kind ?? "act", ord: 1, rev: 1, data });
     this.item = ITEM(p.item);
+    const rules = { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts }, ...bodyRulesOf(world) };
+    const body = bodyKitOf(p, world, rules);
+    for (const r of bodyRowsOf(p)) if (r.kind === "item") this.arms.set(r.id, readItem(r.id, r.name, r.data, FIGHT_LISTS, body.seen, RULES_0.eq));
     for (const r of fightRowsOf(p)) if (r.kind === "item") this.arms.set(r.id, readItem(r.id, r.name, r.data, FIGHT_LISTS, { stats: RULES_0.stats, traits: RULES_0.traits, bars: RULES_0.bars }, RULES_0.eq));
     const walk = (list: readonly Block[], at: { p: string; k: string } | null) => {
       for (const b of list) {
@@ -271,24 +328,24 @@ export class Sim {
       : undefined;
     this.kitBase = kit ?? {
       ...(base ? { base } : {}),
-      rules: { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : p.bond && id === p.bond.rare ? { ...ITEM(p.bond.rare), n: "귀한 돌", cat: "c3", rar: "r3", stack: 5 } : this.arms.get(id)), ...bondKitOf(p, world.bond, this.item), method: (c) => methodOf(FIGHT_LISTS, c), battle: false, actAt: "r:2026-12-19",
+      rules, item: (id) => (id === p.item ? this.item : p.bond && id === p.bond.rare ? { ...ITEM(p.bond.rare), n: "귀한 돌", cat: "c3", rar: "r3", stack: 5 } : this.arms.get(id)), ...bondKitOf(p, world.bond, this.item), method: (c) => methodOf(FIGHT_LISTS, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
       recipe: (id) => recipes.find((r) => r.id === id),
       ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
-      ...fightKitOf(p, world),
+      ...fightKitOf(p, world), ...body.kit,
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
       room: "r-fuzz", sysName: "시스템",
       chars: world.chars.map((c): BChar => ({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: c.busy ? "r-other" : null })),
-      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(c.id in world.guns ? { bag: [...sheetOf(c, p).bag, ...gunBag(c.id, world.guns[c.id]!, p)] } : {}), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const, team: world.got.length > 1 ? "tm-1" : "" } } } : {}) }])),
+      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(p.live && world.live && world.crow.includes(c.id) ? { pet: crowOf(c.id, p) } : {}), ...(p.body && world.body && c.alive && world.hurt.includes(c.id) ? { ails: [{ ail: p.body.bone, n: 1, left: null, until: null, t: NOW0, a: NOW0, at: 1 }] } : {}), ...(c.id in world.guns ? { bag: [...sheetOf(c, p).bag, ...gunBag(c.id, world.guns[c.id]!, p)] } : {}), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const, team: world.got.length > 1 ? "tm-1" : "" } } } : {}) }])),
       flags: {
         scope: new Map([[p.flags.world, "world"], [p.flags.room, "room"], [p.flags.char, "char"], [p.flags.never, "world"]]),
         names: new Map([[p.flags.world, `${CANARY.flag}-w`], [p.flags.room, `${CANARY.flag}-r`], [p.flags.char, `${CANARY.flag}-c`], [p.flags.never, `${CANARY.flag}-z`]]),
         on: new Set(world.flagsOn),
       },
       coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(mpcs.map((m) => [m.id, m.n])), run: null,
-      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter, gauge: world.live, pet: world.live, bond: world.bond, gacha: world.gacha }), out: newOut(),
+      roll: { ...ROLL_0, critOn: world.critOn, show: world.show, coop: world.coop }, sys: readSys({ ...world.sys, shop: world.shop, quest: world.quest, growth: world.quest, base: world.base, letter: world.letter, gauge: world.live, pet: world.live, bond: world.bond, gacha: world.gacha, ailment: world.body }), out: newOut(),
       ...boardBase(), endings: new Map([[p.ending, { n: "엔딩 하나", card: "카드 글" }]]),
       // 장소(W5-①) — 판의 방은 here에 · 다른 장소 · 핀 없는 장소를 판에 실어요(없는 번호는 안 실음) · 더 열 수 있는 방은 셋까지(끝에 닿는 길도 보려고)
       ...(p.places
@@ -366,8 +423,18 @@ export class Sim {
       b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
       this.seen.add("gauge:zero");
     }
+    // 상태이상의 줄도(방 전체에 — W8-①-나)
+    for (const c of b.chars) {
+      const got = b.sheets.get(c.id)?.asay ? takeAil(b.sheets.get(c.id)!) : null;
+      if (!got) continue;
+      b.sheets.set(c.id, got.s);
+      b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: AT.line(c.name, got.text) });
+      this.seen.add("ail:tick");
+    }
     // 턴이 끝나며 체력이 0이 된 사람도(saveBoard와 같게 — W8-①)
     reap(b, kit);
+    // 부활한 사람의 게이지는 다음에 판을 실을 때 처음 값으로 생겨요(진짜 판과 같게 — W8-①-나)
+    if (live) for (const [id, s] of b.sheets) if (s.alive && !this.board.sheets.get(id)?.alive) b.sheets.set(id, liveFresh(s, kit));
     this.turns(this.board, b, req);
     this.commit(b);
     if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
@@ -571,10 +638,10 @@ export class Sim {
     // 라운드 카드(W8-①)에는 누가 무엇을 냈는지가 없어요 — "냈어요"뿐(P4)
     if (c.t === "battle") {
       const k = c as unknown as BattleCard;
-      if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
+      if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
       if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
       if (k.end) this.seen.add(`battle:${k.end}`);
-      for (const [w, r] of [["shot", /쏨/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /사망했어요/], ["fled", /→ 빠져나갔어요/], ["wake", /깨어났어요/], ["heal", /\[회복\]/], ["late", /시간 안에/], ["meet", /마주쳤어요/]] as const)
+      for (const [w, r] of [["shot", /쏨/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /사망했어요/], ["fled", /→ 빠져나갔어요/], ["wake", /깨어났어요/], ["heal", /\[회복\]/], ["late", /시간 안에/], ["meet", /마주쳤어요/], ["skill", / — 스킬 "/], ["noskill", /쓸 수 없었어요/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 맞아요/], ["dodge", /피했어요/], ["revive", /부활했어요/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /움직이지 못해요/]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
     }
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
@@ -599,6 +666,20 @@ export class Sim {
       const know = s.know ?? [];
       if (know.some((id) => this.kitBase.recipe?.(id)?.know !== "learn") || new Set(know).size !== know.length) bad("3-모양", `배운 레시피가 이상해요(${s.id} · ${know.join(",")})`);
       if (know.length) this.seen.add("know");
+    }
+    // 상태이상(W8-①-나): 켠 세계의 아는 것만 · 겹은 1 ~ 끝 · 남은 턴은 하나 이상 · 사망한 사람에게는 없어요 · 셀 때만 더하는 줄은 안 적혀요 / 몸 상태는 한 벌과 판이 같아요
+    for (const s of b.sheets.values()) {
+      for (const a of s.ails ?? []) {
+        const d = this.kitBase.ails?.get(a.ail);
+        if (!d || !this.kitBase.ails?.on) bad("3-모양", `모르는 상태이상이 걸렸어요(${s.id} · ${a.ail})`);
+        if (!Number.isInteger(a.n) || a.n < 1 || a.n > (d!.stack === "up" ? d!.stackN : 1) || (a.left !== null && (!Number.isInteger(a.left) || a.left < 1))) bad("3-모양", `상태이상이 이상해요(${s.id} · ${JSON.stringify(a)})`);
+        this.seen.add(a.n > 1 ? "ail:stack" : "ail");
+      }
+      if (new Set((s.ails ?? []).map((a) => a.ail)).size !== (s.ails ?? []).length) bad("3-모양", `같은 상태이상이 두 줄이에요(${s.id})`);
+      if (!s.alive && s.ails?.length) bad("3-모양", `사망한 사람에게 상태이상이 남았어요(${s.id})`);
+      if (s.fx.some((f) => f.id.startsWith("ail:"))) bad("3-모양", `셀 때만 더하는 상태이상 줄이 적혔어요(${s.id})`);
+      const c = b.chars.find((x) => x.id === s.id);
+      if (c && c.alive !== s.alive) bad("3-모양", `판의 몸 상태와 한 벌이 달라요(${s.id} · ${c.alive} ≠ ${s.alive})`);
     }
     // 생존 게이지 · 펫(W7-④): 값은 0 ~ 100 · 펫의 체력은 0 ~ 최대 · 함께하는 펫이 있는데 또 얻은 것은 〈받을 것〉에 · 끈 세계에서는 안 생겨요
     for (const s of b.sheets.values()) {
@@ -692,6 +773,8 @@ export class Sim {
     if (Object.keys(w.acts).some((c) => !live.includes(c))) bad("3-모양", "싸우지 않는 사람의 행동이 남았어요");
     if (w.left === null && live.every((c) => w.acts[c])) bad("1-멈춰 남음", "다 냈는데 라운드가 안 풀렸어요");
     if ((w.ends === null) !== (w.left !== null)) bad("2-잠금", `전투의 시간이 이상해요(${w.ends} · ${w.left})`);
+    for (const f of w.foes) for (const a of f.ails ?? []) if (a.n < 1 || (a.left !== null && a.left < 1)) bad("3-모양", `적의 상태이상이 이상해요(${JSON.stringify(a)})`);
+    if (w.who.some((c) => w.out[c] === "dead" && this.board.sheets.get(c)?.alive && this.board.chars.some((x) => x.id === c))) bad("3-모양", "살아 있는 사람이 전투에서는 사망으로 남았어요");
     this.seen.add(w.left === null ? "battle:round" : "battle:paused");
     if (w.round > 1) this.seen.add("battle:next");
   }
@@ -713,7 +796,7 @@ export class Sim {
     const c = this.board.chars.find((x) => x.id === id);
     const s = this.board.sheets.get(id);
     if (c) c.alive = false;
-    if (s) this.board.sheets.set(id, { ...s, alive: false });
+    if (s) this.board.sheets.set(id, { ...s, alive: false, ails: [] });
   }
   /** 방에서 빠짐 — 누른 캐릭터가 빠지면 그 방의 진행은 결과 없이 끝나요(lib/world/server/board.ts voidRuns) */
   leave(id: string): void {
@@ -833,6 +916,21 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
         if (gun) pool.push(...[1, 2, 3].map((): BattleAct => ({ t: "gun", foe, ammo: am[0]?.it.id ?? null })));
         if (band && kit.fight!.set.item) pool.push({ t: "item", row: band.id, to: null });
         if (kit.fight!.healOn && r.chance(0.5)) pool.push({ t: "heal", k: "hp", to: r.pick(live), lv: r.int(0, 2) });
+        // 스킬 · 부활약 · 폭탄(W8-①-나) — 지금 쓸 수 있는 것만 · 가끔은 덜 골라요
+        const downs = b.chars.filter((x) => x.owner !== null && !x.alive && b.sheets.has(x.id)).map((x) => x.id);
+        const mine = battleMine(b, kit, [c])?.mine[0];
+        for (const k of mine?.skills ?? []) {
+          if (k.why || (k.back && !downs.length)) continue;
+          const to = k.aims ? [r.pick(k.back ? downs : live)] : [];
+          const from = r.int(0, foes.length - 1);
+          const at = [...foes.slice(from), ...foes.slice(0, from)].slice(0, k.foes > 1 ? r.int(1, k.foes) : k.foes && r.chance(0.6) ? 1 : 0);
+          pool.push({ t: "skill", id: k.id, to, foes: at });
+        }
+        for (const i of mine?.items ?? []) {
+          const row = s.bag.find((x) => x.id === i.row);
+          if (row?.item === sim.p.body?.shot && downs.length && i.aim) pool.push({ t: "item", row: i.row, to: r.pick(downs) }, { t: "item", row: i.row, to: r.pick(downs) });
+          if (row?.item === sim.p.body?.bomb) pool.push({ t: "item", row: i.row, to: null });
+        }
         if (r.chance(0.3)) pool.push({ t: "flee" });
         return req(c, { t: "battle", round: w.round, a: r.pick(pool) });
       });

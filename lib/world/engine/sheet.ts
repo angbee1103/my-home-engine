@@ -2,6 +2,7 @@
 import { BAR } from "../limits";
 import { ALL_GAUGES, EFFECTS, type EffectKey } from "./effects";
 import { liveRows } from "./lively";
+import { ailEnd, ailMark, ailRows } from "./ail";
 import type { EngineRules, FxRow, Kit, Sheet } from "./types";
 
 export const clampBar = (v: number): number => Math.min(BAR.max, Math.max(BAR.min, Math.round(v)));
@@ -32,15 +33,18 @@ export function condOk(c: Pick<FxRow, "cond" | "condP" | "condV">, s: Pick<Sheet
       return false;
   }
 }
-/** 저장하지 않고 셀 때만 더하는 줄 — 장소 효과 "머무는 동안"(W5-③-가) · 시설 효과(W7-②) · 게이지가 0인 동안 · 펫 버프(W7-④) · 늘 붙어 있는 스킬(W7-⑤) */
-export const addedFx = (s: Pick<Sheet, "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live" | "skillFx">): readonly FxRow[] => {
+/** 셀 때만 더하는 줄에 필요한 것 */
+type Added = Pick<Kit, "stay" | "live" | "skillFx" | "ails">;
+/** 저장하지 않고 셀 때만 더하는 줄 — 장소 효과 "머무는 동안"(W5-③-가) · 시설 효과(W7-②) · 게이지가 0인 동안 · 펫 버프(W7-④) · 늘 붙어 있는 스킬(W7-⑤) · 상태이상이 걸려 있는 동안(W8-①-나) */
+export const addedFx = (s: Pick<Sheet, "gauges" | "ails"> & { id?: string }, kit: Added): readonly FxRow[] => {
   const st = (s.id ? kit.stay?.get(s.id) : undefined) ?? [];
   const lv = liveRows(s, kit);
   const sk = (s.id ? kit.skillFx?.get(s.id) : undefined) ?? [];
-  return lv.length || sk.length ? [...st, ...lv, ...sk] : st;
+  const al = ailRows(s, kit);
+  return lv.length || sk.length || al.length ? [...st, ...lv, ...al, ...sk] : st;
 };
 /** 그 캐릭터에게 지금 걸린 줄 — 저장된 줄 + 셀 때만 더하는 줄 */
-export const fxNow = (s: Pick<Sheet, "fx" | "gauges"> & { id?: string }, kit: Pick<Kit, "stay" | "live" | "skillFx">): readonly FxRow[] => {
+export const fxNow = (s: Pick<Sheet, "fx" | "gauges" | "ails"> & { id?: string }, kit: Added): readonly FxRow[] => {
   const st = addedFx(s, kit);
   return st.length ? [...s.fx, ...st] : s.fx;
 };
@@ -68,9 +72,9 @@ export function sumOf(s: Sheet, kit: Kit, k: EffectKey, pick = ""): { n: number;
 }
 
 /** 캐릭터의 겉을 셈하는 데 쓰는 것(가방 · 화폐는 없어요) */
-export type Outer = { id?: string; stats: Sheet["stats"]; traits: Sheet["traits"]; bars: Sheet["bars"]; fx: readonly Omit<FxRow, "ctx" | "ref" | "ord">[]; gauges?: Sheet["gauges"] };
+export type Outer = { id?: string; stats: Sheet["stats"]; traits: Sheet["traits"]; bars: Sheet["bars"]; fx: readonly Omit<FxRow, "ctx" | "ref" | "ord">[]; gauges?: Sheet["gauges"]; ails?: Sheet["ails"] };
 /** 지금 스탯 = 원래 점수 + 걸린 효과(0 밑으로는 안 내려가요 · 위로는 안 막아요) */
-export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where" | "stay" | "live" | "skillFx">, k: "stat" | "trait", id: string): number {
+export function scoreOf(s: Outer, kit: Pick<Kit, "battle" | "rules" | "where"> & Added, k: "stat" | "trait", id: string): number {
   const base = (k === "stat" ? s.stats : s.traits)[id] ?? 0;
   const add = { n: 0, p: 0 };
   for (const f of [...s.fx, ...addedFx(s, kit)]) if (f.k === k && f.pick === id && condOk(f, s, kit)) add[f.unit] += f.amt;
@@ -93,19 +97,20 @@ export function spendNext(s: Sheet, kit: Pick<Kit, "battle" | "rules" | "where">
 }
 
 /**
- * 진입을 누를 때 적어 두는 표 — 그 흐름이 끝날 때 한 턴 줄어들 것(걸린 N턴 효과 · 장착 중인 턴제 장비)의 번호.
+ * 진입을 누를 때 적어 두는 표 — 그 흐름이 끝날 때 한 턴 줄어들 것(걸린 N턴 효과 · 장착 중인 턴제 장비 · 걸려 있는 상태이상)의 번호.
  * 흐름 중에 새로 걸린 것은 여기에 없어서 그 흐름 끝에서 안 줄어요 — "걸린 뒤 내 진입 N번"(확정 2026-12-25 · D11-W7-5 12-8 ⓐ ⓑ)
  */
-export const turnMarks = (s: Sheet): string[] => [...s.fx.flatMap((f) => (f.ends === "turn" ? [f.id] : [])), ...s.bag.flatMap((b) => (b.slot !== null && b.left !== null && b.until === null ? [b.id] : []))];
+export const turnMarks = (s: Sheet): string[] => [...s.fx.flatMap((f) => (f.ends === "turn" ? [f.id] : [])), ...s.bag.flatMap((b) => (b.slot !== null && b.left !== null && b.until === null ? [b.id] : [])), ...(s.ails ?? []).map((r) => ailMark(r))];
 /**
  * 이 캐릭터의 턴이 하나 끝났어요(진입의 흐름이 끝남 · 장소 옮기기 한 번 · 전투 라운드 한 번 — W4 · W5 · W8이 불러요).
- * N턴 효과와 장착 중인 턴제 장비의 남은 횟수가 하나 줄고, 0이 되면 사라져요. marks = 줄어들 것(없으면 모두)
+ * N턴 효과 · 장착 중인 턴제 장비 · 상태이상의 남은 횟수가 하나 줄고, 0이 되면 사라져요. marks = 줄어들 것(없으면 모두)
  */
-export function passTurn(s: Sheet, item: Kit["item"], marks?: readonly string[]): Sheet {
+export function passTurn(s0: Sheet, kit: Kit, marks?: readonly string[]): Sheet {
+  const s = ailEnd(s0, kit, marks);
   const mine = marks && new Set(marks);
   const worn = new Set<string>();
   const bag = s.bag.flatMap((b) => {
-    if (b.slot === null || b.left === null || b.until !== null || item(b.item)?.unit === "hour" || (mine && !mine.has(b.id))) return [b];
+    if (b.slot === null || b.left === null || b.until !== null || kit.item(b.item)?.unit === "hour" || (mine && !mine.has(b.id))) return [b];
     if (b.left > 1) return [{ ...b, left: b.left - 1 }];
     worn.add(b.id);
     return [];
@@ -118,8 +123,8 @@ export function passTurn(s: Sheet, item: Kit["item"], marks?: readonly string[])
   return { ...s, bag, fx };
 }
 
-/** "행동 못 함"에 걸렸나 — what = 하려는 일 */
-export const stunned = (s: Sheet, what: "item" | "move" | "talk" | "battle"): boolean => s.fx.some((f) => f.k === "stun" && (f.pick === "all" || f.pick === what));
+/** "행동 못 함"에 걸렸나 — what = 하려는 일(all = "모든 행동"에만). 상태이상 · 게이지가 0인 동안처럼 셀 때만 더하는 줄도 봐요(W8-①-나) */
+export const stunned = (s: Sheet, what: "all" | "item" | "move" | "battle", kit: Added & Pick<Kit, "battle" | "rules" | "where">): boolean => fxNow(s, kit).some((f) => f.k === "stun" && (f.pick === "all" || f.pick === what) && condOk(f, s, kit));
 
 /** 새 캐릭터의 처음 상태(막대 · 화폐) — 시작 아이템은 bag.ts의 begin이 넣어요 */
 export const bars0 = (r: EngineRules): Sheet["bars"] => ({ hp: r.bars.hp.start, pol: r.bars.pol.start, men: r.bars.men.start });

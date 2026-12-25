@@ -281,10 +281,10 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       const made = { ...(rules.includes("craftSet") ? (next.craftSet as WorldFields["craftSet"]) : {}), ...Object.fromEntries(rules.flatMap((k) => (SET_AT[k] ? [[SET_AT[k], next[k]]] : []))) };
       if (rules.length)
         await tx`update app.w_world_private set rules = ${tx.json({ ...obj(p?.rules), ...Object.fromEntries(rules.filter((k) => k !== "shop" && !(k in SET_AT)).map((k) => [k, ruleVal(k)])), ...shop, ...made } as never)} where world_id = ${w.id}`;
-      // 생존 게이지 · 펫을 다시 켰으면 지금부터 세요 — 꺼 둔 며칠 치가 한꺼번에 깎이지 않게(W7-④)
+      // 생존 게이지 · 펫 · 상태이상을 다시 켰으면 지금부터 세요 — 꺼 둔 며칠 치가 한꺼번에 깎이지 않게(W7-④)
       if (change.includes("sys")) {
         const [was, now] = [readSys(obj(p?.rules).sys), readSys(next.sys)];
-        if ((now.gauge && !was.gauge) || (now.pet && !was.pet)) await restartClock(tx, [w.id], ctx.now);
+        if ((now.gauge && !was.gauge) || (now.pet && !was.pet) || (now.ailment && !was.ailment)) await restartClock(tx, [w.id], ctx.now);
       }
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);

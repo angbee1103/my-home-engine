@@ -61,7 +61,7 @@ button.foe {
   border-color: var(--w-ac);
 }
 
-.ally > span {
+.ally > span:not(.marks) {
   display: grid;
 }
 
@@ -144,6 +144,77 @@ button.foe {
 
 .log li[data-c="wn"] {
   color: var(--w-wn);
+}
+
+.skillPic {
+  width: min(100%, 220px);
+  margin: 2px 0 4px;
+}
+
+/* ── 상태이상(W8-①-나) ── */
+.marks {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.marks > i {
+  padding: 0 4px;
+  border: 1px solid var(--w-wn);
+  border-radius: var(--w-rd);
+  color: var(--w-wn);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ails {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ails > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 2px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--w-wn);
+  border-radius: var(--w-rd);
+  background-color: var(--w-bg);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.ails b > i {
+  margin-right: 6px;
+  color: var(--w-wn);
+  font-style: normal;
+}
+
+.ails small,
+.ails p {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.ails p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.revive {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.revive p {
+  margin: 0;
 }
 
 /* ── 위 막대 ── */

@@ -23,6 +23,7 @@ import { w_radio, w_radio_send } from "./comm";
 import { w_growth } from "./growth";
 import { w_bond, w_bond_pin, w_skill_use } from "./bond";
 import { w_heal } from "./heal";
+import { w_revive } from "./revive";
 import { w_draw, w_draw_look } from "./gacha";
 import { w_skill_del, w_skill_pic, w_skill_set, w_skill_text } from "./skill";
 import { w_pet, w_pet_buff, w_pet_feed, w_pet_free, w_pet_name } from "./pet";
@@ -56,7 +57,7 @@ export const WORLD_DOORS = {
   w_base, w_base_build, w_store, w_store_put, w_store_take, w_ask_answer,
   w_letters, w_letter_send, w_letter_read, w_letter_take, w_radio, w_radio_send, w_growth, w_wake_look,
   w_pet, w_pet_feed, w_pet_name, w_pet_buff, w_pet_free,
-  w_bond, w_bond_pin, w_skill_use, w_heal, w_skill_set, w_skill_del, w_skill_pic, w_skill_text, w_draw_look, w_draw,
+  w_bond, w_bond_pin, w_skill_use, w_heal, w_revive, w_skill_set, w_skill_del, w_skill_pic, w_skill_text, w_draw_look, w_draw,
   w_quests, w_board, w_quest_take, w_quest_done, w_quest_quit, w_quest_invite, w_quest_answer,
   w_rt_token, w_rt_probe, w_rt_ping,
 };

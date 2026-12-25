@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
-import type { Raw } from "./common";
+import { freshStart, type Raw } from "./common";
 import { dropCharPics, dropDraftPics } from "./charPics";
 import { recountWaiting } from "./note";
 import { leaveRooms } from "./rooms";
@@ -16,12 +16,11 @@ export async function seatIn(tx: Tx, worldId: string, memberId: string, at: Date
     on conflict (world_id, member_id) do update set part = 'in', joined_at = coalesce(app.w_world_people.joined_at, excluded.joined_at)`;
 }
 
-/** 이 세계에 주인이 있는 캐릭터가 한 명이라도 있나(규칙이 잠기는 기준 — Y34) · 한 사람이 가장 많이 가진 수 */
+/** 이 세계에 주인이 있는 캐릭터가 한 명이라도 있나(규칙이 잠기는 기준 — Y34) · 한 사람이 가장 많이 가진 수(사망한 캐릭터는 세계 설정에 따라 — W8-①-나) */
 export async function charStats(tx: Tx, worldId: string): Promise<{ any: boolean; most: number }> {
   const [r] = (await tx`
-    select coalesce(max(n), 0)::int as most from (select count(*) as n from app.w_characters where world_id = ${worldId} and owner_id is not null group by owner_id) x`) as unknown as Raw[];
-  const most = Number(r?.most ?? 0);
-  return { any: most > 0, most };
+    select coalesce(max(n), 0)::int as most, coalesce(max(a), 0)::int as every from (select count(*) filter (where ${!(await freshStart(tx, worldId))} or body <> 'dead') as n, count(*) as a from app.w_characters where world_id = ${worldId} and owner_id is not null group by owner_id) x`) as unknown as Raw[];
+  return { any: Number(r?.every ?? 0) > 0, most: Number(r?.most ?? 0) };
 }
 
 /**

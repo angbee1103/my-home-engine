@@ -13,6 +13,7 @@ import { attachCharPic, dropCharPics, fileOf } from "../charPics";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
 import { noteSkill } from "../note";
 import { skillsOf } from "../skills";
+import { seenOf } from "../ails";
 import { lockChar } from "./char";
 
 /**
@@ -47,8 +48,8 @@ export const w_skill_set = defineDoor<One & { raw: unknown }, { id: string }>({
       const rules = readRules(p?.rules);
       if (!rules.skill || !readSys((p?.rules as Raw | undefined)?.sys).bond) return stop("bond_off");
       // 고른 게이지 · 비용 아이템이 이 세계의 것인지(숨긴 것도 됨 — GM이 고르는 일이라)
-      const known = new Map(((await tx`select id, kind from app.w_list_items where world_id = ${w.id} and kind in ('item', 'gauge')`) as unknown as Raw[]).map((r) => [r.id as string, r.kind as string]));
-      const got = checkSkill(input.raw, { stats: rules.stats, traits: rules.traits, bars: rules.bars, has: { gauge: (id) => known.get(id) === "gauge" } }, { item: (id) => known.get(id) === "item" });
+      const known = new Map(((await tx`select id, kind from app.w_list_items where world_id = ${w.id} and kind in ('item', 'gauge', 'ailment')`) as unknown as Raw[]).map((r) => [r.id as string, r.kind as string]));
+      const got = checkSkill(input.raw, (() => { const w = seenOf(p?.rules, rules, [...known].flatMap(([id, k]) => (k === "ailment" ? [{ id }] : []))); return { ...w, has: { ...w.has, gauge: (id: string) => known.get(id) === "gauge" } }; })(), { item: (id) => known.get(id) === "item" });
       if (!got.ok) return invalid(got.why);
       const { n, ...data } = got.value;
       const all = await skillsOf(tx, c.id, true);

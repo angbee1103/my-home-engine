@@ -98,12 +98,19 @@ describe("[시간 넘기기] 다음 · 정한 시간대", () => {
     expect(c.out.tzs.size).toBe(0);
     expect(texts(c)).toContain("[gm] 이 세계에 없는 시간대라 건너뛰었어요");
   });
-  it("시간대를 끈 세계 — GM에게만 한 줄 · 잠자기는 GM에게만", () => {
+  it("시간대를 끈 세계 — GM에게만 한 줄 · 잠자기로 치는 것은 따로 돼요(W8-①-나)", () => {
     const b = boardOf({ dayRules: DAY_RULES_0 });
     press(b, kitOf(), time({ mode: "next", sleep: true }), "a");
     expect(b.out.tzs.size).toBe(0);
     expect(texts(b)).toContain("[gm] 시간대를 끈 세계라 건너뛰었어요");
-    expect(texts(b)).toContain("[gm] 잠자기의 체력 회복은 아직 이 세계에서 돌지 않아요");
+    expect(texts(b).some((t) => t.startsWith("잠을 자고")), "저절로 회복을 끈 세계").toBe(false);
+    const kit = kitOf();
+    const on = { ...kit, rules: { ...kit.rules, bars: { ...kit.rules.bars, hp: { ...kit.rules.bars.hp, regen: 10 }, pol: { ...kit.rules.bars.pol, on: true, regen: -5 } } } } as typeof kit;
+    const c = boardOf({ dayRules: DAY_RULES_0 });
+    for (const [id, s] of c.sheets) c.sheets.set(id, { ...s, bars: { hp: 50, pol: 3, men: 50 } });
+    press(c, on, time({ mode: "next", sleep: true }), "a");
+    expect([...c.sheets.values()].map((s) => [s.bars.hp, s.bars.pol])).toEqual([...c.sheets.values()].map(() => [60, 0]));
+    expect(texts(c).filter((t) => t.startsWith("잠을 자고 회복했어요 — "))).toHaveLength(1);
   });
 });
 

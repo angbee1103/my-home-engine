@@ -2,6 +2,9 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { ACTS } from "../engine/effects";
 import { effOf, skillAims, skillRows } from "../engine/skill";
+import { revives } from "../engine/bag";
+import { ailDefs, ailKit, seenOf } from "./ails";
+import type { AilKit } from "../engine/types";
 import { bars0 } from "../engine/sheet";
 import { castsOf } from "../bag";
 import { statsOf, traitsOf } from "../char";
@@ -20,24 +23,32 @@ export async function skillsOf(tx: Tx, char: string, lock = false): Promise<Skil
   const rows = (await tx`select id, name, data from app.w_list_items where kind = 'skill' and owner_char = ${char} and not hidden order by ord, name, id ${lock ? tx`for update` : tx``}`) as unknown as Raw[];
   return rows.map((r) => readSkill(r.id as string, r.name as string, r.data, char));
 }
+/** 상태이상을 고르는 효과까지 알아보게 — 이 세계의 상태이상 묶음(W8-①-나). 판을 싣지 않는 곳에서 써요 */
+async function ailsIn(tx: Tx, world: string, raw: unknown): Promise<AilKit> {
+  const on = readSys((raw as Raw | null)?.sys).ailment;
+  const defs = on ? ailDefs((await tx`select id, name, data, hidden from app.w_list_items where world_id = ${world} and kind = 'ailment' order by ord, name, id`) as unknown as Raw[]) : [];
+  return ailKit(defs, on, seenOf(raw, readRules(raw), defs));
+}
 /** 승인하려면 먼저 효과를 붙여야 하나 — 스킬을 쓰는 세계(세계 설정 "스킬" + 시스템 "유대 · 스킬") · 주인이 스킬을 적음 · 아직 쓸 수 있는 효과가 없음 */
 export async function skillNeeds(tx: Tx, world: string, char: string, req: unknown): Promise<boolean> {
   if (!req) return false;
   const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
   const rules = readRules(p?.rules);
   if (!rules.skill || !readSys((p?.rules as Raw | undefined)?.sys).bond) return false;
-  return !(await skillsOf(tx, char)).some((d) => effOf(d, { rules }).length);
+  const ails = await ailsIn(tx, world, p?.rules);
+  return !(await skillsOf(tx, char)).some((d) => effOf(d, { rules, ails }).length);
 }
 
 /** 스킬 글을 적은 신청 가운데 아직 효과를 안 붙인 것(GM 탭의 승인 목록 — skillNeeds와 같은 답) */
-export async function skillNeedsOf(tx: Tx, raw: unknown, chars: readonly string[]): Promise<Set<string>> {
+export async function skillNeedsOf(tx: Tx, world: string, raw: unknown, chars: readonly string[]): Promise<Set<string>> {
   const rules = readRules(raw);
   if (!chars.length || !rules.skill || !readSys((raw as Raw | null)?.sys).bond) return new Set();
   const rows = (await tx`select id, name, data, owner_char from app.w_list_items where kind = 'skill' and owner_char = any(${[...chars]}) and not hidden order by ord, name, id`) as unknown as Raw[];
-  return new Set(chars.filter((c) => !rows.some((r) => r.owner_char === c && effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules }).length)));
+  const ails = await ailsIn(tx, world, raw);
+  return new Set(chars.filter((c) => !rows.some((r) => r.owner_char === c && effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules, ails }).length)));
 }
 
-export type NameOf = { item: (id: string) => string; gauge: (id: string) => string };
+export type NameOf = { item: (id: string) => string; gauge: (id: string) => string; ail?: (id: string) => string };
 /** 비용의 글 */
 export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<NameOf, "item">): string {
   if (u.cost === "bar") return UT.costBar(rules.bars[u.costB].n, u.costB === "pol", u.costN);
@@ -46,12 +57,12 @@ export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<
   return UT.costNone;
 }
 /** 화면에 보이는 스킬 — 효과의 글 · 쓰는 때 · 횟수 · 비용(효과의 안쪽 칸은 안 보내요) */
-export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; say?: string; desc?: string }, kit: Pick<Kit, "rules">, rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
+export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; say?: string; desc?: string }, kit: Parameters<typeof effOf>[1], rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
   const eff = effOf(d, kit);
   const kind = skillKind(d, eff);
   return {
-    id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge)).join(" · "), when: UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff),
+    id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge, names.ail)).join(" · "), when: kind === "use" && d.use === "out" ? UT.when.out : UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
+    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff),
   };
 }
 export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
@@ -63,10 +74,11 @@ export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> 
   const on = rules.skill && readSys((c.rules as Raw | null)?.sys).bond;
   const list = await skillsOf(tx, char);
   const names = list.length ? new Map(((await tx`select id, name from app.w_list_items where world_id = ${c.world_id as string} and (kind = 'gauge' or id = any(${list.map((d) => d.costI)}))`) as unknown as Raw[]).map((r) => [r.id as string, r.name as string])) : new Map<string, string>();
-  const faces = on ? list.map((d) => skillFace(d, { rules }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "" })).filter((f) => f.kind !== "none") : [];
+  const ails = await ailsIn(tx, c.world_id as string, c.rules);
+  const faces = on ? list.map((d) => skillFace(d, { rules, ails }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "", ail: (id) => ails.get(id)?.n ?? "" })).filter((f) => f.kind !== "none") : [];
   return {
     on, need: on && !!c.skill_req && !faces.length, faces,
-    raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN, stack: d.stack })),
+    raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN, stack: d.stack, use: d.use })),
   };
 }
 

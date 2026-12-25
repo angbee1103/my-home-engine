@@ -6,14 +6,15 @@
  */
 import { liveFresh, sleepOver } from "./lively";
 import { endOf } from "./sheet";
-import { LV } from "../textPet";
+import { AT } from "../textAil";
+import { changeText } from "./happen";
 import { lineText } from "../text-clean";
 import { dayLine, tzFit, tzLine, tzName, tzNext, tzOf } from "../day";
 import { FLOW } from "../limits";
 import type { DayCard, EndingCard, PauseCard, PuzzleCard, TimerCard, VoteCard } from "../flowCards";
 import { TIMER_AFTER, VOTE_PICKED, type Block, type EndingV, type PauseV, type PuzzleV, type TimeV, type TimerV, type VoteV } from "./blocks";
 import { actors, alive, asOf, blockOf, emit, enter, flagOn, gmNote, go, next, sys1, voidRun, type Board, type Run, type RunRes, type Wait } from "./run";
-import type { Kit } from "./types";
+import type { Change, Kit } from "./types";
 import { josa, withJosa } from "@/lib/text/josa";
 
 /** 방마다 하나인 제한시간(w_timers 한 줄) — after = "끝나면" 갈래의 사본 · card = 시작 카드의 줄 번호와 겉 */
@@ -311,15 +312,18 @@ export const timerFace = (b: Board): TimerFace | null => (b.timer ? { label: b.t
 export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "time" }>): void {
   const v: TimeV = blk.v;
   if (v.mode !== "day") {
-    // 시간대(W5-③-가) — 그 방만 바뀌고 일차는 그대로(확정 2026-12-20 · D11-W5-3 2장 ①). 잠자기의 저절로 회복(W8-①)은 아직이라 GM에게만 한 줄
+    // 시간대(W5-③-가) — 그 방만 바뀌고 일차는 그대로(확정 2026-12-20 · D11-W5-3 2장 ①)
     if (v.sleep) {
-      // "잠자기마다" 줄어드는 생존 게이지(W7-④) — 이 방의 살아 있는 캐릭터 모두. 저절로 회복은 W8-①
+      // 잠자기 — "잠자기마다" 줄어드는 생존 게이지(W7-④) · 상태마다 저절로 회복(세계 설정 › 상태 — W8-①-나). 이 방의 살아 있는 캐릭터 모두
+      const texts: string[] = [];
       for (const c of alive(b)) {
         const s = b.sheets.get(c.id);
-        const t = s && sleepOver(s, kit);
+        const ch: Change[] = [];
+        const t = s && sleepOver(s, kit, ch);
         if (t && t !== s) b.sheets.set(c.id, t);
+        if (ch.length) texts.push(`${c.name} ${changeText(ch, kit)}`);
       }
-      gmNote(b, kit, run, blk.id, LV.gm.sleep);
+      if (texts.length) sys1(b, kit, "room", AT.sleep(texts));
     }
     if (!b.dayRules.tzOn) {
       gmNote(b, kit, run, blk.id, "시간대를 끈 세계라 건너뛰었어요");

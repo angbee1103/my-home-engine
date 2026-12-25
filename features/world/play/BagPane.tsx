@@ -5,6 +5,7 @@ import { Button } from "@/components/common/Button";
 import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { bagCells, bagPages, canAct, doingOf, fxLineEnd, fxLines, leftText } from "@/lib/world/bagView";
 import { w_item_drop, w_item_equip, w_item_unequip, w_item_use, w_trade_answer } from "@/lib/world/data";
+import { AT } from "@/lib/world/textAil";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
 import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
@@ -165,7 +166,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
   const eq = v.rules.eq.find((e) => e.id === i.slot);
   const worn = api.bag?.worn.filter((x) => x.slot === i.slot) ?? [];
   const old = eq && worn.length >= eq.c ? worn.find((x) => x.at === 0) : undefined;
-  const here = (room?.chars ?? []).flatMap((id) => v.chars.filter((x) => x.id === id && !x.gone && x.body !== "dead"));
+  const here = (room?.chars ?? []).flatMap((id) => v.chars.filter((x) => x.id === id && !x.gone && (x.body === "dead") === !!i.back));
   const spend = (to: string | null) => {
     setAsk("");
     void api.run(() => w_item_use(at, c.id, i.id, to));
@@ -201,7 +202,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
       {i.gun || i.ammo ? <Arms i={i} /> : null}
       {ask === "who" ? (
         <div className={bagCss.ask}>
-          <p>{BT.who}</p>
+          <p>{i.back ? (here.length ? AT.revive.whom : FT.act.noDown) : BT.who}</p>
           <div className={styles.people} data-k="seg">
             {here.map((x) => (
               <button key={x.id} type="button" disabled={api.busy} onClick={() => spend(x.id)}>

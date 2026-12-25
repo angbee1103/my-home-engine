@@ -82,4 +82,8 @@ export const R: Line[] = [
   { id: "R11", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:전투의 마지막 제출", via: ["api"], expect: "ok", say: "전투의 마지막 제출 둘이 동시에 / 마지막 제출과 제한시간 끝이 동시에 — 결과는 한 번 · 라운드는 하나만 넘어감", since: "W8-1" },
   { id: "R44", who: "co", seat: "in_room", action: "w_answer", target: "item:같은 번호표로 쏘기", via: ["api"], expect: "ok", say: "쏘기를 같은 번호표로 두 번 · 두 기기에서 동시에 — 탄환은 한 발만", since: "W8-1" },
   { id: "R45", who: ["co", "co2"], seat: "in_room", action: "w_due", target: "run:끝나기 2분 전 알림", via: ["api"], expect: "ok", say: "전투가 끝나기 2분 전 알림: 두 곳에서 같이 불려도 한 번 · 이미 낸 사람 · 끈 사람 · 그 방을 보고 있는 사람 = 0 · 종과 기기 알림의 글에 캐릭터 · 적 이름 0", since: "W8-1" },
+  // ── W8-①-나 부활 · 상태이상 · 전투 스킬 — 해 보는 일은 tests/db/world-ail.test.ts · world-skill-battle.test.ts ──
+  { id: "R46", who: "co", seat: "in_room", action: "w_answer", target: "char:전투당 1회 스킬", via: ["api"], expect: "ok", say: "전투당 1회 스킬을 두 기기에서 같이 냄 · 같은 번호표로 두 번 — 한 번만 쓰임", since: "W8-1b" },
+  { id: "R47", who: ["co", "co2", "member1"], seat: ["dead", "in_room", "gm"], action: "w_revive", target: "char:부활이 겹침", via: ["api"], expect: "ok", say: "[부활하기]와 [부활시키기] · 부활 아이템이 동시에 — 한 번만 살아나고 줄도 하나 · 아이템은 헛되이 안 줄어듦", since: "W8-1b" },
+  { id: "R48", who: ["co", "co2"], seat: "in_room", action: "w_play", target: "char:실제 시간으로 깎이는 상태이상", via: ["api"], expect: "ok", say: "실제 시간 상태이상을 두 곳에서 동시에 봄(1분 예약 · 세계를 엶 · 진입) — 그만큼 한 번만 깎임", since: "W8-1b" },
 ];

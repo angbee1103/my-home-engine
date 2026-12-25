@@ -275,3 +275,16 @@ export const BATTLE_PARTS: readonly { part: string; bundle: string; key: "gun" |
   { part: "적 — 특수 행동", bundle: "W8-1", key: "spE" },
   { part: "적 — 나타날 때 · 공격할 때 · 쓰러질 때 지문", bundle: "W8-1", key: "say" },
 ];
+
+/**
+ * W8-①-나(부활 · 상태이상 · 전투 스킬 — D11-W8-1b)의 연습실 몫 — 블록 연습실(lib/world/labAil.ts)에 하나씩 있어야 해요. 싸우는 펫은 장소 연습실의 펫(labLive.ts "crow")
+ */
+export const AIL_PARTS: readonly { part: string; bundle: string; key: "turn" | "hour" | "cure" | "up" | "time" | "no" | "min" | "auto" | "now" | "stay" | "stun" | "mark" | "cureI" | "cureA" | "revive" | "pill" | "foeN" | "foes" | "taunt" | "cover" | "multi" | "counter" | "foeAil" | "skRevive" | "pet" | "sleep" | "die" }[] = [
+  { part: "상태이상 — N턴", bundle: "W8-1b", key: "turn" }, { part: "상태이상 — 실제 N시간", bundle: "W8-1b", key: "hour" }, { part: "상태이상 — 풀 때까지", bundle: "W8-1b", key: "cure" },
+  { part: "또 걸리면 — 세짐", bundle: "W8-1b", key: "up" }, { part: "또 걸리면 — 시간만", bundle: "W8-1b", key: "time" }, { part: "또 걸리면 — 안 겹침", bundle: "W8-1b", key: "no" },
+  { part: "효과 나는 때 — 실제 N분마다", bundle: "W8-1b", key: "min" }, { part: "저절로 풀릴 확률", bundle: "W8-1b", key: "auto" }, { part: "한 번 바뀌는 효과", bundle: "W8-1b", key: "now" }, { part: "걸려 있는 동안", bundle: "W8-1b", key: "stay" },
+  { part: "행동 못 함", bundle: "W8-1b", key: "stun" }, { part: "표시 글자", bundle: "W8-1b", key: "mark" }, { part: "푸는 아이템", bundle: "W8-1b", key: "cureI" }, { part: "푸는 행동", bundle: "W8-1b", key: "cureA" },
+  { part: "부활 아이템", bundle: "W8-1b", key: "revive" }, { part: "상태이상 풀기 아이템", bundle: "W8-1b", key: "pill" }, { part: "고른 적 여러 마리 아이템", bundle: "W8-1b", key: "foeN" }, { part: "적 전체 아이템", bundle: "W8-1b", key: "foes" },
+  { part: "도발 스킬", bundle: "W8-1b", key: "taunt" }, { part: "대신 맞기 스킬", bundle: "W8-1b", key: "cover" }, { part: "연속 공격 스킬", bundle: "W8-1b", key: "multi" }, { part: "반격 스킬", bundle: "W8-1b", key: "counter" },
+  { part: "적에게 상태이상 스킬", bundle: "W8-1b", key: "foeAil" }, { part: "부활 스킬", bundle: "W8-1b", key: "skRevive" }, { part: "싸우는 펫", bundle: "W8-1b", key: "pet" }, { part: "잠자기", bundle: "W8-1b", key: "sleep" }, { part: "쓰러지기", bundle: "W8-1b", key: "die" },
+];

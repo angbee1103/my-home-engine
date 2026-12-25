@@ -33,6 +33,9 @@ import { arriveBy, ringDue, saveLetters } from "./letters";
 import { petNews, tickWorld } from "./lively";
 import { syncPets, takeSay } from "../engine/lively";
 import { LV } from "../textPet";
+import { AT } from "../textAil";
+import { takeAil } from "../engine/ail";
+import { skillKey } from "../engine/skill";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
 import { loadSheets, saveSheets, type Loaded } from "./sheet";
@@ -206,7 +209,9 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const far = [...new Set(qs.flatMap((q) => [...q.goals.filter((g) => g.k === "place").map((g) => g.x), ...q.rewE.filter((e) => e.k === "place_open").map((e) => e.pick)]))].filter((id) => id && !places.has(id));
   if (far.length) for (const [id, p] of await placesById(tx, world, far)) places.set(id, p);
   const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
-  const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...battleRefs(blocks).flatMap((e) => ids.map((c) => meetKey(e, c))), ...(extra.counts?.(l) ?? [])];
+  const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...battleRefs(blocks).flatMap((e) => ids.map((c) => meetKey(e, c))), ...(extra.counts?.(l) ?? []),
+    // 전투에서 쓰는 스킬의 횟수(하루 · 세계당 — W8-①-나)
+    ...(runNow?.wait?.t === "battle" || battleRefs(blocks).length ? ids.flatMap((c) => (l.w.kit.skills?.(c) ?? []).flatMap((d) => skillKey(d, c, l.w.kit) ?? [])) : [])];
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);
@@ -309,6 +314,13 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
     b.sheets.set(c.id, got.s);
     b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
   }
+  // 상태이상의 줄(W8-①-나) — 막대가 모두에게 보여서 방 전체에. 이 방에 든 캐릭터 것만
+  for (const c of b.chars) {
+    const got = b.sheets.get(c.id)?.asay ? takeAil(b.sheets.get(c.id)!) : null;
+    if (!got) continue;
+    b.sheets.set(c.id, got.s);
+    b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: AT.line(c.name, got.text) });
+  }
   // 턴이 끝나며(게이지 · 걸린 효과) 체력이 0이 된 사람도 그 자리에서 사망(W8-①)
   reap(b, l.w.kit);
   // 방 · 장소가 바뀐 것(W5-① — [이동]) — 새 방을 먼저 만들어야 그 방의 횟수 · 플래그 · 줄 · 흐름을 적을 수 있어요(W5-② — 새 방 횟수 열쇠)
@@ -371,11 +383,11 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   const moved = await saveSheets(tx, world, base, b.sheets, now);
   deathRooms(ctx, base, b.sheets); // 사망한 캐릭터를 기다리던 흐름은 바로 다시 세요(W8-①)
   // 펫이 바뀌었으면 버프를 받는 사람의 겉도(W7-④)
-  const seen = [...new Set([...moved, ...syncPets(l.w.kit, b.sheets).filter((id) => b.sheets.has(id))])];
+  const seen = [...new Set([...moved, ...syncPets(l.w.kit, b.sheets).filter((id) => b.sheets.has(id)), ...[...b.out.faced].filter((id) => b.sheets.has(id))])];
   if (seen.length)
     await sendFaces(tx, seen.map((id): FaceNews => {
       const s = b.sheets.get(id)!;
-      return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
+      return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive };
     }));
   // 새 줄(차례대로) — 공지는 그 세계의 열린 방 모두에
   let open: string[] | null = null;

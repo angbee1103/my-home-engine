@@ -18,7 +18,6 @@ export const LV = {
     off: "생존 게이지를 끈 세계이거나 목록에 없는 게이지라 건너뛰었어요",
     petOff: "펫 시스템이 꺼져 있어서 펫을 주지 않고 건너뛰었어요",
     petGone: "목록에 없는 펫이라 건너뛰었어요",
-    sleep: "잠자기의 체력 회복은 아직 이 세계에서 돌지 않아요",
   },
 
   /* 대화방 줄(방 모두) */
@@ -50,7 +49,7 @@ export const LV = {
   buffTo: (fx: string, who: string) => `${fx} → ${who}`,
   buffNone: "주는 버프가 없어요",
   buffBack: (who: string) => `${withJosa(who, "이/가")} 다른 방에 있어서 지금은 주인이 받아요.`,
-  raise: (n: number) => (n ? `먹이 주기 · 함께 조사 · 탐색하면 +${num(n)}` : "먹이 주기"),
+  raise: (n: number) => (n ? `먹이 주기 · 함께 조사 · 탐색 · 전투하면 +${num(n)}` : "먹이 주기"),
   feed: (n: string, grow: number, hp: number) => `${n} (${[grow ? `성장 +${num(grow)}` : "", hp ? `체력 +${num(hp)}` : ""].filter(Boolean).join(" · ")})`,
   hunger: (when: HungerWhen, every: number, amt: number) => (when === "none" ? "배고파지지 않아요" : `${when === "turn" ? "주인의 턴마다" : when === "day" ? "일차가 바뀔 때마다" : `실제 ${num(every)}시간마다`} 체력 −${num(amt)}`),
   buffWho: "버프 줄 사람",
@@ -73,7 +72,7 @@ export const LV = {
   freeGo: "놓아주기",
   freeStop: "그만두기",
   freed: (pet: string) => `"${pet}"${josa(pet, "을/를")} 놓아줬어요`,
-  foot: "그림은 펫 종류 · 성장 모습마다 GM이 넣어요. 전투에서 함께 싸우는 것은 전투가 생기면 돼요.",
+  foot: "그림은 펫 종류 · 성장 모습마다 GM이 넣어요. 직접 공격하는 펫은 전투에서 라운드마다 한 번 같이 때리고, 맞을 수도 있어요.",
   /** 상태 칸의 펫 줄(주인 · GM 쪽만) */
   mine: (pet: string, hp: number, max: number) => `${pet} · 체력 ${num(hp)} / ${num(max)}`,
   /** 〈받을 것〉의 펫 */

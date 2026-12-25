@@ -72,7 +72,7 @@ export function moveWhy(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
     if (dest.id === b.place) return { ok: false, why: "same_place" };
     return { ok: true, skipped: 0, to: dest };
   }
-  if (sheets.some((s) => stunned(s, "move"))) return { ok: false, why: "char_stun" };
+  if (sheets.some((s) => stunned(s, "move", kit))) return { ok: false, why: "char_stun" };
   const got = moveCheck({ from: b.place, to, links, linkOnly, look: { chars: sheets, cond: (c) => condCtx(b, kit, c?.id ?? null) }, movers: sheets, by: b.places, act: actCtx(b, kit) });
   return got.ok ? { ok: true, skipped: got.skipped.length, to: got.to } : { ok: false, why: got.why, ...(got.lack ? { lack: got.lack } : {}), ...(got.msg !== undefined ? { msg: got.msg } : {}) };
 }

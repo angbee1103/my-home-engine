@@ -6,6 +6,7 @@ import type { BoardDef } from "../items";
 import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts";
 import type { FacilityDef } from "../bases";
 import type { GaugeDef, PetDef } from "../pets";
+import type { AilDef } from "../ailments";
 import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
@@ -51,6 +52,8 @@ export type ItemDef = {
   say: string;
   eff: Effect[];
   effG: Effect[][] | null;
+  /** 적힌 효과 가운데 지금 세계에서 안 되는 것이 있어서 빠졌어요(꺼진 시스템 · 부활을 끈 세계 …) — 남은 것으로 바뀌는 것이 없으면 못 써요(W8-①-나 — 헛되이 사라지지 않게) */
+  lost?: true;
   when: ItemWhen;
   slot: string;
   left: number;
@@ -133,11 +136,19 @@ export type Sheet = {
   gsay?: string;
   /** 펫(W7-④ — hp 0이면 떠난 펫 · 그 캐릭터의 주인 · GM 쪽만 봐요 — P5-pet) */
   pet?: PetRow | null;
+  /** 걸린 상태이상(W8-①-나 — 한 가지에 한 줄 · 세계 안을 읽는 사람 모두가 봐요) · 아직 대화방에 못 적은 줄(방 전체에) */
+  ails?: readonly AilRow[];
+  asay?: string;
   /** 유대(W7-⑤ — 상대 → 값 · 두 사람의 값은 늘 같아요 · 세계 안을 읽는 사람 모두가 봐요) */
   bonds?: Readonly<Record<string, number>>;
   /** 뽑기 천장(W7-⑤ — 뽑기 표 → 고른 희귀도 이상이 안 나온 채로 뽑은 수 · 그 캐릭터의 주인 · GM 쪽만) */
   pity?: Readonly<Record<string, number>>;
 };
+/**
+ * 걸린 상태이상 하나 — ail = 종류 · n = 겹 · left = 남은 턴 · until = 끝나는 때 · t = 효과를 어디까지 셈했나(실제 N분마다) · a = 저절로 풀릴지를 어디까지 굴렸나(실제 N시간짜리) — 때는 모두 세계의 흐르는 시계(쉬는 중이면 멈춤).
+ * 이어지는 효과의 값은 적지 않아요 — 셀 때마다 그 상태이상의 지금 설정으로(D11-W8-1b 4장)
+ */
+export type AilRow = { ail: string; n: number; left: number | null; until: number | null; t: number; a: number; at: number };
 /** 게이지 하나 — v = 값(0 ~ 100) · t = 실제 시간으로 어디까지 셈했나(세계의 흐르는 시계) · d = 어느 일차 수까지 셈했나 */
 export type GaugeRow = { v: number; t: number; d: number };
 /**
@@ -205,6 +216,8 @@ export type Kit = {
   live?: LiveKit;
   /** 유대 · 협동 스킬(W7-⑤ — 없거나 on이 아니면 시스템을 끈 것) · 캐릭터의 스킬(실은 캐릭터 것만) · 늘 붙어 있는 스킬의 줄(셀 때만 더해요) */
   bond?: BondKit;
+  /** 상태이상(W8-①-나 — 없으면 이 세계를 모르는 것 · on이 아니면 시스템을 끈 것). get은 숨긴 것도 알아요(이미 걸린 사람은 끝까지) */
+  ails?: AilKit;
   skills?: (char: string) => readonly SkillDef[];
   skillFx?: ReadonlyMap<string, readonly FxRow[]>;
   /** 뽑기 표(W7-⑤ — 실은 것만) · 분류의 아이템(숨긴 것 빼고 · 실은 분류만) · 숨긴 아이템인가 · 희귀도(낮은 것부터) · 분류의 이름 */
@@ -218,7 +231,16 @@ export type Kit = {
   fight?: FightKit;
   catA?: (cat: string) => string;
   guns?: readonly ItemDef[];
+  /**
+   * 전투의 라운드를 푸는 동안만(engine/battle.ts) — dmg = 이번 전투에서 받은 피해 합 · foes = 남은 적 수 · foe = 적이 대상인 효과 하나를 적에게(아군에게는 절대 안 가요 — Y164).
+   * foe가 돌려주는 것: 바뀐 것의 글(없으면 아무 일도 없던 것) · 쓴 사람의 새 한 벌(반격을 적 하나에게 몰 때)
+   */
+  bat?: { dmg: (char: string) => number; foes: number; foe: (e: Effect, me: Sheet) => { texts: string[]; s?: Sheet } };
 };
+/** 상태이상 하나의 쓰임 — now = 효과 나는 때마다 · stay = 걸려 있는 동안 */
+export type AilUse = AilDef & { now: readonly Effect[]; stay: readonly Effect[] };
+/** curer = 무엇이든 푸는 아이템인가(걸린 것이 없으면 "바뀔 것이 없음"으로 — 헛되이 안 없어지게) */
+export type AilKit = { on: boolean; get: (id: string) => AilUse | undefined; curer?: (it: { id: string; cat: string }) => boolean };
 export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules };
 /** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
 export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };
@@ -241,7 +263,10 @@ export type BaseKit = { on: boolean; facs: readonly FacilityDef[]; lv: ReadonlyM
 export type EngineRules = {
   stats: readonly { id: string; n: string }[];
   traits: readonly { id: string; n: string; e: EffectKey | ""; u: "n" | "p"; v: number }[];
-  bars: Record<BarKey, { on: boolean; n: string; start: number }>;
+  bars: Record<BarKey, { on: boolean; n: string; start: number; regen?: number }>;
+  /** 부활(W8-①-나) — 켰나 · 부활하면 체력 */
+  revive?: "off" | "gm" | "self";
+  reviveV?: number;
   bag: number;
   eq: readonly { id: string; n: string; c: number }[];
   items: readonly { item: string; n: number }[];
@@ -264,7 +289,13 @@ export type Change =
   /** 펫 얻기(W7-④) — kept = 이미 펫이 있어서 〈받을 것〉에 맡아 둠 */
   | { t: "pet"; who: string; id: string; n: string; kept: boolean }
   /** 유대(W7-⑤) — who · mate 두 사람 · stage = 단계가 바뀌었으면 새 단계(첫 기준 밑으로 내려갔으면 빈 이름) · open = 이번에 열린 협동 스킬의 이름 */
-  | { t: "bond"; who: string; mate: string; by: number; to: number; stage: { n: string; up: boolean } | null; open: string[] }
+  | { t: "bond"; who: string; mate: string; by: number; to: number; stage: { n: string; up: boolean } | null; open: string[]; /** 회복해 줘서 오른 것 — 줄은 단계가 바뀔 때만 */ quiet?: true }
+  /** 상태이상(W8-①-나) — how: add 걸림 · up 세짐 · time 늘어남 · resist 저항 · cure 풀림 · lv = 겹 */
+  | { t: "ail"; who: string; id: string; n: string; how: "add" | "up" | "time" | "resist" | "cure"; lv: number }
+  /** 부활(W8-①-나) */
+  | { t: "revive"; who: string; to: number }
+  /** 적에게 한 일(W8-①-나 — 전투의 라운드 안에서만) */
+  | { t: "foe"; who: string; text: string }
   /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */
   | { t: "favor"; who: string; mpc: string; by: number; to: number; stage: { from: string; to: string; up: boolean } | null };
 /** 못 하는 까닭 */

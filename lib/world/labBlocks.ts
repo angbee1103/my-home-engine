@@ -18,7 +18,7 @@ export const LAB_BANDAGE = "붕대";
 /** 엔딩 블록이 보여 줄 연습 엔딩(W4-③ — 블록 연습실을 열면 엔딩 목록에 하나 놓여요) */
 export const LAB_ENDING = { name: "연습 엔딩", body: "연습실의 문이 열리고, 모두 밖으로 나왔어요." };
 /** 블록 연습실을 열면 켜는 시스템(W4-③ — 투표 · 제한시간 · 퍼즐은 처음에 꺼져 있어서) */
-export const LAB_SYS = ["vote", "timer", "puzzle"] as const;
+export const LAB_SYS = ["vote", "timer", "puzzle", "ailment"] as const;
 
 type Raw = Record<string, unknown>;
 export type LabEntry = { name: string; kind: EntryKind; data: Raw };

@@ -24,7 +24,7 @@ import { themedStyle } from "../themed";
 import world from "../world.module.css";
 import { EntrySub, IntroSub } from "./BasicSec";
 import { MakeSub, PfSub, StatSub, TraitSub } from "./CharSec";
-import { BagSub, BarSub } from "./CharState";
+import { DeadSub, BagSub, BarSub } from "./CharState";
 import { ClashDialog } from "./ClashDialog";
 import { DeleteWorld } from "./DeleteWorld";
 import { CritSub, DieSub, KindSub } from "./DiceSec";
@@ -127,6 +127,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "crit" ? <CritSub dr={dr} d={d} /> : null}
             {sub === "day" ? <DaySub dr={dr} d={d} /> : null}
             {sub === "tz" ? <TzSub dr={dr} d={d} /> : null}
+            {sub === "dead" ? <DeadSub dr={dr} /> : null}
             {sub === "act" ? <ActSub dr={dr} d={d} /> : null}
             {sub === "on" ? <SysOnSub dr={dr} d={d} /> : null}
             {sub === "map" ? <MapSub dr={dr} d={d} /> : null}

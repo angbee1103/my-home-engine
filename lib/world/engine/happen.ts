@@ -9,9 +9,9 @@
  */
 import { withJosa } from "@/lib/text/josa";
 import { BAR, BAG, DAY_EDGE } from "../limits";
-import type { BarKey } from "../keys";
 import { applyEffects, bondAmt, effectLater } from "./apply";
 import { bondAll, bondLines, bondOn, bondWith, type BondChange } from "./bond";
+import { AT } from "../textAil";
 import { UT } from "../textBond";
 import { learn } from "./know";
 import { givePet, petName } from "./lively";
@@ -23,6 +23,7 @@ import { nextClock } from "../letters";
 import { LT } from "../textLetter";
 import { amtText, type Amt, type Block, type BgmV, type DrawV, type EffectBV, type FlagV, type GainV, type LetterV, type LoseV, type QuestV, type Target, type Tw } from "./blocks";
 import { grant } from "./trade";
+import { fxWorld } from "./fxWorld";
 import { validEffect } from "./valid";
 import { effectNameOf, fxLine } from "./happenText";
 import { ACT_NAME } from "../textTime";
@@ -76,6 +77,8 @@ export type Hand = {
   questName?: (id: string) => string;
   /** [뽑기](W7-⑤ — 셈은 drawBlock.ts): 보상이면 바로 결과 · 비용이 있으면 열린 카드 */
   draw?: (v: DrawV, who: readonly string[], card: GiveCard | null) => void;
+  /** 탐색 추가 재료(W8-①-나) — 이 사람이 지금 더 받을 수(한 번 부르면 쓴 것) */
+  explore?: (id: string) => number;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
   /** 소환 판정(W7-④) — 그 캐릭터가 굴려요(판정 줄까지) · 성공했나 */
@@ -206,13 +209,14 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   for (const id of who) {
     const s = h.sheet(id);
     if (!s) continue;
-    const n = rollAmt(v.cnt, kit);
+    const n0 = rollAmt(v.cnt, kit);
+    const n = it && n0 > 0 ? n0 + (h.explore?.(id) ?? 0) : n0;
     if (n <= 0) {
       rows.push({ id, n: s.name, t: v.kind === "coin" ? `0${h.coin}` : "0개" });
       continue;
     }
     if (it) {
-      const got = grant(s, it, n, kit, "block");
+      const got = grant(h.sheet(id)!, it, n, kit, "block");
       h.setSheet(id, got.s);
       rows.push({ id, n: s.name, t: `${n.toLocaleString("ko-KR")}개` });
       if (got.kept) h.say(`${s.name}의 가방이 가득 차서 ${withJosa(`${it.n} ${got.kept.toLocaleString("ko-KR")}개`, "을/를")} 받을 것에 맡아 뒀어요.`, [id]);
@@ -360,7 +364,7 @@ function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: Gi
 /* ── 효과 ── */
 
 export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: readonly string[], card: GiveCard | null): void {
-  const world = { stats: kit.rules.stats, traits: kit.rules.traits, bars: Object.fromEntries(Object.entries(kit.rules.bars).map(([k, b]) => [k, { on: b.on }])) as Record<BarKey, { on: boolean }> };
+  const world = fxWorld(kit);
   const list: Effect[] = [];
   const bonds: Effect[] = [];
   for (const raw of v.list) {
@@ -472,6 +476,9 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
     .map((c) => {
       if (c.t === "favor") return ""; // 호감도는 그 캐릭터의 주인 · GM 쪽에게만(favorText — Y86)
       if (c.t === "bond") return ""; // 두 사람의 일이라 따로 한 줄(bondLine — W7-⑤)
+      if (c.t === "ail") return AT.change(c.n, c.how, c.lv);
+      if (c.t === "revive") return AT.revived(c.to);
+      if (c.t === "foe") return c.text;
       if (c.t === "recipe") return KT.learn(c.n);
       if (c.t === "gauge") return `${c.n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "pet") return LV.take(c.n, c.kept);

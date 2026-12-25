@@ -80,7 +80,7 @@ export const w_act_fill = defineDoor<{ world: unknown; pick: ActFillPick | null;
         const moved = await saveSheets(tx, w.id, l.before, after, now);
         await sendFaces(tx, moved.map((id) => {
           const s = after.get(id)!;
-          return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
+          return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive };
         }));
         const rows = (await tx`
           select rc.room_id, rc.character_id from app.w_room_chars rc join app.w_rooms r on r.id = rc.room_id

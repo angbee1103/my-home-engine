@@ -37,7 +37,7 @@ export const UT = {
   pick: "누구의 유대 · 스킬",
   tabs: { skill: "내 스킬", coop: "협동 스킬", bond: "유대" },
   rows: { eff: "효과", when: "쓰는 때", cnt: "횟수", cost: "비용", pic: "그림", ppl: "참여 인원", whenCnt: "쓰는 때 · 횟수", stage: "단계", up: "오르는 법" },
-  when: { none: "아직 못 써요", later: "아직 못 써요", always: "늘 붙어 있어요", bat: "전투 중", use: "전투 밖 언제나" },
+  when: { none: "아직 못 써요", later: "아직 못 써요", always: "늘 붙어 있어요", bat: "전투 중에만", use: "언제나", out: "전투 밖에서만" },
   cnt: (k: SkillCnt, n: number, used: number | null) => {
     const t = k === "bat" ? "전투당 1회" : k === "day" ? `하루 ${num(n)}회` : k === "world" ? "세계당 1회" : "무제한";
     return used ? `${t} · ${k === "day" ? "오늘 " : ""}${num(used)}번 씀` : t;
@@ -70,7 +70,7 @@ export const UT = {
   use: "쓰기",
   used: (n: string) => `스킬 "${n}"${josa(n, "을/를")} 썼어요`,
   why: {
-    bat: "전투 중에만 써요", later: "아직 쓸 수 없는 효과가 있어요 — 전투와 회복이 생기면 돼요", always: "이 스킬은 따로 누르지 않아요 — 늘 붙어 있어요", cntDay: "오늘 횟수를 다 썼어요", cnt: "쓸 수 있는 횟수를 다 썼어요", cost: "비용이 모자라요",
+    bat: "전투의 행동 줄에서 써요", later: "아직 쓸 수 없는 효과가 있어요", pet: "같이 싸울 펫이 있어야 해요", down: "이 방에 부활시킬 사람이 없어요", always: "이 스킬은 따로 누르지 않아요 — 늘 붙어 있어요", cntDay: "오늘 횟수를 다 썼어요", cnt: "쓸 수 있는 횟수를 다 썼어요", cost: "비용이 모자라요",
     wait: "GM이 스킬 효과를 붙이기 전이에요 — 그때까지 스킬은 쓸 수 없어요",
   },
   noSkill: "이 캐릭터에게 준 스킬이 없어요.",
@@ -79,7 +79,7 @@ export const UT = {
   coopOpen: "열림",
   coopPpl: (p: "2" | "3", n: number, name: string) => `${p === "3" ? "3명 이상" : "2명"} · ${name} ${num(n)} 이상`,
   coopNone: (name: string, n: number | null) => `아직 협동 스킬이 열린 사람이 없어요.${n === null ? "" : ` ${withJosa(name, "이/가")} ${num(n)} 이상이면 열려요.`}`,
-  coopFoot: "협동 스킬이 열린 사람만 이름이 나와요. 쓰는 것은 전투가 생기면 돼요.",
+  coopFoot: "협동 스킬이 열린 사람만 이름이 나와요. 쓰는 것은 다음 업데이트에서 돼요.",
   coopBat: "전투 중 · 같이 골라요",
   pins: (n: number) => `고정한 사람 ${num(n)}`,
   pinNone: "자주 보는 사람을 고정하면 여기에 늘 보여요.",
@@ -89,7 +89,7 @@ export const UT = {
   bar: (v: number, max: number) => `${num(v)} / ${num(max)}`,
   barLabel: (who: string, name: string) => `${withJosa(who, "와/과")}의 ${name}`,
   stages: (list: readonly { n: string; at: number }[], now: number) => (list.length ? list.map((s, i) => (i === now ? `[${s.n} ${num(s.at)}]` : `${s.n} ${num(s.at)}`)).join(" → ") : "이 세계에는 단계가 없어요"),
-  ups: (chk: number) => [chk ? `같이 판정 +${num(chk)}` : "", "이야기와 퀘스트 보상"].filter(Boolean).join(" · "),
+  ups: (u: { upChk: number; upBat: number; upHeal: number }) => [u.upChk ? `같이 판정 +${num(u.upChk)}` : "", u.upBat ? `같이 전투 +${num(u.upBat)}` : "", u.upHeal ? `회복해 주기 +${num(u.upHeal)}` : "", "이야기와 퀘스트 보상"].filter(Boolean).join(" · "),
   pin: "고정하기",
   unpin: "고정 풀기",
   pinFull: "더 고정할 수 없어요 — 다른 사람을 먼저 풀어 주세요",
@@ -175,8 +175,10 @@ export const UT = {
     unit: { n: "그대로", p: "%" },
     dur: "얼마 동안",
     durs: { now: "바로", next: "다음 N번", turn: "N턴 동안", bat: "이번 전투 동안", day: "오늘 하루", hour: "실제 N시간 동안", move: "장소 옮기기 전까지", story: "다음 스토리까지 (일차가 넘어갈 때)", perm: "계속", always: "늘 붙어 있음" },
-    cond: "쓰는 때",
+    cond: "켜지는 때",
     conds: { none: "언제나", inBat: "전투 중에만", outBat: "전투 밖에서만" },
+    use: "쓰는 때",
+    uses: { any: "언제나", bat: "전투 중에만", out: "전투 밖에서만" },
     durN: { turn: "몇 턴", hour: "몇 시간", next: "다음 몇 번" },
     stack: "최대 몇 겹",
     stackSay: (n: number) => (n > 1 ? `또 쓰면 겹쳐서 더해져요 · ${num(n)}겹까지, 그 뒤로는 가장 오래된 겹이 새것으로 바뀌어요.` : "또 써도 겹치지 않고 새것으로 바뀌어요."),
@@ -192,17 +194,17 @@ export const UT = {
     always: "늘 붙어 있는 스킬은 횟수와 비용이 없어요.",
     sum: (t: string) => `이렇게 돼요: ${t}`,
     sumNone: "효과를 골라요",
-    bat: "전투가 생기기 전까지는 못 쓰는 스킬이에요 — 붙여 둘 수는 있어요.",
-    later: "아직 쓸 수 없는 효과가 있어요 — 전투와 회복이 생기면 돼요. 붙여 둘 수는 있어요.",
+    bat: "전투의 행동 줄에서 쓰는 스킬이에요.",
+    later: "아직 쓸 수 없는 효과가 있어요. 붙여 둘 수는 있어요.",
     noBat: "전투 중에는 쓸 일이 없는 효과예요 — 횟수나 쓰는 때를 다시 봐 주세요.",
-    turnSay: "1턴 = 효과가 걸린 사람이 진입을 하나 누르거나 장소를 옮기는 한 번이에요. 옆에서 같이 굴리기만 하면 안 줄어요.",
+    turnSay: "1턴 = 효과가 걸린 사람이 진입을 하나 누르거나 장소를 옮기는 한 번이에요. 전투에서는 그 효과가 쓰이는 차례 한 번이에요(공격 쪽은 내 행동 · 방어 쪽은 적의 공격). 옆에서 같이 굴리기만 하면 안 줄어요.",
     slowSay: "빼기로 두면 그만큼 더 빨리 바뀌어요.",
     rest: (t: string) => `이 창에 없는 조각이 더 있어요: ${t}`,
     restDel: "그 조각 빼기",
     why: { n: "스킬 이름이 비어 있어요", k: "효과를 골라 주세요", pick: "무엇에 걸지 골라 주세요", val: "수치를 써 주세요", item: "비용 아이템을 골라 주세요",
       foe: "적에게는 걸 수 없는 효과예요 — 누구에게를 바꿔 주세요", foe_only: "적에게만 되는 효과예요 — 누구에게를 적으로 바꿔 주세요", tgn: "몇 명(몇 마리)까지인지 써 주세요 — 여러 명은 2명부터예요", minus: "빼기가 안 되는 효과예요 — 더하기로 바꿔 주세요",
       dice: "늘 붙어 있는 효과에는 주사위를 못 써요 — 숫자로 바꿔 주세요", dur: "얼마 동안을 다시 봐 주세요 — 이제 못 고르는 것이거나 수가 비었어요", aim: "한 스킬에서 고르는 사람은 한 가지로만 정해요 — \"고른 한 명\"과 \"고른 여러 명\"을 섞지 말고, 여러 명이면 수를 똑같이 맞춰 주세요",
-      mix: "늘 붙어 있는 효과와 누르는 효과는 한 스킬에 섞을 수 없어요", self: "늘 붙어 있는 효과는 본인에게만 붙어요" },
+      mix: "늘 붙어 있는 효과와 누르는 효과는 한 스킬에 섞을 수 없어요", self: "늘 붙어 있는 효과는 본인에게만 붙어요", self_cover: "대신 맞기는 다른 사람에게만 걸 수 있어요 — 누구에게를 바꿔 주세요", use: "전투에서만 되는 스킬이라 \"전투 밖에서만\"으로 둘 수 없어요" },
     go: "붙이기",
     save: "고친 것 저장",
     stop: "그만두기",
@@ -212,3 +214,8 @@ export const UT = {
     foot: "이미 걸린 효과는 끝날 때까지 예전 값이에요. 주인이 적은 글과 그림은 그대로 남아요.",
   },
 } as const;
+/** 스킬을 지금 못 쓰는 까닭(스킬창 · 전투의 행동 줄이 같이 써요) — day = 하루 횟수 */
+export function whySkill(why: string, day = false): string {
+  const T = UT.why;
+  return why === "skill_bat" ? T.bat : why === "skill_out" ? "전투 밖에서만 써요" : why === "skill_later" ? T.later : why === "skill_always" ? T.always : why === "skill_cnt" ? (day ? T.cntDay : T.cnt) : why === "skill_cost" ? T.cost : why === "pet_fight" ? T.pet : "지금은 쓸 수 없어요";
+}

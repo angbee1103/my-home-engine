@@ -74,7 +74,7 @@ describe("스킬", () => {
   it("붙이기 검사: 한 군데라도 틀리면 통째로 거절 · 모르는 칸은 떨어져요", () => {
     const ok = { n: " 응급처치 ", eff: [fx("hp", 10, { tg: "pick", evil: 1 })], cnt: "day", cntN: 2, cost: "bar", costB: "men", costN: 5, pic: "x", owner: "b" };
     const got = checkSkill(ok, W, has);
-    expect(got.ok && Object.keys(got.value).sort()).toEqual(["cnt", "cntN", "cost", "costA", "costB", "costI", "costN", "eff", "n", "stack"]);
+    expect(got.ok && Object.keys(got.value).sort()).toEqual(["cnt", "cntN", "cost", "costA", "costB", "costI", "costN", "eff", "n", "stack", "use"]);
     expect(got.ok && "evil" in got.value.eff[0]!).toBe(false);
     const why = (o: object) => { const r = checkSkill({ ...ok, ...o }, W, has); return r.ok ? "ok" : r.why; };
     expect([
@@ -82,16 +82,16 @@ describe("스킬", () => {
       why({ eff: [fx("stat", 1, { pick: "s1", dur: "always" }), fx("hp", 1)] }), why({ cntN: 0 }), why({ cnt: "week" }), why({ costN: 101 }), why({ cost: "item", costI: "zz" }), why({ cost: "item", costI: "a" }), why({ cost: "act", costA: "sleep" }),
     ]).toEqual(["n", "eff", "eff", "eff", "eff", "eff", "mix", "cost", "cost", "cost", "cost", "ok", "cost"]);
   });
-  it("갈래: 효과 없음 · 늘 붙음 · 전투용(전투당 1회 · 전투 중에만) · 아직 안 됨(전투 묶음 · 적이 대상) · 누르면 씀", () => {
-    const k = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf" }, eff as never);
-    expect([k([]), k([fx("stat", 1, { dur: "always" })]), k([fx("hp", 1)], "bat"), k([fx("atk", 1, { tg: "foes", dur: "turn", durN: 1 })]), k([fx("hp", 1, { cond: "inBat" })]), k([fx("hp", 1)])]).toEqual(["none", "always", "bat", "later", "bat", "use"]);
+  it("갈래: 효과 없음 · 늘 붙음 · 전투용(전투당 1회 · 전투 중에만) · 적이 대상 · 누르면 씀", () => {
+    const k = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf", use: "any" }, eff as never);
+    expect([k([]), k([fx("stat", 1, { dur: "always" })]), k([fx("hp", 1)], "bat"), k([fx("atk", 1, { tg: "foes", dur: "turn", durN: 1 })]), k([fx("hp", 1, { cond: "inBat" })]), k([fx("hp", 1)])]).toEqual(["none", "always", "bat", "bat", "bat", "use"]);
   });
   it("쓰기: 횟수 → 비용 → 효과 · 바뀔 것이 없으면 아무것도 안 써요 · 체력 비용은 1을 남겨요", () => {
     const kit = kitOf();
     const m = map(sheet("a"), sheet("b"));
     const cast = { me: "a", pick: "b", room: ["a", "b"] };
     const got = castSkill(m, cast, SK(), 0, kit, NOW);
-    expect(got.ok && [got.all.get("a")!.bars.men, got.all.get("b")!.bars.hp, got.changes.length]).toEqual([95, 60, 1]);
+    expect(got.ok && [got.all.get("a")!.bars.men, got.all.get("b")!.bars.hp, got.changes.filter((c) => c.t !== "bond").length]).toEqual([95, 60, 1]);
     expect(castSkill(m, cast, SK(), 2, kit, NOW)).toEqual({ ok: false, why: "skill_cnt" });
     expect(castSkill(m, { ...cast, pick: null }, SK(), 0, kit, NOW)).toEqual({ ok: false, why: "need_target" });
     expect(castSkill(map(sheet("a"), sheet("b", { bars: { hp: 100, pol: 0, men: 100 } })), cast, SK(), 0, kit, NOW)).toEqual({ ok: false, why: "no_change" });

@@ -29,6 +29,7 @@ import { sendFaces, sendRoomNews } from "../live";
 import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
+import { labBody } from "../labBody";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
 import { labFarms, labRecipes, type LabCraftItemKey } from "../../labCraft";
@@ -92,7 +93,7 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       const r = await lockRoom(ctx, room);
       if (isFail(r)) return r;
       if (!gmSide(r.w.t.seat) || worldCan(ctx.viewer, "world.config", r.w.t).result !== "ok") return NOT_FOUND;
-      if (op === "blocks" || op === "flag") return done({ n: await labBlocks(ctx, r.w.id, op, char) });
+      if (op === "blocks" || op === "flag") return done({ n: await labBlocks(ctx, r.w.id, op, char, r.id) });
       if (op === "places") return done({ n: await labPlacesOp(ctx, r.w.id, r.id, r.place) });
       if (op === "ripe") {
         const n = await labRipe(tx, r.id, now);
@@ -146,24 +147,25 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
           after.set(id, s);
         }
         await saveSheets(tx, r.w.id, l.before, after, now);
-        await sendFaces(tx, [...after].map(([id, s]) => ({ id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits })));
+        await sendFaces(tx, [...after].map(([id, s]) => ({ id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive })));
         return done({ n: ids.length });
       }
       for (const [id, s] of l.now) {
         if (op === "turn") after.set(id, turnOver(s, l.w.kit));
         else if (op === "hour")
-          after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })) }, now.getTime()));
+          after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })), ...(s.ails ? { ails: s.ails.map((a) => ({ ...a, until: a.until === null ? null : a.until - HOUR, t: a.t - HOUR, a: a.a - HOUR })) } : {}) }, now.getTime()));
         else after.set(id, begin(s, l.w.kit));
       }
       if (op === "reset") {
         await dropStates(tx, ids, now);
-        // 사망한 캐릭터도 처음 상태로(W8-① — 부활은 W8-①-나)
+        // 사망한 캐릭터도 처음 상태로
         await tx`update app.w_characters set body = 'ok' where id = any(${ids}) and body = 'dead'`;
         // 이 방의 제한시간도(W4-③ — 시계는 방마다 하나) · 시작 카드는 "끝난 진행"으로(카드만 "도는 중"으로 남지 않게 — D11-review-4 3장 ⑥)
         await voidTimers(tx, { room: r.id }, now);
       }
       await saveSheets(tx, r.w.id, op === "reset" ? new Map() : l.before, after, now);
-      await sendFaces(tx, [...after].map(([id, s]) => ({ id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits })));
+      if (op === "hour") await tickWorld(tx, r.w.id, now); // 한 시간이 지난 몫(상태이상 · 게이지)을 바로
+      await sendFaces(tx, [...after].map(([id, s]) => ({ id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive })));
       return done({ n: ids.length });
     });
   },
@@ -220,7 +222,7 @@ async function labBattle(ctx: DoorCtx, world: string, stat: string): Promise<{ f
 }
 
 /** 블록 연습실 — 연습 플래그(이름으로 하나씩) · 연습 진입(표시 lab = true — 다시 열면 지우고 새로) / 연습 플래그 켜기 · 끄기 */
-async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", char: string | null): Promise<number> {
+async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", char: string | null, room: string): Promise<number> {
   const { tx, now } = ctx;
   for (const [i, f] of LAB_FLAGS.entries())
     await tx`
@@ -254,7 +256,8 @@ async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", cha
   const [end] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = 'ending' and name_key = ${worldNameKey(LAB_ENDING.name)} limit 1`) as unknown as Raw[];
   const fight = await labBattle(ctx, world, stat);
   const list0 = labEntries({ fw: idOf("fw"), fc: idOf("fc") }, (band?.id as string | undefined) ?? null, `${newId().slice(0, 8)}-`, stat, had, (end?.id as string | undefined) ?? "");
-  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat)];
+  // 상태이상 · 부활 · 전투 스킬(W8-①-나)
+  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...(await labBody(tx, now, world, room, { stat, gauze: fight.item("gauze") }))];
   for (const [i, e] of list.entries())
     await tx`
       insert into app.w_entries (id, world_id, place_id, name, kind, ord, data, created_at, updated_at)

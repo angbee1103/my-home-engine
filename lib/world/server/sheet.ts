@@ -8,7 +8,6 @@ import { bars0, tidy } from "../engine/sheet";
 import { realDay, refillActs, refillKey } from "../engine/acts";
 import { ACTS } from "../engine/effects";
 import type { BagRow, ClaimRow, FxRow, ItemDef, JobRow, Kit, PlotRow, QRow, Sheet } from "../engine/types";
-import type { EffectWorld } from "../engine/valid";
 import { methodOf, readItem, readLists, type Lists } from "../items";
 import type { CharBody } from "../keys";
 import { readRules, type CharRules } from "../rules";
@@ -22,6 +21,7 @@ import { readPet } from "../pets";
 import { combatSetOf, healSetOf } from "../battleSet";
 import { GUN_EQ } from "../bag";
 import { enemiesOf, saveBody } from "./battle";
+import { ailDefs, ailKit, ailRow, saveAils, seenOf } from "./ails";
 import { clockOf, gaugeUses, gaugesOf, petLines, savePet, type PetLine } from "./lively";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
@@ -65,8 +65,8 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden, owner_char from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy')
-         and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy', 'ailment')
+         and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or kind = 'ailment' or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
               or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
               or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
        order by ord, name, id`,
@@ -78,8 +78,10 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   // 행동 횟수를 채우는 열쇠(W5-③-가 · D11-W5-3 4장) — 실제 하루(채우는 시각) 또는 세계 일차 · GM만 채우면 없음
   const [ws] = wsRows as unknown as Raw[];
   const actAt = ACTS.some((k) => rules.acts[k] > 0) ? refillKey(rules, now.getTime(), Number(ws?.day ?? 1)) : null;
-  const seen: EffectWorld = { stats: rules.stats, traits: rules.traits, bars: rules.bars };
   const lq = qRows as unknown as Raw[];
+  // 상태이상(W8-①-나 — 숨긴 것까지 전부: 이미 걸린 사람은 끝까지) · 효과를 검사할 때 세계가 아는 것
+  const ails = ailDefs(lq.filter((r) => r.kind === "ailment"));
+  const seen = seenOf(raw, rules, ails);
   const quests = new Map(lq.filter((r) => r.kind === "quest").map((r) => [r.id as string, readQuest(r.id as string, r.name as string, r.data, r.hidden === true)]));
   const trains = new Map(lq.filter((r) => r.kind === "training" && r.hidden !== true).map((r) => [r.id as string, readTrain(r.id as string, r.name as string, r.data)]));
   const recipes = new Map(lq.filter((r) => r.kind === "recipe").map((r) => [r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true)]));
@@ -138,6 +140,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       // 스킬은 "유대 · 스킬" 시스템과 세계 설정의 "스킬"을 둘 다 켠 세계에서만(W7-⑤)
       bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
+      ails: ailKit(ails, sys.ailment, seen),
       enemy: (id) => foes.get(id), guns, catA: (cat) => lists.cats.find((c) => c.id === cat)?.a ?? "",
       fight: { set: combatSetOf(raw), heal: healSetOf(raw), healOn: sys.heal, roll: readRoll(raw) },
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
@@ -153,7 +156,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   const [w, ...rows] = await Promise.all([
     worldKit(tx, world, now, list, extra),
     tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list}) order by id`,
-    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say from app.w_char_state where character_id = any(${list})`,
+    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say, ail_say from app.w_char_state where character_id = any(${list})`,
     tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, uses_n, day_n, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, item_id, grade, n, src, ord, pet from app.w_claims where character_id = any(${list}) order by ord, id`,
@@ -172,8 +175,10 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     // 유대 · 뽑기 천장(W7-⑤)
     tx`select a, b, n from app.w_bonds where a = any(${list}) or b = any(${list})`,
     tx`select character_id, table_id, n from app.w_gacha_pity where character_id = any(${list})`,
+    // 걸린 상태이상(W8-①-나)
+    tx`select character_id, ail_id, n, left_n, until_at, tick_at, auto_at, ord from app.w_char_ails where character_id = any(${list}) order by ord, ail_id`,
   ]);
-  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets, bonds, pity] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets, bonds, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[]];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -205,6 +210,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       })),
       gauges: gaugesOf(s?.gauges), gsay: (s?.gauge_say as string | undefined) ?? "", pet: pets.find((p) => p.char === id)?.row ?? null,
       bonds: Object.fromEntries(bonds.flatMap((x): [string, number][] => (x.a === id ? [[x.b as string, Number(x.n)]] : x.b === id ? [[x.a as string, Number(x.n)]] : []))),
+      ails: ails.filter((a) => a.character_id === id).map(ailRow), asay: (s?.ail_say as string | undefined) ?? "",
       pity: Object.fromEntries(pity.filter((x) => x.character_id === id).map((x) => [x.table_id as string, Number(x.n)])),
     });
   }
@@ -299,15 +305,15 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     const was = before.get(id);
     if (was === s) continue;
     moved.push(id);
-    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "")) {
+    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "")) {
       const acts = s.acts?.used ?? {};
       const actsAt = s.acts?.at || null;
       const pat = s.pat ?? null;
       await tx`
-        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, updated_at)
-        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${now}::timestamptz)
+        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, ail_say, updated_at)
+        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${s.asay ?? ""}, ${now}::timestamptz)
         on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
-          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, updated_at = excluded.updated_at`;
+          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, ail_say = excluded.ail_say, updated_at = excluded.updated_at`;
     }
     await saveBody(tx, was, s, now);
     if (was && (!same(was.stats, s.stats) || !same(was.traits, s.traits)))
@@ -386,6 +392,9 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     // 펫(W7-④)
     if (!same(was?.pet ?? null, s.pet ?? null)) await savePet(tx, world, id, was?.pet ?? null, s.pet ?? null);
 
+    // 걸린 상태이상(W8-①-나)
+    if (!same(was?.ails ?? [], s.ails ?? [])) await saveAils(tx, world, id, was?.ails ?? [], s.ails ?? []);
+
     // 유대(W7-⑤) — 바뀐 쌍만 모아 뒀다가 맨 뒤에 쌍마다 한 번 · 뽑기 천장
     for (const [mate, n] of Object.entries(s.bonds ?? {})) {
       if ((was?.bonds ?? {})[mate] === n) continue;
@@ -443,6 +452,7 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`delete from app.w_counters where character_id = any(${[...ids]})`;
   await tx`delete from app.w_claims where character_id = any(${[...ids]})`;
   await tx`delete from app.w_effects where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_char_ails where character_id = any(${[...ids]})`; // 상태이상(W8-①-나)
   await tx`delete from app.w_inventory where character_id = any(${[...ids]})`;
   await tx`delete from app.w_char_state where character_id = any(${[...ids]})`;
   // 호감도(W6-①)도 같은 길 — 이름만 남는 캐릭터에게 남지 않게

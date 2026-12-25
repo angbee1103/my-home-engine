@@ -106,7 +106,7 @@ describe("지도 이동(mapMove)", () => {
     expect(moveWhy(boardOf(["a", "b"], { chars: [ch("a"), ch("b", { busy: "r9" })] }), k, PLACES[1], LINKS, true)).toMatchObject({ ok: false, why: "move_busy" });
     const timer = { id: "t", label: "", secs: 60, ends: NOW + 60_000, show: true, lock: true, stop: "", card: "", face: {} as never, presser: null, entry: "", name: "", after: [], rev: 1 };
     expect(moveWhy(boardOf(["a"], { timer }), k, PLACES[1], LINKS, true)).toMatchObject({ ok: false, why: "timer_lock" });
-    const stun = { k: "stun", pick: "move" } as unknown as Sheet["fx"][number];
+    const stun = { k: "stun", pick: "move", cond: "none" } as unknown as Sheet["fx"][number];
     expect(moveWhy(boardOf(["a"], {}, { a: { fx: [stun] } }), k, PLACES[1], LINKS, true)).toMatchObject({ ok: false, why: "char_stun" });
     const b = boardOf();
     press(b, k, entry([{ id: "c", t: "choice", v: { q: "?", who: "presser", opts: [{ t: "가" }, { t: "나" }] } }]), "a");

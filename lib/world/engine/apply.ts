@@ -1,7 +1,9 @@
 /** 효과를 실제로 거는 곳(W3-① · D6b 22장 E `apply`) — 바뀐 한 벌과 바뀐 줄을 돌려줘요. 하나라도 못 하는 효과가 있으면 아무것도 안 바꿔요 */
 import { RULE_LIMITS } from "../limits";
 import type { BarKey } from "../keys";
-import { ALL_GAUGES, classOf, slowPct, unitOf, type EffectCtx, type EffectKey } from "./effects";
+import { ALL_GAUGES, classOf, isFoe, slowPct, unitOf, type EffectCtx, type EffectKey } from "./effects";
+import { afflict, cureAil } from "./ail";
+import { revive } from "./death";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
 import { learn } from "./know";
@@ -10,9 +12,12 @@ import { moveFavor } from "./mpc";
 import { bondAll, bondOf, bondOn, bondWith } from "./bond";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
-/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond"];
-export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "picks", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "foes"].includes(p.kind));
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤ · 상태이상 둘 · 부활 = W8-①-나) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond", "ail_add", "ail_cure", "revive"];
+/** 적에게만 되는 한 번짜리(전투의 라운드 안에서 — engine/foe.ts) */
+const FOE_NOW: readonly EffectKey[] = ["hp", "aoe", "foe_ail", "pet_atk"];
+/** 아직 이 엔진이 못 하는 효과 — 변이 둘(W8-②) · 정보 · 핸드아웃(W10-①) · 대상 "펫". 적이 대상인 것은 전투 안에서만 되고, 그 밖의 자리에서는 아무에게도 안 가요 */
+export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !(isFoe(e.tg) ? FOE_NOW : NOW_OK).includes(e.k)) || e.tg === "pet";
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
 export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg: Sheet, kit: Kit): number {
@@ -35,6 +40,10 @@ export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg
       case "bond":
         // 나와 대상 사이의 유대(W7-⑤ — 대상이 나면 0)
         return bondOf(me, tg.id, kit);
+      case "dmg":
+        return kit.bat?.dmg(me.id) ?? 0; // 이번 전투에서 받은 피해 합(전투 밖이면 0 — W8-①-나)
+      case "foes":
+        return kit.bat?.foes ?? 0;
       default:
         return 0;
     }
@@ -76,18 +85,28 @@ function fxOf0(e: Effect, amt: number, src: Source, kit: Kit, ord: number): FxRo
   };
 }
 
-/** pick = 고른 한 명 · picks = 고른 여러 명(스킬 — W7-⑦) */
+/** pick = 고른 한 명 · picks = 고른 여러 명(스킬 — W7-⑦). 고른 적은 kit.bat이 알아요 */
 export type Cast = { me: string; pick: string | null; picks?: readonly string[]; room: readonly string[] };
-/** 그 효과가 걸릴 사람들 — 적이 대상인 것은 아무에게도(전투가 생기는 W8-①이 적 쪽을 이어요 · 아군 전원에게 새지 않게 — G5) */
+/** 그 효과가 걸릴 사람들 — 적이 대상인 것은 아무에게도(적에게는 kit.bat.foe로만 · 아군 전원에게 새지 않게 — G5 · Y164) */
 export const aimed = (tg: Effect["tg"], c: Cast): string[] => (tg === "me" ? [c.me] : tg === "pick" ? (c.pick ? [c.pick] : []) : tg === "picks" ? [...new Set(c.picks ?? [])] : tg === "room" ? [...c.room] : []);
 /**
  * 효과 묶음을 걸어요. all = 이 방의 살아 있는 캐릭터들의 한 벌(번호 → 한 벌) · cast = 누가 · 누구에게
  * 돌려주는 것: 바뀐 한 벌들(새 묶음) · 바뀐 것 목록. 바뀐 것이 없으면 빈 목록이에요
+ * 부활이 섞여 있으면 먼저 살린 뒤 나머지를 걸어요(D11-W8-1b 3장)
  */
 export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string, Sheet>, cast: Cast, src: Source, kit: Kit, dayEnd: number): { all: Map<string, Sheet>; changes: Change[] } {
   const now = new Map(all);
   const changes: Change[] = [];
-  for (const e of effects) {
+  for (const e of effects.some((x) => x.k === "revive") ? [...effects.filter((x) => x.k === "revive"), ...effects.filter((x) => x.k !== "revive")] : effects) {
+    if (isFoe(e.tg)) {
+      // 적에게(W8-①-나) — 전투의 라운드 안에서만. 쓰는 사람의 조건을 지금 봐요
+      const me = now.get(cast.me);
+      if (!kit.bat || !me?.alive || !condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+      const got = kit.bat.foe(e, me);
+      if (got.s) now.set(cast.me, got.s);
+      changes.push(...got.texts.map((text): Change => ({ t: "foe", who: cast.me, text })));
+      continue;
+    }
     if (e.k === "bond") {
       // 유대(W7-⑤) — 고른 한 명 = 나와 그 사람 · 고른 여러 명 = 나와 고른 사람들 하나하나 / 나 = 나와 같은 방 사람들 / 같은 방 전원 = 서로 모두. %는 유대 범위의 %
       const me = now.get(cast.me);
@@ -100,12 +119,28 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
     for (const id of aimed(e.tg, cast)) {
       const me = now.get(cast.me)!;
       let t = now.get(id);
+      if (t && e.k === "revive") {
+        // 부활(W8-①-나 · D11 8-2) — 사망한 캐릭터에게만 · 끈 세계는 안 됨
+        const got = condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit) ? revive(t, kit) : null;
+        if (!got) continue;
+        now.set(id, got);
+        changes.push({ t: "revive", who: id, to: got.bars.hp });
+        continue;
+      }
       if (!t?.alive) continue;
       const amt = unitOf(e.k) === "x" ? 0 : amountOf(e, me, t, kit);
       const cls = classOf(e.k);
       if (cls === "one") {
         // 한 번 바뀌는 것은 쓰는 사람의 조건을 지금 봐요
         if (!condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
+        if (e.k === "ail_add" || e.k === "ail_cure") {
+          // 상태이상 걸기 · 풀기(W8-①-나) — 끈 세계 · 없는 것 · 안 겹치는 것이면 바뀐 것 없음
+          const got = e.k === "ail_add" ? afflict(t, kit, e.pick) : cureAil(t, kit, e.pick);
+          if (!got) continue;
+          now.set(id, got.s);
+          changes.push(got.ch);
+          continue;
+        }
         if (e.k === "favor") {
           // 호감도(W6-①) — 그 MPC를 끈 세계 · 끈 MPC · 모르는 MPC면 안 바뀜(부르는 쪽이 GM 한 줄 — Y91)
           const m = kit.mpc?.(e.pick);
@@ -175,7 +210,9 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
         changes.push({ t: "score", who: id, k: e.k, id: e.pick, by: to - was, to });
       } else {
         if (unitOf(e.k) !== "x" && amt === 0) continue;
-        const row = fxOf(e, amt, src, kit, dayEnd, t.fx.reduce((a, f) => Math.max(a, f.ord), 0) + 1);
+        // 동료 대신 맞기 — 맞아 줄 사람(쓴 사람)을 적어 둬요. 나에게 건 것은 아무 일도 없어서 안 걸어요(D11-W8-1b 5장)
+        if (e.k === "cover" && id === cast.me) continue;
+        const row = fxOf(e.k === "cover" ? { ...e, pick: cast.me } : e, amt, src, kit, dayEnd, t.fx.reduce((a, f) => Math.max(a, f.ord), 0) + 1);
         t = { ...t, fx: [...t.fx, row] };
         changes.push({ t: "fx", who: id, k: e.k, row });
       }

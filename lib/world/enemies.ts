@@ -7,7 +7,8 @@
  * - 틀린 줄은 버리고 범위를 넘는 수는 잘라요. 효과의 검사(세계의 상태가 있나)는 쓸 때 엔진이 해요(펫 · 시설과 같게).
  */
 import type { Part } from "./engine/types";
-import { BATTLE as B, EFFECT } from "./limits";
+import { BATTLE as B } from "./limits";
+import { atkParts } from "./pets";
 import { lineText } from "./text-clean";
 
 export type EnemyDef = {
@@ -26,15 +27,6 @@ const num = (x: unknown, r: { min: number; max: number }, d: number): number => 
 const text = (x: unknown, max: number): string => (typeof x === "string" ? (lineText(x, max) ?? lineText([...x].slice(0, max).join(""), max) ?? "") : "");
 const effs = (x: unknown): unknown[] => (Array.isArray(x) ? x.slice(0, B.eff) : []);
 
-/** 공격 조각 — 숫자 · 주사위만(적에게는 스탯이 없어요) */
-function parts(x: unknown): Part[] {
-  return rows(x, EFFECT.parts).flatMap((p): Part[] => {
-    const sign = p.sign === -1 ? -1 : 1;
-    if (p.kind === "num" && typeof p.v === "number" && Number.isFinite(p.v)) return [{ sign, kind: "num", v: Math.min(EFFECT.num, Math.max(0, Math.round(p.v))) }];
-    if (p.kind === "dice" && (EFFECT.sides as readonly unknown[]).includes(p.m)) return [{ sign, kind: "dice", v: num(p.v, EFFECT.dice, 1), m: p.m as number }];
-    return [];
-  });
-}
 /** 저장된 적 하나를 읽어요(목록 줄의 번호 · 이름 + data) */
 export function readEnemy(id: string, name: string, raw: unknown): EnemyDef {
   const d = obj(raw);
@@ -44,7 +36,7 @@ export function readEnemy(id: string, name: string, raw: unknown): EnemyDef {
     if (typeof w.x === "string" && REF.test(w.x) && m > 1 && !weak.some((x) => x.x === w.x)) weak.push({ x: w.x, m });
   }
   return {
-    id, n: text(name, B.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, hp: num(d.hp, B.hp, B.hp0), atk: parts(d.atk), atkN: num(d.atkN, B.atkN, 1),
+    id, n: text(name, B.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, hp: num(d.hp, B.hp, B.hp0), atk: atkParts(d.atk), atkN: num(d.atkN, B.atkN, 1),
     inT: text(d.inT, B.text), atkT: rows(d.atkT, B.lines).map((x) => text(x.t, B.text)).filter((x) => x), dieT: text(d.dieT, B.text),
     hitE: effs(d.hitE), meetE: effs(d.meetE), meet1: d.meet1 !== false, spE: effs(d.spE), weak,
   };

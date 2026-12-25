@@ -241,7 +241,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       for (const x of got) {
         expect(x.topic.endsWith(":a")).toBe(true);
         for (const c of x.payload.c as { face: object; stats: Record<string, number> }[]) {
-          expect(Object.keys(c).sort()).toEqual(["face", "id", "stats", "traits"]);
+          expect(Object.keys(c).sort()).toEqual(["dead", "face", "id", "stats", "traits"]);
           expect(Object.keys(c.face).sort()).toEqual(["bars", "end", "fx", "stats", "traits", "worn"]);
           expect(c.stats.s1, "원래 점수도 같이").toBe(7);
         }

@@ -107,17 +107,18 @@ export type TargetKey = (typeof TARGETS)[number];
 export const isFoe = (t: TargetKey): boolean => t === "foe1" || t === "foeN" || t === "foes";
 /**
  * 말이 안 되는 조합(D11-W7-5 12-7 ⑥) — 스킬 · 아이템 · 펫의 효과에만 봐요(적이 가진 효과는 뜻이 달라요). 적을 세게 만들거나 아군을 다치게 하는 것은 막지 않아요 — "아무 일도 안 일어나는 것"만이에요.
- * - foeOk = 적에게도 걸 수 있는 효과(체력 ± · 행동 못 함 · 전투 묶음 셋) · FOE_ONLY = 적에게만 되는 효과
+ * - foeOk = 적에게도 걸 수 있는 효과(체력 ± · 행동 못 함 · 공격값 · 연속 공격 · 반격 · 방어 셋 · 전투 기타 — 크리티컬 · 도발 · 대신 맞기는 적에게 뜻이 없어요 · D11-W8-1b 5장) · FOE_ONLY = 적에게만 되는 효과
  * - NO_MINUS = 빼기가 안 먹는 효과(0 밑이 없는 확률 · 성장). 게이지 · 오염도 · 정신력 "덜" 셋은 빼기 = 더 빨리라서 돼요
  */
-export const foeOk = (k: EffectKey): boolean => k === "hp" || k === "stun" || ["atk", "def", "bat"].includes(groupOf(k));
+const FOE_OK: ReadonlySet<EffectKey> = new Set<EffectKey>(["hp", "stun", "atk", "aoe", "multi", "counter", "def", "dodge", "dmg_cut", "foe_atk_down", "foe_ail", "pet_atk"]);
+export const foeOk = (k: EffectKey): boolean => FOE_OK.has(k);
 export const FOE_ONLY: ReadonlySet<EffectKey> = new Set<EffectKey>(["foe_atk_down", "foe_ail", "aoe", "pet_atk"]);
 export const NO_MINUS: ReadonlySet<EffectKey> = new Set<EffectKey>(["craft_rate", "harvest_rate", "mat_keep", "grade_prob", "gacha_luck", "grow_fast"]);
 /** "덜 줄기" 셋 — 빼기면 그만큼 더 빨리(합은 −100 ~ 100% · −100% = 두 배) */
 export const SLOWS: ReadonlySet<EffectKey> = new Set<EffectKey>(["gauge_slow", "pol_slow", "men_slow"]);
 export const slowPct = (p: number): number => Math.min(100, Math.max(-100, p));
 /** 스킬에서 그 효과의 대상으로 고를 수 있는 것 */
-export const skillTargets = (k: EffectKey): TargetKey[] => [...(FOE_ONLY.has(k) ? [] : (["me", "pick", "picks", "room"] as const)), ...(foeOk(k) ? (["foe1", "foeN", "foes"] as const) : [])];
+export const skillTargets = (k: EffectKey): TargetKey[] => [...(FOE_ONLY.has(k) ? [] : (["me", "pick", "picks", "room"] as const).filter((t) => t !== "me" || k !== "cover")), ...(foeOk(k) ? (["foe1", "foeN", "foes"] as const) : [])];
 
 /** 지속: 즉시 / 다음 N번(durN — 없으면 한 번 · 실제로 쓰일 때만 줄어요) / N턴 / 이번 전투 / 오늘 하루 / 실제 N시간 / 장소 옮기기 전 / 다음 스토리 / 영구 / 켜져 있는 동안 / (장소) 들어올 때 · 턴마다 · 실제 N시간마다 */
 export const DURS = ["now", "next", "turn", "bat", "day", "hour", "move", "story", "perm", "always", "enter", "pturn", "phour"] as const;
@@ -144,6 +145,8 @@ export const NO_TURN: ReadonlySet<EffectKey> = new Set<EffectKey>(["roll_craft",
 
 /** 그 자리에서 고를 수 있는 지속(빈 목록 = 그 자리에는 못 넣는 효과) — 시안 `durIds` 그대로. 특성은 늘 켜져 있는 것이라 장착과 같은 규칙이에요 */
 export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
+  // 대신 맞기는 남에게 거는 것이라 스킬과 쓰는 아이템에만 · 늘 붙어 있을 수 없어요(W8-①-나)
+  if (k === "cover" && ctx !== "skill" && ctx !== "item") return [];
   const cls = classOf(k);
   const stay = cls === "single" ? [] : (["always"] as DurKey[]);
   if (ctx === "place") return cls === "one" ? ["enter", "pturn", "phour"] : stay;
@@ -158,7 +161,7 @@ export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
   // 스킬의 스탯 · 특성에는 "계속"이 없어요 — 쓸 때마다 원래 점수가 영구로 올라서(학습지 · 교육의 일 — S2)
   const out = all.filter((d) => (d !== "bat" || (battle && ctx !== "reward")) && (d !== "turn" || !NO_TURN.has(k)) && (d !== "perm" || !skill || (k !== "stat" && k !== "trait")));
   // 늘 붙는 스킬은 본인에게만이라, 적에게만 되는 효과에는 없어요
-  return (skill || ctx === "pet") && cls !== "state" && !(skill && FOE_ONLY.has(k)) ? [...out, "always"] : out;
+  return (skill || ctx === "pet") && cls !== "state" && k !== "cover" && !(skill && FOE_ONLY.has(k)) ? [...out, "always"] : out;
 }
 
 /**

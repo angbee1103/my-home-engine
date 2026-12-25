@@ -4,7 +4,7 @@ import { BT } from "../textBag";
 import { UT } from "../textBond";
 import { ACT_NAME, placeFxFace } from "../textTime";
 import type { ActKind } from "./acts";
-import { ALL_GAUGES } from "./effects";
+import { ALL_GAUGES, pickOf } from "./effects";
 import type { Effect } from "./types";
 
 /** "다음 한 번" · "다음 3번" */
@@ -24,8 +24,13 @@ const DUR = (e: Effect): string => {
   }
 };
 export const durText = DUR;
-export function effectText(e: Effect, r: CharRules, gauge: (id: string) => string): string {
-  const base = placeFxFace(e, r).text;
+/** 상태이상을 고르는 효과 — "출혈 걸기" · "적에게 출혈 걸기" · "출혈 저항 +20%"(없어진 상태이상이면 효과 이름 그대로) */
+function ailText(e: Effect, base: string, ail?: (id: string) => string): string {
+  const n = pickOf(e.k) === "ail" ? (ail?.(e.pick) ?? "") : "";
+  return !n ? base : e.k === "foe_ail" ? `적에게 ${n} 걸기` : base.replace("상태이상", n);
+}
+export function effectText(e: Effect, r: CharRules, gauge: (id: string) => string, ail?: (id: string) => string): string {
+  const base = ailText(e, placeFxFace(e, r).text, ail);
   const head = e.k === "gauge" || e.k === "gauge_slow" ? `${!e.pick || e.pick === ALL_GAUGES ? "모든 게이지" : gauge(e.pick)} · ${base}` : e.k === "act_refill" || e.k === "act_max" ? base.replace("행동 횟수", `행동 횟수 "${e.pick && e.pick in ACT_NAME ? ACT_NAME[e.pick as ActKind] : "모두"}"`) : base;
   const tg = e.tg === "me" ? (e.dur === "always" ? "" : UT.set.tgs.me) : e.tg === "pick" ? UT.set.tgs.pick : e.tg === "picks" ? UT.set.picks(e.tgN ?? 2) : e.tg === "room" ? UT.set.tgs.room : e.tg === "foe1" ? UT.set.tgs.foe1 : e.tg === "foeN" ? UT.set.foeN(e.tgN ?? 1) : e.tg === "foes" ? UT.set.tgs.foes : "";
   return [head, DUR(e), tg].filter(Boolean).join(" · ");

@@ -1,6 +1,6 @@
 /** 세계 문이 주고받는 모양(W1-①) — 화면과 서버가 같이 써요 */
 import type { HungerWhen, PetRole } from "./pets";
-import type { SkillCnt, SkillCost, SkillKind } from "./skills";
+import type { SkillCnt, SkillWhen, SkillCost, SkillKind } from "./skills";
 import type { ActKind as SkillAct } from "./engine/acts";
 import type { WorldReason } from "./can";
 import type { CraftSet, FarmSet } from "./crafts";
@@ -99,7 +99,7 @@ export type WorldGmSide = {
 /** GM 탭의 승인 목록 한 줄. asked = 이 신청을 낸 때(승인 · 거절에 같이 보내요 — 그사이 다시 낸 신청을 옛 화면으로 정하지 않게) */
 export type WaitingChar = { id: string; name: string; by: string; pic: CharPic | null; asked: string; /** 스킬 효과를 붙여야 승인할 수 있어요(W7-⑤) */ need: boolean };
 /** 소개 칸의 "내 캐릭터" 한 줄 */
-export type MyChar = { id: string; name: string; state: CharState; why: string | null; pic: CharPic | null };
+export type MyChar = { id: string; name: string; state: CharState; why: string | null; pic: CharPic | null; /** 사망했나(W8-①-나) */ dead: boolean };
 
 export type WorldDetail = WorldCard & {
   board_id: string;
@@ -117,6 +117,8 @@ export type WorldDetail = WorldCard & {
   faces: WorldFace[];
   /** 내 캐릭터(모든 상태) · 만들던 캐릭터(이름뿐) · 이미 참여 중인가(GM이어도) */
   mine: MyChar[];
+  /** 한 사람당 캐릭터 수에 세는 수 — 사망한 캐릭터를 안 세는 세계면 mine보다 적어요(W8-①-나) */
+  used: number;
   draft: { name: string } | null;
   joined: boolean;
   /** 입장 주의사항을 읽었나(서버에 남은 것) — 로그인하지 않은 사람은 null(이 기기에만 남아요) */
@@ -176,6 +178,10 @@ export type WorldFields = {
   refill: CharRules["refill"];
   refillH: number;
   refillBase: CharRules["refillBase"];
+  /** 사망 · 부활(W8-①-나 — 세계 설정 › 캐릭터 규칙 › 사망 · 부활) */
+  revive: CharRules["revive"];
+  reviveV: number;
+  newChar: boolean;
   /** 세계 설정 › 시스템 › 켜기(W4-③ — 29가지 켬/끔) */
   sys: SysRules;
   /**
@@ -351,6 +357,8 @@ export type PlayView = {
   panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
   /** 지금 전투 밖에서 회복할 수 있는 것(+ 메뉴 — W8-①). 껐으면 빈 목록 */
   heals: HealOpt[];
+  /** 부활(W8-①-나) — mode = 부활 버튼(끔 · GM만 · 본인도) · hp = 부활하면 체력 · fresh = 사망한 뒤 새 캐릭터를 만들 수 있나 */
+  revive: { mode: CharRules["revive"]; hp: number; fresh: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -400,10 +408,12 @@ export type NewRoom = { name: string; mode: RoomMode; hidden: boolean; chars: st
  * 세계 안을 읽는 사람 모두가 보는 겉: 켠 상태의 막대 · **걸린 효과까지 더한** 지금 스탯과 특성 · 장착한 것의 이름과 그림 · 걸린 효과(수치 · 남은 길이까지).
  * **가방 · 화폐 · 장비의 남은 횟수는 여기에 없어요**(P5). end = 시간으로 끝나는 것 가운데 가장 빠른 때(화면이 그때 한 번 새로 받아요)
  */
-export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null; /** 생존 게이지(W7-④ — 켠 세계만 · 체력처럼 모두가 봐요) */ gauges?: { id: string; n: string; v: number }[] };
+export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null; /** 생존 게이지(W7-④ — 켠 세계만 · 체력처럼 모두가 봐요) */ gauges?: { id: string; n: string; v: number }[]; /** 걸린 상태이상(W8-①-나 — 모두가 봐요) */ ails?: AilView[] };
+/** 상태이상 하나 — mark 표시 글자 · lv 겹 · left 남은 턴 · until 끝나는 때 · eff 효과의 글("턴마다 체력 −2") · act 푸는 행동(보여 주는 글). 푸는 아이템은 여기에 없어요(가진 사람의 가방에서만 — Y162) */
+export type AilView = { id: string; n: string; mark: string; d: string; lv: number; left: number | null; until: string | null; eff: string; act: string };
 export type WornFace = { slot: string; at: number; n: string; pic: string | null };
 /** 실시간으로 온 바뀐 겉 하나(영구로 오른 스탯은 원래 점수라 같이 와요) */
-export type FaceNews = { id: string; face: CharFace; stats: Scores; traits: Scores };
+export type FaceNews = { id: string; face: CharFace; stats: Scores; traits: Scores; /** 사망해 있나(W8-①-나 — 부활하면 화면이 바로 바뀌게) */ dead?: boolean };
 /** 캐릭터의 안 — 주인 · GM 쪽에게만 와요 */
 export type CharBag = {
   char: string;
@@ -421,6 +431,8 @@ export type CharBag = {
   acts: { k: ActKind; left: number; max: number }[];
   /** 함께하는 펫 한 줄(W7-④ — 주인 · GM 쪽만 · P5-pet) */
   pet: { n: string; hp: number; max: number; low: boolean } | null;
+  /** 걸린 상태이상을 푸는, 지금 가진 아이템의 이름(상태이상 번호 → 이름들 · 주인 · GM 쪽만 — Y162) */
+  cures?: Record<string, string[]>;
   /** 내가 걸어 둔 교환(이 캐릭터가 보낸 것 · 기다리는 중) — 잠긴 물건 옆의 [교환 신청 취소]에 써요 */
   trades: MyTrade[];
 };
@@ -431,7 +443,7 @@ export type MyTrade = { id: string; row: string; c: number; to: string; room: st
 /** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
 export type BagItem = {
   id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; d: string;
-  when: ItemWhen; aim: boolean; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
+  when: ItemWhen; aim: boolean; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
   /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
   held: number; give: boolean;
   /** 퀘스트가 잠근 만큼(버리기 · 주기 · 교환 · 팔기 · 선물에서만 빠져요 — W6-②) · 그 퀘스트의 이름 */
@@ -656,9 +668,9 @@ export type PetView = {
 /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
 
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
-export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number };
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number; /** 사망한 사람을 고르나(부활) */ back: boolean };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
-export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number };
+export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number; /** 쓰는 때(W8-①-나 — 없으면 언제나) */ use?: SkillWhen };
 /**
  * 유대 · 스킬창 — set · stages = 세계의 유대 설정과 단계 · others = 이 세계의 다른 캐릭터와의 유대(stage = 지금 단계의 이름 · open = 열린 협동 스킬) ·
  * pins = 내가 이 캐릭터의 창에 고정한 사람(본인만 — Y142) · coopFrom = 협동 스킬이 처음 열리는 유대(없으면 null)
@@ -666,10 +678,10 @@ export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것
  */
 export type BondView = {
   char: { id: string; name: string }; own: boolean; can: boolean;
-  set: { name: string; max: number; upChk: number }; stages: { n: string; at: number; d: string }[];
+  set: { name: string; max: number; upChk: number; upBat: number; upHeal: number }; stages: { n: string; at: number; d: string }[];
   others: { id: string; n: string; v: number; stage: string; open: number[] }[]; pins: string[];
   coops: { n: string; d: string; ppl: "2" | "3"; bond: number; eff: string; cnt: string; cost: string }[]; coopFrom: number | null;
-  skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; hpName: string } | null;
+  skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; /** 이 방의 사망한 캐릭터(부활 스킬의 대상) */ downs: { id: string; n: string }[]; hpName: string } | null;
 };
 /** 뽑기 카드에서 그 사람 몫 — left = 천장까지 남은 수(천장이 없으면 null) · have = 가진 화폐 · 아이템의 글 · why = 못 뽑는 까닭 */
 export type DrawLook = { rows: { id: string; n: string; mine: boolean; left: number | null; have: string; why: WorldReason | null }[] };

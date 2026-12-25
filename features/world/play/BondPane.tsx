@@ -13,7 +13,7 @@ import { bondStageAt } from "@/lib/world/bonds";
 import { w_bond, w_bond_pin, w_skill_use } from "@/lib/world/data";
 import { SKILL } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
-import { UT as T } from "@/lib/world/textBond";
+import { UT as T, whySkill } from "@/lib/world/textBond";
 import { KT } from "@/lib/world/textCraft";
 import type { BondView } from "@/lib/world/types";
 import { SkillPicButtons, SkillPicView } from "../char/SkillPic";
@@ -116,12 +116,13 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
   const [to, setTo] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const act = useMake(onDone);
-  // 처음에는 나 — 고른 사람이 방을 나가면 다시 나로
-  const pick = s.mates.some((m) => m.id === to) ? to : (s.mates.find((m) => m.id === me)?.id ?? s.mates[0]?.id ?? "");
+  // 부활 스킬이면 사망한 사람만 골라요(W8-①-나). 처음에는 나 — 고른 사람이 방을 나가면 다시 나로
+  const list = k.back ? s.downs.map((m) => ({ ...m, hp: null })) : s.mates;
+  const pick = list.some((m) => m.id === to) ? to : (list.find((m) => m.id === me)?.id ?? list[0]?.id ?? "");
   // 고른 여러 명 — 그사이 방을 나간 사람 · GM이 줄인 수만큼은 빠져요
   const many = k.aims > 1;
-  const picks = sel.filter((x) => s.mates.some((m) => m.id === x)).slice(0, k.aims);
-  const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why === "skill_bat" ? T.why.bat : k.why === "skill_cnt" ? (k.day ? T.why.cntDay : T.why.cnt) : k.why === "skill_cost" ? T.why.cost : k.why ? whyText(k.why, KT.actFail) : "";
+  const picks = sel.filter((x) => list.some((m) => m.id === x)).slice(0, k.aims);
+  const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why ? whySkill(k.why, k.day) : k.back && !s.downs.length ? T.why.down : "";
   return (
     <>
       <SkillPicView name={k.n} file={k.pic} />
@@ -134,11 +135,11 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
                 {T.toN(k.aims, picks.length)}
               </small>
               <div className={styles.many} data-k="seg" role="group" aria-labelledby={`to-${k.id}`} data-testid="skill-to-many">
-                {s.mates.map((m) => {
+                {list.map((m) => {
                   const on = picks.includes(m.id);
                   return (
                     <button key={m.id} type="button" aria-pressed={on} disabled={!got.can || (!on && picks.length >= k.aims)} onClick={() => setSel(on ? picks.filter((x) => x !== m.id) : [...picks, m.id])} data-testid="skill-to-one">
-                      {s.hpName ? T.toHp(m.n, s.hpName, m.hp) : m.n}
+                      {s.hpName && m.hp !== null ? T.toHp(m.n, s.hpName, m.hp) : m.n}
                     </button>
                   );
                 })}
@@ -149,9 +150,9 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
             <label className={styles.pickRow}>
               <small>{T.to}</small>
               <select className={world.input} value={pick} disabled={!got.can} onChange={(e) => setTo(e.target.value)} data-testid="skill-to">
-                {s.mates.map((m) => (
+                {list.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {s.hpName ? T.toHp(m.n, s.hpName, m.hp) : m.n}
+                    {s.hpName && m.hp !== null ? T.toHp(m.n, s.hpName, m.hp) : m.n}
                   </option>
                 ))}
               </select>
@@ -251,7 +252,7 @@ function Bonds({ got, refetch }: { got: BondView; refetch: () => void }) {
           </span>
         </div>
         <Bar pct={Math.round((100 * o.v) / Math.max(1, got.set.max))} label={T.barLabel(o.n, got.set.name)} />
-        {full ? <Facts rows={[[T.rows.stage, T.stages(got.stages, bondStageAt(got.stages, o.v))], [T.rows.up, T.ups(got.set.upChk)]]} /> : null}
+        {full ? <Facts rows={[[T.rows.stage, T.stages(got.stages, bondStageAt(got.stages, o.v))], [T.rows.up, T.ups(got.set)]]} /> : null}
         {full && got.stages[bondStageAt(got.stages, o.v)]?.d ? <p>{got.stages[bondStageAt(got.stages, o.v)]!.d}</p> : null}
         {got.own ? (
           <div className={styles.acts}>

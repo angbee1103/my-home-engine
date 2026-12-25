@@ -27,10 +27,11 @@ import { ET } from "@/lib/world/textBase";
 import { LETTER_SET_0 } from "@/lib/world/letters";
 import { COMM_SET_0, checkCommSet } from "@/lib/world/comms";
 import { CMT, LT } from "@/lib/world/textLetter";
+import { AT } from "@/lib/world/textAil";
 import { MT } from "@/lib/world/textMpc";
 import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
 
-export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "bgm"] } as const;
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act", "dead"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "bgm"] } as const;
 export type Sec = keyof typeof SECS;
 export type Sub = (typeof SECS)[Sec][number];
 export const SEC_KEYS = Object.keys(SECS) as Sec[];
@@ -43,7 +44,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   bgmOn: ["design", "bgm"], bgmYt: ["design", "bgm"], bgmList: ["design", "bgm"], bgmT: ["design", "bgm"], bgmVol: ["design", "bgm"],
   stats: ["chr", "stat"], traits: ["chr", "trait"], total: ["chr", "make"], trMode: ["chr", "make"], trN: ["chr", "make"], approve: ["chr", "make"], skill: ["chr", "make"], skillSay: ["chr", "make"], pf: ["chr", "pf"],
   bars: ["chr", "bar"], items: ["chr", "pf"], money: ["chr", "pf"], bag: ["chr", "bag"], eq: ["chr", "bag"],
-  acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"],
+  acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"], revive: ["chr", "dead"], reviveV: ["chr", "dead"], newChar: ["chr", "dead"],
   dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
   critOn: ["dice", "crit"], critHi: ["dice", "crit"], fumLo: ["dice", "crit"], coop: ["dice", "crit"],
   dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"], boxSet: ["sys", "box"], letterSet: ["sys", "letter"], commSet: ["sys", "comm"], combatSet: ["sys", "battle"], healSet: ["sys", "heal"],
@@ -109,7 +110,7 @@ export function say(key: WorldFieldKey, v: unknown): string {
     case "trN":
       return `${Number(v)}${CT.set.point}`;
     case "bars":
-      return short(BARS.map((k) => (v as WorldFields["bars"])[k]).filter((b) => b.on).map((b) => `${b.n} ${b.start}`).join(" · "));
+      return short(BARS.map((k) => (v as WorldFields["bars"])[k]).filter((b) => b.on).map((b) => `${b.n} ${b.start}${b.regen ? ` (${AT.set.regenN} ${b.regen < 0 ? "−" : "+"}${Math.abs(b.regen)})` : ""}`).join(" · "));
     case "items":
       return (v as WorldFields["items"]).length ? BT.count((v as WorldFields["items"]).reduce((n, x) => n + x.n, 0)) : WT.set.none;
     case "eq":
@@ -133,6 +134,7 @@ export function say(key: WorldFieldKey, v: unknown): string {
     case "sys_pic":
       return SYS_PIC_NAME[(v as { t?: SysPicKind } | null)?.t ?? "mark"];
     case "anim":
+    case "newChar":
     case "critOn":
     case "bgmOn":
     case "dayOn":
@@ -142,6 +144,8 @@ export function say(key: WorldFieldKey, v: unknown): string {
       return short((v as string[]).join(" · "));
     case "acts":
       return short(ACTS.filter((k) => (v as WorldFields["acts"])[k] > 0).map((k) => `${ACT_NAME[k]} ${(v as WorldFields["acts"])[k]}`).join(" · ")) || TT.set.actRow(0);
+    case "revive":
+      return named(AT.set.of);
     case "refill":
       return named(REFILL_NAME);
     case "refillH":

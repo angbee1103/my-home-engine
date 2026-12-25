@@ -86,7 +86,7 @@ export type JoinActs = {
   leave: boolean;
 };
 export function joinActs(v: Viewer, d: WorldDetail, view: BoardView): JoinActs {
-  const t: WorldTarget = { ...target(d, view), max: d.max, n: d.n, per_char: d.per_char, mine: d.mine.length, joined: d.joined };
+  const t: WorldTarget = { ...target(d, view), max: d.max, n: d.n, per_char: d.per_char, mine: d.used, joined: d.joined };
   const more = d.mine.length > 0 || gmSide(d.seat);
   let make = worldCan(v, "world.join", t);
   // 한 사람당 한 명인 세계에서는 "더 만들기"가 아예 안 보여요(시안 — 다 찬 까닭은 여러 명까지인 세계에만)

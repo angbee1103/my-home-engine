@@ -2,6 +2,8 @@
 import { GUN_SLOT } from "../keys";
 import { BAG } from "../limits";
 import { aimed, applyEffects, effectLater, type Cast } from "./apply";
+import { cureAil, curesNow } from "./ail";
+import { bondHeal } from "./bond";
 import { alivePet, fillsOf, gauges0, moveGauge } from "./lively";
 import { moveFree } from "./quest";
 import { bars0 } from "./sheet";
@@ -61,6 +63,10 @@ function whenOk(it: ItemDef, kit: Kit): BagWhy | null {
 /** 이 물건을 쓸 때 누구에게 쓸지 골라야 하나 */
 export const needsTarget = (it: ItemDef, grade: number | null): boolean => effectsOf(it, grade).some((e) => e.tg === "pick");
 
+/** 부활이 든 효과인가 — 그러면 고를 사람이 **사망한 캐릭터**예요(산 사람은 못 골라요 — D11 8-2 · Y10) */
+export const revives = (eff: readonly Pick<Effect, "k">[]): boolean => eff.some((e) => e.k === "revive");
+/** 고를 적의 수 — 0 안 고름(적이 대상이 아님 · 적 전체) · 1 적 1마리(안 고르면 무작위) · 2 이상 그 수까지 */
+export const foeAims = (eff: readonly Pick<Effect, "tg" | "tgN">[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "foeN" ? (e.tgN ?? 1) : e.tg === "foe1" ? 1 : 0), 0);
 /** 지금 이 물건을 못 쓰는 까닭(누구에게 · 바뀔 것이 있나는 빼고) — 가방의 문과 전투의 행동이 같은 답 */
 export function useWhy(me: Sheet, row: string, kit: Kit): BagWhy | null {
   const b = me.bag.find((x) => x.id === row && x.slot === null);
@@ -101,7 +107,16 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
     got.all.set(eater, g.s);
     got.changes.push({ t: "gauge", who: eater, id: f.id, n: g.n, by: g.by, to: g.to });
   }
-  if ((effects.length || fills.length) && !flagFx.length && !got.changes.length) return no("no_change");
+  // "푸는 아이템"(W8-①-나) — 풀기 효과가 없어도 걸려 있던 상태이상이 풀려요
+  for (const d of ((s) => (s?.alive ? curesNow(s, kit, it) : []))(got.all.get(eater))) {
+    const c = cureAil(got.all.get(eater)!, kit, d.id);
+    if (!c) continue;
+    got.all.set(eater, c.s);
+    got.changes.push(c.ch);
+  }
+  const cures = kit.ails?.on === true && kit.ails.curer?.(it) === true;
+  if ((effects.length || fills.length || cures || it.lost) && !flagFx.length && !got.changes.length) return no("no_change");
+  got.changes.push(...bondHeal(got.all, kit, cast.me, got.changes));
   const flags: FlagUse[] = flagFx.map((e) => ({ k: e.k as FlagUse["k"], pick: e.pick, who: aim(e) }));
   got.all.set(cast.me, take(got.all.get(cast.me)!, row, 1));
   return { ok: true, all: got.all, changes: got.changes, item: it, flags };

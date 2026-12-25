@@ -254,7 +254,7 @@ async function joinPlace(ctx: DoorCtx, r: RoomLock, add: readonly Cand[]): Promi
       const s = l.now.get(c.id);
       if (!s) return { ok: false, fail: stop("char_dead") };
       if (await boundElsewhere(tx, c.id, r.id, now)) return { ok: false, fail: stop("char_busy") };
-      if (stunned(s, "move")) return { ok: false, fail: stop("char_stun") };
+      if (stunned(s, "move", l.w.kit)) return { ok: false, fail: stop("char_stun") };
       const got = moveCheck({ from: at.get(c.id)?.place ?? null, to, links: set.links, linkOnly: !set.sys.map || set.map.linkOnly, look: { chars: [s], cond: (x) => seer.cond(x, r.id, r.chars.length + 1, to.id) }, movers: [s], by: set.by, act });
       if (!got.ok) return { ok: false, fail: moveFail(got) };
       after.set(c.id, endOf(turnOver(payCost(to, s, act), l.w.kit), "move"));

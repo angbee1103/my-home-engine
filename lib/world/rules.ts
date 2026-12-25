@@ -4,22 +4,22 @@
  * - DB에는 세계 안쪽 설정의 규칙 묶음(`w_world_private.rules`)에 적혀요. 없는 칸은 처음 값이에요(빈 세계도 바로 캐릭터를 만들 수 있게).
  * - 주스탯 · 특성 · 프로필 칸에는 **바뀌지 않는 번호(id)**가 있어요. 캐릭터는 이름이 아니라 번호로 점수를 적어서, GM이 이름을 고쳐도 안 끊겨요.
  * - 특성 한 줄에는 효과(e) · 단위(u) · 1점당 값(v)이 같이 있어요(W3-①). 효과가 없는 특성은 e가 빈 글자예요.
- * - 상태(bars) · 시작 아이템과 화폐(items · money) · 가방 칸(bag) · 장비칸(eq)은 W3-①이 더했어요. 끝에 닿으면 · 저절로 회복은 그 일이 생기는 W8 · W7이 더해요.
+ * - 상태(bars) · 시작 아이템과 화폐(items · money) · 가방 칸(bag) · 장비칸(eq)은 W3-①이 더했어요. 저절로 회복(bars의 regen) · 사망과 부활(revive · reviveV · newChar)은 W8-①-나 · 끝에 닿으면은 W8-②.
  * - 행동 횟수(acts · refill · refillH · refillBase)는 W5-③-가가 더했어요 — 종류는 엔진의 ACTS(조사 · 탐색 · 제작 · 키우기 · 훈련) · 0 = 무제한.
  * - 화면과 서버가 같은 함수를 써요.
  */
 import { lineText } from "./text-clean";
 import { ACTS, TRAIT_EFFECTS, groupOf, unitOf, type EffectKey } from "./engine/effects";
 import { BARS, EQ_KINDS, GUN_SLOT, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
-import { BAG, BAR, EFFECT, RULE_LIMITS as R, SKILL, TIME } from "./limits";
+import { BAG, BAR, EFFECT, REVIVE, RULE_LIMITS as R, SKILL, TIME } from "./limits";
 
 export type StatDef = { id: string; n: string; d: string };
 /** e = 효과 종류(빈 글자 = 없음) · u = 숫자 / % · v = 1점당 값 */
 export type TraitDef = { id: string; n: string; d: string; e: EffectKey | ""; u: "n" | "p"; v: number };
 /** ml = 여러 줄 */
 export type PfDef = { id: string; n: string; ml: boolean };
-/** 상태 하나 — 켬 · 표시 이름 · 시작값 */
-export type BarDef = { on: boolean; n: string; start: number };
+/** 상태 하나 — 켬 · 표시 이름 · 시작값 · 잠잘 때마다 저절로 회복(★ 시안 `regen` · 0 = 끔 · 오염도는 빼기) */
+export type BarDef = { on: boolean; n: string; start: number; regen: number };
 /** 시작 아이템 한 줄 — item = 아이템의 번호 */
 export type StartItem = { item: string; n: number };
 /** 장비칸 한 가지 — c = 칸 수 · k = 글형 / 그림형 */
@@ -30,14 +30,18 @@ export type ActKind = (typeof ACTS)[number];
 export const REFILLS = ["day", "gm", "both"] as const;
 /** 채우는 기준(★ D11 7장 · 13-6 `refillBase`): 실제 하루 / 세계 일차 */
 export const REFILL_BASES = ["real", "day"] as const;
+/** 부활 버튼(★ 시안 `revive`): 끔 · GM만 누름 · 본인도 누름 — 끔이면 부활 아이템과 스킬도 안 돼요 */
+export const REVIVES = ["off", "gm", "self"] as const;
 export type CharRules = {
   stats: StatDef[]; traits: TraitDef[]; total: number; trMode: TraitMode; trN: number; skill: boolean; /** 스킬을 쓸 때 대화방에 나오는 세계의 대사(★ skillSay.ts — 비우면 처음 글) */ skillSay: string; pf: PfDef[];
   bars: Record<BarKey, BarDef>; items: StartItem[]; money: number; /** 0 = 제한 없음 */ bag: number; eq: EqDef[];
   /** 행동 횟수 — 종류마다 하루 몇 번(0 = 무제한) · 채우기 · 채우는 시각(한국 시각) · 채우는 기준 */
   acts: Record<ActKind, number>; refill: (typeof REFILLS)[number]; refillH: number; refillBase: (typeof REFILL_BASES)[number];
+  /** 사망 · 부활(W8-①-나) — 부활 버튼 · 부활하면 체력 · 사망 후 새 캐릭터(켜면 사망한 캐릭터를 "한 사람당 캐릭터 수"에 안 세요) */
+  revive: (typeof REVIVES)[number]; reviveV: number; newChar: boolean;
 };
 export type RuleKey = keyof CharRules;
-export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "skillSay", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase"];
+export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "skillSay", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase", "revive", "reviveV", "newChar"];
 /** 상태의 원래 이름(설정 화면 · 이름을 비웠을 때) */
 export const BAR_NAME: Record<BarKey, string> = { hp: "체력", pol: "오염도", men: "정신력" };
 
@@ -64,7 +68,7 @@ export const RULES_0: CharRules = {
     { id: "p2", n: "특징", ml: true },
   ],
   // 기획서 "상태스탯 켜기 — 기본 체력만"
-  bars: { hp: { on: true, n: BAR_NAME.hp, start: BAR.max }, pol: { on: false, n: BAR_NAME.pol, start: BAR.min }, men: { on: false, n: BAR_NAME.men, start: BAR.max } },
+  bars: { hp: { on: true, n: BAR_NAME.hp, start: BAR.max, regen: 0 }, pol: { on: false, n: BAR_NAME.pol, start: BAR.min, regen: 0 }, men: { on: false, n: BAR_NAME.men, start: BAR.max, regen: 0 } },
   items: [],
   money: 0,
   bag: BAG.bag0,
@@ -77,6 +81,9 @@ export const RULES_0: CharRules = {
   refill: "both",
   refillH: 5,
   refillBase: "real",
+  revive: "off",
+  reviveV: REVIVE.hp0,
+  newChar: true,
 };
 
 const ID = /^[a-z][a-z0-9]{0,15}$/;
@@ -136,8 +143,10 @@ function readBars(raw: unknown): CharRules["bars"] | null {
     const b = r[k] && typeof r[k] === "object" ? (r[k] as Record<string, unknown>) : null;
     const n = b && lineText(b.n, BAR.name);
     const start = b && int(b.start, BAR.min, BAR.max);
-    if (!b || typeof b.on !== "boolean" || n === null || (b.on && !n) || start === null) return null;
-    out[k] = { on: b.on, n: n || BAR_NAME[k], start };
+    // 저절로 회복은 W8-①-나가 더한 칸이라 없으면 끔 — 오염도는 내려가는 것이 회복이라 빼기로 적어요
+    const heal = b && (b.regen === undefined || b.regen === 0 ? 0 : int(k === "pol" ? -Number(b.regen) : b.regen, REVIVE.regen.min, REVIVE.regen.max));
+    if (!b || typeof b.on !== "boolean" || n === null || (b.on && !n) || start === null || heal === null) return null;
+    out[k] = { on: b.on, n: n || BAR_NAME[k], start, regen: k === "pol" && heal ? -heal : (heal ?? 0) };
   }
   const on = BARS.filter((k) => out[k].on).map((k) => out[k].n);
   return on.length && !on.some((n, i) => on.findIndex((x) => sameName(x, n)) !== i) ? out : null;
@@ -202,6 +211,12 @@ export function checkRule(key: RuleKey, raw: unknown, stored = false): { value: 
       return wrap(int(raw, TIME.refillH.min, TIME.refillH.max));
     case "refillBase":
       return wrap((REFILL_BASES as readonly unknown[]).includes(raw) ? (raw as CharRules["refillBase"]) : null);
+    case "revive":
+      return wrap((REVIVES as readonly unknown[]).includes(raw) ? (raw as CharRules["revive"]) : null);
+    case "reviveV":
+      return wrap(int(raw, REVIVE.hp.min, REVIVE.hp.max));
+    case "newChar":
+      return wrap(typeof raw === "boolean" ? raw : null);
     case "eq":
       return wrap(
         rows<EqDef>(raw, BAG.eq, BAG.eqName, (r, id, n) => {
@@ -225,7 +240,8 @@ export function readRules(raw: unknown): CharRules {
   const stats = get("stats");
   const lim = totalRange(stats.length);
   return { stats, traits: get("traits"), total: Math.min(lim.max, Math.max(lim.min, get("total"))), trMode: get("trMode"), trN: get("trN"), skill: get("skill"), skillSay: get("skillSay"), pf: get("pf"), bars: get("bars"), items: get("items"), money: get("money"), bag: get("bag"), eq: get("eq"),
-    acts: get("acts"), refill: get("refill"), refillH: get("refillH"), refillBase: get("refillBase") };
+    acts: get("acts"), refill: get("refill"), refillH: get("refillH"), refillBase: get("refillBase"),
+    revive: get("revive"), reviveV: get("reviveV"), newChar: get("newChar") };
 }
 
 /**

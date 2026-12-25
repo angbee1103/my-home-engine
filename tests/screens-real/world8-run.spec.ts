@@ -97,7 +97,7 @@ test("블록 연습실: GM의 연습 단추로 열면 입력 칸 위에 연습 �
   await expect(bar(c.page)).not.toContainText("할 수 있는 것");
   await expect(c.page.locator('[data-testid^="entry-as-"]')).toHaveCount(0);
   const row = c.page.getByTestId("entry-row");
-  await expect(row.getByTestId("entry-chip")).toHaveCount(58); // 연습 진입 가운데 숨김 하나를 뺀 것(W4-①의 22 + W4-②의 16 + W4-③의 15 + W7-⑥의 1 + W8-①의 4)
+  await expect(row.getByTestId("entry-chip")).toHaveCount(64); // 연습 진입 가운데 숨김 하나를 뺀 것(W4-①의 22 + W4-②의 16 + W4-③의 15 + W7-⑥의 1 + W8-①의 4 + W8-①-나의 6)
   const geo = await row.evaluate((e) => {
     const r = e.getBoundingClientRect();
     const all = document.querySelector('[data-testid="entry-all"]')!.getBoundingClientRect();

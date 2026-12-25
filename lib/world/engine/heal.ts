@@ -7,7 +7,7 @@ import type { BarKey } from "../keys";
 import { dieText } from "../rollRules";
 import { FT } from "../textBattle";
 import { clampBar, round, scoreOf, spendNext, sumOf } from "./sheet";
-import type { Kit, Sheet } from "./types";
+import type { Change, Kit, Sheet } from "./types";
 
 export type HealWhy = "heal_off" | "bad_pick" | "target_gone" | "no_change";
 /** 지금 회복할 수 있는 것(전투 중이면 "전투 밖에서만"은 빠져요) */
@@ -15,7 +15,7 @@ export const healsNow = (kit: Kit): HealOpt[] => (kit.fight ? healOpts(kit.fight
 /** 더 회복할 것이 있나 */
 export const healRoom = (s: Sheet, k: BarKey): boolean => (k === "pol" ? s.bars.pol > 0 : s.bars[k] < 100);
 
-export function heal(all: ReadonlyMap<string, Sheet>, me: string, to: string, k: BarKey, lv: number, kit: Kit): { ok: false; why: HealWhy } | { ok: true; me: Sheet; to: Sheet; text: string } {
+export function heal(all: ReadonlyMap<string, Sheet>, me: string, to: string, k: BarKey, lv: number, kit: Kit): { ok: false; why: HealWhy } | { ok: true; me: Sheet; to: Sheet; text: string; /** 바뀐 상태(회복해 주면 유대 — bond.ts bondHeal) */ changes: Change[] } {
   const o = healsNow(kit).find((x) => x.k === k);
   if (!o) return { ok: false, why: "heal_off" };
   const die = healDie(o, lv);
@@ -36,5 +36,5 @@ export function heal(all: ReadonlyMap<string, Sheet>, me: string, to: string, k:
   const healed: Sheet = { ...t, bars: { ...t.bars, [k]: now } };
   let used = me === to ? healed : a;
   for (const x of ["heal_dice", "roll_heal", "heal_amt"] as const) used = spendNext(used, kit, x);
-  return { ok: true, me: used, to: me === to ? used : healed, text };
+  return { ok: true, me: used, to: me === to ? used : healed, text, changes: [{ t: "bar", who: to, k, by: now - was, to: now }] };
 }

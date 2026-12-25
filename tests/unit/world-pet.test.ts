@@ -108,13 +108,13 @@ describe("생존 게이지의 셈", () => {
     const s = turnOver(sheet({ gauges: { ga: at(10), gb: at(10) } }), kitOf({ gauges: [A, B] }));
     expect([V(s), s.bars.hp]).toEqual([{ ga: 0, gb: 0 }, 50]);
   });
-  it("효과 '생존 게이지 ±': 하나만 · 모두 · 없는 게이지면 바뀐 것 없음 / 아직 못 거는 0 효과(상태이상)는 빠져요", () => {
+  it("효과 '생존 게이지 ±': 하나만 · 모두 · 없는 게이지면 바뀐 것 없음 / 0이 되면 효과의 상태이상도 이제 돼요(W8-①-나)", () => {
     const kit = kitOf();
     const run = (pick: string, v: number) => applyEffects([fx("gauge", v, { pick }) as unknown as Effect], new Map([["a", sheet({ gauges: { food: at(20), warm: at(80), mood: at(50), wood: at(25) } })]]), { me: "a", pick: null, room: ["a"] }, { ctx: "item", from: "x", ref: null }, kit, 0);
     expect(V(run("warm", -30).all.get("a")!).warm).toBe(50);
     expect(V(run("all", 10).all.get("a")!)).toEqual({ food: 30, warm: 90, mood: 60, wood: 35 });
     expect(run("none", 10).changes).toEqual([]);
-    expect(splitZero([fx("ail_add", 0, { pick: "cold" }), fx("hp", -1), "글자", null], SEEN).now.map((e) => e.k)).toEqual(["hp"]);
+    expect(splitZero([fx("ail_add", 0, { pick: "cold" }), fx("hp", -1), "글자", null], SEEN).now.map((e) => e.k)).toEqual(["ail_add", "hp"]);
   });
   it("채우는 아이템: 다 찬 게이지면 못 써요 · 아이템의 효과와 함께 한 번에", () => {
     const kit = kitOf();

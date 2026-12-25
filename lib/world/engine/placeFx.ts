@@ -9,25 +9,21 @@
  * DB도 시계도 몰라요 — 시계는 kit.now, 쉬는 중인지는 부르는 쪽이 알려 줘요.
  */
 import { TIME } from "../limits";
-import type { BarKey } from "../keys";
 import { applyEffects, amountOf, effectLater } from "./apply";
 import { changeText } from "./happen";
 import type { PlaceDef } from "./places";
-import { validEffect, type EffectWorld } from "./valid";
+import { fxWorld } from "./fxWorld";
+import { validEffect } from "./valid";
 import { TT } from "../textTime";
 import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
 
 export type PlaceWhen = "enter" | "pturn" | "phour" | "always";
 const H = 3_600_000;
 
-const worldOf = (kit: Kit): EffectWorld => ({
-  stats: kit.rules.stats, traits: kit.rules.traits,
-  bars: Object.fromEntries(Object.entries(kit.rules.bars).map(([k, b]) => [k, { on: b.on }])) as Record<BarKey, { on: boolean }>,
-});
 /** 그 장소의 그 때 효과(이 세계에 맞는 것만) — later = 아직 걸 수 없어 건너뛴 효과가 있었나 */
 export function placeEffects(p: PlaceDef | undefined, kit: Kit, when: PlaceWhen): { list: Effect[]; later: boolean } {
   if (!p?.eff.on || p.isArea) return { list: [], later: false };
-  const w = worldOf(kit);
+  const w = fxWorld(kit);
   const list: Effect[] = [];
   let later = false;
   for (const raw of p.eff.list) {
@@ -59,7 +55,7 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
 export function mergeText(all: readonly Change[], kit: Kit): string {
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : `fx:${c.k}:${c.row.pick}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : c.t === "ail" ? `ail:${c.id}:${c.how}` : c.t === "revive" ? "revive" : c.t === "foe" ? `foe:${c.text}` : `fx:${c.k}:${c.row.pick}`;
     const was = merged.get(key);
     merged.set(key, was && ((was.t === "bar" && c.t === "bar") || (was.t === "gauge" && c.t === "gauge")) ? { ...c, by: was.by + c.by } : c);
   }

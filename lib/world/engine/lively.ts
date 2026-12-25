@@ -10,12 +10,15 @@
 import { GAUGE, PET } from "../limits";
 import { fillOf, growMax, stageAt, type PetDef } from "../pets";
 import { LV } from "../textPet";
-import { amountOf, applyEffects, effectLater } from "./apply";
+import { BARS } from "../keys";
+import { amountOf, applyEffects, effectLater, moveBar } from "./apply";
 import { mergeText } from "./placeFx";
-import { slowPct } from "./effects";
+import { groupOf, slowPct } from "./effects";
 import { clampBar, passTurn, round, sumOf } from "./sheet";
 import type { Change, ClaimRow, Effect, FxRow, GaugeRow, GaugeUse, ItemDef, Kit, LiveKit, PetRow, Sheet } from "./types";
 import { validEffect, type EffectWorld } from "./valid";
+import { fxWorld } from "./fxWorld";
+import { ailFresh, ailTurn } from "./ail";
 
 const H = 3_600_000;
 type No = Pick<Kit, "live">;
@@ -97,7 +100,7 @@ function rowsFor(e: Effect, s: Sheet, kit: Kit, x: Pick<FxRow, "id" | "ctx" | "f
   return [{ ...x, k: e.k, pick: e.pick, amt, unit: e.unit, cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null, ends: "move", left: null, until: null }];
 }
 
-/** 게이지의 효과를 이 세계에 맞는 것만 골라 갈라 둬요(서버가 목록을 읽을 때 한 번) — 상태이상처럼 아직 못 거는 것은 빠져요(W8) */
+/** 게이지의 효과를 이 세계에 맞는 것만 골라 갈라 둬요(서버가 목록을 읽을 때 한 번) */
 export function splitZero(raw: readonly unknown[], w: EffectWorld): { now: Effect[]; stay: Effect[] } {
   const list = raw.flatMap((e) => { const got = validEffect(e, { ctx: "gauge" }, w); return got.ok && !effectLater(got.value) ? [got.value] : []; });
   return { now: list.filter((e) => e.dur === "now"), stay: list.filter((e) => e.dur === "always") };
@@ -105,11 +108,11 @@ export function splitZero(raw: readonly unknown[], w: EffectWorld): { now: Effec
 
 /* ── 시간이 지난 몫 ── */
 
-/** 캐릭터를 실을 때 — 실제 시간 · 넘어간 일차만큼 밀린 게이지와 배고픔을 셈해요. 사망한 캐릭터는 셈한 때만 옮겨요(부활하면 그때부터) */
+/** 캐릭터를 실을 때 — 실제 시간 · 넘어간 일차만큼 밀린 상태이상 · 게이지 · 배고픔을 셈해요. 사망한 캐릭터는 셈한 때만 옮겨요(부활하면 그때부터) */
 export function liveFresh(s0: Sheet, kit: Kit): Sheet {
   const L = kit.live;
   if (!L) return s0;
-  let s = s0;
+  let s = ailFresh(s0, kit); // 상태이상(W8-①-나)
   for (const g of L.gauges) {
     const had = s.gauges?.[g.id];
     if (!had) {
@@ -153,19 +156,27 @@ export function liveDue(rows: Readonly<Record<string, GaugeRow>>, gauges: readon
 /**
  * 턴의 시작과 끝을 한꺼번에(막힌 누름 · 장소 옮기기 · 연습실) — 진입은 누를 때 turnStart, 흐름이 끝날 때 passTurn(run.ts의 finish · D11-W7-5 12-7 ②)
  */
-export const turnOver = (s: Sheet, kit: Kit): Sheet => passTurn(turnStart(s, kit), kit.item);
-/** 턴의 시작 — "턴마다" 게이지와 펫의 배고픔(펫은 주인의 턴 — D11 8-5). 걸린 효과의 남은 턴은 여기서 안 줄어요 */
-export function turnStart(s0: Sheet, kit: Kit): Sheet {
-  let s = s0;
+export const turnOver = (s: Sheet, kit: Kit): Sheet => passTurn(turnStart(s, kit), kit);
+/** 턴의 시작 — "매 턴" 상태이상 · "턴마다" 게이지 · 펫의 배고픔(펫은 주인의 턴 — D11 8-5). 걸린 효과의 남은 턴은 여기서 안 줄어요. 전투에서는 라운드 끝에 불러요(marks = 라운드가 시작할 때 걸려 있던 것) */
+export function turnStart(s0: Sheet, kit: Kit, marks?: readonly string[]): Sheet {
+  let s = ailTurn(s0, kit, marks);
   if (!kit.live || !s.alive) return s;
   for (const g of kit.live.gauges) if (g.when === "turn") s = drain(s, kit, g, 1);
   const p = alivePet(s, kit);
   const def = p && kit.live.pet(p.pet);
   return p && def?.hunger.when === "turn" ? putPet(s, hungry(p, def, 1), def) : s;
 }
-/** 잠을 잤어요([시간 넘기기]의 "잠자기로 치기") — "잠자기마다" 게이지만. 체력이 저절로 차는 것은 회복이 생기는 W8-① */
-export function sleepOver(s0: Sheet, kit: Kit): Sheet {
+/** 잠을 잤어요([시간 넘기기]의 "잠자기로 치기") — "잠자기마다" 게이지 · 상태마다 저절로 회복(세계 설정 › 상태 — W8-①-나). 바뀐 상태는 ch에 */
+export function sleepOver(s0: Sheet, kit: Kit, ch?: Change[]): Sheet {
   let s = s0;
+  if (s.alive)
+    for (const k of BARS) {
+      const by = kit.rules.bars[k].regen ?? 0;
+      const got = by ? moveBar(s, kit, k, by) : null;
+      if (!got?.by) continue;
+      s = got.s;
+      ch?.push({ t: "bar", who: s.id, k, by: got.by, to: s.bars[k] });
+    }
   for (const g of kit.live?.gauges ?? []) if (g.when === "sleep") s = drain(s, kit, g, 1);
   return s;
 }
@@ -214,7 +225,7 @@ export function raisePet(s: Sheet, kit: Kit, def: PetDef, by: number, hp = 0): {
   const [a, b] = [stageAt(def, p.grow), stageAt(def, next.grow)];
   return { s: putPet(s, next, def), up: b > a ? (def.stages[b]?.n ?? "") : "", grow: next.grow - p.grow, hp: next.hp - p.hp };
 }
-/** 함께 조사 · 탐색했어요(진입을 누를 때 한 번) — 전투는 W8-① */
+/** 함께 조사 · 탐색했어요(진입을 누를 때 한 번) · 전투의 끝을 같이 봤어요(W8-①-나) */
 export function withPet(s: Sheet, kit: Kit): { s: Sheet; up: string; n: string } | null {
   const p = alivePet(s, kit);
   const def = p && kit.live!.pet(p.pet);
@@ -223,12 +234,21 @@ export function withPet(s: Sheet, kit: Kit): { s: Sheet; up: string; n: string }
   return got.grow ? { s: got.s, up: got.up, n: petName(p, def) } : null;
 }
 
-const worldOf = (kit: Kit): EffectWorld => ({ stats: kit.rules.stats, traits: kit.rules.traits, bars: kit.rules.bars });
-/** 그 펫이 지금 주는 버프(함께 있는 동안 이어지는 것만 — 전투에서 도는 것은 W8-①) · 전투 역할이 "전투 제외"면 없음 */
+/** 전투에서 싸우는 펫인가 — 세계가 펫을 전투에 내보내고 · 역할이 "직접 공격" */
+export const fightsPet = (def: Pick<PetDef, "role"> | undefined, kit: Pick<Kit, "fight">): boolean => def?.role === "atk" && kit.fight?.set.pet === true;
+/** 전투에서 펫이 다쳤어요 — 체력 0이면 떠나요(주인에게 알림 — D11 8-5) */
+export function hurtPet(s: Sheet, kit: Kit, by: number): Sheet {
+  const p = alivePet(s, kit);
+  const def = p && kit.live!.pet(p.pet);
+  return p && def ? putPet(s, { ...p, hp: Math.max(0, p.hp - by) }, def) : s;
+}
+/** 그 단계의 공격 조각(단계마다 따로면 그 단계 것) */
+export const petAtk = (def: PetDef, grow: number): PetDef["atk"] => { const at = def.byS ? stageAt(def, grow) : -1; return at >= 0 ? def.stages[at]!.atk : def.atk; };
+/** 그 펫이 지금 주는 버프(함께 있는 동안 이어지는 것만) · 전투 역할이 "전투 제외"면 없음 · 펫이 전투에 안 나오는 세계면 전투 효과는 빼요 */
 export function buffsOf(def: PetDef, grow: number, kit: Kit): Effect[] {
   if (def.role === "none") return [];
   const at = def.byS ? stageAt(def, grow) : -1;
-  return (at >= 0 ? def.stages[at]!.buff : def.buff).flatMap((e) => { const got = validEffect(e, { ctx: "pet" }, worldOf(kit)); return got.ok && got.value.dur === "always" && !effectLater({ ...got.value, tg: "me" }) ? [got.value] : []; });
+  return (at >= 0 ? def.stages[at]!.buff : def.buff).flatMap((e) => { const got = validEffect(e, { ctx: "pet" }, fxWorld(kit)); return got.ok && got.value.dur === "always" && (kit.fight?.set.pet !== false || !["atk", "def", "bat"].includes(groupOf(got.value.k))) && !effectLater({ ...got.value, tg: "me" }) ? [got.value] : []; });
 }
 /** 캐릭터마다 받는 펫 버프를 다시 셈해요(실을 때 · 펫이 바뀐 뒤) — 바뀐 캐릭터의 번호를 돌려줘요 */
 export function syncPets(kit: Kit, sheets: ReadonlyMap<string, Sheet>): string[] {

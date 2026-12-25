@@ -466,14 +466,13 @@ describe("생존 게이지", () => {
     expect((await texts("member1")).some((t) => t.includes("목록에 없는 게이지"))).toBe(true);
     expect((await texts("co")).some((t) => t.includes("목록에 없는 게이지"))).toBe(false);
   });
-  it("잠자기마다 — [시간 넘기기]의 '잠자기로 치기'에서 그 방 사람만 · 체력이 차는 것은 아직(GM에게만 한 줄)", async () => {
+  it("잠자기마다 — [시간 넘기기]의 '잠자기로 치기'에서 그 방 사람만 · 저절로 회복을 안 켠 세계면 체력은 그대로", async () => {
     await putAt(R.open, await placeOf("rest"));
     await setG(P.one, "wood", 50);
     await setG(P.two, "wood", 20);
     expect((await press("co", "한숨 잔다", P.one)).ok).toBe(true);
     expect([await gv(P.one, "wood"), await gv(P.two, "wood"), (await state(P.two)).hp]).toEqual([25, 0, 90]);
-    expect((await texts("member1")).some((t) => t.includes("잠자기의 체력 회복은 아직"))).toBe(true);
-    expect((await texts("co")).some((t) => t.includes("잠자기의 체력"))).toBe(false);
+    expect((await texts("member1")).some((t) => t.includes("잠을 자고 회복했어요"))).toBe(false);
   });
 });
 

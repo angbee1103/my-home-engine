@@ -14,6 +14,7 @@ import { PT } from "@/lib/world/textPlay";
 import type { PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
 import { FaceButton } from "../char/parts";
 import world from "../world.module.css";
+import { AilMarks } from "./AilMarks";
 import bagCss from "./bag.module.css";
 import { membersFolded, saveFolded } from "./draft";
 import css from "./members.module.css";
@@ -76,6 +77,7 @@ export function Members({ v, room, now, onPick, onFace }: Props) {
 
 function Row({ v, c, on, onPick, onFace }: { v: PlayView; c: PlayChar; on: boolean; onPick: (id: string) => void; onFace: (id: string) => void }) {
   const tags = [c.mine ? PT.mine : "", PT.bodyTag[c.body]].filter(Boolean);
+  const ails = (c.face.ails ?? []).map((a) => ({ m: a.mark, n: a.n, lv: a.lv }));
   return (
     <li className={css.row} data-k="mem" data-on={on ? "1" : undefined} data-testid="member">
       <FaceButton name={c.name} pic={c.pic} small label={PT.profileOf(c.name)} onOpen={() => onFace(c.id)} />
@@ -83,6 +85,7 @@ function Row({ v, c, on, onPick, onFace }: { v: PlayView; c: PlayChar; on: boole
         <span className={css.nm}>
           <b>{c.name}</b>
           {tags.length ? <small>{tags.join(" · ")}</small> : null}
+          <AilMarks list={ails} />
         </span>
         {barsOn(v.rules).map((k) => {
           const val = c.face.bars[k] ?? v.rules.bars[k].start;

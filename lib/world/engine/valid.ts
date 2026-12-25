@@ -20,6 +20,7 @@ export type EffectFault =
   | "dice" /** (저장할 때) 늘 붙어 있는 효과에 주사위 */
   | "foe_when" /** 적에게 쓰려면 전투 중에만 쓰는 아이템 */
   | "self_revive" /** 부활을 "나"에게 */
+  | "self_cover" /** 대신 맞기를 "나"에게 */
   | "self_ail" /** 자기 자신을 다시 거는 상태이상 */
   | "parts" /** 수치 조각이 비었거나 틀림 */
   | "unit" /** 숫자만 · %만 되는 효과 */
@@ -35,8 +36,9 @@ export type EffectWorld = {
   traits: readonly { id: string }[];
   bars: Record<BarKey, { on: boolean }>;
   has?: Partial<Record<EffectPick, (id: string) => boolean>>;
-  /** 부활을 켠 세계인가 · "끝에 닿으면 변이"인 상태가 있나(W8이 채워요 — 안 적으면 안 봐요) */
+  /** 부활을 켠 세계인가 · 상태이상 시스템을 켰나(W8-①-나) · "끝에 닿으면 변이"인 상태가 있나(W8-②) — 안 적으면 안 봐요 */
   revive?: boolean;
+  ails?: boolean;
   mutates?: boolean;
   /** 크리티컬 효과 방식 · 제작 등급을 정하는 법(안 적으면 안 봐요) */
   crit?: "x2" | "add";
@@ -105,6 +107,7 @@ export function effectOff(k: EffectKey, w: EffectWorld): boolean {
   const bar = BAR_OF[k];
   if (bar && !w.bars[bar].on) return true;
   if (k === "revive") return w.revive === false;
+  if (pickOf(k) === "ail") return w.ails === false;
   if (k === "mut_cure" || k === "mut_delay") return w.mutates === false;
   if (w.crit && (k === "crit_mult" || k === "crit_dice")) return (k === "crit_mult") !== (w.crit === "x2");
   if (w.craft && (k === "grade_prob" || k === "grade_score")) return (k === "grade_prob") !== (w.craft === "prob");
@@ -133,6 +136,8 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   else {
     if (isFoe(tg) && ctx === "item" && at.when !== "bat") why.add("foe_when");
     if (k === "revive" && tg === "me") why.add("self_revive");
+    // 대신 맞아 줄 사람을 골라야 해요 — 장착 · 특성처럼 나에게만 걸리는 자리에는 못 넣어요(D11-W8-1b 5장)
+    if (k === "cover" && tg === "me" && ctx !== "enemy") why.add("self_cover");
     // 고른 여러 명은 지금은 스킬에만(아이템은 큰 효과 창이 생기는 W9-②)
     if (tg === "picks" && ctx !== "skill") why.add("target");
     if (COMBO.includes(ctx)) {

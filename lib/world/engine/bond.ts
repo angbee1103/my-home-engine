@@ -39,6 +39,15 @@ export function bondAll(sheets: Map<string, Sheet>, kit: BondKit, ids: readonly 
   list.forEach((x, i) => list.slice(i + 1).forEach((y) => { const c = moveBond(sheets, kit, x, y, by); if (c) out.push(c); }));
   return out;
 }
+/**
+ * 회복해 줬어요(W8-①-나 · 기획서 2장 "회복해 주면 +N") — 바뀐 것 가운데 **다른 사람의 상태가 실제로 나아진** 사람마다 한 번. 회복 행동 · 아이템 · 스킬이 같이 써요.
+ * 대화방 줄은 단계나 협동 스킬이 바뀔 때만(quiet)
+ */
+export function bondHeal(sheets: Map<string, Sheet>, kit: BondKit, me: string, changes: readonly Change[]): BondChange[] {
+  const up = bondOn(kit) ? kit.bond!.set.upHeal : 0;
+  const who = changes.flatMap((c) => (c.who !== me && ((c.t === "bar" && (c.k === "pol" ? c.by < 0 : c.by > 0)) || c.t === "revive") ? [c.who] : []));
+  return up ? bondWith(sheets, kit, me, who, up).map((c) => ({ ...c, quiet: true as const })) : [];
+}
 /** 한 사람과 나머지 사람들 */
 export const bondWith = (sheets: Map<string, Sheet>, kit: BondKit, me: string, others: readonly string[], by: number): BondChange[] =>
   [...new Set(others)].flatMap((o) => moveBond(sheets, kit, me, o, by) ?? []);
@@ -46,7 +55,8 @@ export const bondWith = (sheets: Map<string, Sheet>, kit: BondKit, me: string, o
 /** 한 줄 — "가온 · 이슬 유대 +5 (52) · 협동 스킬 "공명"이 열렸어요" */
 export const bondLine = (c: BondChange, name: (id: string) => string, kit: BondKit): string => UT.line.move(name(c.who), name(c.mate), kit.bond!.set.name, c.by, c.to, c.stage, c.open);
 /** 같은 양만큼 바뀐 쌍이 많으면 줄이 길어져요 — 셋 넘게 바뀌었고 단계 · 스킬이 바뀐 것이 없으면 한 줄로 */
-export function bondLines(cs: readonly BondChange[], name: (id: string) => string, kit: BondKit): string[] {
+export function bondLines(all: readonly BondChange[], name: (id: string) => string, kit: BondKit): string[] {
+  const cs = all.filter((c) => !c.quiet || c.stage || c.open.length); // 회복해 줘서 오른 것은 단계 · 협동 스킬이 바뀔 때만
   const loud = cs.filter((c) => c.stage || c.open.length);
   const plain = cs.filter((c) => !c.stage && !c.open.length);
   if (plain.length <= 3) return cs.map((c) => bondLine(c, name, kit));

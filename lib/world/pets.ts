@@ -8,7 +8,8 @@
  *     get(reward 바로 · summon 소환 판정) · ss · sv(소환의 스탯 · 성공수치) · hunger{ when(turn · hour · day · none), every, amt } · feeds[{ item, hp, grow }]
  * - 틀린 줄은 버리고 범위를 넘는 수는 잘라요. 효과의 검사(세계의 스탯이 있나)는 쓸 때 엔진이 해요(시설과 같게).
  */
-import { GAUGE as G, PET as P } from "./limits";
+import { EFFECT, GAUGE as G, PET as P } from "./limits";
+import type { Part } from "./engine/types";
 import { lineText } from "./text-clean";
 
 export const GAUGE_WHEN = ["turn", "hour", "day", "sleep"] as const;
@@ -18,9 +19,10 @@ export const HUNGER_WHEN = ["none", "turn", "hour", "day"] as const;
 export type HungerWhen = (typeof HUNGER_WHEN)[number];
 export const PET_ROLES = ["atk", "buff", "none"] as const;
 export type PetRole = (typeof PET_ROLES)[number];
-export type PetStage = { n: string; a: number; h: string; p: string | null; buff: unknown[] };
+/** atk = 전투에서 때리는 힘(숫자 · 주사위 조각 — W8-①-나) */
+export type PetStage = { n: string; a: number; h: string; p: string | null; atk: Part[]; buff: unknown[] };
 export type PetDef = {
-  id: string; n: string; pic: string | null; hp: number; role: PetRole; buff: unknown[]; stages: PetStage[]; byS: boolean; withN: number;
+  id: string; n: string; pic: string | null; hp: number; role: PetRole; atk: Part[]; buff: unknown[]; stages: PetStage[]; byS: boolean; withN: number;
   get: "reward" | "summon"; ss: string; sv: number; hunger: { when: HungerWhen; every: number; amt: number }; feeds: { item: string; hp: number; grow: number }[]; hidden: boolean;
 };
 
@@ -40,6 +42,16 @@ const num = (x: unknown, r: { min: number; max: number }, d: number): number => 
 };
 const text = (x: unknown, max: number): string => (typeof x === "string" ? (lineText(x, max) ?? lineText([...x].slice(0, max).join(""), max) ?? "") : "");
 const effs = (x: unknown): unknown[] => (Array.isArray(x) ? x.slice(0, P.eff) : []);
+
+/** 공격 조각 — 숫자 · 주사위만(적의 공격력과 같은 모양 · lib/world/enemies.ts도 써요) */
+export function atkParts(x: unknown): Part[] {
+  return rows(x, EFFECT.parts).flatMap((p): Part[] => {
+    const sign = p.sign === -1 ? -1 : 1;
+    if (p.kind === "num" && typeof p.v === "number" && Number.isFinite(p.v)) return [{ sign, kind: "num", v: Math.min(EFFECT.num, Math.max(0, Math.round(p.v))) }];
+    if (p.kind === "dice" && (EFFECT.sides as readonly unknown[]).includes(p.m)) return [{ sign, kind: "dice", v: num(p.v, EFFECT.dice, 1), m: p.m as number }];
+    return [];
+  });
+}
 
 /** 저장된 생존 게이지 하나를 읽어요(목록 줄의 번호 · 이름 + data) */
 export function readGauge(gid: string, name: string, raw: unknown): GaugeDef {
@@ -63,8 +75,8 @@ export function readPet(pid: string, name: string, raw: unknown, hidden = false)
   }
   const when = one(h.when, HUNGER_WHEN, "none");
   return {
-    id: pid, n: text(name, P.name), pic: file(d.pic), hp: num(d.hp, P.hp, 10), role: one(d.role, PET_ROLES, "buff"), buff: effs(d.buff),
-    stages: rows(d.stages, P.stages).map((s) => ({ n: text(s.n, P.stageN), a: num(s.a, P.stageA, 0), h: text(s.h, P.stageH), p: file(s.p), buff: effs(s.buff) })).sort((a, b) => a.a - b.a),
+    id: pid, n: text(name, P.name), pic: file(d.pic), hp: num(d.hp, P.hp, 10), role: one(d.role, PET_ROLES, "buff"), atk: atkParts(d.atk), buff: effs(d.buff),
+    stages: rows(d.stages, P.stages).map((s) => ({ n: text(s.n, P.stageN), a: num(s.a, P.stageA, 0), h: text(s.h, P.stageH), p: file(s.p), atk: atkParts(s.atk), buff: effs(s.buff) })).sort((a, b) => a.a - b.a),
     byS: d.byS === true, withN: num(d.withN, P.withN, 0), get: d.get === "summon" ? "summon" : "reward", ss: id(d.ss), sv: num(d.sv, P.dc, 10),
     hunger: { when, every: num(h.every, G.hours, 6), amt: when === "none" ? 0 : num(h.amt, P.hungerAmt, 1) }, feeds, hidden,
   };

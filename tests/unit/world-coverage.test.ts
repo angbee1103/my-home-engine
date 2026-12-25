@@ -6,12 +6,16 @@ import { LAB_OPS } from "@/lib/world/lab";
 import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/lib/world/labBattle";
+import { labAilEntries, labAils, labFightSkills, labMeds } from "@/lib/world/labAil";
+import { readAil } from "@/lib/world/ailments";
+import { ailUse } from "@/lib/world/engine/ail";
+import { seenOf } from "@/lib/world/server/ails";
 import { readEnemy } from "@/lib/world/enemies";
 import { validEffect } from "@/lib/world/engine/valid";
 import { LISTS_0, checkItem, readItem } from "@/lib/world/items";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BASE_PARTS, BATTLE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { AIL_PARTS, BASE_PARTS, BATTLE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
@@ -46,7 +50,7 @@ const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
 const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
-const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1")];
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
 
 describe("빠짐 검사", () => {
@@ -115,6 +119,8 @@ describe("빠짐 검사", () => {
     for (const e of read) walk(e.blocks, (b) => void (b.t === "draw" && tables.some((t) => t.id === b.v.table && t.rows.length) && used.add("gacha")));
     // 전투(W8-①)는 블록이, 회복은 + 메뉴와 행동 줄이 — 연습 진입 "전투"가 있으면 둘 다 눌러 볼 수 있어요
     for (const e of read) walk(e.blocks, (b) => void (b.t === "battle" && (used.add("battle"), used.add("heal"))));
+    // 상태이상(W8-①-나): [효과] 블록이 목록의 상태이상을 걸어요
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "ail_add") && used.add("ailment")));
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -307,5 +313,32 @@ describe("빠짐 검사", () => {
       weak: foes.some((f) => f.d.weak.length > 0), twice: foes.some((f) => f.d.atkN === 2), hitE: foes.some((f) => f.d.hitE.length > 0), meetE: foes.some((f) => f.d.meetE.length > 0), spE: foes.some((f) => f.d.spE.length > 1), say: foes.some((f) => f.d.inT && f.d.atkT.length > 1 && f.d.dieT),
     };
     for (const p of BATTLE_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W8-①-나: 상태이상 넷 · 약과 폭탄 · 전투 스킬 · 몸 상태 진입이 온전하고, 할 일마다 하나씩 있어요", () => {
+    const raw = { sys: { ailment: true }, revive: "self" };
+    const ail = (k: string) => `ai-${k}`;
+    const defs = labAils({ stat: "s1", gauze: "it-gauze", pill: "it-pill" }).map((a) => readAil(ail(a.key), a.name, a.data));
+    const seen = seenOf(raw, { ...RULES_0, revive: "self" }, defs);
+    const ails = defs.map((d) => ailUse(d, seen));
+    expect(ails.map((a) => a.now.length + a.stay.length), "떨어져 나간 효과").toEqual(defs.map((d) => d.eff.length));
+    const meds = labMeds(ail).map((m) => checkItem(`it-${m.key}`, { ...m.data, n: m.name }, LISTS_0, seen, RULES_0.eq));
+    expect(meds.map((m) => (m.ok ? "ok" : JSON.stringify(m)))).toEqual(meds.map(() => "ok"));
+    const items = meds.flatMap((m) => (m.ok ? [m.value] : []));
+    const skills = labFightSkills({ stat: "s1", ail }).map((k) => checkSkill({ ...k.data, n: k.name }, seen, { item: () => true }));
+    expect(skills.map((m) => (m.ok ? "ok" : JSON.stringify(m)))).toEqual(skills.map(() => "ok"));
+    const eff = skills.flatMap((k) => (k.ok ? k.value.eff : []));
+    const it = (f: (e: (typeof eff)[number]) => boolean) => items.some((i) => i.eff.some(f));
+    const time: unknown[] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "time" && b.v.sleep && time.push(b)));
+    const has: Record<(typeof AIL_PARTS)[number]["key"], boolean> = {
+      turn: ails.some((a) => a.dur === "turn"), hour: ails.some((a) => a.dur === "hour"), cure: ails.some((a) => a.dur === "cure"), up: ails.some((a) => a.stack === "up"), time: ails.some((a) => a.stack === "time"), no: ails.some((a) => a.stack === "no"),
+      min: ails.some((a) => a.tick === "min"), auto: ails.some((a) => a.auto > 0), now: ails.some((a) => a.now.length > 0), stay: ails.some((a) => a.stay.some((e) => e.k === "stat")), stun: ails.some((a) => a.stay.some((e) => e.k === "stun")),
+      mark: ails.every((a) => a.mark !== ""), cureI: ails.some((a) => a.cureI.length > 0), cureA: ails.some((a) => a.cureA !== ""),
+      revive: it((e) => e.k === "revive"), pill: it((e) => e.k === "ail_cure"), foeN: it((e) => e.tg === "foeN"), foes: it((e) => e.tg === "foes"),
+      taunt: eff.some((e) => e.k === "taunt"), cover: eff.some((e) => e.k === "cover"), multi: eff.some((e) => e.k === "multi"), counter: eff.some((e) => e.k === "counter"), foeAil: eff.some((e) => e.k === "foe_ail"), skRevive: eff.some((e) => e.k === "revive"),
+      pet: pets.some((p) => p.role === "atk" && p.atk.length > 0), sleep: time.length > 0, die: lab.some((e) => e.name.includes("쓰러지기")),
+    };
+    for (const p of AIL_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 });

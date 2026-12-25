@@ -4,6 +4,8 @@ import { isIdLike } from "@/lib/server/ids";
 import { worldCan } from "../../can";
 import { bondStageAt } from "../../bonds";
 import { bondOf } from "../../engine/bond";
+import { revives } from "../../engine/bag";
+import { wakeOne } from "../../engine/death";
 import { effOf, skillAims, skillKey, skillWhy, useSkill } from "../../engine/skill";
 import { changeText, dayEnd } from "../../engine/happen";
 import { bondLines, type BondChange } from "../../engine/bond";
@@ -77,7 +79,7 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
     const uses = [...K.coops.filter((_, i) => opened.has(i)), ...(see ? defs : [])];
     const gauges = new Map((kit.live?.gauges ?? []).map((g) => [g.id, g.n]));
     const items = await namesIn(ctx, w.id, uses.flatMap((u) => (u.cost === "item" && u.costI ? [u.costI] : [])));
-    const names = { item: (x: string) => items.get(x) ?? UT.draw.noItem, gauge: (x: string) => gauges.get(x) ?? "" };
+    const names = { item: (x: string) => items.get(x) ?? UT.draw.noItem, gauge: (x: string) => gauges.get(x) ?? "", ail: (x: string) => kit.ails?.get(x)?.n ?? "" };
     const at0 = [...opened].sort((a, b) => a - b);
     const coops = at0.map((i) => {
       const k = K.coops[i]!;
@@ -95,11 +97,11 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
       }).filter((f) => f.kind !== "none");
       const live = (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body !== "dead");
       const bars = live.length && list.some((f) => f.aims) ? new Map(((await tx`select character_id, hp from app.w_char_state where character_id = any(${live.map((x) => x.id)})`) as unknown as Raw[]).map((x) => [x.character_id as string, Number(x.hp)])) : new Map<string, number>();
-      skill = { on: l.w.rules.skill, wait: l.w.rules.skill && !list.length && !!c.skill_req, list, mates: live.map((x) => ({ id: x.id, n: x.name, hp: bars.get(x.id) ?? l.w.rules.bars.hp.start })), hpName: l.w.rules.bars.hp.on ? l.w.rules.bars.hp.n : "" };
+      skill = { on: l.w.rules.skill, wait: l.w.rules.skill && !list.length && !!c.skill_req, list, mates: live.map((x) => ({ id: x.id, n: x.name, hp: bars.get(x.id) ?? l.w.rules.bars.hp.start })), downs: (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body === "dead").map((x) => ({ id: x.id, n: x.name })), hpName: l.w.rules.bars.hp.on ? l.w.rules.bars.hp.n : "" };
     }
     const known = new Set(others.map((o) => o.id));
     return done({
-      char: { id, name: c.name as string }, own, can, set: { name: K.set.name, max: K.set.max, upChk: K.set.upChk }, stages: K.stages.map((x) => ({ n: x.n, at: x.at, d: x.d })),
+      char: { id, name: c.name as string }, own, can, set: { name: K.set.name, max: K.set.max, upChk: K.set.upChk, upBat: l.w.sys.battle ? K.set.upBat : 0, upHeal: l.w.sys.heal ? K.set.upHeal : 0 }, stages: K.stages.map((x) => ({ n: x.n, at: x.at, d: x.d })),
       // 열린 협동 스킬의 번호를 위 coops의 차례로 바꿔요
       others: others.map((o) => ({ ...o, open: o.open.map((i) => at0.indexOf(i)) })), pins: pinsOf(prefs[0]?.bond_pins, id).filter((x) => known.has(x)),
       coops, coopFrom: K.coops[0]?.bond ?? null, skill,
@@ -156,21 +158,25 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | string[]
         // 남의 스킬 · 없는 스킬 · 효과를 안 붙인 스킬 = 모두 같은 답(Y139)
         if (!d) return stop("skill_none");
         // "행동 못 함"(모든 행동)이면 못 쓰고, 그렇게 누른 것도 한 턴이에요(가방과 같게 — D6b 9장)
-        if (stunned(s, "talk") && s.fx.some((f) => f.k === "stun" && f.pick === "all")) {
+        if (stunned(s, "all", kit)) {
           x.b.sheets.set(me, turnOver(s, kit));
           return { res: { win: false, text: RT.stuck } };
         }
         const room = x.b.chars.filter((c) => c.alive && c.owner !== null).map((c) => c.id);
-        const aims = skillAims(effOf(d, kit));
+        const eff = effOf(d, kit);
+        const aims = skillAims(eff);
         const to = input.to === null ? [] : Array.isArray(input.to) ? input.to : [input.to];
         if (to.length > Math.max(1, aims) || (Array.isArray(input.to) && aims < 2)) return stop("target_many");
-        if (to.some((id) => !room.includes(id))) return stop("target_gone");
+        // 부활 스킬은 같은 방의 사망한 사람만 · 나머지는 살아 있는 사람만(Y10)
+        const can = revives(eff) ? x.b.chars.filter((c) => !c.alive && c.owner !== null).map((c) => c.id) : room;
+        if (to.some((id) => !can.includes(id))) return stop("target_gone");
         if (fightingNow(x.b, to)) return stop("in_battle");
         const key = skillKey(d, me, { ...kit, today: todayOf(x.b, kit) });
         const used = key ? (x.b.counts.get(key) ?? 0) : 0;
         const got = useSkill(x.b.sheets, { me, pick: to[0] ?? null, picks: to, room }, d, used, kit, dayEnd(kit.now, kit.dayH));
         if (!got.ok) return stop(got.why);
         for (const [id, t] of got.all) x.b.sheets.set(id, t);
+        for (const c of got.changes) if (c.t === "revive") wakeOne(x.b, c.who);
         if (key) {
           x.b.bump.set(key, x.b.bump.get(key) ?? used);
           x.b.counts.set(key, used + 1);

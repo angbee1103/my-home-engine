@@ -37,7 +37,7 @@ import type { PlaceDef } from "./places";
 import { moveStep, resend, sent } from "./move";
 export { mapMove, moveWhy, type MoveFail } from "./move";
 import { turnOver, turnStart, withPet } from "./lively";
-import { condOk, passTurn, scoreOf, sumOf, turnMarks, spendNext } from "./sheet";
+import { condOk, passTurn, scoreOf, stunned, sumOf, turnMarks, spendNext } from "./sheet";
 import { LV as PT } from "../textPet";
 import { ACT_SYS, actLeft, actMax, isAct, spendAct, type ActKind } from "./acts";
 import { placeEffects, placeOn } from "./placeFx";
@@ -76,6 +76,8 @@ export type Run = {
   day: number;
   /** 행동 횟수 "훈련"을 쓴 진입(W7-③) — 누른 캐릭터 · 쓴 횟수 · 그동안 영구히 오른 것(끝날 때 훈련 기록 한 줄) */
   grow?: { char: string; n: number; got: string[] };
+  /** 탐색 진입인가 — "탐색 추가 재료"가 이 흐름에서 처음 받는 재료에 한 번(W8-①-나) */
+  exp?: true;
   /** 누를 때 누른 캐릭터에게 있던 N턴 효과 · 턴제 장비의 번호 — 흐름이 끝날 때 이것들만 한 턴 줄어요(sheet.ts의 turnMarks) */
   turn?: string[];
 };
@@ -147,8 +149,10 @@ export type Out = {
   tzs: Map<string, number>;
   /** W7-③: 보낸 편지 · 훈련과 교육의 기록 */
   letters: LetterOut[]; grow: GrowOut[];
-  /** W8-①: 이 요청에서 사망한 캐릭터(다른 방에서 기다리던 것 · 걸어 둔 교환은 문이 정리해요) */
-  died: string[];
+  /** W8-①: 이 요청에서 사망한 캐릭터(다른 방에서 기다리던 것 · 걸어 둔 교환은 문이 정리해요) · 그 가운데 방에 줄을 적은 사람 */
+  died: string[]; told: Set<string>;
+  /** W8-①-나: 한 벌은 그대로인데 겉이 달라진 캐릭터(전투에서 떠난 펫의 버프를 받던 사람) */
+  faced: Set<string>;
 };
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
@@ -162,7 +166,7 @@ export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: st
 export const boardBase = (): Pick<Board, "day" | "dayRules" | "timer" | "endings" | "seen" | "place" | "places" | "visited" | "meta" | "roomsLeft" | "tz"> => ({
   day: 1, dayRules: DAY_RULES_0, timer: null, endings: new Map(), seen: new Set(), place: null, places: new Map(), visited: new Set(), meta: { mode: "all", hidden: false }, roomsLeft: 0, tz: 0,
 });
-export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [], died: [] });
+export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [], died: [], told: new Set(), faced: new Set() });
 
 /** 막힌 까닭(★ 화면은 이 낱말로 글을 골라요 — D6b 22장 D) */
 export type RunWhy =
@@ -179,6 +183,7 @@ export type RunWhy =
   | "too_fast" /** 퍼즐 답을 너무 빨리 다시 냄(W4-③) */
   | "paused" /** GM이 전투를 멈춤(W8-①) */
   | "item_gone" | "item_no" /** 전투에서 낼 아이템이 그사이 없어짐 / 전투에서 못 쓰는 것(W8-①) */
+  | "skill_no" /** 지금 이 전투에서 못 쓰는 스킬(W8-①-나 — 남의 스킬 · 횟수 · 비용까지 같은 답) */
   | "act_none"; /** 행동 횟수가 모자람(W5-③-가) — msg = 그 종류(★ ACTS) */
 export type RunRes<T = unknown> = ({ ok: true } & T) | { ok: false; why: RunWhy; msg?: string };
 
@@ -258,15 +263,20 @@ function facShut(b: Board, kit: Kit, e: Entry): string | null {
 }
 /** 그 캐릭터의 턴이 지났어요 — 이 방 장소의 "턴마다" 효과를 그 캐릭터에게(D11-W5-3 9장 12번). 줄은 방 전체에 */
 export function turnPlace(b: Board, kit: Kit, char: string): void {
+  const t = placeTurn(b, kit, char);
+  if (t) sys1(b, kit, "room", t);
+}
+/** 장소의 "턴마다"를 걸고 줄의 글만 돌려줘요(전투는 라운드 결과에 적어요) */
+export function placeTurn(b: Board, kit: Kit, char: string): string {
   const p = b.place ? b.places.get(b.place) : undefined;
   const s = b.sheets.get(char);
-  if (!p || !s) return;
+  if (!p || !s) return "";
   const { list, later } = placeEffects(p, kit, "pturn");
   if (later) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 이 세계에서 걸 수 없는 장소 효과라 건너뛰었어요(${p.name} · 턴마다)` });
-  if (!list.length) return;
+  if (!list.length) return "";
   const got = placeOn(p, list, s, kit);
   if (got.s !== s) b.sheets.set(char, got.s);
-  if (got.text) sys1(b, kit, "room", TT.fxLine(p.name, got.text));
+  return got.text ? TT.fxLine(p.name, got.text) : "";
 }
 
 /* ── 진입 버튼 줄(겉) ── */
@@ -337,7 +347,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     if (c.busy) return { ok: false, why: "char_busy" };
     // "행동 못 함"(모든 행동)에 걸려 있으면 못 누르지만 한 턴은 지나요(그래야 풀려요 — D6b 9장)
     const s = b.sheets.get(char);
-    if (s?.fx.some((f) => f.k === "stun" && f.pick === "all")) {
+    if (s && stunned(s, "all", kit)) {
       // 흐름이 없어서 턴의 시작과 끝을 여기서 한꺼번에
       b.sheets.set(char, turnOver(s, kit));
       b.out.turned.add(char);
@@ -383,7 +393,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
   }
   // 진입 종류 "상점"(W6-①) — 블록이 끝나면 그 상점 창(D6b 5-2 "블록이 끝나면 그 창이 열려요"): 흐름 끝에 [상점 열기 · 사기]를 하나 이어 붙여요
   const snap: Block[] = e.kind === "shop" && e.open ? [...e.blocks, { id: `${e.id}~open`, t: "shop", v: { memo: "", once: "no", shop: e.open, tab: "buy" }, br: [] }] : facTail(e) ?? questTail(b, kit, e) ?? e.blocks;
-  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day, ...(turn.length ? { turn } : {}), ...(char && act?.k === "train" ? { grow: { char, n: act.n, got: [] } } : {}) };
+  const run: Run = { id: kit.id(), entry: e.id, name: e.name, presser: char, snap, rev: e.rev, pos: [{ i: 0 }], wait: null, bound: [], rollers: [], since: kit.now, day: seenDay ?? b.day, ...(char && e.kind === "explore" ? { exp: true as const } : {}), ...(turn.length ? { turn } : {}), ...(char && act?.k === "train" ? { grow: { char, n: act.n, got: [] } } : {}) };
   b.run = run;
   b.out.runChanged = true;
   go(b, kit);
@@ -464,7 +474,7 @@ function finish(b: Board, kit: Kit): void {
   const { presser, turn } = b.run ?? {};
   const s = presser && turn?.length ? b.sheets.get(presser) : undefined;
   if (s) {
-    b.sheets.set(presser!, passTurn(s, kit.item, turn));
+    b.sheets.set(presser!, passTurn(s, kit, turn));
     b.out.turned.add(presser!);
   }
   const g = b.run?.grow;
@@ -641,6 +651,17 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
       else emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text, card });
     },
     craftOn: b.sys.craft,
+    // 탐색 추가 재료(W8-①-나) — 탐색 진입에서 누른 사람이 처음 받는 물건에 한 번
+    explore: (id) => {
+      const s = run.exp && id === run.presser ? b.sheets.get(id) : undefined;
+      const n = s ? Math.max(0, Math.round(sumOf(s, kit, "explore_bonus").n)) : 0;
+      if (!s || !n) return 0;
+      delete run.exp;
+      b.out.runChanged = true;
+      const t = spendNext(s, kit, "explore_bonus");
+      if (t !== s) b.sheets.set(id, t);
+      return n;
+    },
     summon: (def, char) => {
       const v: RollV = { ...SUMMON, stat: def.ss, dc: def.sv };
       const r = rollOne(b, kit, v, char, b.chars.find((c) => c.id === char)?.name ?? "");

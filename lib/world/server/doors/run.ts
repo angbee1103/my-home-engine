@@ -9,7 +9,10 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
-import { readBattleAct } from "../../battleCard";
+import { readBattleAct, type BattleView } from "../../battleCard";
+import { UT } from "../../textBond";
+import { skillFace } from "../skills";
+import { namesIn } from "./sysDoor";
 import { battleMine } from "../../engine/battle";
 import { falls } from "../../engine/death";
 import { invitesOf } from "../questView";
@@ -24,9 +27,19 @@ import { peekRoom, type RoomLock } from "../rooms";
  * - 참여자에게 가는 것은 "겉"뿐이에요: 버튼 글 · 종류 · 남은 횟수 · 잠긴 문구(P2 · P3). 조건 · 숨긴 진입 · 블록 · 흐름의 안은 GM 쪽에게도 이 문으로는 안 가요(편집기는 W9-④).
  */
 
+/** 행동 줄의 스킬에 글(효과 · 횟수 · 비용)을 채워요 — 스킬창과 같은 글(W8-①-나) */
+async function withSkillText(ctx: DoorCtx, x: Loaded2, bt: BattleView | null): Promise<BattleView | null> {
+  if (!bt?.mine.some((m) => m.skills.length)) return bt;
+  const { kit, rules } = x.l.w;
+  const defs = new Map(bt.mine.flatMap((m) => (kit.skills?.(m.id) ?? []).map((d) => [d.id, d] as const)));
+  const items = await namesIn(ctx, x.r.w.id, [...defs.values()].flatMap((d) => (d.cost === "item" && d.costI ? [d.costI] : [])));
+  const names = { item: (id: string) => items.get(id) ?? UT.draw.noItem, gauge: (id: string) => kit.live?.gauges.find((g) => g.id === id)?.n ?? "", ail: (id: string) => kit.ails?.get(id)?.n ?? "" };
+  return { ...bt, mine: bt.mine.map((m) => ({ ...m, skills: m.skills.map((k) => { const f = skillFace(defs.get(k.id)!, kit, rules, names, k.used); return { ...k, eff: f.eff, cnt: f.cnt, cost: f.cost }; }) })) };
+}
+
 const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {
   locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
-  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", item_gone: "item_gone", item_no: "item_no",
+  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
 };
 const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(WHY[why]));
 
@@ -115,7 +128,7 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
       due: Object.fromEntries(due.map((d) => ({ ...d, letter: mail.get(d.id) ?? 0 })).filter((d) => d.craft + d.farm + d.letter > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm, letter: d.letter }])),
       // 전투(W8-①) — 내 캐릭터의 행동 줄(고른 행동 · 총과 탄환 · 쓸 물건)은 여기로만 가요(P4) · late = 밀린 사망이 있음(화면이 볼 때 계산을 불러요)
-      battle: battleMine(x.b, kit, mine.map((c) => c.id)),
+      battle: await withSkillText(ctx, x, battleMine(x.b, kit, mine.map((c) => c.id))),
       late: !r.done && x.b.chars.some((c) => { const s = x.b.sheets.get(c.id); return !!s && falls(s, kit); }),
       dueNext: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
     });

@@ -143,9 +143,9 @@ describe("사진의 맞춘 모양 · 숫자 칸(D11-W1-3 12장)", () => {
 describe("소개 칸의 버튼(시안 10-5 acts)", () => {
   const d = (o: Partial<WorldDetail> = {}): WorldDetail => ({
     id: "w", name: "달빛 여관", one: "", status: "live", seat: null, join: "all", spec: "member", max: 10, n: 2, gm: "밤송이", pic: null, pic_fit: picFit0(), bright: "auto", design: designDefault(), created_at: "", apply: null,
-    board_id: "b", intro: "", intro_pic: null, intro_fit: introFit0(), notice_on: false, notice: "", credit: "", origin_credit: "", per_char: 0, approve: "need", sys_name: "", sys_pic: { t: "mark" }, faces: [], mine: [], draft: null, joined: false, notice_read: null, gm_side: null, ...o,
+    board_id: "b", intro: "", intro_pic: null, intro_fit: introFit0(), notice_on: false, notice: "", credit: "", origin_credit: "", per_char: 0, approve: "need", sys_name: "", sys_pic: { t: "mark" }, faces: [], mine: [], used: (o.mine ?? []).length, draft: null, joined: false, notice_read: null, gm_side: null, ...o,
   });
-  const mine = (state: "wait" | "rejected" | "ok") => ({ id: state, name: "하나", state, why: null, pic: null });
+  const mine = (state: "wait" | "rejected" | "ok") => ({ id: state, name: "하나", state, why: null, pic: null, dead: false });
   const acts = (o: Partial<WorldDetail>, role: Role = "member") => {
     const a = joinActs(v(role), d(o), "all");
     return [r(a.make), a.label, a.more, a.leave];

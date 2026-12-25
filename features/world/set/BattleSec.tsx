@@ -1,7 +1,7 @@
 "use client";
 /**
  * 세계 설정 › 시스템 › 전투 · 회복 · 판정의 전투 크리티컬(W8-① · 시안 World-Set "전투" "회복" "전투 크리티컬" · D11 2장 ① · D11-W8-1). 저장을 눌러야 돼요(다른 칸과 같은 저장 줄).
- * - 전투: 전투 중 아이템 · 공격과 방어 스탯 · 턴 제한시간 · 시간 안에 안 내면 · 전멸하면(정한 장소에서 깨어남이면 그 장소와 체력) · 결과 줄. 펫의 전투는 W8-①-나가 더해요.
+ * - 전투: 전투 중 아이템 · 공격과 방어 스탯 · 턴 제한시간 · 시간 안에 안 내면 · 전멸하면(정한 장소에서 깨어남이면 그 장소와 체력) · 결과 줄. 펫 참여(W8-①-나).
  * - 회복: 켠 상태마다 누가 · 언제 · 회복 스탯 · 단계 주사위(1 ~ 5단계). "페어만"은 페어가 생기는 W8-③이 더해요.
  */
 import { useState } from "react";
@@ -36,6 +36,7 @@ export function BattleSub({ dr, d }: { dr: WorldDraft; d: WorldDetail }) {
       {!f.sys.battle ? <p className={styles.small}>{S.off}</p> : null}
       {!f.bars.hp.on ? <p className={styles.small}>{S.hpOff}</p> : null}
       <Toggle on={x.item} label={S.item[0]} sub={S.item[1]} onChange={(item) => up({ item })} testId="set-battle-item" />
+      <Toggle on={x.pet} label={S.pet[0]} sub={f.sys.pet ? S.pet[1] : S.petOff} onChange={(pet) => up({ pet })} testId="set-battle-pet" />
       <p className={set.lab}>{S.atk}</p>
       <PickName label={S.atk} value={stat(x.atk)} options={stats} onPick={(atk) => up({ atk })} testId="set-battle-atk" />
       <p className={set.lab}>{S.def}</p>

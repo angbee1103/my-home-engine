@@ -2,7 +2,7 @@
 /**
  * 세계 설정 › 캐릭터 규칙의 상태 / 소지 / 시작 아이템과 화폐 / 특성의 효과(W3-① · 시안 11-1 chr — bar · bag · pf · trait). 저장을 눌러야 돼요.
  * 캐릭터가 있는 세계에서 잠기는 칸(상태 켜고 끄기 · 장비칸의 수)은 서버도 같은 함수로 막아요(lib/world/rules.ts lockedChange).
- * 끝에 닿으면 · 저절로 회복 · 행동 횟수 · 사망 칸은 그 일을 만드는 묶음이 더해요.
+ * 저절로 회복(잠자기마다) · 사망과 부활은 W8-①-나 · "끝에 닿으면"은 W8-②가 더해요.
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
@@ -11,8 +11,9 @@ import { useDoor } from "@/lib/data/useDoor";
 import { w_items } from "@/lib/world/data";
 import { TRAIT_EFFECTS, groupOf, unitOf, type EffectKey } from "@/lib/world/engine/effects";
 import { BARS, EQ_KINDS, type BarKey } from "@/lib/world/keys";
-import { BAG, BAR, EFFECT } from "@/lib/world/limits";
-import { BAR_NAME, barsOn, ruleId, type EqDef, type TraitDef } from "@/lib/world/rules";
+import { BAG, BAR, EFFECT, REVIVE } from "@/lib/world/limits";
+import { AT } from "@/lib/world/textAil";
+import { BAR_NAME, REVIVES, barsOn, ruleId, type EqDef, type TraitDef } from "@/lib/world/rules";
 import { BT, EQ_KIND_NAME } from "@/lib/world/textBag";
 import { CT } from "@/lib/world/textChar";
 import { GROUP_NAME, effectName, signed } from "@/lib/world/textEffect";
@@ -34,6 +35,8 @@ export function BarSub({ dr, d }: P) {
   const b = f.bars[at];
   const one = (o: Partial<typeof b>) => put({ bars: { ...f.bars, [at]: { ...b, ...o } } });
   const last = b.on && barsOn(f).length === 1;
+  // 오염도는 줄어드는 쪽이 회복이에요
+  const dir = at === "pol" ? -1 : 1;
   return (
     <>
       <Segs label={S.bar.pick} items={BARS.map((k) => [k, `${f.bars[k].n || BAR_NAME[k]} · ${f.bars[k].on ? S.bar.on : S.bar.off}`] as const)} value={at} onPick={setAt} testId="rule-bar" />
@@ -43,9 +46,27 @@ export function BarSub({ dr, d }: P) {
           <CountField label={S.bar.name} value={b.n} max={BAR.name} onChange={(n) => one({ n })} testId="rule-bar-name" />
           <Step label={S.bar.start} value={b.start} min={BAR.min} max={BAR.max} unit="" onChange={(start) => one({ start })} testId="rule-bar-start" />
           <p className={styles.small}>{S.bar.startNote}</p>
+          <p className={set.lab}>{AT.set.regen}</p>
+          <Segs label={AT.set.regen} items={[["off", AT.set.regenOf.off], ["on", AT.set.regenOf.on]] as const} value={b.regen ? "on" : "off"} onPick={(x) => one({ regen: x === "off" ? 0 : b.regen || REVIVE.regen.min * dir })} testId="rule-bar-regen" />
+          {b.regen ? <Step label={`${AT.set.regenN} ${dir < 0 ? "−" : "+"}`} value={Math.abs(b.regen)} min={REVIVE.regen.min} max={REVIVE.regen.max} step={REVIVE.regen.step} unit="" onChange={(n) => one({ regen: n * dir })} testId="rule-bar-regen-n" /> : null}
         </>
       ) : null}
       {errors.bars ? <p className={styles.err}>{errors.bars}</p> : null}
+    </>
+  );
+}
+
+/** 사망 · 부활(W8-①-나 · 시안 11-1 chr "사망") — 부활 버튼 · 부활하면 체력 · 사망한 뒤 새 캐릭터 */
+export function DeadSub({ dr }: { dr: WorldDraft }) {
+  const { now: f, set: put } = dr;
+  return (
+    <>
+      {!f.bars.hp.on ? <p className={styles.small}>{AT.set.hpOff}</p> : null}
+      <p className={set.lab}>{AT.set.button}</p>
+      <Segs label={AT.set.button} items={REVIVES.map((k) => [k, AT.set.of[k]] as const)} value={f.revive} onPick={(revive) => put({ revive })} testId="rule-revive" />
+      <p className={styles.small}>{AT.set.note[f.revive]}</p>
+      {f.revive !== "off" ? <Step label={AT.set.hp} value={f.reviveV} min={REVIVE.hp.min} max={REVIVE.hp.max} unit="" onChange={(reviveV) => put({ reviveV })} testId="rule-revive-hp" /> : null}
+      <Toggle on={f.newChar} label={AT.set.newChar} sub={f.newChar ? AT.set.newNote.on : AT.set.newNote.off} onChange={(newChar) => put({ newChar })} testId="rule-new-char" />
     </>
   );
 }

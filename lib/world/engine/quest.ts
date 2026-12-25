@@ -81,7 +81,7 @@ function mark(s: Sheet, kit: Pick<Kit, "quest" | "questOn">, hit: (g: Goal) => b
     const r = rowOf(out, q.id);
     const add = q.goals.filter((g) => hit(g) && !r.prog.includes(goalKey(g))).map(goalKey);
     // GM이 그사이 완수 조건을 바꿨으면 없어진 조건의 자취는 같이 치워요
-    if (add.length) out = setRow(out, q.id, { ...r, prog: [...r.prog.filter((k) => q.goals.some((g) => goalKey(g) === k)), ...add] });
+    if (add.length) out = setRow(out, q.id, { ...r, prog: [...r.prog.filter((k) => q.goals.some((g) => goalKey(g) === (KILL.exec(k)?.[1] ?? k))), ...add] });
   }
   return out;
 }
@@ -91,11 +91,32 @@ export const markPlace = (s: Sheet, kit: Pick<Kit, "quest" | "questOn">, place: 
 /** 그 스탯의 판정에 성공했어요(숨긴 판정은 안 세요 — 진행도로 결과가 새지 않게 · D11-W6-2 6장 10번) */
 export const markRoll = (s: Sheet, kit: Pick<Kit, "quest" | "questOn">, stat: string): Sheet => (stat ? mark(s, kit, (g) => g.k === "roll" && g.x === stat) : s);
 
+/** 처치한 수(W8-①-나) — 진행도에 "kill:적--수" 한 칸으로(적 번호 뒤 빼기 둘) */
+const KILL = /^(kill:.+)--([0-9]{1,5})$/;
+const killsIn = (prog: readonly string[], key: string): number => prog.reduce((a, p) => { const m = KILL.exec(p); return m && m[1] === key ? Math.max(a, Number(m[2])) : a; }, 0);
+/** 이긴 전투의 적들(적 번호 → 수) — 그 적을 처치하는 조건마다 더해요. 조건의 수를 넘으면 거기까지 */
+export function markKill(s: Sheet, kit: Pick<Kit, "quest" | "questOn">, kills: ReadonlyMap<string, number>): Sheet {
+  if (kit.questOn === false || !s.quests) return s;
+  let out = s;
+  for (const q of activeOf(s, kit)) {
+    const r = rowOf(out, q.id);
+    let prog = [...r.prog];
+    for (const x of new Set(q.goals.flatMap((g) => (g.k === "kill" && kills.has(g.x) ? [g.x] : [])))) {
+      const key = goalKey({ k: "kill", x });
+      const need = Math.max(...q.goals.filter((g) => g.k === "kill" && g.x === x).map((g) => g.c));
+      const n = Math.min(need, killsIn(prog, key) + kills.get(x)!);
+      prog = [...prog.filter((p) => KILL.exec(p)?.[1] !== key), `${key}--${n}`];
+    }
+    if (prog.length !== r.prog.length || prog.some((p, i) => p !== r.prog[i])) out = setRow(out, q.id, { ...r, prog });
+  }
+  return out;
+}
+
 /** 진행도를 볼 때 필요한 것 — 플래그가 켜져 있나 · 지금 있는 장소 · 그 지역 */
 export type GoalCtx = { flagOn: (flag: string, char: string | null) => boolean; place: string | null; area: string | null };
 export type GoalNow = { g: Goal; have: number; need: number };
 /**
- * 완수 조건마다 지금 얼마나 — 건네기 · 플래그는 지금 셈 · 장소 · 판정은 받은 뒤에 한 것 · 처치는 W8-①부터.
+ * 완수 조건마다 지금 얼마나 — 건네기 · 플래그는 지금 셈 · 장소 · 판정 · 처치는 받은 뒤에 한 것.
  * team = 같이 하는 사람들(나 포함 — teamOf): 건네기는 모두의 것을 더하고, 나머지는 한 명이라도 했으면 채운 것(D11-W6-2 11장)
  */
 export function goalsNow(q: QuestDef, s: Sheet, x: GoalCtx, team: readonly Sheet[] = [s]): GoalNow[] {
@@ -106,7 +127,7 @@ export function goalsNow(q: QuestDef, s: Sheet, x: GoalCtx, team: readonly Sheet
       : g.k === "flag" ? Number(team.some((t) => x.flagOn(g.x, t.id)))
       : g.k === "place" ? Number(done || g.x === x.place || (x.area !== null && g.x === x.area))
       : g.k === "roll" ? Number(done)
-      : 0;
+      : Math.min(g.c, Math.max(0, ...team.map((t) => killsIn(rowOf(t, q.id).prog, goalKey(g)))));
     return { g, have, need: g.c };
   });
 }

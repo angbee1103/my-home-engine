@@ -1,6 +1,7 @@
 import "server-only";
 import { defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike } from "@/lib/server/ids";
+import { bondHeal, bondLines } from "../../engine/bond";
 import { heal } from "../../engine/heal";
 import { turnOver } from "../../engine/lively";
 import { emit } from "../../engine/run";
@@ -29,7 +30,7 @@ export const w_heal = defineDoor<In & { what: BarKey; to: string; lv: number }, 
   run: (ctx, input) =>
     sysDoor(ctx, "w_heal", "heal", input, [], ({ x, me, s }) => {
       const kit = x.l.w.kit;
-      if (stunned(s, "talk") && s.fx.some((f) => f.k === "stun" && f.pick === "all")) {
+      if (stunned(s, "all", kit)) {
         x.b.sheets.set(me, turnOver(s, kit));
         return { res: { win: false, text: RT.stuck } };
       }
@@ -40,6 +41,8 @@ export const w_heal = defineDoor<In & { what: BarKey; to: string; lv: number }, 
       x.b.sheets.set(input.to, got.to);
       if (input.to !== me) x.b.sheets.set(me, got.me);
       emit(x.b, kit, { room: x.b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: got.text });
+      // 남을 실제로 낫게 했으면 유대(W8-①-나 — 단계가 오르거나 협동 스킬이 열릴 때만 한 줄)
+      for (const t of bondLines(bondHeal(x.b.sheets, kit, me, got.changes), (id) => x.b.sheets.get(id)?.name ?? "", kit)) emit(x.b, kit, { room: x.b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: t });
       return { res: { win: true, text: got.text } };
     }),
 });

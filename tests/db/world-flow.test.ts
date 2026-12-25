@@ -437,6 +437,7 @@ describe("흐름 블록 — 진짜 문으로", () => {
     }
     const all = (await page("member1")).lines.map((l) => l.text);
     expect(all.some((t) => t.includes("아직 돌릴 수 없는 블록"))).toBe(false);
-    expect(all).toContain("2일차가 시작됐어요");
+    // 연습 진입이 많아져서 첫 쪽에는 안 남을 수 있어요
+    expect((await sql`select 1 from app.w_messages where room_id = ${R.open} and body = '2일차가 시작됐어요'`).length).toBeGreaterThan(0);
   });
 });

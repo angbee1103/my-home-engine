@@ -19,7 +19,7 @@ import { skillNeedsOf } from "../skills";
 import type { CharState } from "../../keys";
 import type { ApplyState, GmOffer, MyChar, WaitingChar, WorldCard, WorldDetail, WorldFace, WorldList } from "../../types";
 import { charStats } from "../chars";
-import { WORLD_OFF, done, iso, readWorldHome, type Raw } from "../common";
+import { freshStart, WORLD_OFF, done, iso, readWorldHome, type Raw } from "../common";
 import { keepsPrefs, noticeMark } from "./prefs";
 import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
@@ -135,6 +135,11 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
   mode: "read",
   open: "anyone",
   input: (args) => ({ ok: true, value: { id: args[0] } }),
+  // 사망한 캐릭터를 한 사람당 수에서 빼나(W8-①-나) — 규칙 묶음은 내려가면 못 읽어요
+  prep: async (ctx, input, keep) => {
+    keep.fresh = isIdLike(input.id) && (await freshStart(ctx.tx, input.id));
+    return {};
+  },
   run: async (ctx, input) => {
     const { tx, viewer: v } = ctx;
     if (!(await readWorldHome(tx)).on) return WORLD_OFF;
@@ -154,8 +159,8 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
     const chars =
       v.id === null
         ? []
-        : ((await tx`select id, name, state, reject_reason, pic from app.w_characters where world_id = ${id} and owner_id = ${v.id} order by created_at, id`) as unknown as Raw[]).map(
-            (c): MyChar => ({ id: c.id as string, name: c.name as string, state: c.state as CharState, why: (c.reject_reason as string | null) ?? null, pic: readCharPic(c.pic) }),
+        : ((await tx`select id, name, state, reject_reason, pic, body from app.w_characters where world_id = ${id} and owner_id = ${v.id} order by created_at, id`) as unknown as Raw[]).map(
+            (c): MyChar => ({ id: c.id as string, name: c.name as string, state: c.state as CharState, why: (c.reject_reason as string | null) ?? null, pic: readCharPic(c.pic), dead: c.body === "dead" }),
           );
     const [dr] = v.id === null ? [] : ((await tx`select data ->> 'name' as name from app.w_char_drafts where world_id = ${id} and member_id = ${v.id} and redo_of = ''`) as unknown as Raw[]);
     const apply = chars.some((c) => c.state === "wait") ? "wait" : chars.some((c) => c.state === "rejected") ? "rejected" : dr ? "draft" : null;
@@ -175,6 +180,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
       sys_pic: readSysPic(r.sys_pic) ?? { t: "mark" },
       faces,
       mine: chars,
+      used: chars.filter((c) => !(c.dead && ctx.pre.fresh === true)).length,
       draft: dr ? { name: (dr.name as string | null) ?? "" } : null,
       joined: mine?.part === "in",
       notice_read: keepsPrefs(v) ? (await tx`select 1 from app.w_prefs where world_id = ${id} and member_id = ${v.id} and notice = ${noticeMark(r.notice as string)}`).length > 0 : null,
@@ -186,7 +192,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
       const wait = (await tx`select id, name, owner_id, pic, asked_at, skill_req from app.w_characters where world_id = ${id} and state = 'wait' and owner_id is not null order by asked_at, id`) as unknown as Raw[];
       const who = await names(tx, [...cos.map((c) => c.member_id as string), (p?.gm_offer_to as string | null) ?? null, ...wait.map((c) => c.owner_id as string)]);
       const stats = await charStats(tx, id);
-      const need = await skillNeedsOf(tx, p?.rules, wait.filter((c) => c.skill_req).map((c) => c.id as string));
+      const need = await skillNeedsOf(tx, id, p?.rules, wait.filter((c) => c.skill_req).map((c) => c.id as string));
       const to = p?.gm_offer_to ? who.get(p.gm_offer_to as string) : undefined;
       detail.gm_side = {
         allow_copy: p?.allow_copy === true,

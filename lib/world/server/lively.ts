@@ -6,6 +6,8 @@ import { gaugeFaces, liveDue, liveRows, splitZero, syncPets } from "../engine/li
 import { bars0 } from "../engine/sheet";
 import type { FxRow, GaugeRow, GaugeUse, Kit, PetRow, Sheet } from "../engine/types";
 import type { EffectWorld } from "../engine/valid";
+import { ailDue, ailUse } from "../engine/ail";
+import { ailDefs, ailRow, seenOf } from "./ails";
 import { GAUGE, WAKE } from "../limits";
 import { readGauge, readPet, type PetDef } from "../pets";
 import { readRules } from "../rules";
@@ -52,7 +54,7 @@ export async function turnClock(tx: Tx, world: string, to: string, now: Date): P
       on conflict (world_id) do update set rest_at = ${now}::timestamptz, updated_at = ${now}::timestamptz`;
 }
 /**
- * 지금부터 다시 세요 — 게이지 · 펫 시스템을 다시 켬 · 백업을 들여놓음(며칠 치가 한꺼번에 깎이지 않게). 값은 그대로 두고 "어디까지 셈했나"만 지금으로 옮겨요.
+ * 지금부터 다시 세요 — 게이지 · 펫 · 상태이상 시스템을 다시 켬 · 백업을 들여놓음(며칠 치가 한꺼번에 깎이지 않게). 값은 그대로 두고 "어디까지 셈했나"만 지금으로 옮겨요.
  * 세계의 시계는 안 건드려요(장소 효과의 머문 시간은 그대로 흘러요). 캐릭터를 번호 차례로 잠그고 고쳐요
  */
 export async function restartClock(tx: Tx, worlds: readonly string[], now: Date): Promise<void> {
@@ -65,6 +67,9 @@ export async function restartClock(tx: Tx, worlds: readonly string[], now: Date)
     await tx`
       update app.w_pets set alert_at = alert_at + (${new Date(c.flow)}::timestamptz - hung_at), alert_day = alert_day + ${c.dayN}::integer - hung_day, hung_at = ${new Date(c.flow)}::timestamptz, hung_day = ${c.dayN}::integer
        where world_id = ${world} and hp > 0`;
+    // 상태이상(W8-①-나) — 남은 시간은 그대로 두고 셈하던 자리만 지금으로
+    await tx`
+      update app.w_char_ails set until_at = until_at + (${new Date(c.flow)}::timestamptz - greatest(tick_at, auto_at)), tick_at = ${new Date(c.flow)}::timestamptz, auto_at = ${new Date(c.flow)}::timestamptz where world_id = ${world}`;
     // 옛 백업의 "다음 스토리까지"에는 일차 수가 없어요 — 지금부터 다음 일차까지로(W7-⑥)
     await tx`update app.w_effects set day_n = ${c.dayN}::integer where world_id = ${world} and ends = 'story' and day_n is null`;
   }
@@ -131,7 +136,7 @@ async function catchUp(tx: Tx, world: string, ids: readonly string[], now: Date)
   if (!got.length) return { got, news: [] };
   const l = await loadSheets(tx, world, got, now);
   const moved = await saveSheets(tx, world, l.before, l.now, now);
-  return { got, news: moved.map((id): FaceNews => { const s = l.now.get(id)!; return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits }; }) };
+  return { got, news: moved.map((id): FaceNews => { const s = l.now.get(id)!; return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive }; }) };
 }
 /** 알릴 일이 생길 때가 된 펫(1분 예약 · 세계를 열 때 — letters.ts의 noteDue가 불러요) */
 export async function tickPets(tx: Tx, world: string, now: Date): Promise<void> {
@@ -144,9 +149,9 @@ export async function tickPets(tx: Tx, world: string, now: Date): Promise<void> 
   if (got.length) await tx`update app.w_pets set alert_at = null, alert_day = null where character_id = any(${got}) and (alert_at <= ${new Date(c.flow)} or alert_day <= ${c.dayN})`;
   await sendFaces(tx, news);
 }
-/** 그 세계의 캐릭터 모두의 밀린 게이지 · 배고픔 · 일차가 넘어가 끝난 효과 — 누가 세계를 열 때 · 일차가 넘어간 뒤. 밀린 것이 있는 캐릭터만 실어요 */
+/** 그 세계의 캐릭터 모두의 밀린 상태이상 · 게이지 · 배고픔 · 일차가 넘어가 끝난 효과 — 누가 세계를 열 때 · 일차가 넘어간 뒤. 밀린 것이 있는 캐릭터만 실어요 */
 export async function tickWorld(tx: Tx, world: string, now: Date): Promise<void> {
-  const [w] = (await tx`select w.status, p.rules -> 'sys' as sys from app.w_worlds w join app.w_world_private p on p.world_id = w.id where w.id = ${world}`) as unknown as Raw[];
+  const [w] = (await tx`select w.status, p.rules -> 'sys' as sys, p.rules from app.w_worlds w join app.w_world_private p on p.world_id = w.id where w.id = ${world}`) as unknown as Raw[];
   const sys = readSys(w?.sys);
   if (w?.status !== "live") return;
   const clock = await readClock(tx, world, now);
@@ -154,6 +159,17 @@ export async function tickWorld(tx: Tx, world: string, now: Date): Promise<void>
   const over = ((await tx`
     select distinct e.character_id as id from app.w_effects e join app.w_characters c on c.id = e.character_id
      where e.world_id = ${world} and e.ends = 'story' and e.day_n < ${clock.dayN} and c.state = 'ok' and c.owner_id is not null order by 1 limit ${WAKE.each}`) as unknown as Raw[]).map((r) => r.id as string);
+  // 실제 시간으로 밀린 상태이상(W8-①-나)
+  if (sys.ailment) {
+    const held = (await tx`
+      select a.* from app.w_char_ails a join app.w_characters c on c.id = a.character_id where a.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' order by a.character_id, a.ord limit ${WAKE.each * 10}`) as unknown as Raw[];
+    if (held.length) {
+      const defs = ailDefs((await tx`select id, name, data, hidden from app.w_list_items where id = any(${[...new Set(held.map((h) => h.ail_id as string))]})`) as unknown as Raw[]);
+      const seen = seenOf(w.rules, readRules(w.rules), defs);
+      const use = new Map(defs.map((d) => [d.id, ailUse(d, seen)]));
+      over.push(...[...new Set(held.filter((h) => ailDue([ailRow(h)], (id) => use.get(id), clock.flow)).map((h) => h.character_id as string))].filter((id) => !over.includes(id)).slice(0, WAKE.each));
+    }
+  }
   if (!sys.gauge && !sys.pet) return sendFaces(tx, (await catchUp(tx, world, over, now)).news);
   const defs = (await tx`select id, name, kind, data from app.w_list_items where world_id = ${world} and kind in ('gauge', 'pet') and (kind = 'pet' or not hidden) order by ord, name, id`) as unknown as Raw[];
   const gauges = sys.gauge ? defs.filter((d) => d.kind === "gauge").slice(0, GAUGE.max).map((d) => readGauge(d.id as string, d.name as string, d.data)) : [];
@@ -188,7 +204,7 @@ export async function liveFaces(tx: Tx, world: string, now: Date): Promise<Recor
   const kit = {
     rules, item: () => undefined, method: () => "use", now: now.getTime(), roll: (n: number, m: number) => Math.round((n * (m + 1)) / 2), id: () => "face", battle: false,
     live: {
-      gauges: sys.gauge ? gaugeUses(list.filter((d) => d.kind === "gauge"), { stats: rules.stats, traits: rules.traits, bars: rules.bars }) : [], petOn: sys.pet, pet: (id: string) => pets.get(id), ...clock,
+      gauges: sys.gauge ? gaugeUses(list.filter((d) => d.kind === "gauge"), seenOf(raw, rules, [])) : [], petOn: sys.pet, pet: (id: string) => pets.get(id), ...clock,
       mates: new Map(lines.map((x) => [x.char, x.together])), far: [], petFx: new Map(),
     },
   } as unknown as Kit;

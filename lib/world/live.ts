@@ -56,7 +56,10 @@ export function readFaces(p: unknown): FaceNews[] {
     const worn = f.worn.flatMap((w) => (w && typeof w.slot === "string" && typeof w.at === "number" && typeof w.n === "string" ? [{ slot: w.slot, at: w.at, n: w.n, pic: typeof w.pic === "string" ? w.pic : null }] : []));
     // 생존 게이지(W7-④) — 있을 때만(끈 세계에는 칸이 없어요)
     const gauges = Array.isArray(f.gauges) ? f.gauges.flatMap((g) => (g && typeof g.id === "string" && typeof g.n === "string" && typeof g.v === "number" ? [{ id: g.id, n: g.n, v: g.v }] : [])) : [];
-    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null, ...(gauges.length ? { gauges } : {}) }, stats: n.stats, traits: n.traits }];
+    // 상태이상(W8-①-나) — 있을 때만
+    const text = (v: unknown): v is string => typeof v === "string";
+    const ails = Array.isArray(f.ails) ? f.ails.flatMap((a) => (a && text(a.id) && text(a.n) && text(a.mark) && text(a.d) && text(a.eff) && text(a.act) && typeof a.lv === "number" ? [{ id: a.id, n: a.n, mark: a.mark, d: a.d, eff: a.eff, act: a.act, lv: a.lv, left: typeof a.left === "number" ? a.left : null, until: text(a.until) ? a.until : null }] : [])) : [];
+    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null, ...(gauges.length ? { gauges } : {}), ...(ails.length ? { ails } : {}) }, stats: n.stats, traits: n.traits, ...(typeof n.dead === "boolean" ? { dead: n.dead } : {}) }];
   });
 }
 export function readTyping(p: unknown): { c: string; on: boolean } | null {

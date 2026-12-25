@@ -115,11 +115,11 @@ test("GM 창: 말이 안 되는 것은 고르는 칸에 없어요 — %와 적 �
   expect(await opts(d, "eff-kind")).toEqual(["num"]);
   await k.selectOption("stun");
   expect(await opts(d, "eff-pick")).toEqual(["all", "battle", "move", "item"]);
-  // 적에게만 되는 효과 — 적만 · 붙일 수는 있지만 아직 못 써요
+  // 적에게만 되는 효과 — 적만 · 전투의 행동 줄에서 써요(W8-①-나)
   await k.selectOption("aoe");
   expect(await opts(d, "eff-tg")).toEqual(["foe1", "foeN", "foes"]);
   await d.getByTestId("eff-v").fill("5");
-  await expect(d.getByTestId("skill-set-kind")).toContainText("아직 쓸 수 없는 효과가 있어요");
+  await expect(d.getByTestId("skill-set-kind")).toContainText("전투의 행동 줄에서 쓰는 스킬이에요");
   // 빼기 + 스탯 — 스탯도 같이 빼요
   await k.selectOption("hp");
   await d.getByTestId("eff-sign").selectOption("-1");
@@ -164,8 +164,8 @@ test("GM 창(폰): 고른 여러 명 — 몇 명까지 · 한 명과 못 섞음 
   await g.page.getByTestId("skill-edit").click();
   await expect(g.page.getByTestId("skill-set").getByTestId("eff-tgn").first()).toHaveValue("2");
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
-  // 아직 안 되는 효과가 든 스킬 하나
-  await door(g.page, "w_skill_set", [id["이슬"], null, { n: "강타", eff: [{ k: "atk", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "turn", durN: 2, cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 }]);
+  // 아직 안 되는 효과가 든 스킬 하나(변이 = W8-②)
+  await door(g.page, "w_skill_set", [id["이슬"], null, { n: "해독 시도", eff: [{ k: "mut_cure", pick: "", tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 }]);
 });
 
 test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 이 창에 없는 조각으로 보이고 뺄 수 있어요 · 이제 못 고르는 값은 보여 주고 까닭을 알려요", async ({ browser }) => {
@@ -225,8 +225,8 @@ test("쓰는 창: 이름을 눌러 두 명까지 골라 써요 · 한 명만 골
   await c.page.locator('[data-testid="play-tab-status"]:visible').click();
   await expect(effects(c.page), "새로 열어도 같아요").toHaveText("힘 +4 · 둘러앉기 ×2 · 3턴");
   // 아직 안 되는 효과가 든 스킬 — [쓰기]가 없고 까닭이 보여요
-  await p.getByTestId("skill-row-head").filter({ hasText: "강타" }).click();
-  await expect(p.getByTestId("skill-why")).toContainText("아직 쓸 수 없는 효과가 있어요 — 전투와 회복이 생기면 돼요");
+  await p.getByTestId("skill-row-head").filter({ hasText: "해독 시도" }).click();
+  await expect(p.getByTestId("skill-why")).toContainText("아직 쓸 수 없는 효과가 있어요");
   await expect(p.getByTestId("skill-use")).toHaveCount(0);
   await shot(m.page, "06-later");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);

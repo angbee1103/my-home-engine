@@ -1,7 +1,7 @@
 "use client";
 /**
  * 전투의 행동 줄(W8-① · 시안 World-Battle `.bab` · 총과 탄환은 확정 2026-12-25 시안 · D11-W8-1 2장) — 입력 칸 바로 위. 전투 중인 내 캐릭터가 있을 때 진입 버튼 줄 자리에 떠요.
- * - 탭: 공격(무엇으로 · 탄환 · 대상) · 아이템 · 회복 · 도주. 전투 스킬은 W8-①-나가 더해요.
+ * - 탭: 공격(무엇으로 · 탄환 · 대상) · 아이템 · 회복 · 스킬(W8-①-나) · 도주. 부활이 든 것은 이 방의 사망한 사람만 골라요.
  * - 고른 행동은 서버에만 있고 나에게만 보여요. 낸 뒤에도 결과가 나기 전까지 [다시 고르기]로 바꿀 수 있어요.
  * - 피해 · 남은 탄환은 서버가 셈해요 — 여기 숫자는 미리 보는 것이에요.
  */
@@ -13,12 +13,13 @@ import type { BattleAct, BattleMine, BattleView } from "@/lib/world/battleCard";
 import type { BarKey } from "@/lib/world/keys";
 import type { Act } from "@/lib/world/engine/run";
 import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
+import { whySkill } from "@/lib/world/textBond";
 import { PickName } from "../PickName";
 import css from "./battle.module.css";
 import styles from "./play.module.css";
 
 const T = FT.act;
-type Tab = "hit" | "item" | "heal" | "flee";
+type Tab = "hit" | "item" | "heal" | "skill" | "flee";
 type Props = { bt: BattleView; me: BattleMine; /** 내 캐릭터가 여럿이면 바꿔 고르기 */ mine: BattleMine[]; onMe: (id: string) => void; aim: string | null; onAim: (id: string | null) => void; onAnswer: (block: string, act: Act, char: string | null) => Promise<void> };
 
 export function BattleBar(p: Props) {
@@ -39,16 +40,32 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
   const [ammo, setAmmo] = useState(gun?.ammo.some((a) => a.id === last.ammo) ? last.ammo : (gun?.ammo[0]?.id ?? ""));
   const [row, setRow] = useState("");
   const [to, setTo] = useState(me.id);
+  const [sid, setSid] = useState("");
+  const [down, setDown] = useState("");
+  const [tos, setTos] = useState<string[]>([]);
+  const [hits, setHits] = useState<string[]>([]);
   const [hk, setHk] = useState<BarKey | "">(me.heals[0]?.k ?? "");
   const [lv, setLv] = useState(0);
   const shot = gun?.ammo.find((a) => a.id === ammo) ?? gun?.ammo[0];
   const item = me.items?.find((i) => i.row === row);
   const h = me.heals.find((x) => x.k === hk) ?? me.heals[0];
   const foe = bt.foes.some((f) => f.id === aim) ? aim : null;
-  const tabs = ([["hit", true], ["item", me.items !== null], ["heal", me.heals.length > 0], ["flee", true]] as const).filter(([, on]) => on).map(([k]) => k);
+  const sk = me.skills.find((k) => k.id === sid);
+  // 부활의 대상 — 고른 사람이 그사이 살아났으면 첫 사람으로
+  const back = bt.downs.some((d) => d.id === down) ? down : (bt.downs[0]?.id ?? "");
+  const picks = tos.filter((id) => (sk?.back ? bt.downs : bt.who).some((x) => x.id === id)).slice(0, sk?.aims ?? 0);
+  const many = (max: number) => hits.filter((id) => bt.foes.some((f) => f.id === id)).slice(0, max);
+  /** 고를 적 — 1마리면 공격 대상과 같은 값(안 고르면 무작위) · 여러 마리면 따로 고른 것 */
+  const foesOf = (n: number) => (n > 1 ? many(n) : n === 1 && foe ? [foe] : []);
+  const itemFoes = foesOf(item?.foes ?? 0);
+  const itemOk = !!item && !(item.back && !back) && !((item.foes ?? 0) > 1 && !itemFoes.length);
+  const skTo = !sk?.aims ? [] : sk.aims > 1 ? picks : sk.back ? (back ? [back] : []) : [to];
+  const skOk = !!sk && !sk.why && !(sk.aims && !skTo.length) && !(sk.foes > 1 && !many(sk.foes).length);
+  const tabs = ([["hit", true], ["item", me.items !== null], ["heal", me.heals.length > 0], ["skill", me.skills.length > 0], ["flee", true]] as const).filter(([, on]) => on).map(([k]) => k);
   const act: BattleAct | null =
     tab === "hit" ? (way === "gun" && gun ? { t: "gun", foe, ammo: shot?.id ?? null } : { t: "hit", foe })
-    : tab === "item" ? (item ? { t: "item", row: item.row, to: item.aim ? to : null } : null)
+    : tab === "item" ? (item && itemOk ? { t: "item", row: item.row, to: item.aim ? (item.back ? back : to) : null, ...(itemFoes.length ? { foes: itemFoes } : {}) } : null)
+    : tab === "skill" ? (sk && skOk ? { t: "skill", id: sk.id, to: skTo, foes: foesOf(sk.foes) } : null)
     : tab === "heal" ? (h ? { t: "heal", k: h.k, to, lv: Math.min(lv, h.dice.length - 1) } : null)
     : { t: "flee" };
   const send = async () => {
@@ -72,6 +89,25 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
       </div>
     </div>
   );
+  /** 여러 개 고르기 — 다 찼으면 안 고른 것은 못 눌러요 */
+  const multi = (label: string, list: readonly { id: string; n: string }[], cur: readonly string[], max: number, set: (l: string[]) => void, testId: string) => (
+    <div className={css.row}>
+      <span>{label}</span>
+      <div className={styles.people} data-k="seg" role="group" aria-label={label} data-testid={testId}>
+        {list.map((x) => {
+          const on = cur.includes(x.id);
+          return (
+            <button key={x.id} type="button" aria-pressed={on} disabled={!on && cur.length >= max} onClick={() => set(on ? cur.filter((y) => y !== x.id) : [...cur, x.id])}>
+              {x.n}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  const foePick = bt.foes.length > 1 ? segs(T.target, [{ id: "", n: T.any }, ...bt.foes.map((f) => ({ id: f.id, n: f.n }))], foe ?? "", (id) => onAim(id || null), "battle-aim") : null;
+  const foeRow = (n: number) => (n > 1 ? multi(T.foesMany(n, many(n).length), bt.foes, many(n), n, setHits, "battle-foes") : n === 1 ? foePick : null);
+  const downRow = bt.downs.length ? segs(T.down, bt.downs, back, setDown, "battle-down") : <p className={css.say}>{T.noDown}</p>;
   const people = segs(T.toWho, bt.who.map((w) => ({ id: w.id, n: w.id === me.id ? FT.heal.me(w.n) : w.n })), to, setTo, "battle-to");
   const picked = me.act ? sayOf(me.act, me, bt) : "";
   return (
@@ -118,7 +154,7 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
                     )
                   : null}
                 {way === "gun" && gun?.ammo.length ? segs(T.ammo, gun.ammo.map((a) => ({ id: a.id, n: T.rounds(a.n, a.c), sub: T.dmg(dmgText(a.dmg)) })), shot?.id ?? "", setAmmo, "battle-ammo") : null}
-                {bt.foes.length > 1 ? segs(T.target, [{ id: "", n: T.any }, ...bt.foes.map((f) => ({ id: f.id, n: f.n }))], foe ?? "", (id) => onAim(id || null), "battle-aim") : null}
+                {foePick}
                 <p className={css.say} data-testid="battle-say">
                   {way === "gun" && gun ? (shot ? T.shotSay(dmgRange(shot.dmg), shot.n, shot.c) : T.strikeSay(dmgRange(gun.hit))) : `${T.weapon(me.weapon)} · ${me.atk} · ${me.crit}`}
                 </p>
@@ -128,7 +164,8 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
               me.items?.length ? (
                 <>
                   <PickName label={T.pickItem} value={row} options={me.items.map((i) => ({ id: i.row, n: T.itemOf(i.n, i.c) }))} onPick={setRow} testId="battle-item" />
-                  {item?.aim ? people : null}
+                  {item?.aim ? (item.back ? downRow : people) : null}
+                  {item?.foes ? foeRow(item.foes) : null}
                   <p className={css.say}>{T.itemNote}</p>
                 </>
               ) : (
@@ -141,6 +178,20 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
                 {segs(FT.heal.lv, h.dice.map((d, i) => ({ id: String(i), n: FT.heal.lvOf(i + 1, d) })), String(Math.min(lv, h.dice.length - 1)), (id) => setLv(Number(id)), "battle-heal-lv")}
                 {people}
                 <p className={css.say}>{`${h.n} · ${FT.heal.calc(h.statN, h.sv, h.dice[Math.min(lv, h.dice.length - 1)]!, h.k === "pol")}`}</p>
+              </>
+            ) : null}
+            {tab === "skill" ? (
+              <>
+                {segs(T.pickSkill, me.skills.map((k) => ({ id: k.id, n: k.n, sub: k.why ? whySkill(k.why) : k.cnt })), sid, setSid, "battle-skill")}
+                {sk && !sk.why ? (
+                  <>
+                    {sk.aims > 1 ? multi(T.toMany(sk.aims, picks.length), sk.back ? bt.downs : bt.who, picks, sk.aims, setTos, "battle-to-many") : sk.aims ? (sk.back ? downRow : people) : null}
+                    {foeRow(sk.foes)}
+                  </>
+                ) : null}
+                <p className={css.say} data-testid="battle-skill-say">
+                  {sk ? (sk.why ? `${whySkill(sk.why)} · ${sk.eff ?? ""}` : T.skillSay(sk.eff ?? "", sk.cnt ?? "", sk.cost ?? "")) : T.skillNote}
+                </p>
               </>
             ) : null}
             {tab === "flee" ? <p className={css.say}>{T.fleeSay(me.flee.stat, me.flee.sv, me.flee.die, me.flee.dc)}</p> : null}
@@ -156,13 +207,15 @@ function Bar({ bt, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last, onL
 }
 /** 낸 행동을 한 줄로(나에게만) */
 function sayOf(a: BattleAct, me: BattleMine, bt: BattleView): string {
-  const who = (id: string | null) => bt.who.find((w) => w.id === id)?.n ?? "";
+  const who = (id: string | null) => [...bt.who, ...bt.downs].find((w) => w.id === id)?.n ?? "";
+  const foes = (ids: readonly string[]) => ids.map((id) => bt.foes.find((f) => f.id === id)?.n ?? "");
   if (a.t === "hit" || a.t === "gun") {
     const how = a.t === "hit" ? T.weapon(me.weapon) : a.ammo ? `${T.shoot(me.gun?.n ?? "")} · ${me.gun?.ammo.find((x) => x.id === a.ammo)?.n ?? ""}` : T.strike(me.gun?.n ?? "");
     const f = bt.foes.find((x) => x.id === a.foe);
     return `${how} · ${f ? T.aimed(f.n) : T.random}`;
   }
-  if (a.t === "item") return [T.tab.item, me.items?.find((i) => i.row === a.row)?.n ?? "", who(a.to)].filter(Boolean).join(" · ");
+  if (a.t === "item") return [T.tab.item, me.items?.find((i) => i.row === a.row)?.n ?? "", who(a.to), ...foes(a.foes ?? [])].filter(Boolean).join(" · ");
+  if (a.t === "skill") return [T.tab.skill, me.skills.find((k) => k.id === a.id)?.n ?? "", ...a.to.map(who), ...foes(a.foes)].filter(Boolean).join(" · ");
   if (a.t === "heal") return [T.tab.heal, me.heals.find((h) => h.k === a.k)?.n ?? "", who(a.to), FT.heal.lvN(a.lv + 1)].filter(Boolean).join(" · ");
   return T.tab.flee;
 }

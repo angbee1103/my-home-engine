@@ -120,6 +120,7 @@ export type WorldReason =
   | "skill_later" /** 아직 안 되는 효과(전투 · 회복 …)가 든 스킬 */
   | "target_many" /** 고른 사람이 그 스킬이 정한 수보다 많음(그사이 GM이 바꿈 · Y145) */
   | "skill_always" | "skill_bat" | "skill_cnt" | "skill_cost" /** 늘 붙어 있는 스킬 · 전투용 · 횟수 끝 · 비용 모자람(Y139 · R41) */
+  | "skill_out" | "skill_no" | "pet_fight" /** 전투 밖에서만 쓰는 스킬 · 전투에서 지금 못 쓰는 스킬(남의 스킬까지 같은 답) · 싸우는 펫이 없음(W8-①-나) */
   | "skill_need" /** 스킬 효과를 붙여야 승인할 수 있어요(D11-W7-4 2장 ②) */
   | "pins_full" /** 더 고정할 수 없음 */
   | "draw_gone" /** 뽑을 수 없는 카드(없음 · 받는 사람이 아님 · 이미 닫힘 — 모두 같은 답 · Y143) */
@@ -129,6 +130,7 @@ export type WorldReason =
   | "in_battle" /** 전투 중 — 물건 쓰기 · 장착 · 회복 · 스킬은 행동 줄에서만(Y155) */
   | "battle_paused" /** GM이 전투를 멈춤 */
   | "item_no" /** 전투에서 못 쓰는 물건 */
+  | "revive_off" | "revive_busy" /** 부활을 끈 세계 · 그 방이 전투 중(Y160 — W8-①-나) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -244,6 +246,8 @@ type WorldTargets = {
   "gacha.act": ItemTarget;
   /** 전투 밖 회복(+ 메뉴 — W8-①) */
   "heal.act": ItemTarget;
+  /** 부활 버튼(W8-①-나) — how = GM 쪽이 / 본인이 · mode = 세계 설정 "부활 버튼" */
+  "char.revive": ItemTarget & { how: "gm" | "self"; mode: "off" | "gm" | "self" };
   /** 스킬 효과 붙이기 · 고치기(GM 쪽 — 기다리는 캐릭터와 승인된 캐릭터 · D6a 5-1) */
   "skill.set": WorldTarget & { state: CharState };
   "farm.act": ItemTarget;
@@ -339,6 +343,15 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "skill.set":
       if (!memberish(v) || !gmSide(w.seat) || (target as WorldTargets["skill.set"]).state === "rejected") return HIDDEN;
       return playing(w) ? OK : stop("world_done");
+    case "char.revive": {
+      const m = target as WorldTargets["char.revive"];
+      const gm = gmSide(w.seat) && memberish(v);
+      if (w.status === "prep" || !(m.how === "gm" ? gm : m.own && (gm || player(v, w)))) return HIDDEN;
+      if (!playing(w)) return stop("world_done");
+      if (m.done) return stop("room_done");
+      if (m.mode === "off" || (m.how === "self" && m.mode !== "self")) return stop("revive_off");
+      return !m.in_room ? stop("not_in_room") : m.body !== "dead" ? stop("late") : OK;
+    }
     case "char.edit":
     case "char.cancel":
     case "char.redo": {

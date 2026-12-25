@@ -388,15 +388,28 @@ export const GACHA = {
   name: 20, rows: 40, c: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, costN: { min: 1, max: 99_999 }, costIN: { min: 1, max: 20 }, ceilN: { min: 2, max: 300 }, per: 10, merge: 10, parts: 1_000_000,
 } as const;
 
+/* ── 상태이상 · 부활(W8-①-나 · 기획서 11장 · 시안 World-Mgr `KD.ai` · World-Set `bars` · `revive` · D11-W8-1b) ── */
+
+/**
+ * 상태이상 — name · mark · d · act = 이름 · 표시 글자 · 설명 · 푸는 행동의 글자 수 · durN(durN0) = 지속 · auto = 저절로 풀릴 확률 % · stackN(stackN0) = 최대 몇 겹 · tickN(tickN0) = 실제 몇 분마다 ·
+ * eff · cure = 효과 · 푸는 아이템 줄 수 · left = 늘어난 남은 턴의 끝 · catchUp = 한 번에 셈하는 밀린 차례의 끝 · each = 한 캐릭터에게 걸린 수(안전 끝)
+ */
+export const AIL = {
+  name: 10, mark: 2, d: 120, act: 20, durN: { min: 1, max: 999 }, durN0: 3, auto: { min: 0, max: 100 }, stackN: { min: 2, max: 20 }, stackN0: 3, tickN: { min: 1, max: 1440 }, tickN0: 30,
+  eff: 12, cure: 6, left: 9999, catchUp: 600, each: 30,
+} as const;
+/** 부활하면 체력(reviveV — 처음 값) · 잠잘 때마다 저절로 회복(체력 · 정신력은 +, 오염도는 − · 0 = 끔) */
+export const REVIVE = { hp: { min: 1, max: 100 }, hp0: 50, regen: { min: 5, max: 50, step: 5 } } as const;
+
 /* ── 회복 · 전투(W8-① · 기획서 8장 · 시안 World-Battle · World-Set `W0.combat` · `W0.heal` · World-Mgr `KD.en` · D11-W8-1) ── */
 
 /**
  * 전투 — name = 적 이름 · hp · atkN(한 라운드에 때리는 수) · text = 지문 글자 · lines = 공격 지문 줄 · eff = 효과 줄 · weak · weakM = 약점 줄 · 배수 ·
- * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · am = 총 하나에 맞는 탄환 가지 수
+ * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · multi = 한 라운드에 때리는 끝(연속 공격) · am = 총 하나에 맞는 탄환 가지 수
  */
 export const BATTLE = {
   name: 20, hp: { min: 1, max: 99_999 }, hp0: 20, atkN: { min: 1, max: 5 }, text: 80, lines: 8, eff: 4, weak: 6, weakM: { min: 1, max: 10 }, foes: 20, hits: 3,
-  turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6,
+  turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6, multi: 5, taken: 1_000_000,
 } as const;
 /** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;

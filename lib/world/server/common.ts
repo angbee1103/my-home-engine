@@ -8,6 +8,7 @@ import { isIdLike } from "@/lib/server/ids";
 import { gmSide, seeWorld, type WorldAnswer, type WorldReason, type WorldTarget } from "../can";
 import { readDesign, type WorldDesign } from "../design";
 import { WORLD_FONTS, WORLD_MAKERS, type Seat, type WorldFont, type WorldMakers, type WorldStatus } from "../keys";
+import { readRules } from "../rules";
 import type { WorldHome } from "../types";
 import { cut } from "./live";
 import { claimRequest, finishRequest, isRequestKey, lockInOrder } from "./once";
@@ -63,6 +64,11 @@ async function seatOf(tx: Tx, v: Viewer, worldId: string, gmId: string | null): 
   return p.part === "in" ? "in" : p.part === "invited" ? "invited" : null;
 }
 
+/** 사망한 캐릭터를 한 사람당 수에서 빼나(세계 설정 "사망 후 새 캐릭터" — W8-①-나 · Y159) */
+export async function freshStart(tx: Tx, world: string): Promise<boolean> {
+  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world}`) as unknown as Raw[];
+  return readRules(p?.rules).newChar;
+}
 async function readLine(tx: Tx, v: Viewer, id: string): Promise<WorldLine | null> {
   const [r] = (await tx`
     select w.*, b.view as board_view from app.w_worlds w join app.boards b on b.id = w.board_id
@@ -72,7 +78,7 @@ async function readLine(tx: Tx, v: Viewer, id: string): Promise<WorldLine | null
     select count(*) filter (where part = 'in')::int as n, coalesce(array_agg(member_id) filter (where co_gm), '{}') as cogms,
            coalesce(bool_or(part = 'in' and member_id = ${v.id}), false) as joined
     from app.w_world_people where world_id = ${id}`) as unknown as Raw[];
-  const [m] = (await tx`select count(*)::int as n from app.w_characters where world_id = ${id} and owner_id = ${v.id}`) as unknown as Raw[];
+  const [m] = (await tx`select count(*)::int as n from app.w_characters where world_id = ${id} and owner_id = ${v.id} ${(await freshStart(tx, id)) ? tx`and body <> 'dead'` : tx``}`) as unknown as Raw[];
   const gm = (r.gm_id as string | null) ?? null;
   return {
     id,

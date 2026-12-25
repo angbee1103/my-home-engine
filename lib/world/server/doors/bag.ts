@@ -6,10 +6,12 @@ import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/s
 import { isIdLike } from "@/lib/server/ids";
 import { bagOf, faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
-import { dropItem, effectsOf, equipItem, unequipItem, useItem } from "../../engine/bag";
+import { dropItem, effectsOf, equipItem, revives, unequipItem, useItem } from "../../engine/bag";
 import { stunned } from "../../engine/sheet";
 import { syncPets, takeSay, turnOver } from "../../engine/lively";
 import { LV } from "../../textPet";
+import { AT } from "../../textAil";
+import { takeAil } from "../../engine/ail";
 import { petNews } from "../lively";
 import { anyFighting, fallIn } from "../battle";
 import { ringDue } from "../letters";
@@ -18,10 +20,13 @@ import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { readLists } from "../../items";
 import { readSys } from "../../rollRules";
+import { readRules } from "../../rules";
+import { combatSetOf, type CombatSet } from "../../battleSet";
 import { BT } from "../../textBag";
 import type { BagDone, CharBag, FaceNews, ItemPick } from "../../types";
 import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
 import { addLine, sysLine } from "../lines";
+import { bondLines, type BondChange } from "../../engine/bond";
 import { favorLines } from "../../engine/mpc";
 import { sendFaces } from "../live";
 import { myTrades } from "../trades";
@@ -59,8 +64,8 @@ export const w_bag = defineDoor<{ char: unknown }, CharBag>({
   },
 });
 
-/** (GM 쪽) 세계 설정 · 스킬 효과 붙이기 창에서 고르는 아이템과 생존 게이지(그 시스템을 켠 세계만 — W7-⑤) — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
-export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string; gauges: { id: string; n: string }[] }>({
+/** (GM 쪽) 세계 설정 · 스킬 효과 붙이기 창에서 고르는 아이템 · 생존 게이지 · 상태이상(그 시스템을 켠 세계만 — W7-⑤) — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
+export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; crit: CombatSet["crEff"] }>({
   name: "w_items",
   mode: "read",
   open: "signed_in",
@@ -70,11 +75,12 @@ export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: st
     const w = await peekWorld(ctx, id);
     if (isFail(w)) return w;
     if (!gmSide(w.t.seat) || worldCan(v, "world.config", w.t).result !== "ok") return FORBIDDEN;
-    const [p] = (await tx`select rules -> 'lists' as lists, rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
+    const [p] = (await tx`select rules, rules -> 'lists' as lists, rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
     const lists = readLists(p?.lists);
     const rows = (await tx`select id, name, data ->> 'cat' as cat from app.w_list_items where world_id = ${w.id} and kind = 'item' and not hidden order by ord, name, id`) as unknown as Raw[];
     const gauges = readSys(p?.sys).gauge ? ((await tx`select id, name from app.w_list_items where world_id = ${w.id} and kind = 'gauge' and not hidden order by ord, name, id`) as unknown as Raw[]) : [];
-    return done({ gauges: gauges.map((g) => ({ id: g.id as string, n: g.name as string })), items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
+    const ails = readSys(p?.sys).ailment ? ((await tx`select id, name from app.w_list_items where world_id = ${w.id} and kind = 'ailment' and not hidden order by ord, name, id`) as unknown as Raw[]) : null;
+    return done({ ails: ails && ails.map((g) => ({ id: g.id as string, n: g.name as string })), revive: readRules(p?.rules).revive !== "off", crit: combatSetOf(p?.rules).crEff, gauges: gauges.map((g) => ({ id: g.id as string, n: g.name as string })), items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
   },
 });
 
@@ -93,6 +99,13 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
     await addLine(tx, l.room!.id, now, { kind: "sys", by: null, text: LV.zeroLine(s.name, s.gsay), scope: "chars", to: [id] });
     after.set(id, takeSay(s).s);
   }
+  for (const id of l.room?.chars ?? []) {
+    // 상태이상의 줄은 방 전체에(W8-①-나)
+    const s = after.get(id);
+    if (!s?.asay) continue;
+    await addLine(tx, l.room!.id, now, { kind: "sys", by: null, text: AT.line(s.name, s.asay), scope: "room", to: [] });
+    after.set(id, takeAil(s).s);
+  }
   await fallIn(ctx, l.room, after, l.w.kit);
   const moved = await saveSheets(tx, l.w.world, l.before, after, now);
   // 사망한 캐릭터를 다른 방에서 기다리고 있으면 바로 다시 세요(W8-①)
@@ -101,7 +114,7 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
   if (petNews(after.values())) await ringDue(ctx, l.w.world);
   const news = [...new Set([...moved, ...turned])].map((id): FaceNews => {
     const s = after.get(id)!;
-    return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits };
+    return { id, face: faceOf(s, l.w.kit, l.w.rules), stats: s.stats, traits: s.traits, dead: !s.alive };
   });
   await sendFaces(tx, news);
   return { bag: await outOf(tx, l, me, true), news };
@@ -141,7 +154,7 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
     l.room = { id: r.id, chars: r.chars.map((c) => c.id) };
     // "행동 못 함"에 걸려 있으면 그 일은 안 되고, 그렇게 누른 것도 한 턴이에요(그래야 풀려요 — D6b 9장)
     const s = l.now.get(me.id)!;
-    if (act !== "item.drop" && stunned(s, "item")) return done({ ...(await settle(ctx, l, new Map(l.now).set(me.id, turnOver(s, l.w.kit)), me.id)), stuck: true as const });
+    if (act !== "item.drop" && stunned(s, "item", l.w.kit)) return done({ ...(await settle(ctx, l, new Map(l.now).set(me.id, turnOver(s, l.w.kit)), me.id)), stuck: true as const });
     const out = await work(r, l, me.id);
     if (isFail(out)) return out;
     // 아이템이 줄어든 캐릭터 · 이 방에서 미뤄 둔 캐릭터의 내보내기(D11 9-3)
@@ -172,12 +185,16 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         const it = b && l.w.kit.item(b.item);
         // 안 고르는 물건에 대상을 보낸 것은 무시해요. 고른 사람이 그사이 빠졌거나 사망했으면 막아요
         const pick = it && b && effectsOf(it, b.grade).some((e) => e.tg === "pick") ? input.to : null;
-        if (pick !== null && !room.includes(pick)) return stop("target_gone");
+        // 부활이 든 물건은 같은 방의 사망한 캐릭터에게만(Y10 — W8-①-나)
+        const back = !!it && !!b && revives(effectsOf(it, b.grade));
+        if (pick !== null && !(back ? r.chars.some((c) => c.id === pick && c.owner !== null && c.body === "dead" && l.now.has(c.id)) : room.includes(pick))) return stop("target_gone");
         const got = useItem(l.now, { me, pick, room }, String(input.row), l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
         if (!got.ok) return stop(got.why);
         const name = (id: string) => got.all.get(id)!.name;
         await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n)));
         // 호감도(W6-① — 효과 "호감도")는 그 캐릭터의 주인 · GM 쪽에게만(Y86)
+        // 써서 남을 낫게 했으면 유대(W8-①-나 — 바뀐 것이 보일 때만 한 줄)
+        for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), name, l.w.kit)) await sysLine(ctx.tx, r.id, ctx.now, t);
         for (const f of favorLines(got.changes, l.w.kit, name)) await addLine(ctx.tx, r.id, ctx.now, { kind: "sys", by: null, text: f.text, scope: "chars", to: [f.to] });
         const res = await settle(ctx, l, got.all, me);
         // 장소 열기 · 플래그 켜기(W5-②) — 범위대로 켜고, 새로 열린 장소는 알림 줄
@@ -190,8 +207,9 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         const [x] = isIdLike(input.row)
           ? ((await ctx.tx`select l.data from app.w_inventory i join app.w_list_items l on l.id = i.item_id where i.id = ${input.row} and i.character_id = ${me}`) as unknown as Raw[])
           : [];
+        const downs = r.chars.filter((c) => c.owner !== null && c.body === "dead").map((c) => c.id);
         const all = x && /"tg"\s*:\s*"room"/.test(JSON.stringify(x.data));
-        return all ? alive : input.to !== null && alive.includes(input.to) ? [input.to] : [];
+        return all ? alive : input.to !== null && (alive.includes(input.to) || downs.includes(input.to)) ? [input.to] : [];
       },
       async () => {
         // 세계 범위 해금 플래그를 켜는 물건이면 열린 방을 모두 먼저 잠가요(알림 줄)
@@ -206,7 +224,7 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
 });
 
 const barSays = (changes: readonly Change[], me: string, name: (id: string) => string, bar: (k: "hp" | "pol" | "men") => string): string[] =>
-  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : []));
+  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : c.t === "ail" || c.t === "revive" ? [`${c.who === me ? "" : `${name(c.who)} `}${c.t === "ail" ? AT.change(c.n, c.how, c.lv) : AT.revived(c.to)}`] : []));
 
 /** 장착 — at = 다 찬 장비칸에서 몇 번째 것과 바꿀지(안 적으면 첫 칸) */
 export const w_item_equip = defineDoor<In & { at: number | null }, BagDone>({

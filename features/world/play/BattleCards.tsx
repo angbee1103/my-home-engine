@@ -16,6 +16,7 @@ import { FT } from "@/lib/world/textBattle";
 import type { MsgLine, PlayRoom } from "@/lib/world/types";
 import type { CardWho } from "./RunCards";
 import { useLeftMs } from "./FlowCards";
+import { AilMarks } from "./AilMarks";
 import css from "./battle.module.css";
 import styles from "./lines.module.css";
 import play from "./play.module.css";
@@ -33,6 +34,8 @@ function Lines({ list, title, testId }: { list: BLine[]; title: string; testId: 
       <ul>
         {list.map((l, i) => (
           <li key={i} data-c={l.c}>
+            {/* 스킬을 쓰면 그 캐릭터의 주인이 넣은 그림도(시안 — 글 위에) */}
+            {l.pic ? <CroppedImage img={{ file: l.pic }} ratio={16 / 9} className={css.skillPic} /> : null}
             {l.t}
           </li>
         ))}
@@ -75,9 +78,11 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
                 <>
                   {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={16 / 9} className={css.pic} /> : null}
                   <b>{f.n}</b>
+                  <AilMarks list={f.ails ?? []} />
                   <Bar v={f.hp} max={f.max} foe />
                   <small>{dead ? T.foeDown : T.hp(f.hp, f.max)}</small>
                   <small>{T.atk(f.atk, f.atkN)}</small>
+                  {f.fx?.map((t, i) => <small key={i}>{t}</small>)}
                 </>
               );
               return canAim && !dead ? (
@@ -95,12 +100,19 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
             {c.party.map((p) => (
               <div key={p.id} className={css.ally} data-k="bpa" data-st={p.st} data-me={who.mine.some((m) => m.id === p.id) ? "1" : undefined} data-testid={`battle-ally-${p.id}`}>
                 <b>{p.n}</b>
+                <AilMarks list={p.ails ?? []} />
                 {p.bars.map((b) => (
                   <span key={b.k}>
                     <Bar v={b.v} max={100} />
                     <small>{T.bar(b.n, b.v)}</small>
                   </span>
                 ))}
+                {p.pet ? (
+                  <span data-testid="battle-pet">
+                    <Bar v={p.pet.hp} max={p.pet.max} />
+                    <small>{T.pet(p.pet.n, p.pet.hp, p.pet.max)}</small>
+                  </span>
+                ) : null}
                 {live || p.st !== "think" ? <em>{T.st[p.st]}</em> : null}
               </div>
             ))}

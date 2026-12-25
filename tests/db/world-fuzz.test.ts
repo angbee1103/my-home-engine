@@ -17,7 +17,7 @@ import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
-import { Broken, FIGHT_LISTS, Sim, bondRowsOf, fightRowsOf, fightSetOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -56,6 +56,8 @@ const PAL: Palette = {
   bond: { free: "gc-fz-free", coin: "gc-fz-coin", hidden: "gc-fz-hid", ghost: "gc-none", rare: "it-fz-rare" },
   // 적 둘 · 총 · 탄환 둘(W8-①) — 진짜 목록 줄
   fight: { weak: "en-fz-weak", hard: "en-fz-hard", ghost: "en-none", gun: "it-fz-gun", ammo: "it-fz-ammo", other: "it-fz-ammo2" },
+  // 상태이상 셋 · 부활약 · 폭탄(W8-①-나) — 진짜 목록 줄 · 스킬은 하나와 두울에게
+  body: { bleed: "ai-fz-bleed", bone: "ai-fz-bone", daze: "ai-fz-daze", ghost: "ai-none", shot: "it-fz-shot", bomb: "it-fz-bomb" },
 };
 const OWNER: Record<string, Person> = { [P.one]: "co", [P.two]: "co2", [P.dead]: "world_only" };
 
@@ -95,7 +97,7 @@ async function setup(seed: number): Promise<void> {
   // 분류 전체에서 뽑는 표(W7-⑤)는 시험 자료의 물건도 정당하게 뽑아요 — 이름에 든 가방 표식을 걷어요(겉의 비밀 검사가 새는 것으로 잘못 보지 않게)
   await sql`update app.w_list_items set name = replace(name, 'CANARY-BAG ', ''), name_key = replace(name_key, 'canary-bag', '') where id = ${I.kit}`;
   const w = makeWorld(seed);
-  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha }, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body }, skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
   for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
   await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
@@ -115,7 +117,11 @@ async function setup(seed: number): Promise<void> {
   for (const x of fightRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   const [ru] = await sql`select rules -> 'lists' as lists from app.w_world_private where world_id = ${W.guest}`;
   const lists = { ...(ru!.lists as object), cats: [...readLists(ru!.lists).cats, ...FIGHT_LISTS.cats.filter((c) => c.m === "gun" || c.m === "ammo")] };
-  await sql`update app.w_world_private set rules = rules || ${sql.json({ lists, combat: fightSetOf(PAL, w.fight) } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = rules || ${sql.json({ lists, combat: fightSetOf(PAL, w.fight), ...(({ revive, reviveV }) => ({ revive, reviveV }))(bodyRulesOf(w)) } as never)} where world_id = ${W.guest}`;
+  // 저절로 회복 — 체력 칸 하나만
+  await sql`update app.w_world_private set rules = jsonb_set(rules, '{bars}', coalesce(rules -> 'bars', '{}'::jsonb) || jsonb_build_object('hp', coalesce(rules #> '{bars,hp}', ${sql.json({ on: true, n: "체력", start: 100 })}) || '{"regen": 10}'::jsonb)) where world_id = ${W.guest}`;
+  for (const x of bodyRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
+  for (const c of [P.one, P.two]) for (const [i, x] of skillRowsOf(PAL).entries()) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord) values (${`sk-${x.key}-${c}`}, ${W.guest}, 'skill', ${x.name}, ${x.name}, ${sql.json(x.data as never)}, ${c}, ${i})`;
   for (const [i, c] of [P.one, P.two].entries())
     if (seed % 3 > i)
       for (const g of gunBag(c, seed % 2 ? 5 : 1, PAL))
@@ -151,7 +157,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, ails: k.ails, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -198,7 +204,7 @@ function digest(b: Board): Rec {
     : w.t === "roll" ? { t: w.t, block: w.block, mode: w.mode, need: w.need, got: w.got.map((g) => [g.id, g.dice, g.total, g.res]), joined: w.joined }
     : w.t === "pick" || w.t === "send" ? { t: w.t, block: w.block }
     : w.t === "vote" ? { t: w.t, block: w.block, ids: w.ids, votes: w.votes, round: w.round, gm: w.gm, tied: w.tied, timed: w.ends !== null }
-    : w.t === "battle" ? { t: w.t, block: w.block, round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp]), who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
+    : w.t === "battle" ? { t: w.t, block: w.block, round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
     : { t: w.t, block: w.block, left: w.left, wrong: w.wrong, guessed: Object.keys(w.last).sort() };
   return {
     day: b.day,
@@ -213,7 +219,7 @@ function digest(b: Board): Rec {
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left, f.uses ?? null])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
       know: [...(s.know ?? [])].sort(),
-      gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,
+      ails: sorted((s.ails ?? []).map((a) => [a.ail, a.n, a.left])), gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,
       bonds: sorted(Object.entries(s.bonds ?? {}).filter(([, n]) => n)), pity: sorted(Object.entries(s.pity ?? {}).filter(([, n]) => n)),
     })),
     seen: [...b.seen].filter((k) => b.chars.some((c) => k.startsWith(`${c.id}:`))).sort(),
@@ -288,7 +294,7 @@ async function one(seed: number): Promise<{ steps: number }> {
   // 횟수 기록(세계의 것 전부) · 대화방의 줄(GM이 보는 것)
   const counts = await sql`select k, n from app.w_counters where world_id = ${W.guest} order by k`;
   // 방 번호가 든 열쇠는 진짜 DB의 방 번호로(갈라진 방 — W5-②)
-  const asDb = (k: string) => k.replace(/:r:([^:]+)/, (_x, m: string) => `:r:${dbRoom(m)}`);
+  const asDb = (k: string) => k.replace(/:r:([^:]+)/, (x, m: string) => (map.has(m) ? `:r:${dbRoom(m)}` : x)); // "r:날짜"(스킬의 하루 횟수)는 방이 아니에요
   // 차례는 JS에서(Supabase의 글자 차례는 작업 공간의 DB와 달라요 — 12-20 자동 시험에서 찾음)
   expect(counts.map((c) => [c.k as string, Number(c.n)] as [string, number]).sort(([a], [b]) => (a < b ? -1 : 1)), at("횟수 기록")).toEqual([...sim.board.counts].filter(([, n]) => n > 0).map(([k, n]) => [asDb(k), n] as [string, number]).sort(([a], [b]) => (a < b ? -1 : 1)));
   const st0 = (card: unknown): string | null => (card && typeof card === "object" && "st" in card ? ((card as { st: string }).st ?? null) : null);

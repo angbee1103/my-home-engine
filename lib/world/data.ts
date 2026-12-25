@@ -11,6 +11,7 @@ import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, 
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
 import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
+import type { CombatSet } from "./battleSet";
 import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
@@ -100,7 +101,7 @@ export const w_room_done = write<[string, boolean], { done: true }>("w_room_done
 
 /* ── 가방 · 장비(W3-①) ── 무엇을 · 누구에게만 보내요(효과의 값 · 주사위 · 남은 개수는 서버가) */
 export const w_bag = remote<(char: string) => Promise<Result<CharBag>>>("w_bag");
-export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[] }>>>("w_items");
+export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; crit: CombatSet["crEff"] }>>>("w_items");
 export const w_item_use = write<[string, string, string, string | null], BagDone | null>("w_item_use");
 export const w_item_equip = write<[string, string, string, number | null], BagDone | null>("w_item_equip");
 export const w_item_unequip = write<[string, string, string], BagDone | null>("w_item_unequip");
@@ -203,6 +204,8 @@ export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Pro
 /** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
 /** 전투 밖 회복(W8-①) — [방, 내 캐릭터, 무엇을, 누구를, 단계(0부터)] */
 export const w_heal = write<[string, string, BarKey, string, number], MakeDone>("w_heal");
+/** 부활 버튼(W8-①-나) — [방, 누구를, gm = GM 쪽이 / self = 본인이] */
+export const w_revive = write<[string, string, "gm" | "self"], MakeDone>("w_revive");
 export const w_skill_use = write<[string, string, string, string | string[] | null], MakeDone>("w_skill_use");
 /** (GM 쪽) 스킬 효과 붙이기 · 고치기 / (주인) 스킬 그림 */
 export const w_skill_set = write<[string, string | null, SkillRaw], { id: string }>("w_skill_set");

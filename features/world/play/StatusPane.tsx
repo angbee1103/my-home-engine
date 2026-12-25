@@ -21,6 +21,7 @@ import bagCss from "./bag.module.css";
 import styles from "./play.module.css";
 import { useBag } from "./useBag";
 import { ActBox } from "./ActBox";
+import { AilBox, ReviveBox } from "./AilBox";
 import { useGmOn } from "./gmMode";
 import { useNow } from "./useNow";
 
@@ -77,7 +78,9 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
             <h2>{c.name}</h2>
             {PT.bodyTag[c.body] ? <span className={styles.tag}>{PT.bodyTag[c.body]}</span> : null}
           </div>
+          <ReviveBox v={v} room={room} c={c} gm={gmOn} onDone={() => void reload()} />
           <Gauges key={c.id} v={v} c={c} />
+          <AilBox c={c} bag={see ? bag : null} now={now} />
           {see && bag?.pet ? (
             <p className={bagCss.petRow} data-low={bag.pet.low ? "1" : undefined} data-testid="pet-row">
               {LV.title} · {LV.mine(bag.pet.n, bag.pet.hp, bag.pet.max)}

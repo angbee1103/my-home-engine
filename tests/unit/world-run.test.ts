@@ -286,7 +286,7 @@ describe("확률 · 조건 · 끝 · 강제로 끝내기", () => {
   });
   it("행동 못 함(모든 행동)에 걸리면 못 누르지만 턴은 지나요", () => {
     const b = boardOf();
-    b.sheets.set("a", sheet("a", { fx: [{ id: "f", k: "stun", pick: "all", n: 0, unit: "n", dur: "turn", left: 1, until: null, src: "x", from: "", at: 0 } as unknown as Sheet["fx"][number]] }));
+    b.sheets.set("a", sheet("a", { fx: [{ id: "f", k: "stun", pick: "all", cond: "none", n: 0, unit: "n", dur: "turn", left: 1, until: null, src: "x", from: "", at: 0 } as unknown as Sheet["fx"][number]] }));
     const r = press(b, kitOf(), entry([T("t", "가")]), "a");
     expect(r).toMatchObject({ ok: true, stuck: true });
     expect(texts(b)).toEqual([]);

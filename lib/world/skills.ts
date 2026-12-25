@@ -2,12 +2,12 @@
  * 스킬 · 협동 스킬(시스템 "유대 · 스킬" — W7-⑤ · 기획서 2장 · 시안 11-3 `KD.sk` · `KD.cp` · D11-W7-5).
  *
  * - ★ 열쇠(배포 뒤 못 바꿔요):
- *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · stack(최대 몇 겹 · 없으면 5) · pic(주인이 넣은 그림) · say(주인이 적은 대사) · desc(주인이 적은 설명)
+ *   스킬(목록 `skill` · 주인 = 그 줄의 owner_char): eff(효과) · cnt(bat 전투당 1회 · day 하루 N회 · world 세계당 1회 · inf 무제한) · cntN · cost(none · bar 상태 · item 아이템 · act 행동 횟수) · costB · costI · costA · costN · stack(최대 몇 겹 · 없으면 5) · use(쓰는 때: any 언제나 · bat 전투 중에만 · out 전투 밖에서만 — W8-①-나) · pic(주인이 넣은 그림) · say(주인이 적은 대사) · desc(주인이 적은 설명)
  *   협동 스킬(목록 `coop_skill`): d(설명) · ppl("2" 두 명 · "3" 세 명 이상) · bond(쓸 수 있는 유대) + 위의 eff ~ costN
  *   `costA`(어느 행동 횟수인지)는 시안에 고르는 칸이 없어서 더한 것이에요(D11-W7-5 3장).
  * - 효과의 검사는 붙일 때 한 번(checkSkill) · 쓸 때 또 한 번(세계의 스탯이 그사이 없어졌을 수 있어서).
  */
-import { ACTS, NO_TURN, groupOf, isEffect, isFoe, pickOf, type EffectKey } from "./engine/effects";
+import { ACTS, NO_TURN, classOf, groupOf, isEffect, isFoe, pickOf, type EffectKey } from "./engine/effects";
 import type { ActKind } from "./engine/acts";
 import type { Effect } from "./engine/types";
 import { effectLater } from "./engine/apply";
@@ -20,8 +20,11 @@ export const SKILL_CNT = ["bat", "day", "world", "inf"] as const;
 export type SkillCnt = (typeof SKILL_CNT)[number];
 export const SKILL_COST = ["none", "bar", "item", "act"] as const;
 export type SkillCost = (typeof SKILL_COST)[number];
+/** 누를 수 있는 때(W8-①-나 · S4) — 효과의 조건 "전투 중만 · 전투 밖만"은 걸린 뒤 **켜지는 때**라서 따로예요 */
+export const SKILL_USE = ["any", "bat", "out"] as const;
+export type SkillWhen = (typeof SKILL_USE)[number];
 /** 스킬과 협동 스킬이 같이 쓰는 칸 */
-export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number; /** 최대 몇 겹(쓴 번으로 셈 — D11-W7-5 12-7 ⑤) */ stack: number };
+export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number; use: SkillWhen; /** 최대 몇 겹(쓴 번으로 셈 — D11-W7-5 12-7 ⑤) */ stack: number };
 export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null; /** 쓸 때 나오는 대사 · 설명(주인이 적음 · 비울 수 있음) */ say: string; desc: string };
 export type CoopDef = SkillUse & { id: string; n: string; d: string; ppl: "2" | "3"; bond: number };
 
@@ -36,9 +39,15 @@ const num = (x: unknown, r: { min: number; max: number }, d: number): number => 
 };
 const text = (x: unknown, max: number): string => (typeof x === "string" ? (lineText(x, max) ?? lineText([...x].slice(0, max).join(""), max) ?? "") : "");
 
+/** 쓰는 때 칸이 없던 때의 스킬 — 그때는 효과의 조건이 쓰는 때였어요(모든 줄이 같은 조건일 때만) */
+function oldUse(eff: readonly unknown[]): SkillWhen {
+  const all = (c: string) => eff.length > 0 && eff.every((e) => obj(e).cond === c && obj(e).dur !== "always");
+  return all("inBat") ? "bat" : all("outBat") ? "out" : "any";
+}
 function readUse(d: Raw): SkillUse {
+  const eff = Array.isArray(d.eff) ? d.eff.slice(0, S.eff) : [];
   return {
-    eff: Array.isArray(d.eff) ? d.eff.slice(0, S.eff) : [], cnt: one(d.cnt, SKILL_CNT, "bat"), cntN: num(d.cntN, S.cntN, 1), cost: one(d.cost, SKILL_COST, "none"),
+    eff, use: one(d.use, SKILL_USE, oldUse(eff)), cnt: one(d.cnt, SKILL_CNT, "bat"), cntN: num(d.cntN, S.cntN, 1), cost: one(d.cost, SKILL_COST, "none"),
     costB: one(d.costB, BARS, "hp"), costI: typeof d.costI === "string" && ID.test(d.costI) ? d.costI : "", costA: one(d.costA, ACTS, "search"), costN: num(d.costN, S.costN, 1), stack: num(d.stack, S.stack, S.stack0),
   };
 }
@@ -53,9 +62,9 @@ export function readCoop(id: string, name: string, raw: unknown): CoopDef {
 
 /**
  * 스킬에 붙일 수 있는 효과인가 — 스탯 · 특성 · 게이지 · 행동 횟수처럼 이 창에서 고를 수 있는 것만(D11-W7-5 3장).
- * 플래그 · 장소 열기 · 레시피 · 펫 · 정보 · 핸드아웃 · 호감도 · 상태이상을 고르는 효과는 목록 관리의 큰 효과 창(W9-②)과 상태이상(W8-①)부터
+ * 상태이상을 고르는 넷은 W8-①-나부터. 플래그 · 장소 열기 · 레시피 · 펫 · 정보 · 핸드아웃 · 호감도를 고르는 효과는 목록 관리의 큰 효과 창(W9-②)부터
  */
-export const skillFits = (k: unknown): boolean => isEffect(k) && [null, "stat", "trait", "gauge", "act", "block"].includes(pickOf(k));
+export const skillFits = (k: unknown): boolean => isEffect(k) && [null, "stat", "trait", "gauge", "act", "block", "ail"].includes(pickOf(k));
 
 export type SkillFault = "n" | "eff" | "cost" | "mix" | "aim";
 /**
@@ -88,6 +97,9 @@ export function checkSkill(raw: unknown, w: EffectWorld, has: { item: (id: strin
   const within = (x: unknown, r: { min: number; max: number }) => typeof x === "number" && Number.isInteger(x) && x >= r.min && x <= r.max;
   if (!(SKILL_CNT as readonly unknown[]).includes(d.cnt) || (use.cnt === "day" && !within(d.cntN, S.cntN)) || !(SKILL_COST as readonly unknown[]).includes(d.cost)) return { ok: false, why: "cost" };
   if (d.stack !== undefined && !within(d.stack, S.stack)) return { ok: false, why: "cost" };
+  if (d.use !== undefined && !(SKILL_USE as readonly unknown[]).includes(d.use)) return { ok: false, why: "cost" };
+  // 전투에서만 되는 것(적이 대상 · 전투당 1회)을 "전투 밖에서만"으로 두면 영영 못 써요
+  if (use.use === "out" && (use.cnt === "bat" || eff.some((e) => isFoe(e.tg)))) return { ok: false, why: "cost" };
   if (use.cost !== "none") {
     if (!within(d.costN, S.costN)) return { ok: false, why: "cost" };
     if (use.cost === "bar" && (use.costB !== d.costB || !w.bars[use.costB].on)) return { ok: false, why: "cost" };
@@ -99,24 +111,20 @@ export function checkSkill(raw: unknown, w: EffectWorld, has: { item: (id: strin
 
 /** 지금 세계에서 쓸 수 있는 효과만(그사이 없어진 스탯 · 꺼진 상태는 빠져요) */
 export const skillEffects = (u: Pick<SkillUse, "eff">, w: EffectWorld): Effect[] => u.eff.flatMap((e) => { const got = validEffect(e, { ctx: "skill" }, w); return got.ok ? [got.value] : []; });
-/**
- * 읽는 곳이 아직 없는 효과(M4 · M5) — 눌러도 아무 일이 없고 횟수와 비용만 나가서, 하나라도 있으면 그 스킬은 "아직 안 됨"이에요.
- * 부활 · 변이 둘(effectLater) · 회복 주사위와 회복량 · 탐색 추가 재료 · 공격 · 방어 · 전투 묶음 · 행동 못 함의 "전투 행동" · 적이 대상인 줄. **그 시스템을 만드는 묶음(W8-① …)이 여기에서 빼요**
- */
-const SOON: ReadonlySet<EffectKey> = new Set<EffectKey>(["heal_dice", "heal_amt", "explore_bonus"]);
-export const skillLater = (e: Effect): boolean => effectLater(e) || isFoe(e.tg) || SOON.has(e.k) || ["atk", "def", "bat"].includes(groupOf(e.k)) || (e.k === "stun" && e.pick === "battle");
+/** 읽는 곳이 아직 없는 효과(M4 · M5 — 지금은 변이 둘 · W8-②) — 눌러도 아무 일이 없고 횟수와 비용만 나가서, 하나라도 있으면 그 스킬은 "아직 안 됨"이에요 */
+export const skillLater = (e: Effect): boolean => effectLater(e);
 /** 전투 중에는 할 수 없는 일(제작 · 수확 · 사기 · 뽑기 · 조사 · 탐색 · 행동 횟수)에만 쓰이는 효과 — 이런 것뿐인 스킬을 "전투 중에만"으로 두면 창이 알려 줘요(S3 · 막지는 않아요) */
 export const outOfBattle = (k: EffectKey): boolean => NO_TURN.has(k) || groupOf(k) === "make" || ["roll_search", "roll_explore", "act_max", "act_refill"].includes(k);
 /**
  * 스킬의 갈래(화면의 [쓰기]와 서버의 거절이 같은 답): none 효과를 아직 안 붙임 · later 아직 안 되는 효과가 있음 · always 늘 붙어 있음 · bat 전투 중에만 · use 누르면 씀.
- * 전투용 = 전투당 1회 · "이번 전투" · 전투 중에만 되는 효과가 하나라도 있는 것
+ * 전투용 = 전투당 1회 · 쓰는 때가 "전투 중에만" · 적이 대상인 줄이 하나라도 있는 것. "이번 전투 동안"은 전투 밖에서 미리 걸 수 있어요(다음 전투가 끝날 때까지 — D11-W7-5 12-7 ⑥)
  */
 export type SkillKind = "none" | "later" | "always" | "bat" | "use";
 /** 늘 붙어 있는 스킬인가(횟수와 비용이 없음) */
 export const staysOn = (eff: readonly Effect[]): boolean => eff.length > 0 && eff.every((e) => e.dur === "always");
-export function skillKind(u: Pick<SkillUse, "cnt">, eff: readonly Effect[]): SkillKind {
+export function skillKind(u: Pick<SkillUse, "cnt" | "use">, eff: readonly Effect[]): SkillKind {
   if (!eff.length) return "none";
   if (eff.some(skillLater)) return "later";
   if (staysOn(eff)) return "always";
-  return u.cnt === "bat" || eff.some((e) => e.dur === "bat" || e.cond === "inBat") ? "bat" : "use";
+  return u.cnt === "bat" || u.use === "bat" || eff.some((e) => isFoe(e.tg) || (e.cond === "inBat" && classOf(e.k) === "one")) ? "bat" : "use";
 }

@@ -66,6 +66,8 @@ export type Palette = {
   bond?: { free: string; coin: string; hidden: string; ghost: string; rare: string };
   /** 전투(W8-①) — weak = 한 방에 쓰러지는 적 · hard = 잘 안 쓰러지고 세게 때리는 적(맞으면 · 마주치면 · 특수 행동) · ghost = 목록에 없는 번호 / gun = 총 · ammo = 맞는 탄환 · other = 안 맞는 탄환. 없으면 [전투]는 늘 없는 적 */
   fight?: { weak: string; hard: string; ghost: string; gun: string; ammo: string; other: string };
+  /** 상태이상 · 부활(W8-①-나) — bleed = 턴마다 깎이고 겹치는 것 · bone = 풀 때까지 스탯이 내려가는 것 · daze = 행동 못 함 · ghost = 목록에 없는 번호 / shot = 부활약 · bomb = 적 전체에게 던지는 것. 없으면 상태이상을 안 걸어요 */
+  body?: { bleed: string; bone: string; daze: string; ghost: string; shot: string; bomb: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
   fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
@@ -78,6 +80,7 @@ export const PALETTE_MEM: Palette = {
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
   fight: { weak: "en-weak", hard: "en-hard", ghost: "en-none", gun: "it-gun", ammo: "it-ammo", other: "it-ammo2" },
+  body: { bleed: "ai-bleed", bone: "ai-bone", daze: "ai-daze", ghost: "ai-none", shot: "it-shot", bomb: "it-bomb" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
@@ -145,6 +148,9 @@ const fx = (c: Ctx): Raw => {
   if (c.p.bond && c.seq % 6 === 4) return { ...base, k: "bond", tg: c.r.pick(["me", "room", "pick"]), parts: [{ sign: c.seq % 4 ? 1 : -1, kind: "num", v: [5, 30, 100][c.seq % 3] }], unit: c.seq % 5 === 0 ? "p" : "n" };
   if (c.p.bond && c.seq % 29 === 9) return { ...base, k: "gacha_luck", parts: [{ sign: 1, kind: "num", v: 100 }], unit: "p", dur: "next" };
   if (c.p.live && c.seq % 11 === 4) return { ...base, k: "pet_get", pick: anyPet(c), parts: [] };
+  // 상태이상 걸기 · 풀기 · 저항(W8-①-나 — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
+  if (c.p.body && c.seq % 10 === 2) return { ...base, k: "ail_add", pick: [c.p.body.bleed, c.p.body.bone, c.p.body.bleed, c.p.body.daze, c.p.body.ghost][(c.seq / 10 | 0) % 5], tg: c.seq % 4 ? "me" : "room", parts: [] };
+  if (c.p.body && c.seq % 23 === 7) return { ...base, k: "ail_cure", pick: c.seq % 2 ? c.p.body.bleed : c.p.body.bone, parts: [] };
   // 효과 규칙(W7-⑥) — 1턴 판정 보너스 · "다음 2번" 스탯 판정 · "다음 스토리까지"
   if (c.seq % 13 === 2) return { ...base, k: "roll_search", parts: [{ sign: 1, kind: "num", v: 3 }], dur: "turn", durN: 1 + (c.seq % 2) };
   if (c.seq % 13 === 6) return { ...base, k: "roll_stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "next", durN: 2 };

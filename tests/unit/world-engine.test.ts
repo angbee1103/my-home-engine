@@ -18,7 +18,7 @@ const NOW = Date.UTC(2026, 11, 1);
 const H = 3_600_000;
 const num = (v: number) => ({ sign: (v < 0 ? -1 : 1) as 1 | -1, kind: "num" as const, v: Math.abs(v) });
 const eff = (k: EffectKey, v: number | null, o: Partial<Effect> = {}): Effect => ({ k, pick: "", tg: "me", parts: v === null ? [] : [num(v)], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
-const RULES: CharRules = { ...RULES_0, bag: 5, bars: { hp: { on: true, n: "체력", start: 100 }, pol: { on: true, n: "오염도", start: 0 }, men: { on: true, n: "정신력", start: 100 } } };
+const RULES: CharRules = { ...RULES_0, bag: 5, bars: { hp: { on: true, n: "체력", start: 100, regen: 0 }, pol: { on: true, n: "오염도", start: 0, regen: 0 }, men: { on: true, n: "정신력", start: 100, regen: 0 } } };
 const item = (id: string, o: Partial<ItemDef> = {}): ItemDef => ({ id, n: id, cat: "c1", rar: "r1", pic: null, d: "", say: "", eff: [], effG: null, when: "any", slot: "", left: 5, unit: "turn", stack: 10, noSell: false, buy: null, sell: null, give: true, ...o });
 function kitOf(items: ItemDef[], o: Partial<Kit> = {}, rules = RULES): Kit {
   let n = 0;
@@ -156,9 +156,9 @@ describe("턴 · 시간", () => {
       fx: [fx({ id: "x1", left: 2 }), fx({ id: "x2", ends: "worn", ref: "w1", left: null }), fx({ id: "x3", ends: "story", left: null })],
     });
     const kit = kitOf([pipe, mask]);
-    const one = passTurn(s, kit.item);
+    const one = passTurn(s, kit);
     expect([one.bag.map((b) => b.left), one.fx.map((f) => f.left)]).toEqual([[1, 100, 3], [1, null, null]]);
-    const two = passTurn(one, kit.item);
+    const two = passTurn(one, kit);
     expect([two.bag.map((b) => b.id), two.fx.map((f) => f.id)]).toEqual([["w2", "b1"], ["x3"]]);
   });
   it("시간: 지난 것만 치우고 · 바뀐 것이 없으면 그대로(같은 것)를 돌려줘요", () => {
@@ -170,7 +170,7 @@ describe("턴 · 시간", () => {
   });
   it("행동 못 함: 고른 일과 '모든 행동'만 막아요", () => {
     const s = (pick: string) => sheet({ fx: [fx({ k: "stun", pick })] });
-    expect([stunned(s("item"), "item"), stunned(s("item"), "move"), stunned(s("all"), "talk"), stunned(sheet(), "item")]).toEqual([true, false, true, false]);
+    expect([stunned(s("item"), "item", kitOf([])), stunned(s("item"), "move", kitOf([])), stunned(s("all"), "battle", kitOf([])), stunned(sheet(), "item", kitOf([]))]).toEqual([true, false, true, false]);
   });
 });
 
@@ -251,7 +251,7 @@ describe("가방", () => {
     expect([dropItem(s, "b1", 4, kit), dropItem(s, "b2", 1, kit), dropItem(s, "w", 1, kit)].map((r) => !r.ok && r.why)).toEqual(["item_gone", "item_key", "item_gone"]);
   });
   it("처음 상태: 시작값 · 시작 화폐 · 시작 아이템(지워진 것은 건너뜀)", () => {
-    const r = { ...RULES, money: 30, bag: 1, items: [{ item: "herb", n: 12 }, { item: "none", n: 1 }], bars: { ...RULES.bars, hp: { on: true, n: "체력", start: 70 } } };
+    const r = { ...RULES, money: 30, bag: 1, items: [{ item: "herb", n: 12 }, { item: "none", n: 1 }], bars: { ...RULES.bars, hp: { on: true, n: "체력", start: 70, regen: 0 } } };
     const s = begin({ id: "a", name: "하나", stats: {}, traits: {} }, kitOf([herb], {}, r));
     expect([s.bars.hp, s.money, s.bag.map((b) => b.n)]).toEqual([70, 30, [10, 2]]);
   });
@@ -291,7 +291,7 @@ describe("아이템 · 목록 설정 · 규칙", () => {
     const t = (o: object) => checkRule("traits", [{ id: "t1", n: "의술", d: "", e: "dodge", u: "p", v: 1, ...o }]);
     expect([t({}) !== null, t({ e: "hp" }), t({ u: "n" }), t({ v: 0 }), t({ v: "1" })]).toEqual([true, null, null, null, null]);
     const b = RULES_0.bars;
-    expect([checkRule("bars", { ...b, hp: { ...b.hp, on: false } }), checkRule("bars", { ...b, pol: { on: true, n: "체력", start: 0 } }), checkRule("bars", { ...b, hp: { ...b.hp, start: 101 } })], "모두 끔 · 겹친 이름 · 범위 밖").toEqual([null, null, null]);
+    expect([checkRule("bars", { ...b, hp: { ...b.hp, on: false } }), checkRule("bars", { ...b, pol: { on: true, n: "체력", start: 0, regen: 0 } }), checkRule("bars", { ...b, hp: { ...b.hp, start: 101 } })], "모두 끔 · 겹친 이름 · 범위 밖").toEqual([null, null, null]);
     expect([checkRule("eq", [{ id: "e1", n: "무기", c: 4, k: "txt" }]), checkRule("items", [{ item: "a", n: 1 }, { item: "a", n: 1 }]), checkRule("bag", 61), checkRule("money", 1.5)]).toEqual([null, null, null, null]);
     expect(lockedChange(RULES, { ...RULES, bars: { ...RULES.bars, men: { ...RULES.bars.men, on: false } } })).toBe("bars");
     expect(lockedChange(RULES, { ...RULES, eq: [RULES.eq[0]!] })).toBe("eq");
@@ -317,7 +317,7 @@ describe("화면으로 나가는 모양", () => {
     expect(JSON.stringify(b), "아이템의 효과 줄은 안 실려요").not.toContain("parts");
   });
   it("효과의 글: 세계 설정의 이름을 따라가요", () => {
-    const r = { ...RULES, bars: { ...RULES.bars, hp: { on: true, n: "생명", start: 100 } } };
+    const r = { ...RULES, bars: { ...RULES.bars, hp: { on: true, n: "생명", start: 100, regen: 0 } } };
     const f = (k: EffectKey, pick: string, amt: number, unit: "n" | "p" = "n") => fxText({ k, pick, amt, unit }, r);
     expect([effectName("hp", r), f("stat", "s1", 2), f("stat", "s1", -10, "p"), f("stun", "item", 0), f("pol_slow", "", 50, "p"), f("roll_stat", "s3", 1)]).toEqual(["생명 ±", "힘 +2", "힘 −10%", "행동 못 함 (아이템 쓰기)", "오염도 덜 오르기 +50%", "관찰 판정 +1"]);
     expect([signed(1234.567), signed(-0.5), signed(0)]).toEqual(["+1,234.57", "−0.5", "+0"]);

@@ -430,6 +430,7 @@ export const SEEDERS: Seeder[] = [
   { table: "app.w_growth_log", rows: () => [], none: "〃" },
   { table: "app.w_pets", rows: () => [], none: "〃 — 펫은 펫 시험이 문으로 얻어요(tests/db/world-pet.test.ts · W7-④)" },
   { table: "app.w_bonds", rows: () => [], none: "〃 — 유대는 유대 시험이 문으로 올려요(tests/db/world-bond.test.ts · W7-⑤)" },
+  { table: "app.w_char_ails", rows: () => [], none: "〃 — 상태이상은 상태이상 시험이 문으로 걸어요(tests/db/world-ail.test.ts · W8-①-나)" },
   { table: "app.w_gacha_pity", rows: () => [], none: "〃 — 뽑기 천장은 뽑기 시험이 문으로 쌓아요(tests/db/world-bond.test.ts · W7-⑤)" },
   { table: "app.w_wake", rows: () => [], none: "변경(0040)이 한 줄 넣어 둬요 — 켜고 끄는 것은 편지 시험이" },
   { table: "app.w_message_gm", rows: () => [], none: "〃" },

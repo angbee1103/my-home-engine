@@ -160,7 +160,9 @@ export function readItem(id: string, name: string, data: unknown, lists: Lists, 
     slot: r.slot, left: r.left, unit: r.unit, stack: r.stack, noSell: r.noSell, buy: r.buy, sell: r.sell, give: r.give, gun: r.gun, ammo: r.ammo,
   };
   const again = checkItem(id, soft, lists, world, eq);
-  if (again.ok) return again.value;
+  const size = (x: unknown): number => (Array.isArray(x) ? x.length : 0);
+  const lost = Array.isArray(r.effG) ? r.effG.some((g, i) => size(g) > size((soft.effG as unknown[])[i])) : size(r.eff) > size(soft.eff);
+  if (again.ok) return lost ? { ...again.value, lost: true } : again.value;
   // 장비칸이 없어진 장비 등 — 들고는 있되 쓸 수는 없는 물건으로
   const mat = lists.cats.find((c) => c.m === "mat")?.id ?? lists.cats[0]!.id;
   return { id, n: name || "?", cat: again.why.includes("slot") ? (soft.cat as string) : mat, rar: soft.rar as string, pic: null, d: lineText(soft.d, L.desc) ?? "", say: "", eff: [], effG: null, when: "any", slot: "", left: L.left0, unit: "turn", stack: L.stack0, noSell: true, buy: null, sell: null, give: r.give !== false };
