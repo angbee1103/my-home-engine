@@ -30,6 +30,7 @@ import { DeleteWorld } from "./DeleteWorld";
 import { CritSub, DieSub, KindSub } from "./DiceSec";
 import { CraftSub, FarmSub } from "./CraftSec";
 import { BoxSub } from "./BoxSec";
+import { BattleSub, HealSub } from "./BattleSec";
 import { CommSub, LetterSub } from "./LetterSec";
 import { DaySub, MapSub, ShopSub, SysOnSub } from "./TimeSysSec";
 import { ActSub, TzSub } from "./TimeActSec";
@@ -133,6 +134,8 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "craft" ? <CraftSub dr={dr} /> : null}
             {sub === "farm" ? <FarmSub dr={dr} /> : null}
             {sub === "box" ? <BoxSub dr={dr} /> : null}
+            {sub === "battle" ? <BattleSub dr={dr} d={d} /> : null}
+            {sub === "heal" ? <HealSub dr={dr} /> : null}
             {sub === "letter" ? <LetterSub dr={dr} /> : null}
             {sub === "comm" ? <CommSub dr={dr} d={d} /> : null}
             {sub === "theme" ? <ThemeSub dr={dr} /> : null}

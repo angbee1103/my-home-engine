@@ -387,3 +387,16 @@ export const SKILL = { eff: 3, per: 100, page: 8, head: 80, say: 200, desc: 300,
 export const GACHA = {
   name: 20, rows: 40, c: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, costN: { min: 1, max: 99_999 }, costIN: { min: 1, max: 20 }, ceilN: { min: 2, max: 300 }, per: 10, merge: 10, parts: 1_000_000,
 } as const;
+
+/* ── 회복 · 전투(W8-① · 기획서 8장 · 시안 World-Battle · World-Set `W0.combat` · `W0.heal` · World-Mgr `KD.en` · D11-W8-1) ── */
+
+/**
+ * 전투 — name = 적 이름 · hp · atkN(한 라운드에 때리는 수) · text = 지문 글자 · lines = 공격 지문 줄 · eff = 효과 줄 · weak · weakM = 약점 줄 · 배수 ·
+ * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · am = 총 하나에 맞는 탄환 가지 수
+ */
+export const BATTLE = {
+  name: 20, hp: { min: 1, max: 99_999 }, hp0: 20, atkN: { min: 1, max: 5 }, text: 80, lines: 8, eff: 4, weak: 6, weakM: { min: 1, max: 10 }, foes: 20, hits: 3,
+  turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6,
+} as const;
+/** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */
+export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;

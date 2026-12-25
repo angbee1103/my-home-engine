@@ -11,7 +11,9 @@ import { stunned } from "../../engine/sheet";
 import { syncPets, takeSay, turnOver } from "../../engine/lively";
 import { LV } from "../../textPet";
 import { petNews } from "../lively";
+import { anyFighting, fallIn } from "../battle";
 import { ringDue } from "../letters";
+import { deathRooms } from "../regroup";
 import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { readLists } from "../../items";
@@ -91,7 +93,10 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
     await addLine(tx, l.room!.id, now, { kind: "sys", by: null, text: LV.zeroLine(s.name, s.gsay), scope: "chars", to: [id] });
     after.set(id, takeSay(s).s);
   }
+  await fallIn(ctx, l.room, after, l.w.kit);
   const moved = await saveSheets(tx, l.w.world, l.before, after, now);
+  // 사망한 캐릭터를 다른 방에서 기다리고 있으면 바로 다시 세요(W8-①)
+  deathRooms(ctx, l.before, after);
   const turned = syncPets(l.w.kit, after).filter((id) => after.has(id));
   if (petNews(after.values())) await ringDue(ctx, l.w.world);
   const news = [...new Set([...moved, ...turned])].map((id): FaceNews => {
@@ -102,7 +107,7 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
   return { bag: await outOf(tx, l, me, true), news };
 }
 
-type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift" | "quest.act" | "edu.take" | "craft.act" | "farm.act" | "base.act" | "store.act" | "letter.act" | "comm.act" | "pet.act" | "bond.act" | "gacha.act";
+type Act = "item.use" | "item.equip" | "item.drop" | "item.give" | "trade.offer" | "shop.trade" | "mpc.gift" | "quest.act" | "edu.take" | "craft.act" | "farm.act" | "base.act" | "store.act" | "letter.act" | "comm.act" | "pet.act" | "bond.act" | "gacha.act" | "heal.act";
 /** 그 방에 든 살아 있는 내 캐릭터인가 — 아니면 그대로 돌려줄 거절(남의 캐릭터 = 없는 캐릭터) */
 export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act): Promise<{ id: string } | Fail> {
   const v = ctx.viewer;
@@ -130,6 +135,8 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
     await lockInOrder(ctx.tx, { chars: ids });
     // 다른 방의 진행에 묶인 캐릭터는 아이템을 못 써요(대화 · 주사위는 됨 — P14 · R10)
     if (await boundElsewhere(ctx.tx, me.id, r.id, ctx.now)) return stop("char_busy");
+    // 이 방에서 싸우는 중이면 쓰기 · 장착은 행동 줄로만(싸우는 사람에게 쓰는 것도 — Y155). 주기 · 버리기는 돼요
+    if (act !== "item.drop" && (await anyFighting(ctx.tx, r.id, ids))) return stop("in_battle");
     const l = await loadSheets(ctx.tx, r.w.id, ids, ctx.now);
     l.room = { id: r.id, chars: r.chars.map((c) => c.id) };
     // "행동 못 함"에 걸려 있으면 그 일은 안 되고, 그렇게 누른 것도 한 턴이에요(그래야 풀려요 — D6b 9장)

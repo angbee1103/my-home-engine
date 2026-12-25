@@ -10,7 +10,7 @@
  */
 import { lineText } from "./text-clean";
 import { ACTS, TRAIT_EFFECTS, groupOf, unitOf, type EffectKey } from "./engine/effects";
-import { BARS, EQ_KINDS, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
+import { BARS, EQ_KINDS, GUN_SLOT, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
 import { BAG, BAR, EFFECT, RULE_LIMITS as R, SKILL, TIME } from "./limits";
 
 export type StatDef = { id: string; n: string; d: string };
@@ -206,7 +206,7 @@ export function checkRule(key: RuleKey, raw: unknown, stored = false): { value: 
       return wrap(
         rows<EqDef>(raw, BAG.eq, BAG.eqName, (r, id, n) => {
           const c = int(r.c, BAG.eqN.min, BAG.eqN.max);
-          return c !== null && (EQ_KINDS as readonly unknown[]).includes(r.k) ? { id, n, c, k: r.k as EqKind } : null;
+          return c !== null && id !== GUN_SLOT && (EQ_KINDS as readonly unknown[]).includes(r.k) ? { id, n, c, k: r.k as EqKind } : null;
         }),
       );
   }

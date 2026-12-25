@@ -2,7 +2,7 @@
 /**
  * 세계 설정 › 판정 · 주사위(W4-① · 시안 World-Set dice — die · kind · crit). 저장을 눌러야 돼요.
  * 진행 중인 세계에서도 바꿀 수 있고, 다음 판정부터 바뀌어요(이미 굴린 결과는 그대로). 대성공 · 대실패의 끝은 서버도 같은 함수(rollFit)로 봐요.
- * 전투 크리티컬은 전투를 만드는 묶음(W8)이 이 구역에 더해요.
+ * 전투 크리티컬(W8-①)은 BattleSec.tsx의 것을 이 구역에 놓아요.
  */
 import { Toggle } from "@/features/admin/home/parts";
 import { ROLL_KINDS, ROLL_SYS, type RollKind } from "@/lib/world/keys";
@@ -10,6 +10,7 @@ import { ROLL_RULES as L } from "@/lib/world/limits";
 import { dieText, readDie, readSys } from "@/lib/world/rollRules";
 import { ROLL_KIND_NAME, RT } from "@/lib/world/textRun";
 import type { WorldDetail } from "@/lib/world/types";
+import { CritBattle } from "./BattleSec";
 import { PickName } from "../PickName";
 import styles from "../world.module.css";
 import { Segs, Step } from "./parts";
@@ -87,7 +88,7 @@ export function CritSub({ dr }: P) {
         </>
       ) : null}
       {errors.critHi ? <p className={styles.err}>{errors.critHi}</p> : null}
-      <p className={styles.small}>{S.battleLater}</p>
+      <CritBattle dr={dr} />
       <h4 className={set.lab}>{S.coop}</h4>
       <Segs label={S.coop} items={[["a", S.coopName.a], ["b", S.coopName.b]] as const} value={f.coop} onPick={(coop) => put({ coop })} testId="dice-coop" />
       <p className={styles.small}>{S.coopNote[f.coop]}</p>

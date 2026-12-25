@@ -9,6 +9,9 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
+import { readBattleAct } from "../../battleCard";
+import { battleMine } from "../../engine/battle";
+import { falls } from "../../engine/death";
 import { invitesOf } from "../questView";
 import { loadBoard, lockRun, needsNotice, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
@@ -23,7 +26,7 @@ import { peekRoom, type RoomLock } from "../rooms";
 
 const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {
   locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
-  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none",
+  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", item_gone: "item_gone", item_no: "item_no",
 };
 const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(WHY[why]));
 
@@ -82,7 +85,7 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
     const v = ctx.viewer;
     const gm = gmSide(r.w.t.seat) && worldCan(v, "run.force_end", r.w.t).result === "ok";
     const mine = r.chars.filter((c) => v.id !== null && c.owner === v.id && c.body !== "dead");
-    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {}, due: {}, dueNext: null };
+    const empty: EntryView = { chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {}, due: {}, dueNext: null, battle: null, late: false };
     if (!gm && !mine.length) return done(empty);
     const x = await loadBoard(ctx, r, false);
     const kit = x.l.w.kit;
@@ -111,6 +114,9 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       votes: myVotes(x.b, mine.map((c) => c.id)),
       invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
       due: Object.fromEntries(due.map((d) => ({ ...d, letter: mail.get(d.id) ?? 0 })).filter((d) => d.craft + d.farm + d.letter > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm, letter: d.letter }])),
+      // 전투(W8-①) — 내 캐릭터의 행동 줄(고른 행동 · 총과 탄환 · 쓸 물건)은 여기로만 가요(P4) · late = 밀린 사망이 있음(화면이 볼 때 계산을 불러요)
+      battle: battleMine(x.b, kit, mine.map((c) => c.id)),
+      late: !r.done && x.b.chars.some((c) => { const s = x.b.sheets.get(c.id); return !!s && falls(s, kit); }),
       dueNext: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
     });
   },
@@ -139,7 +145,7 @@ export const w_press = defineDoor<{ room: unknown; entry: string; char: string |
     { keep: false }),
 });
 
-const ACTS = ["pick", "roll", "choose", "join", "vote", "tie", "guess", "send"] as const;
+const ACTS = ["pick", "roll", "choose", "join", "vote", "tie", "guess", "send", "battle", "pause"] as const;
 function readAct(raw: unknown): Act | null {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (!(ACTS as readonly unknown[]).includes(o.t)) return null;
@@ -150,6 +156,12 @@ function readAct(raw: unknown): Act | null {
   if (o.t === "choose") return isIdLike(o.char) ? { t: "choose", char: o.char as string } : null;
   // 떼어 보낼 사람(W5-①) — 한 명 이상 · 한 방의 끝까지
   if (o.t === "send") return Array.isArray(o.chars) && o.chars.length >= 1 && o.chars.length <= ROOM_LIMITS.chars && o.chars.every(isIdLike) ? { t: "send", chars: [...new Set(o.chars as string[])] } : null;
+  // 전투의 행동(W8-①) — 보고 있던 라운드와 같이(다르면 늦었어요) · GM의 일시정지와 다시 시작
+  if (o.t === "battle") {
+    const a = readBattleAct(o.a);
+    return a && typeof o.round === "number" && Number.isInteger(o.round) && o.round >= 1 ? { t: "battle", round: o.round, a } : null;
+  }
+  if (o.t === "pause") return typeof o.on === "boolean" ? { t: "pause", on: o.on } : null;
   return { t: o.t as "roll" | "join" };
 }
 /** 기다리는 블록에 답하기 — block = 보고 있던 블록(그사이 지나갔으면 late) · char = 답하는 내 캐릭터(GM 쪽은 비움) */

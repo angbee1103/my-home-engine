@@ -74,7 +74,7 @@ export type SpeakerKind = (typeof SPEAKERS)[number];
  * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②) · 시설 `base` · GM 승인을 기다리는 부탁 `ask`(W7-②) · 편지 `letter` · 무전 `radio`(W7-③) · 뽑기 `gacha` · 스킬을 씀 `skill`(W7-⑤)
  */
 export const MSG_KINDS = ["chat", "acct", "sys", "dice"] as const;
-export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill"] as const;
+export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill", "battle"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
 /** 보이는 범위: 방 전체 / 고른 캐릭터에게만 / GM만 */
 export const MSG_SCOPES = ["room", "chars", "gm"] as const;
@@ -83,7 +83,7 @@ export type MsgScope = (typeof MSG_SCOPES)[number];
 /* ── 세계 알림(W2-③ · D11 13-6) ── 세계마다 켜고 끄는 종류. 나머지(전투 · 핸드아웃 · 추적자)는 그 일이 생기는 묶음이 더해요 */
 
 /** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) / 제작 완성 · 수확(W7-① · D11-W7-1 2장 ③) / 승인을 기다리는 부탁(W7-② — 그 세계의 GM 쪽에게만) / 핸드아웃 · 편지 · 통신(W7-③ — 핸드아웃은 W10-①부터) */
-export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask", "w_hand"] as const;
+export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask", "w_hand", "w_battle"] as const;
 export type WorldNotify = (typeof W_NOTIFY)[number];
 /** 대화에 올리는 것: 사진 / 영상 */
 export const MEDIA_KINDS = ["img", "video"] as const;
@@ -107,8 +107,8 @@ export const LIST_KINDS = [
   "coop_skill", "ailment", "threshold", "madness", "gauge", "pet", "farm", "facility", "ending", "handout",
 ] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
-/** 아이템 분류의 쓰는 방식: 쓰기 / 장착 / 재료 / 중요 / 배우기 */
-export const METHODS = ["use", "equip", "mat", "key", "learn"] as const;
+/** 아이템 분류의 쓰는 방식: 쓰기 / 장착 / 재료 / 중요 / 배우기 / 총(총기 칸에 껴요) / 탄환(혼자서는 못 써요) — 총 · 탄환은 W8-① · 28 문서 8-4 */
+export const METHODS = ["use", "equip", "mat", "key", "learn", "gun", "ammo"] as const;
 export type Method = (typeof METHODS)[number];
 /** 쓸 수 있는 때: 언제나 / 전투 중만 / 전투 밖만 */
 export const ITEM_WHEN = ["any", "bat", "out"] as const;
@@ -116,6 +116,8 @@ export type ItemWhen = (typeof ITEM_WHEN)[number];
 /** 장착한 동안 횟수가 줄어드는 단위: 턴 / 실제 시간 */
 export const ITEM_UNITS = ["turn", "hour"] as const;
 export type ItemUnit = (typeof ITEM_UNITS)[number];
+/** 총기 칸의 번호(★ — 규칙의 장비칸 다섯과 따로 · 세계에 총이 하나라도 있으면 저절로 나타나요 · 확정 2026-12-25 · D11-W8-1 1장 ⑥) */
+export const GUN_SLOT = "gun";
 /** 장비칸의 모양: 글형 / 그림형 */
 export const EQ_KINDS = ["txt", "img"] as const;
 export type EqKind = (typeof EQ_KINDS)[number];

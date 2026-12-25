@@ -64,6 +64,8 @@ export type Palette = {
   live?: { turn: string; day: string; pet: string; summon: string; ghost: string };
   /** 유대 · 뽑기(W7-⑤) — free = 보상으로 바로 나오는 표(천장 있음) · coin = 화폐가 드는 표(열린 카드) · hidden = 숨긴 표 · ghost = 목록에 없는 번호 / rare = 표에 든 귀한 아이템. 없으면 [뽑기]는 늘 없는 표 · 효과와 조건 "유대"도 안 만들어요 */
   bond?: { free: string; coin: string; hidden: string; ghost: string; rare: string };
+  /** 전투(W8-①) — weak = 한 방에 쓰러지는 적 · hard = 잘 안 쓰러지고 세게 때리는 적(맞으면 · 마주치면 · 특수 행동) · ghost = 목록에 없는 번호 / gun = 총 · ammo = 맞는 탄환 · other = 안 맞는 탄환. 없으면 [전투]는 늘 없는 적 */
+  fight?: { weak: string; hard: string; ghost: string; gun: string; ammo: string; other: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
   fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
@@ -75,6 +77,7 @@ export const PALETTE_MEM: Palette = {
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
+  fight: { weak: "en-weak", hard: "en-hard", ghost: "en-none", gun: "it-gun", ammo: "it-ammo", other: "it-ammo2" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
@@ -232,8 +235,12 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   time: (c) => ({ v: c.noDay || c.r.chance(0.3) ? { mode: c.r.pick(["next", "set"]), tod: c.r.pick(["0", "1", "1", "5"]), sleep: c.r.chance(0.5), msg: c.r.chance(0.3) ? "{시간대}이 되었다." : "" } : { mode: "day", msg: c.r.chance(0.5) ? "{일차}의 아침" : "" } }),
   ending: (c) => ({ v: { name: c.r.chance(0.85) ? c.p.ending : c.p.endingGhost, body: "덧붙이는 글", to: c.r.pick(c.noDay ? ["room", "presser"] : ["room", "presser", "world"]) } }),
   pause: (c) => ({ v: { sec: c.r.int(1, 5), dots: c.r.chance(0.7) } }),
-  // 아직 안 도는 블록 — 칸은 모양만(흐름에서는 GM에게 한 줄 남기고 지나가야 해요)
-  battle: (c, _id, d) => ({ v: { foes: [{ n: "foe1", c: "1d3" }], fstat: c.p.stat, fdc: 7, intro: "적이 나타났어요" }, br: br(c, d, ["win", "lose", "flee"], 0.5) }),
+  // [전투](W8-①) — 약한 적 · 센 적 · 섞임 · 없는 적(그 줄만 빼고 · 다 없으면 지나가요) / 쉬운 도주 · 어려운 도주
+  battle: (c, _id, d) => {
+    const F = c.p.fight;
+    const foes = F ? [[{ n: F.weak, c: "1d3" }], [{ n: F.hard, c: "1" }], [{ n: F.weak, c: "2" }, { n: F.ghost, c: "1" }], [{ n: F.hard, c: "2" }, { n: F.weak, c: "1" }], [{ n: F.ghost, c: "1" }]][c.seq % 5]! : [{ n: "foe1", c: "1d3" }];
+    return { v: { foes, fstat: c.seq % 3 ? c.p.stat : "", fdc: c.r.pick([5, 9, 99]), intro: c.seq % 2 ? "적이 나타났어요" : "" }, br: br(c, d, ["win", "lose", "flee"], 0.5) };
+  },
   // [이동](W5-①) — 대상 넷 · 장소: 같은 장소 · 다른 장소 · 핀 없는 장소 · 없는 장소
   move: (c) => {
     const pl = c.p.places;
@@ -263,7 +270,7 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
 
 /** 종류를 고르는 무게 — 기다리는 블록 · 갈림길을 넉넉히(이어 붙이기에서만 나오는 버그를 찾으려고) */
 const WEIGHT: Partial<Record<BlockKind, number>> = {
-  text: 7, rand: 2, choice: 6, roll: 6, prob: 3, cond: 4, end: 2, effect: 4, gain: 4, lose: 3, flag: 5, bgm: 1, vote: 5, puzzle: 4, timer: 5, time: 2, ending: 2, pause: 1, move: 4, quest: 3, board: 1, edu: 1,
+  text: 7, rand: 2, choice: 6, roll: 6, prob: 3, cond: 4, end: 2, effect: 4, gain: 4, lose: 3, flag: 5, bgm: 1, vote: 5, puzzle: 4, timer: 5, time: 2, ending: 2, pause: 1, move: 4, battle: 4, quest: 3, board: 1, edu: 1,
 };
 const POOL: BlockKind[] = [...BLOCKS_ON.flatMap((k) => Array.from({ length: WEIGHT[k] ?? 2 }, () => k)), ...BLOCKS_LATER];
 

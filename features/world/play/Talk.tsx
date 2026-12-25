@@ -1,6 +1,6 @@
 "use client";
 /** 가운데 칸(시안 10-9/10) — 위치 줄(방 이름 · 방 관리) · 대화 · 보면서 쓰기 · 입력 칸. 방마다 새로 그려요(key = 방 번호) */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import { useNarrow } from "@/lib/shell/useNarrow";
@@ -15,6 +15,9 @@ import { w_answer, w_ask_answer, w_dice_open, w_entries, w_msg_delete, w_msg_edi
 import { useDoor } from "@/lib/data/useDoor";
 import { useQueryClient } from "@tanstack/react-query";
 import { TimerHead } from "./TimerHead";
+import { BattleTop, liveBattle } from "./BattleCards";
+import { BattleBar } from "./BattleBar";
+import { HealBox } from "./HealBox";
 import { useGmMode } from "./gmMode";
 import { RT } from "@/lib/world/textRun";
 import { EntryBar } from "./EntryBar";
@@ -50,7 +53,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -95,6 +98,10 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [photo, setPhoto] = useState<Voice | null>(null);
   const [give, setGive] = useState<Voice | null>(null);
   const [radio, setRadio] = useState<Voice | null>(null);
+  const [heal, setHeal] = useState<Voice | null>(null);
+  // 전투(W8-①) — 고른 공격 대상(카드와 행동 줄이 같이 봐요) · 내 캐릭터가 여럿일 때 행동을 고르는 캐릭터
+  const [aimAt, setAimAt] = useState<{ of: string; id: string | null }>({ of: "", id: null });
+  const [fighter, setFighter] = useState<string | null>(null);
   const [accept, setAccept] = useState<MsgLine | null>(null);
   const [speaker, setSpeaker] = useState<string | null>(null);
   // MPC 창(W6-①) — 카드의 [상점 열기] · 내가 누른 블록이 연 카드가 새로 오면 바로
@@ -235,16 +242,42 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
     for (const l of got) if (!l.gone && l.flow?.t === "gacha" && l.flow.st === "open") by.set(`${l.flow.table}:${l.flow.n}:${l.flow.place}`, l.id);
     return [...by.values()].join(",");
   }, [got]);
+  // 전투(W8-①) — 내 행동 줄은 진입 버튼 줄의 문이 나에게만 줘요(P4). 라운드가 바뀌면 새로 받아요(stamp)
+  const battle = useMemo(() => liveBattle(got), [got]);
+  // 전투마다 새로 골라요(적의 번호가 전투마다 같은 모양이라)
+  const of = battle ? `${battle.run}:${battle.block}` : "";
+  const aim = aimAt.of === of ? aimAt.id : null;
+  const setAim = useCallback((id: string | null) => setAimAt({ of, id }), [of]);
+  const bv = ev.data?.ok ? ev.data.data.battle : null;
+  const bt = useMemo(() => (bv && battle && bv.round === battle.round && bv.block === battle.block && !closed ? { view: bv, block: bv.block, round: bv.round, aim, onAim: setAim } : null), [bv, battle, closed, aim, setAim]);
+  const fighters = bt?.view.mine.filter((m) => !m.out) ?? [];
+  // 말하는 이가 싸우는 중이면 그 캐릭터 · 아니면 고른 캐릭터 · 아직 안 낸 캐릭터
+  const me = fighters.find((m) => m.id === fighter) ?? fighters.find((m) => m.id === nowKey && !m.act) ?? fighters.find((m) => !m.act) ?? fighters[0];
+  // 밀린 사망이 있으면(게이지 · 장소 효과로 체력이 0) 볼 때 계산을 한 번 불러요
+  const late = ev.data?.ok === true && ev.data.data.late;
+  const { tick } = acts;
+  useEffect(() => {
+    if (late) tick();
+  }, [late, tick]);
   const cardWho = useMemo<CardWho>(() => {
     const here = v.chars.filter((c) => room.chars.includes(c.id) && c.body !== "dead" && !c.gone);
-    return { mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws };
-  }, [v, vv.gm, room.chars, room.id, room.place?.id, draws]);
+    return { mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws, bt };
+  }, [v, vv.gm, room.chars, room.id, room.place?.id, draws, bt]);
   // 진입 버튼 줄이 새로 받을 때 — 대화(캐릭터 글 · 주사위 · 사진)가 아닌 마지막 줄 · 카드의 상태가 바뀌면.
   // 대화가 오갈 때마다 서버를 부르지 않아요(무료 한도 · "보는 쪽은 서버를 안 불러요" — world4-live 시험)
   const stamp = useMemo(() => {
     const run = got.filter((l) => l.kind !== "chat" && l.kind !== "dice" && l.kind !== "trade" && l.kind !== "radio");
     return `${run.at(-1)?.id ?? ""}|${run.filter((l) => l.choice || l.judge || l.give || (l.flow && "st" in l.flow)).slice(-5).map((l) => `${l.id}:${l.choice?.st ?? l.judge?.st ?? l.give?.st ?? (l.flow && "st" in l.flow ? l.flow.st : "")}`).join(",")}`;
   }, [got]);
+  // 처음 받는 것은 useDoor가 해요 — 그 뒤 줄 모양이 바뀔 때만 다시(진입 버튼 줄 · 전투의 행동 줄이 같이 써요)
+  const stamped = useRef(stamp);
+  const { refetch: again } = ev;
+  const entries = bar && !room.done_at;
+  useEffect(() => {
+    if (stamped.current === stamp) return;
+    stamped.current = stamp;
+    if (entries) void again();
+  }, [stamp, again, entries]);
   // 뽑기 카드의 "가진 것 · 천장"은 돈과 물건이 바뀌었을 수 있을 때(진입 버튼 줄과 같은 때) 새로
   useEffect(() => {
     if (draws) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && q.queryKey[2] === "w_draw_look" });
@@ -345,6 +378,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         ) : null}
       </div>
       <TimerHead room={room} lines={got} gm={vv.gm} onTick={acts.tick} onDone={() => void fresh(room.id)} />
+      <BattleTop room={room} c={battle} gm={vv.gm} onTick={acts.tick} onAnswer={acts.answer} />
       <div className={`${styles.fr} ${styles.logBox}`} data-k="fr">
         <div ref={box} className={styles.log} onScroll={onScroll} tabIndex={0} role="log" aria-label={PT.log} data-testid="log">
           <div className={styles.lines}>
@@ -411,7 +445,8 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         </div>
       ) : null}
       {/* 진입 버튼 줄은 이 방에 든 살아 있는 내 캐릭터가 있거나 GM 쪽일 때만(구경꾼은 서버를 안 불러요) */}
-      {bar ? <EntryBar room={room} stamp={stamp} speaker={nowKey} onDone={async () => void (await fresh(room.id))} /> : null}
+      {/* 싸우는 중이면 그 자리에 전투의 행동 줄(W8-① · GM 모드에서는 진입 버튼 줄 그대로) */}
+      {bt && me && !vv.gm ? <BattleBar bt={bt.view} me={me} mine={fighters} onMe={setFighter} aim={aim} onAim={setAim} onAnswer={acts.answer} /> : bar ? <EntryBar room={room} speaker={nowKey} onDone={async () => void (await fresh(room.id))} /> : null}
       {voices.length ? (
         <Composer
           key={rev}
@@ -422,6 +457,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onRoll={roll}
           onPhoto={setPhoto}
           onGive={setGive}
+          onHeal={v.heals.length ? setHeal : null}
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
@@ -439,6 +475,10 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       {give && give.as.t === "char" ? (() => {
         const ch = v.chars.find((c) => give.as.t === "char" && c.id === give.as.id);
         return ch ? <GiveBox v={v} room={room} char={ch} init={null} onClose={() => setGive(null)} onNews={onNews} /> : null;
+      })() : null}
+      {heal && heal.as.t === "char" && v.heals.length ? (() => {
+        const ch = v.chars.find((c) => heal.as.t === "char" && c.id === heal.as.id);
+        return ch ? <HealBox v={v} room={room} char={ch} fighting={fighters.some((m) => m.id === ch.id)} onClose={() => setHeal(null)} onDone={() => (void fresh(room.id), void onChanged())} /> : null;
       })() : null}
       {radio && radio.as.t === "char" ? <RadioBox room={room} char={{ id: radio.as.id, name: radio.name }} onClose={() => setRadio(null)} onDone={() => void fresh(room.id)} /> : null}
       {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} onDone={() => void fresh(room.id)} /> : null}

@@ -29,7 +29,7 @@ export async function readPrefsOf(tx: Tx, v: Viewer, world: string): Promise<Pla
     select p.pins, p.mutes, p.kinds, n.called_only
       from (select 1) x left join app.w_prefs p on p.world_id = ${world} and p.member_id = ${v.id} left join app.w_notify n on n.member_id = ${v.id}`) as unknown as Raw[];
   const kinds = (p?.kinds ?? {}) as Record<string, unknown>;
-  return { pins: (p?.pins as string[] | null) ?? [], mutes: (p?.mutes as string[] | null) ?? [], kinds: { w_msg: kinds.w_msg !== false, w_call: kinds.w_call !== false, w_vote: kinds.w_vote !== false, w_story: kinds.w_story !== false, w_done: kinds.w_done !== false, w_ask: kinds.w_ask !== false, w_hand: kinds.w_hand !== false }, called_only: p?.called_only === true };
+  return { pins: (p?.pins as string[] | null) ?? [], mutes: (p?.mutes as string[] | null) ?? [], kinds: { w_msg: kinds.w_msg !== false, w_call: kinds.w_call !== false, w_vote: kinds.w_vote !== false, w_story: kinds.w_story !== false, w_done: kinds.w_done !== false, w_ask: kinds.w_ask !== false, w_hand: kinds.w_hand !== false, w_battle: kinds.w_battle !== false }, called_only: p?.called_only === true };
 }
 
 /** 여기까지 읽었어요 — at = 화면에 보인 마지막 글의 때(뒤로는 안 가요) · here = 지금 이 방을 보고 있나(보는 동안은 이 방의 알림이 안 와요). 답 = 읽음이 된 알림 수 */

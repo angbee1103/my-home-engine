@@ -22,7 +22,7 @@ export const SYS_BUNDLE: Record<SysKey, string> = {
   craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-5",
   pair: "W8-3", bond: "W7-5", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
   dex: "W10-1", journal: "W10-1", endings: "W10-1",
-  pet: "W7-4", growth: "W7-3", madness: "W8-2", ailment: "W8-1", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
+  pet: "W7-4", growth: "W7-3", madness: "W8-2", ailment: "W8-1b", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
 };
 
 /** 시스템 29가지 말고 W3에서 시작한 시스템 연습실의 몫(28 문서 8-2 W3 줄) — 어느 연습 단추가 채우나 */
@@ -248,4 +248,30 @@ export const FX_PARTS: readonly { part: string; bundle: string; key: "one" | "ne
   { part: "겹 스킬(숫자 + 주사위 두 줄)", bundle: "W7-6", key: "layer" },
   { part: "턴으로 닳는 장비", bundle: "W7-6", key: "gear" },
   { part: "고른 여러 명 스킬", bundle: "W7-7", key: "many" },
+];
+
+/**
+ * W8-①-가(회복 · 전투 뼈대 · 총과 탄환 — D11-W8-1)의 연습실 몫 — 블록 연습실(lib/world/labBattle.ts)에 하나씩 있어야 해요
+ */
+export const BATTLE_PARTS: readonly { part: string; bundle: string; key: "gun" | "ammo2" | "wrong" | "dice" | "flat" | "weapon" | "item" | "win" | "lose" | "flee" | "noLose" | "many" | "roll" | "intro" | "weak" | "twice" | "hitE" | "meetE" | "spE" | "say" }[] = [
+  { part: "총 — 맞는 탄환 두 가지", bundle: "W8-1", key: "gun" },
+  { part: "탄환 — 맞는 것 두 종류", bundle: "W8-1", key: "ammo2" },
+  { part: "탄환 — 안 맞는 것", bundle: "W8-1", key: "wrong" },
+  { part: "피해값 — 숫자 + 주사위", bundle: "W8-1", key: "dice" },
+  { part: "피해값 — 숫자만", bundle: "W8-1", key: "flat" },
+  { part: "무기 — 공격값 보너스", bundle: "W8-1", key: "weapon" },
+  { part: "전투 중 쓰는 아이템(고른 사람에게)", bundle: "W8-1", key: "item" },
+  { part: "[전투] — 이기면", bundle: "W8-1", key: "win" },
+  { part: "[전투] — 지면", bundle: "W8-1", key: "lose" },
+  { part: "[전투] — 도주하면", bundle: "W8-1", key: "flee" },
+  { part: "[전투] — \"지면\"이 빈 것(전멸하면 규칙)", bundle: "W8-1", key: "noLose" },
+  { part: "[전투] — 적 여럿", bundle: "W8-1", key: "many" },
+  { part: "[전투] — 적의 수를 주사위로", bundle: "W8-1", key: "roll" },
+  { part: "[전투] — 시작 지문", bundle: "W8-1", key: "intro" },
+  { part: "적 — 약점", bundle: "W8-1", key: "weak" },
+  { part: "적 — 한 라운드에 두 번", bundle: "W8-1", key: "twice" },
+  { part: "적 — 맞을 때 추가 효과", bundle: "W8-1", key: "hitE" },
+  { part: "적 — 마주칠 때", bundle: "W8-1", key: "meetE" },
+  { part: "적 — 특수 행동", bundle: "W8-1", key: "spE" },
+  { part: "적 — 나타날 때 · 공격할 때 · 쓰러질 때 지문", bundle: "W8-1", key: "say" },
 ];

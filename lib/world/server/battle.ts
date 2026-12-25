@@ -1,0 +1,70 @@
+import "server-only";
+import type { Tx } from "@/lib/server/db";
+import type { DoorCtx } from "@/lib/server/door";
+import { fighting, type Board, type Run } from "../engine/run";
+import { falls, die } from "../engine/death";
+import type { Kit, Sheet } from "../engine/types";
+import { combatSetOf } from "../battleSet";
+import { readEnemy, type EnemyDef } from "../enemies";
+import type { Block } from "../engine/blocks";
+import { walk } from "../engine/blocks";
+import { BATTLE, WAKE } from "../limits";
+import { FT } from "../textBattle";
+import { voidWaits } from "./asks";
+import type { Raw } from "./common";
+import { addLine } from "./lines";
+
+/**
+ * 전투 · 사망의 DB 쪽(W8-① · D11-W8-1). 셈은 engine/battle.ts · death.ts가 알아요.
+ * 전투 자체는 표가 없어요 — 도는 흐름(w_runs.data) 안의 기다림이에요. 여기는 적을 읽기 · 싸우는 중인가 · 몸 상태 적기 · 2분 전 알림뿐.
+ */
+
+/** 블록이 부르는 적 번호(판에 그 적을 같이 실으려고) */
+export function battleRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => { if (b.t === "battle") for (const f of b.v.foes) if (f.n) out.add(f.n); });
+  return [...out];
+}
+/** 전투가 든 흐름이면 "전멸하면 깨어날 장소"도 판에 실어요 */
+export function wakeRefs(rules: unknown, list: readonly Block[]): string[] {
+  const c = combatSetOf(rules);
+  return c.wipe === "faint" && c.wipeTo && battleRefs(list).length ? [c.wipeTo] : [];
+}
+export const enemiesOf = (rows: readonly Raw[]): Map<string, EnemyDef> => new Map(rows.map((r) => [r.id as string, readEnemy(r.id as string, r.name as string, r.data)]));
+
+/** 그 가운데 이 방에서 싸우는 중인 캐릭터가 있나 — 전투 중에는 물건 쓰기 · 장착 · 회복 · 스킬을 행동 줄에서만 해요 */
+export async function anyFighting(tx: Tx, room: string, chars: readonly string[]): Promise<boolean> {
+  return (await tx`select 1 from app.w_runs where room_id = ${room} and data #>> '{wait,t}' = 'battle' and bound && ${[...chars]}::text[]`).length > 0;
+}
+export const fightingNow = (b: Board, chars: readonly string[]): boolean => { const l = fighting(b.run); return chars.some((c) => l.includes(c)); };
+
+/** 가방 · 상태창의 문에서 체력이 0이 된 캐릭터 — 그 자리에서 사망 · 방에 한 줄(판이 있는 문은 엔진이 해요) */
+export async function fallIn(ctx: DoorCtx, room: { id: string; chars: readonly string[] } | undefined, after: Map<string, Sheet>, kit: Kit): Promise<void> {
+  if (!room) return;
+  for (const [id, s] of after) {
+    if (!room.chars.includes(id) || !falls(s, kit)) continue;
+    after.set(id, die(s));
+    await addLine(ctx.tx, room.id, ctx.now, { kind: "sys", by: null, text: FT.dead(s.name), scope: "room", to: [] });
+  }
+}
+/** 몸 상태가 바뀐 것만 적어요 — 사망하면 걸어 둔 교환 · 부탁은 저절로 취소(D6b 18장) */
+export async function saveBody(tx: Tx, was: Sheet | undefined, s: Sheet, now: Date): Promise<void> {
+  if (!was || was.alive === s.alive) return;
+  await tx`update app.w_characters set body = ${s.alive ? "ok" : "dead"}, updated_at = ${now}::timestamptz where id = ${s.id} and owner_id is not null`;
+  if (!s.alive) await voidWaits(tx, { chars: [s.id] }, now);
+}
+
+/** 라운드가 끝나기 2분 전 — 시간이 그보다 짧거나 멈춰 있으면 없어요 */
+export function warnAt(run: Run, now: number): Date | null {
+  const w = run.wait;
+  if (w?.t !== "battle" || w.ends === null) return null;
+  const at = w.ends - BATTLE.warnSec * 1000;
+  return at > now ? new Date(at) : null;
+}
+/** 알릴 때가 된 전투를 집어 비우고, 아직 행동을 안 낸 캐릭터들을 돌려줘요(두 곳에서 같이 불려도 한 번 — R37) */
+export async function dueBattles(tx: Tx, world: string, now: Date): Promise<string[]> {
+  const rows = (await tx`
+    with d as (select id from app.w_runs where world_id = ${world} and warn_at <= ${now}::timestamptz order by id limit ${WAKE.each} for update skip locked)
+    update app.w_runs t set warn_at = null from d where t.id = d.id returning t.data`) as unknown as Raw[];
+  return rows.flatMap((r) => { const run = r.data as Run; const w = run.wait; return w?.t === "battle" && w.left === null ? fighting(run).filter((c) => !w.acts[c]) : []; });
+}

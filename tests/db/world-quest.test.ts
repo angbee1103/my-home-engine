@@ -419,7 +419,8 @@ const PROBES: Record<string, () => Promise<void>> = {
       const page = await good<MsgPage>(who, "w_msgs", R.open, null);
       const cards = page.lines.filter((l) => l.kind === "quest");
       expect(cards).toHaveLength(3);
-      expect(JSON.stringify(page.lines)).not.toMatch(/호감도|포기|767|797|남은 횟수|훈련\)|"have"|"prog"/);
+      // 줄 번호 · 시각에 우연히 "767"이 들어갈 수 있어서 빼고 글과 카드만 봐요
+      expect(JSON.stringify(page.lines, (k, x: unknown) => (k === "id" || k === "at" || k === "ends" ? undefined : x))).not.toMatch(/호감도|포기|767|797|남은 횟수|훈련\)|"have"|"prog"/);
       expect(JSON.stringify(cards[1]!.flow)).toContain("30");
     }
   },

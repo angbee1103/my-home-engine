@@ -105,7 +105,7 @@ export function mapMove(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
 }
 
 /** 옮겨요 — 방째 또는 새 방. 방 수 끝에 닿았으면 통째로 안 하고(반쯤 하지 않게) GM에게만 한 줄(D11-W5-1 6장 11번) */
-function moveChars(b: Board, kit: Kit, run: Run, block: string, to: PlaceDef, who: readonly string[]): void {
+export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: PlaceDef, who: readonly string[]): void {
   const ids = [...new Set(who)];
   if (!ids.length) return gmNote(b, kit, run, block, "옮길 사람이 없어서 [이동]을 건너뛰었어요");
   const live = alive(b).map((c) => c.id);

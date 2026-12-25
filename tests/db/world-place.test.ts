@@ -677,6 +677,8 @@ describe("GM 비상구 · 나가는 길 점검 · 탐험(W5-① 확인 뒤)", ()
         const shown = new Set(faces.map((p) => p.id));
         for (const to of all) {
           if (to === from) continue;
+          // 장소 효과로 체력이 닳아 사망하면 그 사람은 못 움직이고 이동 비용에서도 빠져요(W8-①) — 여기서는 길만 봐요(같은 방의 모두)
+          await sql`update app.w_char_state set hp = 100 where world_id = ${W.guest}`;
           const face = faces.find((p) => p.id === to);
           const got = await move("co", R.open, to, from);
           // 지도에 없는 곳 = 없는 것과 같아요 · 지역 안의 다른 곳(처음 장소가 아닌 곳)은 지역이 보일 때만 "안에 들어가서"

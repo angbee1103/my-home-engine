@@ -544,3 +544,28 @@
   min-width: 0;
   border-radius: 0;
 }
+
+/* 전투(W8-①) — 카드와 같은 겹선 · 결과는 옅은 선 */
+.look[data-style] [data-k="bfo"],
+.look[data-style] [data-k="bpa"],
+.look[data-style] [data-k="blog"],
+.look[data-style] [data-k~="btop"] > button:first-child {
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="bfo"] {
+  border: 1px solid var(--k-gl);
+}
+
+.look[data-style] [data-k="bfo"][aria-pressed="true"] {
+  border-color: var(--w-ac);
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--w-ac);
+}
+
+.look[data-style] [data-k="bpa"] {
+  border-color: var(--k-gl2);
+}
+
+.look[data-style] [data-k~="btop"] > button:first-child {
+  box-shadow: inset 0 0 0 2px var(--w-sf), inset 0 0 0 3px var(--k-gl2);
+}

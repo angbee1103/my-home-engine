@@ -503,3 +503,21 @@
 .look[data-style] [data-k="garc"] {
   filter: drop-shadow(0 0 3px var(--g));
 }
+
+/* 전투(W8-①) — 잘린 모서리 · 고른 적은 빛나는 선 */
+.look[data-style] [data-k="bfo"],
+.look[data-style] [data-k="bpa"],
+.look[data-style] [data-k="blog"],
+.look[data-style] [data-k~="btop"] > button:first-child {
+  border-radius: 0;
+  clip-path: var(--k-cut6);
+}
+
+.look[data-style] [data-k="bfo"] {
+  border-color: color-mix(in srgb, var(--w-ac) 40%, var(--w-bg));
+}
+
+.look[data-style] [data-k="bfo"][aria-pressed="true"] {
+  border-color: var(--w-ac);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--w-ac) 45%, transparent);
+}

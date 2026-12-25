@@ -10,7 +10,7 @@ import { Broken, NO_PRESSER, runSeed, shrink, type RunOut } from "../world/fuzz/
  * - 떨어지면 **씨앗 · 깨진 것 · 가장 짧게 줄인 흐름**을 적어요 → 그 흐름을 블록 연습실이나 고정 시험으로 옮겨 다시 안 생기게 해요.
  * - 같은 씨앗을 다시 돌리려면: FUZZ_SEED=씨앗 FUZZ_N=1 npx vitest run tests/unit/world-fuzz.test.ts
  */
-const FAST = 500;
+const FAST = 1200;
 const N = Number(process.env.FUZZ_N ?? FAST);
 const FROM = Number(process.env.FUZZ_SEED ?? 1);
 
@@ -97,6 +97,8 @@ describe("블록 무작위 조합", () => {
       "bond", "bond:coop", "gacha:done", "gacha:open", "pity",
       // 효과 규칙(W7-⑥): 흐름 끝에 줄어든 턴 · 기다리는 동안의 턴 효과 · 다음 2번 · 한 번 남은 것 · 일차로 끝나는 것
       "fx:turn", "fx:turn:wait", "fx:next2", "fx:next", "fx:story",
+      // 전투(W8-①): 라운드 · 멈춤 · 세 가지 끝 · 카드의 끝 모양 · 쏘기와 타격 · 최대와 빗나감 · 크리티컬 · 사망 · 도주 · 회복 · 안 냄 · 마주침 · 라운드마다 턴
+      "wait:battle", "battle:round", "battle:next", "battle:paused", "battle:win", "battle:lose", "battle:flee", "battle:done", "battle:over", "battle:void", "battle:shot", "battle:strike", "battle:best", "battle:miss", "battle:crit", "battle:dead", "battle:fled", "battle:heal", "battle:late", "battle:meet", "battle:turn",
     ];
     expect(must.filter((k) => !seen.has(k)), "못 밟은 기다림 · 끝 모양").toEqual([]);
     expect(steps).toBeGreaterThan(N * 3);

@@ -5,6 +5,7 @@
 import { checkCraftSet, checkFarmSet } from "./crafts";
 import { checkBoxSet } from "./bases";
 import { checkLetterSet } from "./letters";
+import { checkCombatSet, checkHealSet } from "./battleSet";
 import { checkCommSet } from "./comms";
 import { ROLL_KEYS, checkRoll, checkSys, type RollKey } from "./rollRules";
 import { DAY_KEYS, checkDay, type DayKey } from "./day";
@@ -71,6 +72,9 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
   if (key === "boxSet") return wrap(checkBoxSet(raw));
   // 세계 설정 › 시스템 › 편지 · 통신(W7-③)
   if (key === "letterSet") return wrap(checkLetterSet(raw));
+  // 세계 설정 › 시스템 › 전투 · 회복(W8-①)
+  if (key === "combatSet") return wrap(checkCombatSet(raw));
+  if (key === "healSet") return wrap(checkHealSet(raw));
   if (key === "commSet") {
     const got = checkCommSet(raw);
     return got.ok ? { value: got.value as WorldFields[K] } : null;
@@ -174,7 +178,7 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
   "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
-  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet",
 ];
 
 /** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */

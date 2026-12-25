@@ -124,6 +124,11 @@ export type WorldReason =
   | "pins_full" /** 더 고정할 수 없음 */
   | "draw_gone" /** 뽑을 수 없는 카드(없음 · 받는 사람이 아님 · 이미 닫힘 — 모두 같은 답 · Y143) */
   | "draw_away" | "draw_cost" /** 방이 그 장소를 떠남 · 비용 모자람 */
+  /* ── 회복 · 전투(W8-① · D11-W8-1) ── */
+  | "heal_off" /** 회복을 끈 세계 · 회복할 수 없는 상태 */
+  | "in_battle" /** 전투 중 — 물건 쓰기 · 장착 · 회복 · 스킬은 행동 줄에서만(Y155) */
+  | "battle_paused" /** GM이 전투를 멈춤 */
+  | "item_no" /** 전투에서 못 쓰는 물건 */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };
@@ -237,6 +242,8 @@ type WorldTargets = {
   /** 스킬 쓰기 · 비용이 있는 뽑기(W7-⑤) — 위와 같은 자격 */
   "bond.act": ItemTarget;
   "gacha.act": ItemTarget;
+  /** 전투 밖 회복(+ 메뉴 — W8-①) */
+  "heal.act": ItemTarget;
   /** 스킬 효과 붙이기 · 고치기(GM 쪽 — 기다리는 캐릭터와 승인된 캐릭터 · D6a 5-1) */
   "skill.set": WorldTarget & { state: CharState };
   "farm.act": ItemTarget;
@@ -437,7 +444,8 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "comm.act":
     case "pet.act":
     case "bond.act":
-    case "gacha.act": {
+    case "gacha.act":
+    case "heal.act": {
       const m = target as ItemTarget;
       if (w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w))) return HIDDEN;
       if (!playing(w)) return stop("world_done");

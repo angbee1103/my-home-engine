@@ -40,15 +40,14 @@ const saveFold = (on: boolean) => {
 
 type Props = {
   room: PlayRoom;
-  /** 이 방의 진입 · 카드 줄이 바뀌면 바뀌는 값 — 새로 받아요 */
-  stamp: string;
   /** 입력 칸의 말하는 이(캐릭터 번호 · 시스템 계정은 "acct") */
   speaker: string | null;
   onDone: () => Promise<void>;
 };
 
-export function EntryBar({ room, stamp, speaker, onDone }: Props) {
+export function EntryBar({ room, speaker, onDone }: Props) {
   const toast = useToast();
+  // 줄 모양이 바뀔 때 새로 받는 것은 Talk가 해요(전투 중에는 이 줄 대신 행동 줄이 떠서)
   const q = useDoor("w_entries", [room.id], () => w_entries(room.id), !room.done_at, true);
   const v = q.data?.ok ? q.data.data : null;
   // 버튼 줄은 자료가 온 뒤에야 그려서(처음 그림은 빈 것) 기기에 적어 둔 값을 바로 읽어도 서버 그림과 안 어긋나요
@@ -71,13 +70,6 @@ export function EntryBar({ room, stamp, speaker, onDone }: Props) {
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [hasRow]);
-  // 처음 받는 것은 useDoor가 해요 — 그 뒤 줄 모양이 바뀔 때만 다시
-  const seen = useRef(stamp);
-  useEffect(() => {
-    if (seen.current === stamp) return;
-    seen.current = stamp;
-    void refetch();
-  }, [stamp, refetch]);
   if (!v || (!v.chars.length && !v.gm)) return null;
   // 누구로: 말하는 이가 이 방의 내 캐릭터면 그 캐릭터 · 시스템 계정이면 GM 쪽 · 모르면 첫 캐릭터 → GM
   const actor = speaker && v.chars.some((c) => c.id === speaker) ? speaker : speaker === "acct" && v.gm ? "gm" : (v.chars[0]?.id ?? "gm");

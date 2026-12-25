@@ -1,0 +1,45 @@
+import "server-only";
+import { defineDoor, invalid } from "@/lib/server/door";
+import { isIdLike } from "@/lib/server/ids";
+import { heal } from "../../engine/heal";
+import { turnOver } from "../../engine/lively";
+import { emit } from "../../engine/run";
+import { stunned } from "../../engine/sheet";
+import { BARS, type BarKey } from "../../keys";
+import { HEAL } from "../../limits";
+import { RT } from "../../textRun";
+import type { MakeDone } from "../../types";
+import { fightingNow } from "../battle";
+import { stop } from "../common";
+import { sysDoor, type In } from "./sysDoor";
+
+/**
+ * 전투 밖 회복(+ 메뉴의 〈회복〉 창 — W8-① · 기획서 8장 · D11-W8-1). what = 무엇을(hp · pol · men) · to = 누구를(이 방의 살아 있는 캐릭터 · 나도) · lv = 단계(0부터).
+ * 셈은 전투의 회복과 같은 함수(engine/heal.ts) — 스탯 · 주사위는 서버가 정해요. 횟수 · 비용은 없어요(남용은 롤플로 — 기획서). 싸우는 중이거나 싸우는 사람에게는 행동 줄로만
+ */
+export const w_heal = defineDoor<In & { what: BarKey; to: string; lv: number }, MakeDone>({
+  name: "w_heal",
+  mode: "write",
+  open: "signed_in",
+  input: (args) => {
+    const [room, char, what, to, lv, key] = args;
+    const ok = (BARS as readonly unknown[]).includes(what) && isIdLike(to) && typeof lv === "number" && Number.isInteger(lv) && lv >= 0 && lv < HEAL.dice.max;
+    return ok ? { ok: true, value: { room, char, what: what as BarKey, to: to as string, lv: lv as number, key } } : { ok: false, fail: invalid("heal") };
+  },
+  run: (ctx, input) =>
+    sysDoor(ctx, "w_heal", "heal", input, [], ({ x, me, s }) => {
+      const kit = x.l.w.kit;
+      if (stunned(s, "talk") && s.fx.some((f) => f.k === "stun" && f.pick === "all")) {
+        x.b.sheets.set(me, turnOver(s, kit));
+        return { res: { win: false, text: RT.stuck } };
+      }
+      if (!x.b.chars.some((c) => c.id === input.to && c.alive && c.owner !== null)) return stop("target_gone");
+      if (fightingNow(x.b, [input.to])) return stop("in_battle");
+      const got = heal(x.b.sheets, me, input.to, input.what, input.lv, kit);
+      if (!got.ok) return stop(got.why);
+      x.b.sheets.set(input.to, got.to);
+      if (input.to !== me) x.b.sheets.set(me, got.me);
+      emit(x.b, kit, { room: x.b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: got.text });
+      return { res: { win: true, text: got.text } };
+    }),
+});

@@ -132,6 +132,8 @@ export const ICON_PATHS = {
   inbox: [{ d: "M4 13l2-8h12l2 8v6H4z" }, { d: "M4 13h5l1 2h4l1-2h5" }],
   /* 세계형 편지 · 무전(W7-③) */
   mail: [{ d: "M3 5.5h18v13H3z" }, { d: "M3 6.5l9 6.5 9-6.5" }],
+  /* 세계형 전투(W8-①) — 엇갈린 칼 두 자루 */
+  sword: [{ d: "M4 3.5l12.5 12.5M20 3.5L7.5 16" }, { d: "M14 18.5l4.5-4.5M10 18.5L5.5 14" }, { d: "M17 17l3.5 3.5M7 17l-3.5 3.5" }],
   radio: [{ d: "M7 8.5h10v12H7z" }, { d: "M9 8.5V3" }, { d: "M10 12h4M10 15h4" }],
 } satisfies Record<string, IconPath[]>;
 

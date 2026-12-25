@@ -19,6 +19,9 @@ import { facRows } from "../engine/base";
 import { baseKit } from "./base";
 import { liveFresh, syncPets } from "../engine/lively";
 import { readPet } from "../pets";
+import { combatSetOf, healSetOf } from "../battleSet";
+import { GUN_EQ } from "../bag";
+import { enemiesOf, saveBody } from "./battle";
 import { clockOf, gaugeUses, gaugesOf, petLines, savePet, type PetLine } from "./lively";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
@@ -62,7 +65,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden, owner_char from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha')
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy')
          and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
               or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
               or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
@@ -88,8 +91,12 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const skills = new Map<string, SkillDef[]>();
   for (const r of lq.filter((x) => x.kind === "skill" && x.hidden !== true)) skills.set(r.owner_char as string, [...(skills.get(r.owner_char as string) ?? []), readSkill(r.id as string, r.name as string, r.data, r.owner_char as string)]);
   const gachas = new Map(lq.filter((r) => r.kind === "gacha").map((r) => [r.id as string, readGacha(r.id as string, r.name as string, r.data, r.hidden === true)]));
+  // 적(W8-① — 블록이 부르는 것만)
+  const foes = enemiesOf(lq.filter((r) => r.kind === "enemy"));
   const drawn = [...gachas.values()].map(gachaRefs);
   const cats = [...new Set(drawn.flatMap((g) => g.cats))];
+  // 총 · 탄환(W8-①) — 맞는 탄환의 이름 · 총기 칸이 나타날지(총이 하나라도 있나)를 알려고 그 분류는 모두 읽어요
+  const arms = lists.cats.filter((c) => c.m === "gun" || c.m === "ammo").map((c) => c.id);
   // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
   const qItems = [...drawn.flatMap((g) => g.items), ...[...[...skills.values()].flat(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
   const sys = readSys(raw.sys);
@@ -98,13 +105,15 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     tx`
     select id, name, data, hidden from app.w_list_items
      where world_id = ${world} and kind = 'item'
-       and (${cats.length ? tx`(not hidden and data ->> 'cat' = any(${cats})) or ` : tx``}id = any(${[...rules.items.map((x) => x.item), ...extra, ...qItems]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
+       and (${cats.length ? tx`(not hidden and data ->> 'cat' = any(${cats})) or ` : tx``}${arms.length ? tx`data ->> 'cat' = any(${arms}) or ` : tx``}id = any(${[...rules.items.map((x) => x.item), ...extra, ...qItems]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
             or id in (select item_id from app.w_claims where character_id = any(${[...need]})) or id in (select item_id from app.w_crafting where character_id = any(${[...need]})))
      order by ord, name, id`,
     baseKit(tx, world, sys.base, sys.storage),
   ]);
   const rows = itemRows as unknown as Raw[];
   const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
+  const guns = [...items.values()].filter((i) => i.gun);
+  if (guns.length) rules.eq = [...rules.eq, GUN_EQ];
   // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①) · 알 · 보상이 주는 펫(효과 "펫 얻기" — W7-④). 가리키는 것이 있을 때만 한 번 더 물어요
   const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => ((e.k === "learn_recipe" && e.pick && !recipes.has(e.pick)) || (e.k === "pet_get" && e.pick && !pets.has(e.pick)) ? [e.pick] : []))))];
   if (books.length)
@@ -129,6 +138,8 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       // 스킬은 "유대 · 스킬" 시스템과 세계 설정의 "스킬"을 둘 다 켠 세계에서만(W7-⑤)
       bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
+      enemy: (id) => foes.get(id), guns, catA: (cat) => lists.cats.find((c) => c.id === cat)?.a ?? "",
+      fight: { set: combatSetOf(raw), heal: healSetOf(raw), healOn: sys.heal, roll: readRoll(raw) },
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
     },
   };
@@ -141,7 +152,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   // 서로 기다릴 것 없는 물음은 한 번에 보내요(W5-③-나 — 같은 연결에서 줄지어 보내 오가는 횟수를 줄임 · 결과는 그대로)
   const [w, ...rows] = await Promise.all([
     worldKit(tx, world, now, list, extra),
-    tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list})`,
+    tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list}) order by id`,
     tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say from app.w_char_state where character_id = any(${list})`,
     tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, uses_n, day_n, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
@@ -298,6 +309,7 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
         on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
           acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, updated_at = excluded.updated_at`;
     }
+    await saveBody(tx, was, s, now);
     if (was && (!same(was.stats, s.stats) || !same(was.traits, s.traits)))
       await tx`update app.w_characters set stats = ${tx.json(s.stats)}, traits = ${tx.json(s.traits)}, updated_at = ${now}::timestamptz where id = ${id}`;
 

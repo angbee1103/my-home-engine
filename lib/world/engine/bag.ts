@@ -1,4 +1,5 @@
 /** 가방 · 장비칸(W3-① · 기획서 4장 · D6b 22장 E `give_item`) — 넣기 · 쓰기 · 장착 · 해제 · 버리기. 실패하면 한 벌은 그대로예요 */
+import { GUN_SLOT } from "../keys";
 import { BAG } from "../limits";
 import { aimed, applyEffects, effectLater, type Cast } from "./apply";
 import { alivePet, fillsOf, gauges0, moveGauge } from "./lively";
@@ -60,24 +61,31 @@ function whenOk(it: ItemDef, kit: Kit): BagWhy | null {
 /** 이 물건을 쓸 때 누구에게 쓸지 골라야 하나 */
 export const needsTarget = (it: ItemDef, grade: number | null): boolean => effectsOf(it, grade).some((e) => e.tg === "pick");
 
-/** 쓰기 — 효과가 하나라도 바뀌면 한 개가 사라져요. 바뀔 것이 없으면 안 쓴 것으로(물건은 그대로). 효과가 없는 물건(사탕 …)은 그냥 먹어져요 */
+/** 지금 이 물건을 못 쓰는 까닭(누구에게 · 바뀔 것이 있나는 빼고) — 가방의 문과 전투의 행동이 같은 답 */
+export function useWhy(me: Sheet, row: string, kit: Kit): BagWhy | null {
+  const b = me.bag.find((x) => x.id === row && x.slot === null);
+  const it = b && kit.item(b.item);
+  if (!b || !it) return "item_gone";
+  const m = kit.method(it.cat);
+  if (m !== "use" && m !== "learn") return "item_kind";
+  if (freeOf(me, row) < 1) return "item_held";
+  return whenOk(it, kit) ?? (effectsOf(it, b.grade).some((e) => !isFlagFx(e) && effectLater(e)) ? "effect_later" : null);
+}
+/** 플래그를 켜는 물건인가 — 세계 범위 해금은 열린 방을 모두 잠가야 해서 전투 중에는 못 써요(전투의 행동 목록에서 빠져요) */
+export const flagItem = (it: ItemDef, grade: number | null): boolean => effectsOf(it, grade).some(isFlagFx);
 /** 쓰는 아이템의 플래그 효과(W5-② — 장소 열기 · 플래그 켜기): 범위대로 켜는 일은 문이 해요. who = 효과의 대상 캐릭터 */
 export type FlagUse = { k: "place_open" | "flag_on"; pick: string; who: string[] };
 const isFlagFx = (e: Effect) => e.k === "place_open" || e.k === "flag_on";
+/** 쓰기 — 효과가 하나라도 바뀌면 한 개가 사라져요. 바뀔 것이 없으면 안 쓴 것으로(물건은 그대로). 효과가 없는 물건(사탕 …)은 그냥 먹어져요 */
 export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string, kit: Kit, dayEnd: number): No | { ok: true; all: Map<string, Sheet>; changes: Change[]; item: ItemDef; flags: FlagUse[] } {
   const me = all.get(cast.me)!;
-  const b = me.bag.find((x) => x.id === row && x.slot === null);
-  const it = b && kit.item(b.item);
-  if (!b || !it) return no("item_gone");
-  const m = kit.method(it.cat);
-  if (m !== "use" && m !== "learn") return no("item_kind");
-  if (freeOf(me, row) < 1) return no("item_held");
-  const late = whenOk(it, kit);
-  if (late) return no(late);
+  const why = useWhy(me, row, kit);
+  if (why) return no(why);
+  const b = me.bag.find((x) => x.id === row && x.slot === null)!;
+  const it = kit.item(b.item)!;
   const all0 = effectsOf(it, b.grade);
   const flagFx = all0.filter(isFlagFx);
   const effects = all0.filter((e) => !isFlagFx(e));
-  if (effects.some(effectLater)) return no("effect_later");
   if (all0.some((e) => e.tg === "pick") && !cast.pick) return no("need_target");
   const aim = (e: Effect): string[] => aimed(e.tg, cast);
   // 알(효과 "펫 얻기") — 받을 사람이 이미 펫과 함께면 막아요(물건은 그대로 — Y11)
@@ -110,11 +118,13 @@ export function equipItem(s: Sheet, row: string, at: number | null, kit: Kit): N
   const b = s.bag.find((x) => x.id === row && x.slot === null);
   const it = b && kit.item(b.item);
   if (!b || !it) return no("item_gone");
-  if (kit.method(it.cat) !== "equip") return no("item_kind");
+  // 총은 총기 칸에(W8-①) — 규칙의 장비칸과 따로라 칸을 안 골라요 · 닳지 않아요
+  const gun = kit.method(it.cat) === "gun";
+  if (!gun && kit.method(it.cat) !== "equip") return no("item_kind");
   if (freeOf(s, row) < 1) return no("item_held");
   const late = whenOk(it, kit);
   if (late) return no(late);
-  const def = kit.rules.eq.find((e) => e.id === it.slot);
+  const def = kit.rules.eq.find((e) => e.id === (gun ? GUN_SLOT : it.slot));
   if (!def) return no("no_slot");
   if (effectsOf(it, b.grade).some(effectLater)) return no("effect_later");
   const worn = s.bag.filter((x) => x.slot === def.id);
@@ -128,7 +138,7 @@ export function equipItem(s: Sheet, row: string, at: number | null, kit: Kit): N
     next = merge(next, kit);
   }
   const left = b.left ?? fullLeft(it);
-  const on: BagRow = { id: kit.id(), item: it.id, grade: b.grade, n: 1, left, until: it.unit === "hour" ? kit.now + left * 1000 : null, slot: def.id, at: to, ord: nextOrd(next) };
+  const on: BagRow = { id: kit.id(), item: it.id, grade: b.grade, n: 1, left: gun ? null : left, until: !gun && it.unit === "hour" ? kit.now + left * 1000 : null, slot: def.id, at: to, ord: nextOrd(next) };
   next = { ...next, bag: [...next.bag, on] };
   const got = applyEffects(effectsOf(it, b.grade), new Map([[s.id, next]]), { me: s.id, pick: null, room: [s.id] }, { ctx: "equip", from: it.n, ref: on.id }, kit, 0);
   return { ok: true, s: got.all.get(s.id)!, item: it, slot: def.n, off: old ? (kit.item(old.item) ?? null) : null };

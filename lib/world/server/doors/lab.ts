@@ -19,7 +19,7 @@ import { LAB_BAG, LAB_BOOK, LAB_CLAIM, LAB_FILL, LAB_MONEY, LAB_OPS, LAB_SLOT, l
 import { grant } from "../../engine/trade";
 import { TT } from "../../textTrade";
 import { addLine } from "../lines";
-import { BAG, BOARDS, HAPPEN } from "../../limits";
+import { BAG, BOARDS, HAPPEN, ITEM_LIMITS } from "../../limits";
 import { readRules, ruleId, type CharRules } from "../../rules";
 import { bgmSource } from "@/lib/media/youtube";
 import type { LabOp } from "../../types";
@@ -29,6 +29,7 @@ import { sendFaces, sendRoomNews } from "../live";
 import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
+import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
 import { labFarms, labRecipes, type LabCraftItemKey } from "../../labCraft";
 import { LAB_FAC_KEYS, LAB_FAC_NAME, labFacs, type LabFacKey } from "../../labBase";
@@ -156,6 +157,8 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       }
       if (op === "reset") {
         await dropStates(tx, ids, now);
+        // 사망한 캐릭터도 처음 상태로(W8-① — 부활은 W8-①-나)
+        await tx`update app.w_characters set body = 'ok' where id = any(${ids}) and body = 'dead'`;
         // 이 방의 제한시간도(W4-③ — 시계는 방마다 하나) · 시작 카드는 "끝난 진행"으로(카드만 "도는 중"으로 남지 않게 — D11-review-4 3장 ⑥)
         await voidTimers(tx, { room: r.id }, now);
       }
@@ -185,6 +188,35 @@ async function labRipe(tx: Tx, room: string, now: Date): Promise<number> {
 async function tieBook(tx: Tx, world: string): Promise<void> {
   const [r] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = 'recipe' and data ->> 'lab_key' = 'wrap'`) as unknown as Raw[];
   if (r) await tx`update app.w_list_items set data = jsonb_set(data, '{eff,0,pick}', to_jsonb(${r.id as string}::text)) where world_id = ${world} and kind = 'item' and name = ${LAB_BOOK} and data -> 'eff' -> 0 ->> 'k' = 'learn_recipe'`;
+}
+
+/** 전투 연습실(W8-①) — 총 · 탄환 분류(없으면 더해요) · 연습 총과 탄환 · 적 셋을 목록에(이름이 같은 줄은 이번 모습으로 · 번호 그대로) */
+async function labBattle(ctx: DoorCtx, world: string, stat: string): Promise<{ foe: (k: LabFoeKey) => string; item: (k: LabArmKey) => string }> {
+  const { tx, now } = ctx;
+  const [p] = (await tx`select rules from app.w_world_private where world_id = ${world} for update`) as unknown as Raw[];
+  const raw = (p?.rules ?? {}) as Raw;
+  const lists = readLists(raw.lists);
+  const cats = [...lists.cats];
+  for (const c of LAB_CATS) if (!cats.some((x) => x.m === c.m) && cats.length < ITEM_LIMITS.cats.max) cats.push(c);
+  await tx`update app.w_world_private set rules = ${tx.json({ ...raw, lists: { ...((raw.lists as Raw | undefined) ?? {}), cats } } as never)} where world_id = ${world}`;
+  const put = async (kind: "item" | "enemy", key: string, name: string, data: Raw, ord: number): Promise<string> => {
+    await tx`
+      insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
+      values (${newId()}, ${world}, ${kind}, ${name}, ${worldNameKey(name)}, ${tx.json({ ...data, lab_key: key } as never)}, ${ord}, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id, kind, name_key) where owner_char is null do update set data = excluded.data, hidden = false, updated_at = excluded.updated_at`;
+    return ((await tx`select id from app.w_list_items where world_id = ${world} and kind = ${kind} and name_key = ${worldNameKey(name)} and owner_char is null`) as unknown as Raw[])[0]!.id as string;
+  };
+  const of = (m: "gun" | "ammo") => cats.find((c) => c.m === m)?.id ?? "";
+  const items = new Map<LabArmKey, string>();
+  const item = (k: LabArmKey) => items.get(k) ?? "";
+  // 총은 탄환의 번호를 가리켜서 탄환 뒤에 놓아요(목록의 차례 그대로)
+  for (const [i, k] of (["round", "pierce", "shell", "pistol", "bat", "gauze"] as const).entries()) {
+    const a = labArms({ gun: of("gun"), ammo: of("ammo") }, readRules(raw).eq[0]?.id ?? "", item).find((y) => y.key === k)!;
+    items.set(k, await put("item", k, a.name, a.data, 200 + i));
+  }
+  const foes = new Map<LabFoeKey, string>();
+  for (const [i, f] of labFoes(stat).entries()) foes.set(f.key, await put("enemy", f.key, f.name, f.data, 200 + i));
+  return { item, foe: (k) => foes.get(k) ?? "" };
 }
 
 /** 블록 연습실 — 연습 플래그(이름으로 하나씩) · 연습 진입(표시 lab = true — 다시 열면 지우고 새로) / 연습 플래그 켜기 · 끄기 */
@@ -220,7 +252,9 @@ async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", cha
     values (${newId()}, ${world}, 'ending', ${LAB_ENDING.name}, ${worldNameKey(LAB_ENDING.name)}, ${tx.json({ body: LAB_ENDING.body } as never)}, 0, ${now}::timestamptz, ${now}::timestamptz)
     on conflict (world_id, kind, name_key) where owner_char is null do nothing`;
   const [end] = (await tx`select id from app.w_list_items where world_id = ${world} and kind = 'ending' and name_key = ${worldNameKey(LAB_ENDING.name)} limit 1`) as unknown as Raw[];
-  const list = labEntries({ fw: idOf("fw"), fc: idOf("fc") }, (band?.id as string | undefined) ?? null, `${newId().slice(0, 8)}-`, stat, had, (end?.id as string | undefined) ?? "");
+  const fight = await labBattle(ctx, world, stat);
+  const list0 = labEntries({ fw: idOf("fw"), fc: idOf("fc") }, (band?.id as string | undefined) ?? null, `${newId().slice(0, 8)}-`, stat, had, (end?.id as string | undefined) ?? "");
+  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat)];
   for (const [i, e] of list.entries())
     await tx`
       insert into app.w_entries (id, world_id, place_id, name, kind, ord, data, created_at, updated_at)

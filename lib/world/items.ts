@@ -3,10 +3,10 @@
  * 목록 설정(분류 · 희귀도 · 화폐 이름)은 세계 설정의 규칙 묶음 안(`rules.lists`)에 있어요(D6b 17장 4번).
  */
 import { durationsOf } from "./engine/effects";
-import type { Effect, ItemDef } from "./engine/types";
+import type { Amt, Effect, ItemDef } from "./engine/types";
 import { validEffect, type EffectWorld } from "./engine/valid";
 import { GRADES, ITEM_UNITS, ITEM_WHEN, METHODS, RAR_COLORS, type Method, type RarColor } from "./keys";
-import { BOARDS, ITEM_LIMITS as L } from "./limits";
+import { BATTLE, BOARDS, HAPPEN, ITEM_LIMITS as L } from "./limits";
 import { lineText, bodyText } from "./text-clean";
 
 export type CatDef = { id: string; n: string; m: Method; /** 장착 분류의 공격 스탯(주스탯 번호 · 빈 값 = 세계 기본) */ a: string };
@@ -74,7 +74,15 @@ export function readLists(raw: unknown): Lists {
 /** 분류의 쓰는 방식 — 없어진 분류는 "재료"(직접 못 씀)로 쳐요 */
 export const methodOf = (lists: Lists, cat: string): Method => lists.cats.find((c) => c.id === cat)?.m ?? "mat";
 
-export type ItemFault = "n" | "cat" | "rar" | "pic" | "d" | "say" | "eff" | "when" | "slot" | "left" | "unit" | "stack" | "price";
+export type ItemFault = "n" | "cat" | "rar" | "pic" | "d" | "say" | "eff" | "when" | "slot" | "left" | "unit" | "stack" | "price" | "am" | "hit" | "dmg";
+const REF = /^[A-Za-z0-9_-]{1,64}$/;
+/** 피해값(숫자 + 주사위 · 면이 0이면 n은 그냥 숫자 — 블록의 개수 칸과 같은 약속) — 0뿐인 것은 틀린 것(때려도 아무 일이 없어서) */
+function amt(x: unknown): Amt | null {
+  const r = obj(x);
+  const [n, m, add] = [int(r.n ?? 0, { min: 0, max: HAPPEN.dice.n }), int(r.m ?? 0, { min: 0, max: HAPPEN.dice.m }), int(r.add ?? 0, { min: 0, max: HAPPEN.dice.add })];
+  if (n === null || m === null || add === null || (n === 0 && m > 0) || n + add === 0) return null;
+  return { n, m, add };
+}
 /**
  * 아이템 한 개의 검사 — eq = 이 세계의 장비칸 번호들. 쓰는 방식에 안 맞는 칸은 처음 값으로 돌려놔요(안 쓰는 칸에 옛 값이 남지 않게).
  * 효과는 놓이는 곳을 쓰는 방식이 정해요: 장착 = equip / 쓰기 · 배우기 = item
@@ -117,7 +125,15 @@ export function checkItem(id: string, raw: unknown, lists: Lists, world: EffectW
   if (left === null) why.add("left");
   const unit = m === "equip" ? ((ITEM_UNITS as readonly unknown[]).includes(r.unit ?? "turn") ? ((r.unit ?? "turn") as ItemDef["unit"]) : null) : "turn";
   if (!unit) why.add("unit");
-  const stack = int(r.stack ?? (m === "equip" ? 1 : L.stack0), L.stack);
+  const stack = int(r.stack ?? (m === "equip" || m === "gun" ? 1 : L.stack0), L.stack);
+  // 총 · 탄환(W8-① · 28 문서 8-4) — 총은 맞는 탄환을 여러 가지 정할 수 있어요(그 번호가 진짜 탄환인지는 쓸 때 봐요)
+  const g = obj(r.gun);
+  const am = m === "gun" ? (Array.isArray(g.am) && g.am.length <= BATTLE.am && g.am.every((x) => typeof x === "string" && REF.test(x)) ? [...new Set(g.am as string[])] : null) : [];
+  if (am === null) why.add("am");
+  const hit = m === "gun" ? amt(g.hit) : null;
+  if (m === "gun" && !hit) why.add("hit");
+  const dmg = m === "ammo" ? amt(obj(r.ammo).dmg) : null;
+  if (m === "ammo" && !dmg) why.add("dmg");
   if (stack === null) why.add("stack");
   // 중요 아이템은 늘 팔 수 없고 · 주고받을 수 없어요
   const noSell = m === "key" || r.noSell === true;
@@ -125,7 +141,7 @@ export function checkItem(id: string, raw: unknown, lists: Lists, world: EffectW
   const [buy, sell] = [price(r.buy), price(r.sell)];
   if (buy === undefined || sell === undefined) why.add("price");
   if (why.size) return { ok: false, why: [...why] };
-  return { ok: true, value: { id, n: n!, cat: cat!.id, rar: rar!.id, pic: pic!, d: d!, say: say!, eff, effG, when: when!, slot: slot!, left: left!, unit: unit!, stack: stack!, noSell, buy: buy!, sell: sell!, give: m !== "key" && r.give !== false } };
+  return { ok: true, value: { id, n: n!, cat: cat!.id, rar: rar!.id, pic: pic!, d: d!, say: say!, eff, effG, when: when!, slot: slot!, left: left!, unit: unit!, stack: stack!, noSell, buy: buy!, sell: sell!, give: m !== "key" && r.give !== false, ...(hit ? { gun: { am: am!, hit } } : {}), ...(dmg ? { ammo: { dmg } } : {}) } };
 }
 
 /** 저장된 내용 묶음 → 아이템. 저장할 때 검사한 것이라 여기서는 모양만 다시 맞춰요 — 그 뒤에 규칙이 바뀌어 안 맞게 된 효과는 **그 줄만** 빼요 */
@@ -141,7 +157,7 @@ export function readItem(id: string, name: string, data: unknown, lists: Lists, 
     n: name || "?", cat: lists.cats.some((c) => c.id === r.cat) ? r.cat : lists.cats.find((c) => c.m === "mat")?.id ?? lists.cats[0]!.id, rar: lists.rars.some((x) => x.id === r.rar) ? r.rar : lists.rars[0]!.id,
     pic: typeof r.pic === "string" ? r.pic : null, d: typeof r.d === "string" ? r.d : "", say: typeof r.say === "string" ? r.say : "", when,
     ...(Array.isArray(r.effG) ? { effG: r.effG.map(good) } : { eff: good(r.eff) }),
-    slot: r.slot, left: r.left, unit: r.unit, stack: r.stack, noSell: r.noSell, buy: r.buy, sell: r.sell, give: r.give,
+    slot: r.slot, left: r.left, unit: r.unit, stack: r.stack, noSell: r.noSell, buy: r.buy, sell: r.sell, give: r.give, gun: r.gun, ammo: r.ammo,
   };
   const again = checkItem(id, soft, lists, world, eq);
   if (again.ok) return again.value;

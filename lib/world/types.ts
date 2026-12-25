@@ -7,6 +7,9 @@ import type { CraftSet, FarmSet } from "./crafts";
 import type { BoxSet } from "./bases";
 import type { LetterSet } from "./letters";
 import type { CommSet } from "./comms";
+import type { CombatSet, HealOpt, HealSet } from "./battleSet";
+import type { BattleView } from "./battleCard";
+import type { Amt } from "./engine/types";
 import type { ActKind } from "./engine/acts";
 import type { RollRules, SysRules } from "./rollRules";
 import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
@@ -84,7 +87,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -190,6 +193,9 @@ export type WorldFields = {
   /** 세계 설정 › 시스템 › 편지 · 통신(W7-③ — 규칙 묶음의 `letter` · `comm`) */
   letterSet: LetterSet;
   commSet: CommSet;
+  /** 세계 설정 › 시스템 › 전투 · 회복(W8-① — 규칙 묶음의 `combat` · `heal`) */
+  combatSet: CombatSet;
+  healSet: HealSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
@@ -343,6 +349,8 @@ export type PlayView = {
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
   panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
+  /** 지금 전투 밖에서 회복할 수 있는 것(+ 메뉴 — W8-①). 껐으면 빈 목록 */
+  heals: HealOpt[];
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
@@ -428,6 +436,8 @@ export type BagItem = {
   held: number; give: boolean;
   /** 퀘스트가 잠근 만큼(버리기 · 주기 · 교환 · 팔기 · 선물에서만 빠져요 — W6-②) · 그 퀘스트의 이름 */
   quest: number; questBy: string[];
+  /** 총(W8-① — 맞는 탄환의 이름과 지금 든 수 · 탄환이 없을 때의 피해) / 탄환(피해 · 맞는 총의 이름) */
+  gun?: { ammo: string[]; have: number; hit: Amt }; ammo?: { dmg: Amt; guns: string[] };
 };
 /** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
 export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; /** "다음 N번"의 남은 번(한 번이면 없음) */ uses?: number; /** 스킬로 건 줄(W7-⑦) — [이 캐릭터에게 걸린 스킬 가운데 몇 번째 스킬, 몇 번째로 쓴 것]. 상태 칸이 겹을 한 줄로 묶어요. 스킬 번호는 안 나가요 */ cast?: [number, number]; good: boolean; on: boolean };
@@ -456,6 +466,8 @@ export type EntryView = {
   invs: Record<string, number>;
   /** 받을 완성품 · 거둘 칸의 수(내 캐릭터마다 — 시스템 탭의 딱지 · 0이면 없음)와 다음에 끝나는 때(W7-①) */
   due: Record<string, { craft: number; farm: number; /** 도착해서 아직 안 읽은 편지(W7-③ — 오는 중인 편지는 수에도 안 넣어요 · Y122) */ letter: number }>; dueNext: string | null;
+  /** 전투(W8-①) — 내 캐릭터의 행동 줄(그 사람에게만) · late = 밀린 사망이 있어서 화면이 볼 때 계산을 불러야 해요 */
+  battle: BattleView | null; late: boolean;
 };
 /** 누르기 · 답하기의 답 — settled = 밀린 것(시간 끝 · 빠진 사람)만 계산하고 끝났어요(화면이 새로 받아요) · stuck = 행동할 수 없어 턴만 지남 */
 export type RunDone = { settled: boolean; run: string | null; stuck?: true };

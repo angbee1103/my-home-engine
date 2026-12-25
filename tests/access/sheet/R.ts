@@ -78,4 +78,8 @@ export const R: Line[] = [
   { id: "R41", who: "co", seat: "in_room", action: "w_skill_use", target: "char:하루 1번 스킬을 두 기기에서", via: ["api"], expect: "ok", say: "하루 1번 스킬을 두 기기에서 동시에 · 같은 번호표로 두 번 — 한 번만", since: "W7-5" },
   { id: "R42", who: "co", seat: "in_room", action: "w_craft", target: "char:다음 2번 제작 효과를 두 기기에서", via: ["api"], expect: "ok", say: "\"다음 2번\" 제작 효과가 걸린 캐릭터로 두 기기에서 동시에 제작 · 같은 번호표로 두 번 — 번마다 하나씩만 줄고 두 번 뒤에는 없음", since: "W7-6" },
   { id: "R43", who: "co", seat: "in_room", action: "w_skill_use", target: "char:겹 끝에 닿은 스킬을 두 기기에서", via: ["api"], expect: "ok", say: "겹 끝에 닿은 스킬을 두 기기에서 동시에 — 겹 수를 안 넘음(오래된 겹부터 바뀜)", since: "W7-6" },
+  // ── W8-① 회복 · 전투(D11-W8-1 5장) — 해 보는 일은 tests/db/world-battle.test.ts ──
+  { id: "R11", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:전투의 마지막 제출", via: ["api"], expect: "ok", say: "전투의 마지막 제출 둘이 동시에 / 마지막 제출과 제한시간 끝이 동시에 — 결과는 한 번 · 라운드는 하나만 넘어감", since: "W8-1" },
+  { id: "R44", who: "co", seat: "in_room", action: "w_answer", target: "item:같은 번호표로 쏘기", via: ["api"], expect: "ok", say: "쏘기를 같은 번호표로 두 번 · 두 기기에서 동시에 — 탄환은 한 발만", since: "W8-1" },
+  { id: "R45", who: ["co", "co2"], seat: "in_room", action: "w_due", target: "run:끝나기 2분 전 알림", via: ["api"], expect: "ok", say: "전투가 끝나기 2분 전 알림: 두 곳에서 같이 불려도 한 번 · 이미 낸 사람 · 끈 사람 · 그 방을 보고 있는 사람 = 0 · 종과 기기 알림의 글에 캐릭터 · 적 이름 0", since: "W8-1" },
 ];

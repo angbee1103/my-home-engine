@@ -10,6 +10,9 @@ import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
 import type { RarDef } from "../items";
+import type { EnemyDef } from "../enemies";
+import type { CombatSet, HealSet } from "../battleSet";
+import type { RollRules } from "../rollRules";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
 
 export type Scores = Record<string, number>;
@@ -57,7 +60,12 @@ export type ItemDef = {
   buy: number | null;
   sell: number | null;
   give: boolean;
+  /** 총(W8-① · 28 문서 8-4) — am = 맞는 탄환의 번호 · hit = 탄환이 없을 때 타격의 피해 / 탄환 — dmg = 피해(스탯과 상관없음). 그 분류가 아니면 칸이 없어요 */
+  gun?: { am: string[]; hit: Amt };
+  ammo?: { dmg: Amt };
 };
+/** 숫자 + 주사위(n개의 m면 · 끝 = n × m + add) */
+export type Amt = { n: number; m: number; add: number };
 
 /**
  * 가방의 한 칸(장착한 것도 이 줄 — slot이 있으면 장비칸에 있어요).
@@ -160,7 +168,7 @@ export type Kit = {
   /** n개의 m면 주사위 합 */
   roll: (n: number, m: number) => number;
   id: () => string;
-  /** 지금 전투 중인가(전투가 생기는 W8까지는 늘 false) */
+  /** 지금 전투 중인가(전투의 라운드를 푸는 동안만 true — engine/battle.ts) */
   battle: boolean;
   /** 하루가 바뀌는 시각(한국 시각 — 세계 설정 › 행동 횟수 › 채우는 시각 · 없으면 새벽 5시 · W5-③-가) — "하루 N번" · "오늘 하루" 효과가 같이 써요 */
   dayH?: number;
@@ -205,7 +213,13 @@ export type Kit = {
   hides?: (item: string) => boolean;
   rars?: readonly RarDef[];
   catName?: (cat: string) => string;
+  /** 전투(W8-①) — 적(실은 것만) · 전투와 회복의 설정 · 회복을 켰나 · 분류의 공격 스탯(없으면 빈 글) · 이 세계의 총(숨긴 것 빼고 — 하나라도 있으면 총기 칸이 나타나요) */
+  enemy?: (id: string) => EnemyDef | undefined;
+  fight?: FightKit;
+  catA?: (cat: string) => string;
+  guns?: readonly ItemDef[];
 };
+export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules };
 /** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
 export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };
 /** 게이지의 0이 되면 효과 — now = 한 번 바뀌는 것(0이 되는 순간 · 0인 동안 줄어들 차례마다) · stay = 이어지는 것(0인 동안) */

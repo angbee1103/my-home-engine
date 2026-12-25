@@ -18,6 +18,7 @@ import { skillHead, skillText } from "../../skillSay";
 import { UT } from "../../textBond";
 import { RT } from "../../textRun";
 import type { BondView, MakeDone } from "../../types";
+import { fightingNow } from "../battle";
 import { done, isFail, peekWorld, refuse, stop, type Raw } from "../common";
 import { peekRoom } from "../rooms";
 import { loadSheets } from "../sheet";
@@ -164,6 +165,7 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | string[]
         const to = input.to === null ? [] : Array.isArray(input.to) ? input.to : [input.to];
         if (to.length > Math.max(1, aims) || (Array.isArray(input.to) && aims < 2)) return stop("target_many");
         if (to.some((id) => !room.includes(id))) return stop("target_gone");
+        if (fightingNow(x.b, to)) return stop("in_battle");
         const key = skillKey(d, me, { ...kit, today: todayOf(x.b, kit) });
         const used = key ? (x.b.counts.get(key) ?? 0) : 0;
         const got = useSkill(x.b.sheets, { me, pick: to[0] ?? null, picks: to, room }, d, used, kit, dayEnd(kit.now, kit.dayH));

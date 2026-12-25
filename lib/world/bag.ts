@@ -5,10 +5,15 @@ import { alivePet, gaugeFaces, isLow, petName } from "./engine/lively";
 import { addedFx, condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
 import { lockedBy, moveFree } from "./engine/quest";
 import type { BagRow, Kit, Sheet } from "./engine/types";
-import { BARS, type BarKey } from "./keys";
+import { ammoOf } from "./engine/gun";
+import { BARS, GUN_SLOT, type BarKey } from "./keys";
+import { FT } from "./textBattle";
 import type { Lists } from "./items";
 import type { CharRules } from "./rules";
 import type { BagItem, CharBag, CharFace, ClaimItem, FxView, MyTrade, WornFace } from "./types";
+
+/** 총기 칸(W8-① · 확정 2026-12-25) — 규칙의 장비칸에 안 적고, 세계에 총이 있으면 서버가 끝에 붙여요 */
+export const GUN_EQ: CharRules["eq"][number] = { id: GUN_SLOT, n: FT.slot, c: 1, k: "txt" };
 
 export const NO_FACE: CharFace = { bars: {}, stats: {}, traits: {}, worn: [], fx: [], end: null };
 
@@ -66,8 +71,10 @@ function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): Ba
   const q = b.slot === null ? Math.max(0, b.n - held - moveFree(s, b.id, kit)) : 0;
   return {
     id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, when: it.when,
-    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, slot: b.slot ?? it.slot, at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
+    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
     held, give: it.give, ...(q > 0 ? { quest: q, questBy: lockedBy(s, b.item, kit) } : { quest: 0, questBy: [] }),
+    ...(it.gun ? { gun: { ammo: it.gun.am.flatMap((x) => kit.item(x)?.n ?? []), have: ammoOf(s, it, kit).reduce((n, x) => n + x.c, 0), hit: it.gun.hit } } : {}),
+    ...(it.ammo ? { ammo: { dmg: it.ammo.dmg, guns: (kit.guns ?? []).filter((g) => g.gun!.am.includes(it.id) && !kit.hides?.(g.id)).map((g) => g.n) } } : {}),
   };
 }
 

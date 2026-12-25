@@ -1,7 +1,10 @@
 import "server-only";
 import { FORBIDDEN, NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
-import { NO_FACE, barsOr0, outerOf } from "../../bag";
+import { GUN_EQ, NO_FACE, barsOr0, outerOf } from "../../bag";
+import { healOpts, healSetOf } from "../../battleSet";
+import { readLists } from "../../items";
+import { readRules } from "../../rules";
 import type { Outer } from "../../engine/sheet";
 import { gmSide, worldCan } from "../../can";
 import { readCharPic, statsOf, traitsOf } from "../../char";
@@ -68,8 +71,13 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     // 겹친 스킬을 한 줄로 묶을 수 있게(W7-⑦)
     keep.casts = await castFaces(ctx.tx, w.id);
     // 시스템 탭에 나오는 것(W6-②) — 켬/끔 하나뿐(규칙 묶음은 내려가서 못 읽어요)
-    const [sy] = (await ctx.tx`select rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
-    const on = readSys(sy?.sys);
+    const [sy] = (await ctx.tx`select rules from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
+    const raw = (sy?.rules ?? {}) as Raw;
+    const on = readSys(raw.sys);
+    // 회복(W8-① — + 메뉴) · 총이 있는 세계에만 총기 칸(있나 없나 하나뿐)
+    keep.heals = healOpts(healSetOf(raw), readRules(raw), on.heal, false);
+    const arms = readLists(raw.lists).cats.filter((c) => c.m === "gun").map((c) => c.id);
+    keep.gun = arms.length > 0 && (await ctx.tx`select 1 from app.w_list_items where world_id = ${w.id} and kind = 'item' and data ->> 'cat' = any(${arms}) and data ? 'gun' limit 1`).length > 0;
     keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet, bond: on.bond };
     return got.set;
   },
@@ -83,7 +91,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const w = await peekWorld(ctx, input.id);
     if (isFail(w)) return w;
     if (worldCan(v, "world.enter", w.t).result !== "ok") return NOT_FOUND;
-    const rules = await shownRules(tx, w.id);
+    const rules0 = await shownRules(tx, w.id);
+    const rules = ctx.pre.gun === true ? { ...rules0, eq: [...rules0.eq, GUN_EQ] } : rules0;
     const faces = new Map(((await tx`select character_id, hp, pol, men, worn, fx, ends_at from app.w_char_faces(${w.id})`) as unknown as Raw[]).map((f) => [f.character_id as string, f]));
     const face = (id: string, stats: Outer["stats"], traits: Outer["traits"]): CharFace => {
       const f = faces.get(id);
@@ -130,6 +139,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       panes: panesFor((ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false }, gm || chars.some((c) => c.mine)),
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
+      heals: gm || chars.some((c) => c.mine) ? ((ctx.pre.heals as PlayView["heals"] | undefined) ?? []) : [],
       joined: chars.some((c) => c.mine),
       rules,
       chars,

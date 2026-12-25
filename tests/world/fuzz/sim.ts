@@ -4,12 +4,21 @@ import { readGauge, readPet } from "@/lib/world/pets";
 import { BOND_0, readStage, sortStages } from "@/lib/world/bonds";
 import { readCoop } from "@/lib/world/skills";
 import { readGacha } from "@/lib/world/gacha";
+import { COMBAT_SET_0, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
+import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
+import { reap } from "@/lib/world/engine/death";
+import { ammoOf, gunOf } from "@/lib/world/engine/gun";
+import { fighting } from "@/lib/world/engine/run";
+import { readEnemy } from "@/lib/world/enemies";
+import { GUN_SLOT } from "@/lib/world/keys";
+import { FT } from "@/lib/world/textBattle";
 import { LV } from "@/lib/world/textPet";
 import { readEntry, type Block, type Entry } from "@/lib/world/engine/blocks";
 import { stopTimer, tidyTimer } from "@/lib/world/engine/flow";
 import { actors, alive, answer, blockOf, boardBase, newOut, press, regroup, settle, voidRun, type Act, type BChar, type Board, type Card, type Run, type Wait } from "@/lib/world/engine/run";
 import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
-import { LISTS_0, methodOf } from "@/lib/world/items";
+import { LISTS_0, methodOf, readItem, type Lists } from "@/lib/world/items";
+import { GUN_EQ } from "@/lib/world/bag";
 import { BAG, BAR, FAVOR, FLOW } from "@/lib/world/limits";
 import { readMpc } from "@/lib/world/mpcs";
 import { readRecipe } from "@/lib/world/crafts";
@@ -63,6 +72,9 @@ export type SimWorld = {
   gacha: boolean;
   /** 처음부터 심부름을 받은 채로 시작하는 캐릭터(완료 처리가 자주 밟히게) */
   got: string[];
+  /** W8-①: 전투 설정(처음 값에서 바꾼 칸) · 총을 낀 채로 시작하는 캐릭터와 탄환 수 */
+  fight: Partial<CombatSet>;
+  guns: Record<string, number>;
 };
 
 /** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
@@ -77,12 +89,43 @@ export function makeWorld(seed: number): SimWorld {
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
     // 위의 값을 그대로 두려고 맨 뒤에서 굴려요(같은 씨앗의 옛 결과가 안 바뀌게)
     tz: on(0.6), acts: r.pick([0, 1, 2]), shop: on(0.7), quest: on(0.85), got: chars.filter(() => on(0.4)).map((c) => c.id), base: on(0.8), letter: on(0.85), live: on(0.85), bond: on(0.85), gacha: on(0.85),
+    fight: { miss: r.pick(["skip", "hit"]), wipe: r.pick(["rule", "faint"]), item: on(0.8), log: r.pick(["full", "short"]), crHow: r.pick(["range", "pct", "both"]), crPct: 30, crEff: r.pick(["x2", "add"]), turn: r.pick([1, 10]) },
+    guns: Object.fromEntries(chars.filter(() => on(0.4)).map((c) => [c.id, r.pick([0, 1, 5])])),
   };
 }
+
+/* ── 전투(W8-①) — 적 둘 · 총 · 맞는 탄환 · 안 맞는 탄환의 목록 줄. 진짜 DB와 견주는 시험도 이 줄을 넣어요 ── */
+export const FIGHT_LISTS: Lists = { ...LISTS_0, cats: [...LISTS_0.cats, { id: "cgun", n: "총", m: "gun", a: "" }, { id: "cammo", n: "탄환", m: "ammo", a: "" }] };
+export const fightRowsOf = (p: Palette): { id: string; kind: "enemy" | "item"; name: string; data: Record<string, unknown> }[] => {
+  const F = p.fight;
+  if (!F) return [];
+  const num = (v: number) => [{ sign: 1, kind: "num", v }];
+  return [
+    { id: F.weak, kind: "enemy", name: "좀비", data: { hp: 6, atk: [{ sign: 1, kind: "dice", v: 1, m: 6 }, ...num(4)], atkN: 1, inT: "비틀거리며 다가와요", atkT: [{ t: "팔을 휘둘러요" }, { t: "물려고 해요" }], dieT: "바닥에 쓰러져요", weak: [{ x: p.stat, m: 1.5 }] } },
+    { id: F.hard, kind: "enemy", name: "거인", data: { hp: 60, atk: num(45), atkN: 2, hitE: [{ ...FX("men", -5, "now"), tg: "pick", pct: 50 }], meetE: [{ ...FX("hp", -3, "now"), tg: "room", pct: 100 }], meet1: true, spE: [{ ...FX("hp", 5, "now"), tg: "me", pct: 40 }, { ...FX("hp", -4, "now"), tg: "pick", pct: 30 }], weak: [] } },
+    { id: F.gun, kind: "item", name: "권총", data: { cat: "cgun", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 1, gun: { am: [F.ammo], hit: { n: 1, m: 4, add: 2 } } } },
+    { id: F.ammo, kind: "item", name: "권총 탄환", data: { cat: "cammo", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 20, ammo: { dmg: { n: 1, m: 30, add: 10 } } } },
+    { id: F.other, kind: "item", name: "산탄", data: { cat: "cammo", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 20, ammo: { dmg: { n: 0, m: 0, add: 40 } } } },
+  ];
+};
+/** 총을 낀 캐릭터의 가방 줄 */
+export const gunBag = (id: string, n: number, p: Palette): Sheet["bag"] =>
+  p.fight
+    ? [
+        { id: `gun-${id}`, item: p.fight.gun, grade: null, n: 1, left: null, until: null, slot: GUN_SLOT, at: 0, ord: 2 },
+        ...(n ? [{ id: `am-${id}`, item: p.fight.ammo, grade: null, n, left: null, until: null, slot: null, at: 0, ord: 3 }] : []),
+        { id: `ao-${id}`, item: p.fight.other, grade: null, n: 2, left: null, until: null, slot: null, at: 0, ord: 4 },
+      ]
+    : [];
+export const fightSetOf = (p: Palette, x: Partial<CombatSet>): CombatSet => ({ ...COMBAT_SET_0, ...x, wipeTo: p.places?.other ?? "", ...(p.places ? {} : { wipe: "rule" as const }) });
 
 /** 장소 효과 한 줄(대상은 그 장소에 있는 사람) */
 const FX = (k: string, v: number, dur: string) => ({ k, pick: "", tg: "room", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur, cond: "none" });
 const ITEM = (id: string): ItemDef => ({ id, n: "붕대", cat: "c1", rar: "r1", pic: null, d: "", say: "", eff: [], effG: null, when: "any", slot: "", left: 5, unit: "turn", stack: 10, noSell: false, buy: null, sell: null, give: true });
+function fightKitOf(p: Palette, world: SimWorld): Partial<Kit> {
+  const foes = new Map(fightRowsOf(p).filter((r) => r.kind === "enemy").map((r) => [r.id, readEnemy(r.id, r.name, r.data)]));
+  return { enemy: (id) => foes.get(id), catA: () => "", fight: { set: fightSetOf(p, world.fight), heal: HEAL_SET_0, healOn: world.sys.heal === true, roll: ROLL_0 } };
+}
 const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   id: c.id, name: c.name, alive: c.alive, stats: { [p.stat]: 3 }, traits: {}, bars: { hp: c.hp, pol: 0, men: 100 }, money: c.money,
   bag: c.items ? [{ id: `bag-${c.id}`, item: p.item, grade: null, n: Math.min(c.items, 10), left: null, until: null, slot: null, at: 0, ord: 1 }] : [], fx: [], held: {}, claims: [],
@@ -94,7 +137,7 @@ export const liveRowsOf = (p: Palette): { id: string; kind: "gauge" | "pet"; nam
     ? [
         { id: p.live.turn, kind: "gauge", name: "배고픔", data: { start: 20, when: "turn", amt: 10, zeroE: [{ ...FX("hp", -5, "now"), tg: "me" }, { ...FX("stat", -1, "always"), tg: "me", pick: p.stat }], fill: [{ i: p.item, v: 30 }] } },
         { id: p.live.day, kind: "gauge", name: "기분", data: { start: 50, when: "day", amt: 30, zeroE: [], fill: [] } },
-        { id: p.live.pet, kind: "pet", name: "강아지", data: { hp: 12, role: "buff", buff: [{ ...FX("stat", 1, "always"), tg: "me", pick: p.stat }], withN: 3, hunger: { when: "turn", amt: 4 }, feeds: [], stages: [{ n: "새끼", a: 0, h: "" }, { n: "어른", a: 3, h: "" }] } },
+        { id: p.live.pet, kind: "pet", name: "강아지", data: { hp: 8, role: "buff", buff: [{ ...FX("stat", 1, "always"), tg: "me", pick: p.stat }], withN: 3, hunger: { when: "turn", amt: 4 }, feeds: [], stages: [{ n: "새끼", a: 0, h: "" }, { n: "어른", a: 3, h: "" }] } },
         { id: p.live.summon, kind: "pet", name: "까마귀", data: { hp: 9, role: "atk", get: "summon", ss: p.stat, sv: 8, hunger: { when: "day", every: 1, amt: 9 }, feeds: [] } },
       ]
     : [];
@@ -143,10 +186,10 @@ export type Res = { ok: true; settled: boolean } | { ok: false; why: string };
 const DOOR_WHY: Record<string, string> = { locked: "entry_locked", no_run: "run_gone", entry_gone: "notfound" };
 
 type Line = { kind: string; scope: string; open: boolean; room: string };
-const OPEN = new Set(["wait", "gm", "run"]);
+const OPEN = new Set(["wait", "gm", "run", "pause"]);
 const stOf = (card: Card | undefined): string | null => (card && "st" in card ? (card.st as string) : null);
 /** 기다리는 블록 → 그 카드 줄의 종류 */
-const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send" };
+const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send", battle: "battle" };
 
 export const NOW0 = Date.UTC(2026, 11, 19, 3);
 
@@ -168,6 +211,7 @@ export class Sim {
   deadEnds: string[] = [];
   private kitBase: Omit<Kit, "now" | "roll" | "id">;
   private item: ItemDef;
+  private arms = new Map<string, ItemDef>();
   /** 블록 → 부모 블록과 갈래(진입의 블록 나무 — 블록 번호는 진입 안에서 겹치지 않아요) · 종류 */
   private up = new Map<string, { p: string; k: string } | null>();
   private kind = new Map<string, string>();
@@ -185,6 +229,7 @@ export class Sim {
   constructor(world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
     this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: (data as { kind?: string }).kind ?? "act", ord: 1, rev: 1, data });
     this.item = ITEM(p.item);
+    for (const r of fightRowsOf(p)) if (r.kind === "item") this.arms.set(r.id, readItem(r.id, r.name, r.data, FIGHT_LISTS, { stats: RULES_0.stats, traits: RULES_0.traits, bars: RULES_0.bars }, RULES_0.eq));
     const walk = (list: readonly Block[], at: { p: string; k: string } | null) => {
       for (const b of list) {
         this.up.set(b.id, at);
@@ -226,16 +271,17 @@ export class Sim {
       : undefined;
     this.kitBase = kit ?? {
       ...(base ? { base } : {}),
-      rules: { ...RULES_0, acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : p.bond && id === p.bond.rare ? { ...ITEM(p.bond.rare), n: "귀한 돌", cat: "c3", rar: "r3", stack: 5 } : undefined), ...bondKitOf(p, world.bond, this.item), method: (c) => methodOf(LISTS_0, c), battle: false, actAt: "r:2026-12-19",
+      rules: { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts } }, item: (id) => (id === p.item ? this.item : p.bond && id === p.bond.rare ? { ...ITEM(p.bond.rare), n: "귀한 돌", cat: "c3", rar: "r3", stack: 5 } : this.arms.get(id)), ...bondKitOf(p, world.bond, this.item), method: (c) => methodOf(FIGHT_LISTS, c), battle: false, actAt: "r:2026-12-19",
       mpc: (id) => mpcs.find((m) => m.id === id), mpcs, loveW: true,
       recipe: (id) => recipes.find((r) => r.id === id),
       ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
+      ...fightKitOf(p, world),
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
       room: "r-fuzz", sysName: "시스템",
       chars: world.chars.map((c): BChar => ({ id: c.id, name: c.name, owner: `u-${c.id}`, alive: c.alive, busy: c.busy ? "r-other" : null })),
-      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const, team: world.got.length > 1 ? "tm-1" : "" } } } : {}) }])),
+      sheets: new Map(world.chars.map((c) => [c.id, { ...sheetOf(c, p), ...(c.id in world.guns ? { bag: [...sheetOf(c, p).bag, ...gunBag(c.id, world.guns[c.id]!, p)] } : {}), ...(p.quest && world.got.includes(c.id) ? { quests: { [p.quest.on]: { ...QROW_0, st: "got" as const, team: world.got.length > 1 ? "tm-1" : "" } } } : {}) }])),
       flags: {
         scope: new Map([[p.flags.world, "world"], [p.flags.room, "room"], [p.flags.char, "char"], [p.flags.never, "world"]]),
         names: new Map([[p.flags.world, `${CANARY.flag}-w`], [p.flags.room, `${CANARY.flag}-r`], [p.flags.char, `${CANARY.flag}-c`], [p.flags.never, `${CANARY.flag}-z`]]),
@@ -267,6 +313,11 @@ export class Sim {
         : {}),
     };
     this.rooms.set(this.board.room, { chars: this.board.chars.map((c) => c.id), place: this.board.place });
+  }
+
+  /** 전투의 할 수 있는 일을 고를 때 볼 규칙(주사위는 안 굴려요) */
+  fightKit(): Kit {
+    return { ...this.kitBase, now: this.now, roll: () => 1, id: () => "x", battle: true };
   }
 
   /** 요청 하나 — roll = 이 요청의 주사위(씨앗에서) */
@@ -315,9 +366,13 @@ export class Sim {
       b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
       this.seen.add("gauge:zero");
     }
+    // 턴이 끝나며 체력이 0이 된 사람도(saveBoard와 같게 — W8-①)
+    reap(b, kit);
     this.turns(this.board, b, req);
     this.commit(b);
     if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
+    // 사망한 사람을 기다리던 흐름은 적은 뒤에 바로 다시 세요(lib/world/server/regroup.ts deathRooms — W8-①)
+    if (b.out.died.length && this.board.run && req.t !== "crowd") this.request({ t: "crowd" }, roll);
     return res;
   }
 
@@ -328,15 +383,26 @@ export class Sim {
   private turns(was: Board, b: Board, req: Req): void {
     const left = (x: Board, id: string) => new Map((x.sheets.get(id)?.fx ?? []).filter((f) => f.ends === "turn").map((f) => [f.id, f.left!]));
     const over = was.run && was.run.id !== b.run?.id ? was.run : null;
+    // 전투의 라운드 하나 = 싸우던 사람의 한 턴(W8-① · D6b 9장) — 이 요청에서 라운드가 풀렸나(그 카드가 "지난 라운드"나 "전투 끝"이 됨)
+    const fought = was.run?.wait?.t === "battle" && req.t !== "end" ? was.run.wait : null;
+    const done = fought && b.out.fixes.some((f) => { const c = f.card as unknown as BattleCard; return f.id === fought.card && (c.st === "done" || c.st === "over"); });
+    const inIt = done ? fought.who.filter((id) => !fought.out[id] && was.chars.some((c) => c.id === id && c.alive)) : [];
+    const died = (n: string) => b.out.lines.some((l) => l.text === FT.dead(n));
     for (const c of b.chars) {
       const [x, y] = [left(was, c.id), left(b, c.id)];
       const pressed = req.t === "press" && req.char === c.id && !was.run && b.run?.presser !== c.id;
       const marks = over?.presser === c.id ? new Set(over.turn ?? []) : pressed ? new Set(x.keys()) : new Set<string>();
-      for (const [id, n] of x) if ((y.get(id) ?? 0) !== (marks.has(id) ? n - 1 : n)) bad("5-턴", `${c.id}의 남은 턴이 ${n} → ${y.get(id) ?? 0}(${marks.has(id) ? "하나 줄어야 해요" : "그대로여야 해요"} · ${req.t})`);
+      // 전투 중에 사망한 누른 사람은 흐름에서 빠져요(남은 사람이 이어 가요 — W8-①)
+      if (over?.presser === c.id && fought?.out[c.id]) continue;
+      const round = inIt.includes(c.id) ? 1 : 0;
+      // 사망한 사람의 턴은 안 줄어요
+      if (round && died(c.name)) continue;
+      if (round) this.seen.add("battle:turn");
+      for (const [id, n] of x) if ((y.get(id) ?? 0) !== Math.max(0, n - round - (marks.has(id) ? 1 : 0))) bad("5-턴", `${c.id}의 남은 턴이 ${n} → ${y.get(id) ?? 0}(${marks.has(id) ? "하나 줄어야 해요" : "그대로여야 해요"} · ${req.t})`);
       if (x.size && marks.size) this.seen.add("fx:turn");
       if (x.size && b.run?.presser === c.id) this.seen.add("fx:turn:wait");
       for (const f of b.sheets.get(c.id)?.fx ?? []) {
-        const dayN = b.sheets.has(c.id) ? (this.kitBase.live?.dayN ?? 0) + (b.out.day !== null ? 1 : 0) : 0;
+        const dayN = b.sheets.has(c.id) ? (this.kitBase.live?.dayN ?? 0) + (b.out.day !== null ? Math.max(1, b.out.day - was.day) : 0) : 0;
         if (dayOver(f, dayN) || (f.day ?? 0) > dayN) bad("5-일차", `${c.id}에게 일차 ${f.day}의 효과가 남았어요(지금 ${dayN})`);
         if (f.ends === "story") this.seen.add("fx:story");
         if (f.ends === "next") this.seen.add(f.uses ? "fx:next2" : "fx:next");
@@ -439,7 +505,7 @@ export class Sim {
     if (!here) return bad("3-모양", `판이 없는 방에 있어요(${b.room})`);
     if (JSON.stringify([...b.chars.map((c) => c.id)].sort()) !== JSON.stringify([...here.chars].sort())) bad("3-모양", `판의 캐릭터와 그 방의 캐릭터가 달라요(${b.chars.map((c) => c.id).join(",")} ≠ ${here.chars.join(",")})`);
     if (b.place !== here.place) bad("3-모양", `판의 장소와 그 방의 장소가 달라요(${b.place} ≠ ${here.place})`);
-    if (b.run?.presser && !b.chars.some((c) => c.id === b.run!.presser)) bad("2-잠금", "흐름이 누른 사람이 없는 방에 남았어요");
+    if (b.run?.presser && b.run.wait?.t !== "battle" && !b.chars.some((c) => c.id === b.run!.presser)) bad("2-잠금", "흐름이 누른 사람이 없는 방에 남았어요");
     // 시간대 · 행동 횟수(W5-③-가): 시간대 번호는 늘 시간대 수 안 · 쓴 행동 횟수는 0 이상의 정수이고 하루 끝(+ 효과)을 안 넘어요
     if (b.dayRules.tzOn && (b.tz < 0 || b.tz >= b.dayRules.tzN.length)) bad("3-모양", `시간대 번호가 시간대 수 밖이에요(${b.tz})`);
     if (b.out.tzs.size) this.seen.add("tz");
@@ -501,6 +567,15 @@ export class Sim {
       if (/"(left|pity|w)"/.test(JSON.stringify(c))) bad("3-비밀", `뽑기 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(c)})`);
       if (g.rates.length && Math.abs(g.rates.reduce((a, r) => a + r.p, 0) - 100) > 0.1) bad("3-모양", `확률이 더해서 100이 아니에요(${JSON.stringify(g.rates)})`);
       if (g.st === "done" && g.rows.reduce((a, r) => a + r.t, 0) !== g.n) bad("3-모양", `뽑은 수와 결과 수가 달라요(${g.n})`);
+    }
+    // 라운드 카드(W8-①)에는 누가 무엇을 냈는지가 없어요 — "냈어요"뿐(P4)
+    if (c.t === "battle") {
+      const k = c as unknown as BattleCard;
+      if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
+      if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
+      if (k.end) this.seen.add(`battle:${k.end}`);
+      for (const [w, r] of [["shot", /쏨/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /사망했어요/], ["fled", /→ 빠져나갔어요/], ["wake", /깨어났어요/], ["heal", /\[회복\]/], ["late", /시간 안에/], ["meet", /마주쳤어요/]] as const)
+        if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
     }
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
     if ("hidden" in c && c.hidden === true) {
@@ -576,7 +651,8 @@ export class Sim {
       const l = this.lines.get(w.card);
       if (!l || l.kind !== WAIT_KIND[w.t]) bad("3-모양", `기다리는 카드가 없거나 종류가 달라요(${w.t} → ${l?.kind ?? "없음"})`);
       else if (!l.open) bad("3-모양", `기다리는 중인데 카드는 닫혀 있어요(${w.t})`);
-      const want = run.presser ? [run.presser] : [];
+      const want = w.t === "battle" ? w.who.filter((c) => !w.out[c]) : run.presser ? [run.presser] : [];
+      if (w.t === "battle") this.battle(w);
       if (JSON.stringify(run.bound) !== JSON.stringify(want)) bad("2-잠금", `묶인 캐릭터가 누른 캐릭터와 달라요(${JSON.stringify(run.bound)} ≠ ${JSON.stringify(want)})`);
       this.seen.add(`wait:${w.t}${w.t === "roll" ? `:${w.mode}` : w.t === "choice" ? `:${w.who}` : w.t === "vote" && w.gm ? ":gm" : ""}`);
     }
@@ -593,6 +669,12 @@ export class Sim {
     const open = [...this.lines.entries()].filter(([id, l]) => l.open && !awayCards.has(id)).map(([, l]) => l);
     const max = (run?.wait ? 1 : 0) + (t ? 1 : 0);
     if (open.length > max) bad("3-모양", `주인 없는 열린 카드가 있어요(${open.map((l) => l.kind).join(" · ")} — 흐름 ${run ? "있음" : "없음"} · 제한시간 ${t ? "있음" : "없음"})`);
+    // 사망(W8-①) — 체력 0이면 사망이고, 판의 두 자리(사람 · 한 벌)가 같아요
+    for (const c of b.chars) {
+      const s = b.sheets.get(c.id);
+      if (s && c.alive !== s.alive) bad("3-모양", `${c.id}의 사망이 두 자리에서 달라요`);
+      if (s?.alive && s.bars.hp <= 0) bad("3-모양", `${c.id}의 체력이 0인데 살아 있어요`);
+    }
     for (const [id, s] of b.sheets) {
       if (s.money < 0 || s.money > BAG.moneyMax || !Number.isInteger(s.money)) bad("3-모양", `${id}의 화폐가 이상해요(${s.money})`);
       for (const [k, v] of Object.entries(s.bars)) if (v < BAR.min || v > BAR.max) bad("3-모양", `${id}의 ${k}가 범위를 넘었어요(${v})`);
@@ -600,6 +682,18 @@ export class Sim {
     }
     for (const [k, n] of b.counts) if (n < 0) bad("3-모양", `횟수가 음수예요(${k})`);
     if (b.day < 1 || b.day > FLOW.time.dayMax) bad("3-모양", `일차가 범위를 넘었어요(${b.day})`);
+  }
+
+  /** 전투(W8-①): 적의 체력은 0 ~ 최대 · 살아 있는 적과 싸우는 사람이 있고 · 낸 행동은 싸우는 사람 것뿐 · 다 냈으면 이미 결과가 나 있어야 · 멈춘 동안만 남은 시간이 있어요 */
+  private battle(w: Extract<Wait, { t: "battle" }>): void {
+    const live = fighting(this.board.run);
+    if (!live.length || !w.foes.some((f) => f.hp > 0)) bad("1-멈춰 남음", "싸울 사람이나 적이 없는데 전투가 안 끝났어요");
+    if (w.foes.some((f) => !Number.isInteger(f.hp) || f.hp < 0 || f.hp > f.d.hp)) bad("3-모양", `적의 체력이 이상해요(${JSON.stringify(w.foes.map((f) => f.hp))})`);
+    if (Object.keys(w.acts).some((c) => !live.includes(c))) bad("3-모양", "싸우지 않는 사람의 행동이 남았어요");
+    if (w.left === null && live.every((c) => w.acts[c])) bad("1-멈춰 남음", "다 냈는데 라운드가 안 풀렸어요");
+    if ((w.ends === null) !== (w.left !== null)) bad("2-잠금", `전투의 시간이 이상해요(${w.ends} · ${w.left})`);
+    this.seen.add(w.left === null ? "battle:round" : "battle:paused");
+    if (w.round > 1) this.seen.add("battle:next");
   }
 
   /** 다 끝난 뒤 — 흐름 · 제한시간 · 열린 카드가 하나도 없어야 해요(②) */
@@ -628,7 +722,8 @@ export class Sim {
     const r = this.rooms.get(b.room);
     if (r) r.chars = r.chars.filter((c) => c !== id);
     b.sheets.delete(id);
-    if (b.run && (b.run.presser === id || b.run.bound.includes(id))) {
+    // 전투는 사람이 빠져도 남은 사람으로 이어져요(voidRuns가 건너뛰고 다시 세기가 해요 — W8-①)
+    if (b.run && b.run.wait?.t !== "battle" && (b.run.presser === id || b.run.bound.includes(id))) {
       const l = b.run.wait ? this.lines.get(b.run.wait.card) : undefined;
       if (l) l.open = false;
       b.run = null;
@@ -723,6 +818,26 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
       const abst = blk?.t === "vote" && blk.v.abst;
       return act.map((c) => req(c, { t: "vote", n: abst && r.chance(0.2) ? -1 : r.int(0, w.names.length - 1) }));
     }
+    case "battle": {
+      if (w.left !== null) return [req(null, { t: "pause", on: false })];
+      const kit = sim.fightKit();
+      const foes = w.foes.filter((f) => f.hp > 0).map((f) => f.id);
+      const live = fighting(run);
+      const out = live.filter((c) => !w.acts[c] || r.chance(0.1)).map((c): Step => {
+        const s = b.sheets.get(c)!;
+        const foe = r.chance(0.6) ? r.pick(foes) : null;
+        const gun = gunOf(s, kit);
+        const am = gun ? ammoOf(s, gun, kit) : [];
+        const band = s.bag.find((x) => x.item === sim.p.item && x.slot === null);
+        const pool: BattleAct[] = [{ t: "hit", foe }, { t: "hit", foe }];
+        if (gun) pool.push(...[1, 2, 3].map((): BattleAct => ({ t: "gun", foe, ammo: am[0]?.it.id ?? null })));
+        if (band && kit.fight!.set.item) pool.push({ t: "item", row: band.id, to: null });
+        if (kit.fight!.healOn && r.chance(0.5)) pool.push({ t: "heal", k: "hp", to: r.pick(live), lv: r.int(0, 2) });
+        if (r.chance(0.3)) pool.push({ t: "flee" });
+        return req(c, { t: "battle", round: w.round, a: r.pick(pool) });
+      });
+      return r.chance(0.04) ? [req(null, { t: "pause", on: true })] : out;
+    }
     case "puzzle": {
       const ans = ansOf(run, w.block);
       return act.map((c) => {
@@ -738,7 +853,7 @@ function hostile(sim: Sim, r: Rng): Step {
   const b = sim.board;
   const w = b.run?.wait;
   const anyone = r.pick([...b.chars.map((c) => c.id), "c-none", null]);
-  const acts: Act[] = [{ t: "pick", n: 15 }, { t: "roll" }, { t: "choose", char: "c-none" }, { t: "join" }, { t: "vote", n: 63 }, { t: "vote", n: -1 }, { t: "tie", n: 0 }, { t: "guess", a: "" }, { t: "guess", a: "x".repeat(80) }];
+  const acts: Act[] = [{ t: "pick", n: 15 }, { t: "roll" }, { t: "choose", char: "c-none" }, { t: "join" }, { t: "vote", n: 63 }, { t: "vote", n: -1 }, { t: "tie", n: 0 }, { t: "guess", a: "" }, { t: "guess", a: "x".repeat(80) }, { t: "pause", on: r.chance(0.5) }, { t: "battle", round: 99, a: { t: "flee" } }, { t: "battle", round: w?.t === "battle" ? w.round : 1, a: { t: "gun", foe: null, ammo: "it-none" } }, { t: "battle", round: 1, a: { t: "item", row: "none", to: null } }];
   const req: Req = r.pick<Req>([
     { t: "answer", block: w && r.chance(0.7) ? w.block : "b-none", char: anyone, act: r.pick(acts) },
     { t: "press", char: anyone, day: r.pick([null, 1, b.day + 5]) },
@@ -751,6 +866,7 @@ const deadline = (b: Board): number | null => {
   const w = b.run?.wait;
   if (w?.t === "choice") return w.ends;
   if (w?.t === "vote") return w.gm ? null : w.ends;
+  if (w?.t === "battle") return w.ends;
   return null;
 };
 /** 무엇을 기다리다 막혔나(사람만으로는 못 끝내는 자리) */

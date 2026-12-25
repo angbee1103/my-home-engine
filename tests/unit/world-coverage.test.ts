@@ -5,9 +5,13 @@ import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
 import { LAB_OPS } from "@/lib/world/lab";
 import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
+import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/lib/world/labBattle";
+import { readEnemy } from "@/lib/world/enemies";
+import { validEffect } from "@/lib/world/engine/valid";
+import { LISTS_0, checkItem, readItem } from "@/lib/world/items";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { BASE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { BASE_PARTS, BATTLE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
@@ -42,7 +46,7 @@ const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
 const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
-const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-")];
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
 
 describe("빠짐 검사", () => {
@@ -109,6 +113,8 @@ describe("빠짐 검사", () => {
     // 유대 · 스킬 · 뽑기(W7-⑤): 단계 · 스킬이 시스템 탭에 · 뽑기 표를 [뽑기]가 가리켜요
     if (stages.length && coops.length && skill.eff.length) used.add("bond");
     for (const e of read) walk(e.blocks, (b) => void (b.t === "draw" && tables.some((t) => t.id === b.v.table && t.rows.length) && used.add("gacha")));
+    // 전투(W8-①)는 블록이, 회복은 + 메뉴와 행동 줄이 — 연습 진입 "전투"가 있으면 둘 다 눌러 볼 수 있어요
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "battle" && (used.add("battle"), used.add("heal"))));
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -275,5 +281,31 @@ describe("빠짐 검사", () => {
       expect(W_DONE, p.part).toContain(p.bundle);
       expect(LAB_OPS, p.part).toContain(p.op);
     }
+  });
+
+  it("W8-①-가의 칸(전투 · 총과 탄환)은 블록 연습실에 하나씩 있어요 · 적과 총은 저장할 때와 같은 검사를 지나요", () => {
+    const lists = { ...LISTS_0, cats: [...LISTS_0.cats, ...LAB_CATS] };
+    const world = { stats: RULES_0.stats, traits: RULES_0.traits, bars: { hp: { on: true }, pol: { on: true }, men: { on: true } } } as unknown as Parameters<typeof checkItem>[3];
+    const raw = labArms({ gun: "cgun", ammo: "cammo" }, RULES_0.eq[0]!.id, (k: LabArmKey) => `it-${k}`);
+    for (const a of raw) expect(checkItem(`it-${a.key}`, { ...a.data, n: a.name }, lists, world, RULES_0.eq), a.name).toMatchObject({ ok: true });
+    const arms = raw.map((a) => readItem(`it-${a.key}`, a.name, a.data, lists, world, RULES_0.eq));
+    const foes = labFoes("s1").map((f) => ({ raw: f.data, d: readEnemy(`en-${f.key}`, f.name, f.data) }));
+    for (const { raw: r, d } of foes)
+      for (const k of ["hitE", "meetE", "spE"] as const) {
+        expect(d[k].length, `${d.n} ${k}`).toBe((r[k] as unknown[]).length);
+        for (const e of d[k]) expect(validEffect(e, { ctx: "enemy" }, world), `${d.n} ${k}`).toMatchObject({ ok: true });
+      }
+    const gun = arms.find((a) => a.gun)!;
+    const fits = arms.filter((a) => a.ammo && gun.gun!.am.includes(a.id));
+    const fights: Extract<Block, { t: "battle" }>[] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "battle" && fights.push(b)));
+    const br = (k: string) => fights.some((f) => f.br.some((x) => x.k === k && x.ch.length));
+    const has: Record<(typeof BATTLE_PARTS)[number]["key"], boolean> = {
+      gun: gun.gun!.am.length === 2, ammo2: fits.length === 2, wrong: arms.some((a) => a.ammo && !gun.gun!.am.includes(a.id)), dice: arms.some((a) => a.ammo && a.ammo.dmg.m > 0 && a.ammo.dmg.add > 0), flat: arms.some((a) => a.ammo?.dmg.m === 0),
+      weapon: arms.some((a) => a.eff.some((e) => e.k === "atk")), item: arms.some((a) => a.eff.some((e) => e.k === "hp" && e.tg === "pick")), win: br("win"), lose: br("lose"), flee: br("flee"), noLose: fights.some((f) => !f.br.some((x) => x.k === "lose" && x.ch.length)),
+      many: fights.some((f) => f.v.foes.length > 1), roll: fights.some((f) => f.v.foes.some((x) => x.c.m > 0)), intro: fights.some((f) => f.v.intro !== ""),
+      weak: foes.some((f) => f.d.weak.length > 0), twice: foes.some((f) => f.d.atkN === 2), hitE: foes.some((f) => f.d.hitE.length > 0), meetE: foes.some((f) => f.d.meetE.length > 0), spE: foes.some((f) => f.d.spE.length > 1), say: foes.some((f) => f.d.inT && f.d.atkT.length > 1 && f.d.dieT),
+    };
+    for (const p of BATTLE_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 });

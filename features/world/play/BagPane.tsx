@@ -7,6 +7,7 @@ import { bagCells, bagPages, canAct, doingOf, fxLineEnd, fxLines, leftText } fro
 import { w_item_drop, w_item_equip, w_item_unequip, w_item_use, w_trade_answer } from "@/lib/world/data";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
+import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
 import { QT } from "@/lib/world/textQuest";
 import { TT } from "@/lib/world/textTrade";
 import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
@@ -47,7 +48,8 @@ export function Gear({ v, c, room, api, now }: P) {
   const one = ({ e, at: n, key, name }: (typeof slots)[number]) => {
     const mine = bag?.worn.find((x) => x.slot === e.id && x.at === n);
     const seen = mine ?? c.face.worn.find((x) => x.slot === e.id && x.at === n);
-    const left = mine ? BT.leftOf(leftText(mine, now)) : "";
+    // 총기 칸(W8-①)은 닳는 대신 맞는 탄환이 몇 발인지(주인 · GM 쪽에게만 와요)
+    const left = mine?.gun ? FT.bag.rounds(mine.gun.have) : mine ? BT.leftOf(leftText(mine, now)) : "";
     const btn = mine && can ? (
       <Button data-k="btn" aria-label={BT.offOf(mine.n)} disabled={api.busy} onClick={() => off(mine)}>
         {BT.off}
@@ -138,6 +140,23 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
   );
 }
 
+/** 총 · 탄환의 설명(W8-① · 확정 2026-12-25 시안) */
+function Arms({ i }: { i: BagItem }) {
+  const rows: [string, string][] = i.gun
+    ? [[FT.bag.fits, FT.bag.fitsNow(i.gun.ammo.join(" · "), i.gun.have)], [FT.bag.hit, FT.bag.hitNote(dmgText(i.gun.hit))]]
+    : [[FT.bag.dmg, dmgRange(i.ammo!.dmg)], [FT.bag.guns, i.ammo!.guns.join(" · ") || FT.bag.none]];
+  return (
+    <dl className={bagCss.arms} data-testid="arms">
+      {rows.map(([k, x]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{x}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; onClose: () => void; onGive: (mode: GiveMode) => void }) {
   const [ask, setAsk] = useState<"" | "drop" | "who">("");
   const [n, setN] = useState(1);
@@ -179,6 +198,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
       </header>
       {i.pic ? <CroppedImage img={{ file: i.pic }} ratio={null} alt={i.n} className={bagCss.pic} /> : null}
       {i.d ? <p>{i.d}</p> : null}
+      {i.gun || i.ammo ? <Arms i={i} /> : null}
       {ask === "who" ? (
         <div className={bagCss.ask}>
           <p>{BT.who}</p>
@@ -228,7 +248,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
         <>
           {todo.kind ? (
             <Button data-k="btn pri" className={bagCss.main} tone="solid" disabled={api.busy || todo.why !== null || spendCount(i) < 1} onClick={go} data-testid="item-go">
-              {todo.kind === "use" ? BT.use : old ? BT.swap(old.n) : BT.wear}
+              {todo.kind === "use" ? BT.use : old ? BT.swap(old.n) : i.m === "gun" ? FT.bag.wear : BT.wear}
             </Button>
           ) : null}
           {(canMove && i.give) || todo.drop ? (

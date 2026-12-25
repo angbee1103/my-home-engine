@@ -279,11 +279,10 @@ describe("확률 · 조건 · 끝 · 강제로 끝내기", () => {
     expect(texts(b)).toEqual(['GM이 진행 중이던 "문 열기"를 끝냈어요.']);
     expect(voidRun(b, kitOf(), { gm: true })).toEqual({ ok: false, why: "no_run" });
   });
-  it("아직 돌리지 않는 블록은 지나가요(GM에게만 한 줄)", () => {
+  it("전투 시스템을 끈 세계의 전투 블록은 지나가요(GM에게만 한 줄 — W8-①부터 블록은 27종 모두 돌아요)", () => {
     const b = boardOf();
     press(b, kitOf(), entry([{ id: "g", t: "battle", v: {} }, T("n", "다음")]), "a");
-    // 시스템이 생기는 묶음에서 도는 블록(전투 = W8 · 뽑기는 W7-⑤부터 돌아요 — world-bond 시험)
-    expect(texts(b).slice(1)).toEqual(["[gm] 아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(battle)", "다음"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 시스템이 꺼져 있어서 전투를 건너뛰었어요", "다음"]);
   });
   it("행동 못 함(모든 행동)에 걸리면 못 누르지만 턴은 지나요", () => {
     const b = boardOf();

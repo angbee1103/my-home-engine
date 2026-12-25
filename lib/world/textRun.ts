@@ -31,7 +31,7 @@ export const RT = {
   /* GM의 진행 중 표시 */
   running: "진행 중",
   runBy: (who: string | null) => (who ? `${who}${josa(who, "이/가")} 누름` : "GM이 누름"),
-  runWait: { choice: "선택을 기다리는 중", roll: "판정을 기다리는 중", pick: "받을 사람을 기다리는 중", vote: "투표를 기다리는 중", puzzle: "정답을 기다리는 중", send: "떼어 보낼 사람을 기다리는 중" } as const,
+  runWait: { choice: "선택을 기다리는 중", roll: "판정을 기다리는 중", pick: "받을 사람을 기다리는 중", vote: "투표를 기다리는 중", puzzle: "정답을 기다리는 중", send: "떼어 보낼 사람을 기다리는 중", battle: "전투 중" } as const,
   forceEnd: "강제로 끝내기",
   forceAsk: (name: string) => `"${name}"${josa(name, "을/를")} 결과 없이 끝낼까요? 어느 갈래로도 가지 않아요.`,
   forceDone: "진행을 끝냈어요",
@@ -99,7 +99,6 @@ export const RT = {
     coop: "협동 판정",
     coopName: { a: "두 사람 스탯 합 + 주사위 하나", b: "각자 스탯 + 주사위를 합침" } as const,
     coopNote: { a: "두 사람 스탯을 더하고 주사위는 한 번만 굴려요.", b: "두 사람이 각자 스탯 + 주사위를 굴려서 합쳐요." } as const,
-    battleLater: "전투 크리티컬은 전투를 만드는 묶음에서 열려요.",
     range: `${ROLL_RULES.succ.min} ~ ${ROLL_RULES.succ.max}`,
   },
 

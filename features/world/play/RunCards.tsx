@@ -5,6 +5,7 @@
  * GM 덧칸(숫자 · 성공 기준)은 읽는 문으로만 와요 — 실시간으로 막 온 카드에는 없어서 [숫자 보기]로 그 방을 새로 받아요.
  * data-k = 디자인 테마가 모양을 입히는 자리(look-*.module.css).
  */
+import type { BattleView } from "@/lib/world/battleCard";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
@@ -34,7 +35,8 @@ export function RichText({ runs }: { runs: readonly Rich[] }) {
 }
 
 /** 카드를 누르는 사람이 될 수 있는 것 — mine = 이 방에 든 살아 있는 내 캐릭터 · gm = GM 쪽인가 · room = 이 방의 살아 있는 캐릭터(방에서 정한 사람 고르기) · at · place = 이 방과 지금 장소의 번호(뽑기 카드 — W7-⑤) · draws = 지금 누르는 뽑기 카드의 번호들(같은 뽑기가 여럿이면 가장 새 것만 — 지난 카드마다 서버에 묻지 않게) */
-export type CardWho = { mine: PlayChar[]; gm: boolean; room: PlayChar[]; at: string; place: string; draws: string };
+export type CardWho = { mine: PlayChar[]; gm: boolean; room: PlayChar[]; at: string; place: string; draws: string;
+  /** 전투(W8-①) — 내 행동 줄의 것(그 사람에게만)과 고른 공격 대상 */ bt?: { view: BattleView; block: string; round: number; aim: string | null; onAim: (id: string | null) => void } | null };
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;
 
 /** 남은 초(1초마다) — 0이 되면 한 번 onEnd */

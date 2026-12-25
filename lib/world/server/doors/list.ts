@@ -24,6 +24,7 @@ import { keepsPrefs, noticeMark } from "./prefs";
 import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
 import { letterSetOf } from "../../letters";
+import { combatSetOf, healSetOf } from "../../battleSet";
 import { commSetOf } from "../../comms";
 import { shopOf } from "../../items";
 
@@ -206,6 +207,8 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         boxSet: boxSetOf(p?.rules),
         letterSet: letterSetOf(p?.rules),
         commSet: commSetOf(p?.rules),
+        combatSet: combatSetOf(p?.rules),
+        healSet: healSetOf(p?.rules),
         locked: stats.any,
         held: Number(((await tx`select app.w_bag_held(${id}) as n`) as unknown as Raw[])[0]?.n ?? 0),
         waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at), need: need.has(c.id as string) })),

@@ -419,3 +419,17 @@
   width: 8px;
   background: repeating-conic-gradient(var(--g) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
 }
+
+/* 전투(W8-①) — 굵은 네모 줄 · 고른 적은 반전 */
+.look[data-style] [data-k="bfo"],
+.look[data-style] [data-k="bpa"],
+.look[data-style] [data-k="blog"],
+.look[data-style] [data-k~="btop"] > button:first-child {
+  border: 2px solid var(--w-tx);
+  border-radius: 0;
+}
+
+.look[data-style] [data-k="bfo"][aria-pressed="true"] {
+  border-color: var(--w-ac);
+  box-shadow: inset 0 0 0 2px var(--w-ac);
+}

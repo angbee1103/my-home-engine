@@ -1,4 +1,5 @@
 /** 상태 칸의 "무엇을 보여 줄까"(W3-①) — 화면과 떼어 시험해요(tests/unit/world-bag.test.ts). 되고 안 되고의 마지막 답은 늘 서버예요 */
+import { FT } from "./textBattle";
 import { LV } from "./textPet";
 import { UT } from "./textBond";
 import { BAG } from "./limits";
@@ -92,10 +93,11 @@ export function doingOf(v: PlayView, room: PlayRoom | null, c: PlayChar, i: BagI
   if (!c.mine) return none(BT.hint.other);
   if (c.body === "dead") return none(BT.hint.dead);
   if (!canAct(v, room, c)) return none(v.world.status !== "done" && !room?.done_at ? BT.hint.away : BT.hint.closed);
-  const why = i.when === "bat" ? BT.hint.bat : null; // 전투가 생기는 W8까지는 늘 전투 밖이에요
+  const why = i.when === "bat" ? BT.hint.bat : null; // 전투 중에는 행동 줄에서 써요 — 가방에서 누르면 서버가 막고 까닭이 떠요(Y155)
+  if (i.m === "ammo") return { kind: null, why: FT.bag.ammoNote, drop: true };
   if (i.m === "mat") return { kind: null, why: BT.hint.mat, drop: true };
   if (i.m === "key") return { kind: null, why: BT.hint.key, drop: false };
-  return { kind: i.m === "equip" ? "wear" : "use", why, drop: true };
+  return { kind: i.m === "equip" || i.m === "gun" ? "wear" : "use", why, drop: true };
 }
 
 /** 실시간 · 내 행동으로 바뀐 겉을 얹은 캐릭터들 */

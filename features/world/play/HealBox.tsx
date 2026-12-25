@@ -1,0 +1,83 @@
+"use client";
+/**
+ * 회복 창(W8-① · 시안 World-Play "회복") — 입력 칸의 [+] › 회복. 말하는 캐릭터로 이 방의 살아 있는 캐릭터(나도)를 회복해요.
+ * 단계는 플레이어가 롤플을 보고 골라요. 값은 서버가 정해요(전투의 회복과 같은 셈). 전투 중이면 행동 줄에서 해요.
+ */
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/common/Button";
+import { Dialog } from "@/components/common/Dialog";
+import { useToast } from "@/components/common/toast/ToastProvider";
+import { w_heal } from "@/lib/world/data";
+import type { BarKey } from "@/lib/world/keys";
+import { whyText } from "@/lib/world/text";
+import { FT } from "@/lib/world/textBattle";
+import type { PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
+import world from "../world.module.css";
+import bagCss from "./bag.module.css";
+import styles from "./play.module.css";
+import quest from "./quest.module.css";
+
+const T = FT.heal;
+
+export function HealBox({ v, room, char, fighting, onClose, onDone }: { v: PlayView; room: PlayRoom; char: PlayChar; /** 지금 이 전투에서 싸우는 중인가 */ fighting: boolean; onClose: () => void; onDone: () => void }) {
+  const [k, setK] = useState<BarKey>(v.heals[0]!.k);
+  const [to, setTo] = useState(char.id);
+  const [lv, setLv] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const qc = useQueryClient();
+  const h = v.heals.find((x) => x.k === k) ?? v.heals[0]!;
+  const here = room.chars.flatMap((id) => v.chars.filter((c) => c.id === id && !c.gone && c.body !== "dead"));
+  const t = here.find((c) => c.id === to) ?? char;
+  const now = t.face.bars[h.k] ?? 0;
+  const full = h.k === "pol" ? now <= 0 : now >= 100;
+  const at = Math.min(lv, h.dice.length - 1);
+  const sv = (h.statK === "stat" ? char.face.stats : char.face.traits)[h.stat] ?? 0;
+  const go = async () => {
+    setBusy(true);
+    const r = await w_heal(room.id, char.id, h.k, t.id, at).catch(() => null);
+    setBusy(false);
+    void qc.invalidateQueries({ predicate: (x) => x.queryKey[0] === "door" && (x.queryKey[2] === "w_bag" || x.queryKey[2] === "w_entries") });
+    if (!r?.ok) return toast.show(whyText(r && !r.ok ? r.reason : undefined, T.fail));
+    onDone();
+    if (r.data.settled) return toast.show(T.late);
+    onClose();
+  };
+  const row = <K extends string>(label: string, list: readonly { id: K; n: string }[], cur: K, pick: (id: K) => void, testId: string) => (
+    <>
+      <span>{label}</span>
+      <div className={styles.people} data-k="seg" role="group" aria-label={label} data-testid={testId}>
+        {list.map((x) => (
+          <button key={x.id} type="button" aria-pressed={x.id === cur} onClick={() => pick(x.id)}>
+            {x.n}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  return (
+    <Dialog open onClose={onClose} title={T.title} testId="heal-box">
+      <div className={quest.write}>
+        <p>
+          <b>{T.by(char.name)}</b>
+        </p>
+        {v.heals.length > 1 ? row(T.what, v.heals.map((x) => ({ id: x.k, n: x.n })), h.k, setK, "heal-what") : null}
+        {row(T.who, here.map((c) => ({ id: c.id, n: c.id === char.id ? T.me(c.name) : c.name })), t.id, setTo, "heal-who")}
+        {row(T.lv, h.dice.map((d, i) => ({ id: String(i), n: T.lvOf(i + 1, d) })), String(at), (id) => setLv(Number(id)), "heal-lv")}
+        <p className={world.small} data-testid="heal-say">
+          {T.now(h.n, now)} · {T.calc(h.statN, sv, h.dice[at]!, h.k === "pol")}
+        </p>
+        {fighting || full ? <p className={world.small}>{fighting ? T.busy : T.full}</p> : null}
+        <div className={bagCss.acts}>
+          <Button data-k="btn pri" tone="solid" disabled={busy || full || fighting} onClick={() => void go()} data-testid="heal-go">
+            {T.go}
+          </Button>
+          <Button data-k="btn" onClick={onClose}>
+            {T.close}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

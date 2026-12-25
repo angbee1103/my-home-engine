@@ -25,6 +25,7 @@ import { restartClock, turnClock } from "../lively";
 import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
 import { letterSetOf } from "../../letters";
+import { combatSetOf, healSetOf } from "../../battleSet";
 import { commSetOf, type CommSet } from "../../comms";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
@@ -131,6 +132,8 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     boxSet: boxSetOf(p?.rules),
     letterSet: letterSetOf(p?.rules),
     commSet: commSetOf(p?.rules),
+    combatSet: combatSetOf(p?.rules),
+    healSet: healSetOf(p?.rules),
   };
 }
 
@@ -141,7 +144,7 @@ const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
 const isRoll = (k: WorldFieldKey) => (ROLL_KEYS as readonly string[]).includes(k);
 /** 규칙 묶음에 묶음째로 적는 설정 — 화면의 칸 이름 → 저장하는 열쇠(★). craftSet은 여러 열쇠라 빈 글 */
-const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm" };
+const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm", combatSet: "combat", healSet: "heal" };
 /** 시간 · 시스템 켜기(W4-③) — 규칙 묶음에 적지만 캐릭터 규칙의 검사(총점 · 잠긴 칸)와는 상관없어요 */
 const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k in SET_AT;
 /** 묶음(JSON)째로 적는 칸 */
@@ -226,6 +229,13 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
                  (select count(*)::int from app.w_places where world_id = ${w.id} and id = any(${c.pl})) as p`) as unknown as Raw[];
         if (Number(n!.i) !== its.length || Number(n!.p) !== c.pl.length) return invalid("commSet");
       }
+      // 전투 · 회복(W8-①) — 고른 스탯 · 깨어날 장소가 이 세계의 것인지
+      const stat = (id: string) => id === "" || [...(next.stats as WorldFields["stats"] | undefined ?? readRules(p?.rules).stats), ...(next.traits as WorldFields["traits"] | undefined ?? readRules(p?.rules).traits)].some((x) => x.id === id);
+      if (change.includes("combatSet")) {
+        const c = next.combatSet as WorldFields["combatSet"];
+        if (!stat(c.atk) || !stat(c.def) || (c.wipeTo && !(await tx`select 1 from app.w_places where world_id = ${w.id} and id = ${c.wipeTo}`).length)) return invalid("combatSet");
+      }
+      if (change.includes("healSet") && !Object.values(next.healSet as WorldFields["healSet"]).every((h) => stat(h.stat))) return invalid("healSet");
       // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)
       const mapPic = change.includes("map") ? (next.map as WorldFields["map"]).pic : undefined;
       if (mapPic && !(await attachMapPic(tx, v.id!, w.id, mapPic.file))) return invalid("map");

@@ -4,7 +4,9 @@ import { checkField } from "@/lib/world/input";
 import { readIntroFit, readPicFit } from "@/lib/world/fit";
 import { BARS, type SysPicKind } from "@/lib/world/keys";
 import { BRIGHT_NAME, FONT_NAME, JOIN_NAME, PALETTE_NAME, SHAPE_NAME, SPEC_NAME, STYLE_NAME, SYS_PIC_NAME, WT } from "@/lib/world/text";
-import { RULES_0, oldPct, rulesFit } from "@/lib/world/rules";
+import { COMBAT_SET_0, HEAL_SET_0 } from "@/lib/world/battleSet";
+import { FT as BTT } from "@/lib/world/textBattle";
+import { BAR_NAME, RULES_0, oldPct, rulesFit } from "@/lib/world/rules";
 import { ROLL_0, dieText, readSys, rollFit } from "@/lib/world/rollRules";
 import { DAY_RULES_0 } from "@/lib/world/day";
 import { FT, SYS_NAME } from "@/lib/world/textFlow";
@@ -28,7 +30,7 @@ import { CMT, LT } from "@/lib/world/textLetter";
 import { MT } from "@/lib/world/textMpc";
 import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
 
-export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "bgm"] } as const;
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "bgm"] } as const;
 export type Sec = keyof typeof SECS;
 export type Sub = (typeof SECS)[Sec][number];
 export const SEC_KEYS = Object.keys(SECS) as Sec[];
@@ -44,7 +46,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"],
   dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
   critOn: ["dice", "crit"], critHi: ["dice", "crit"], fumLo: ["dice", "crit"], coop: ["dice", "crit"],
-  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"], boxSet: ["sys", "box"], letterSet: ["sys", "letter"], commSet: ["sys", "comm"],
+  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"], boxSet: ["sys", "box"], letterSet: ["sys", "letter"], commSet: ["sys", "comm"], combatSet: ["sys", "battle"], healSet: ["sys", "heal"],
 };
 
 /** w_get이 준 세계 → 설정 칸 값(서버의 fieldsNow와 같은 모양 — "내가 본 값"으로 다시 보내요) */
@@ -56,7 +58,7 @@ export function fieldsOf(d: WorldDetail): WorldFields {
     style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
     bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
     ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null), shop: g?.shop ?? shopOf(null), craftSet: g?.craftSet ?? CRAFT_SET_0, farmSet: g?.farmSet ?? FARM_SET_0, boxSet: g?.boxSet ?? BOX_SET_0,
-    letterSet: g?.letterSet ?? LETTER_SET_0, commSet: g?.commSet ?? COMM_SET_0,
+    letterSet: g?.letterSet ?? LETTER_SET_0, commSet: g?.commSet ?? COMM_SET_0, combatSet: g?.combatSet ?? COMBAT_SET_0, healSet: g?.healSet ?? HEAL_SET_0,
   };
 }
 
@@ -168,6 +170,14 @@ export function say(key: WorldFieldKey, v: unknown): string {
       return LT.set.say(v as WorldFields["letterSet"]);
     case "commSet":
       return CMT.set.say(v as WorldFields["commSet"]);
+    case "combatSet": {
+      const c = v as WorldFields["combatSet"];
+      return BTT.set.say(c.item, c.turn, BTT.set.wipeOf[c.wipe]);
+    }
+    case "healSet": {
+      const h = v as WorldFields["healSet"];
+      return short(BARS.map((k) => `${BAR_NAME[k]} ${h[k].who === "off" ? BTT.set.whoOf.off : h[k].dice.join(" / ")}`).join(" · "));
+    }
     case "farmSet": {
       const f = v as WorldFields["farmSet"];
       return KT.set.farmSay(f.crop, f.ani);
@@ -216,6 +226,8 @@ export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Pa
     out.craftSet = !got.ok && got.why ? KT.set.err[got.why] : KT.set.errAny;
   }
   if (out.farmSet) out.farmSet = KT.set.farmErr;
+  if (out.combatSet) out.combatSet = BTT.set.err;
+  if (out.healSet) out.healSet = BTT.set.healErr;
   if (out.boxSet) out.boxSet = ET.set.err;
   if (out.letterSet) out.letterSet = LT.set.err;
   if (out.commSet) {

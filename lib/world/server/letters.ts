@@ -11,6 +11,7 @@ import { GROWTH, PRESENCE, WAKE } from "../limits";
 import { cutText } from "../text-clean";
 import type { Raw } from "./common";
 import { sendTo } from "./live";
+import { dueBattles } from "./battle";
 import { tickPets } from "./lively";
 
 /**
@@ -61,7 +62,7 @@ async function letterNews(tx: Tx, chars: readonly string[]): Promise<void> {
   for (const r of rows) await sendTo(tx, `w:${r.rt_key as string}:c:${r.character_id as string}`, "room", {});
 }
 
-type Sum = { owner: string; world: string; done: number; hand: number; pet: number };
+type Sum = { owner: string; world: string; done: number; hand: number; pet: number; fight: number };
 /**
  * 그 세계들에서 그때까지 끝난 것(제작 · 수확 · 도착한 편지) 가운데 아직 안 알린 것을 한 번에 집어 표시하고, 캐릭터의 주인에게 알려요.
  * 알릴 수 없는 세계(완결 · 지움 · 꺼진 시스템)의 것은 그대로 둬요(DB의 w_due_worlds와 같은 뜻 — 다르면 1분 예약이 영영 불러요).
@@ -94,26 +95,29 @@ export async function noteDue(tx: Tx, worlds: readonly string[], now: Date, skip
           with d as (select id from app.w_pets where world_id = ${world} and note is not null order by id limit ${WAKE.each} for update skip locked)
           update app.w_pets t set note = null from d where t.id = d.id returning t.character_id as char`) as unknown as Raw[]).map((r) => r.char as string)
       : [];
-    if (!done.length && !mail.length && !pets.length) continue;
+    // 전투(W8-①) — 라운드가 끝나기 2분 전, 아직 행동을 안 낸 사람에게
+    const fights = await dueBattles(tx, world, now);
+    if (!done.length && !mail.length && !pets.length && !fights.length) continue;
     await letterNews(tx, [...new Set(mail)]);
     // 받는 사람: 주인이 있는 캐릭터 — 사망했으면 제작 · 수확은 안 가고 편지는 가요(읽을 수 있어서). 지금 그 세계를 보고 있는 사람은 딱지로 봐요
     const rows = (await tx`
       select c.id, c.owner_id, c.body, p.kinds, coalesce(p.here_room in (select id from app.w_rooms where world_id = ${world}) and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz, false) as here
         from app.w_characters c left join app.w_prefs p on p.world_id = ${world} and p.member_id = c.owner_id
-       where c.id = any(${[...new Set([...done, ...mail, ...pets])]}) and c.state = 'ok' and c.owner_id is not null order by c.owner_id, c.id`) as unknown as Raw[];
+       where c.id = any(${[...new Set([...done, ...mail, ...pets, ...fights])]}) and c.state = 'ok' and c.owner_id is not null order by c.owner_id, c.id`) as unknown as Raw[];
     const sums = new Map<string, Sum>();
     for (const c of rows) {
       const owner = c.owner_id as string;
       if (owner === skip || c.here === true) continue;
       const kinds = (c.kinds ?? {}) as Raw;
-      const s = sums.get(owner) ?? { owner, world, done: 0, hand: 0, pet: 0 };
+      const s = sums.get(owner) ?? { owner, world, done: 0, hand: 0, pet: 0, fight: 0 };
       if (kinds.w_done !== false && c.body !== "dead") s.done += done.filter((x) => x === c.id).length;
       if (kinds.w_hand !== false) s.hand += mail.filter((x) => x === c.id).length;
+      if (kinds.w_battle !== false && c.body !== "dead") s.fight += fights.filter((x) => x === c.id).length;
       s.pet += pets.filter((x) => x === c.id).length;
       sums.set(owner, s);
     }
     for (const s of [...sums.values()].sort((a, b) => (a.owner < b.owner ? -1 : 1)))
-      for (const [kind, n] of [["w_done", s.done], ["w_hand", s.hand], ["w_pet", s.pet]] as const)
+      for (const [kind, n] of [["w_done", s.done], ["w_hand", s.hand], ["w_pet", s.pet], ["w_battle", Math.min(1, s.fight)]] as const)
         if (n > 0) ring.push(...(await addNotes(tx, [s.owner], { kind, ref_kind: "world", ref_id: world, group_key: `${kind}:${world}`, actor_id: null, count: n }, now)));
   }
   return [...new Set(ring)];

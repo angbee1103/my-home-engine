@@ -23,12 +23,12 @@ export const BLOCK_KINDS = [
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** 이 엔진이 지금 돌리는 블록(묶음마다 더해요 — 빠짐 검사의 목록은 tests/world/feature/cover.ts) */
-export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift", "quest", "board", "edu", "letter", "draw"];
+export const BLOCKS_ON: readonly BlockKind[] = ["text", "choice", "rand", "roll", "prob", "cond", "end", "effect", "gain", "lose", "flag", "bgm", "vote", "puzzle", "timer", "time", "ending", "pause", "move", "shop", "gift", "quest", "board", "edu", "letter", "draw", "battle"];
 /**
  * 칸은 읽고 검사하지만 아직 안 돌리는 블록(W4-② — 그 블록이 부르는 시스템이 생기는 묶음에서 돌아요 · D11-W4-2 2장 ①).
  * 흐름에서는 아무 일도 안 하고 지나가요(GM에게만 한 줄).
  */
-export const BLOCKS_LATER: readonly BlockKind[] = ["battle"];
+export const BLOCKS_LATER: readonly BlockKind[] = [];
 /** 갈림길의 갈래 열쇠(★) — 선택지 · 확률은 번호("0" …) + 확률의 "rest"(나머지) */
 export const ROLL_BRANCHES = ["ok", "fail", "great", "fumble"] as const;
 export type RollBranch = (typeof ROLL_BRANCHES)[number];
@@ -67,7 +67,8 @@ export const WHO5 = ["presser", "room", "picked", "branch", "cond"] as const;
 export type Who5 = (typeof WHO5)[number];
 export type Target = { who: Who5; tw: Tw; twn: string };
 /** 개수 칸 — "3" · "1d3" · "2d6+1"(사람마다 따로 굴려요) */
-export type Amt = { n: number; m: number; add: number };
+export type { Amt } from "./types";
+import type { Amt } from "./types";
 
 type Common = { memo: string; once: Once };
 export type TextV = Common & Speak & Aim & { body: Rich[]; dest: "room" | "all"; pic: string | null };

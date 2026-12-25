@@ -10,6 +10,8 @@ import type { PlaceDef } from "../engine/places";
 import type { Sheet } from "../engine/types";
 import { TT } from "../textTime";
 import type { Timer } from "../engine/flow";
+import { reap } from "../engine/death";
+import { meetKey } from "../engine/battle";
 import { readFlow } from "../flowCards";
 import { FLOW, ROOM_LIMITS } from "../limits";
 import { placesById } from "./places";
@@ -23,8 +25,10 @@ import type { FaceNews } from "../types";
 import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
 import { cut, sendFaces, sendRoomNews } from "./live";
+import { battleRefs, wakeRefs, warnAt } from "./battle";
 import { dropRoomNotes } from "./roomNotes";
 import { voidWaits } from "./asks";
+import { deathRooms } from "./regroup";
 import { arriveBy, ringDue, saveLetters } from "./letters";
 import { petNews, tickWorld } from "./lively";
 import { syncPets, takeSay } from "../engine/lively";
@@ -189,8 +193,8 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const [open] = openRows as unknown as Raw[];
   // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
   const [l, places, endings, seen, mateFlags] = await Promise.all([
-    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...recipeRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
-    placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks)]),
+    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...recipeRefs(blocks), ...battleRefs(blocks), ...(extra.items ?? [])], { room: r.id }),
+    placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks), ...wakeRefs(rules, blocks)]),
     endingDefs(tx, world, endingRefs(blocks)),
     seenOf(tx, ids),
     // 같이 하는 사람의 "그 캐릭터만" 플래그(완수 조건 "플래그"를 한 명이라도 채웠나)
@@ -202,7 +206,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const far = [...new Set(qs.flatMap((q) => [...q.goals.filter((g) => g.k === "place").map((g) => g.x), ...q.rewE.filter((e) => e.k === "place_open").map((e) => e.pick)]))].filter((id) => id && !places.has(id));
   if (far.length) for (const [id, p] of await placesById(tx, world, far)) places.set(id, p);
   const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
-  const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...(extra.counts?.(l) ?? [])];
+  const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...battleRefs(blocks).flatMap((e) => ids.map((c) => meetKey(e, c))), ...(extra.counts?.(l) ?? [])];
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);
@@ -220,7 +224,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
     day, dayRules, timer, endings, seen,
   };
   // 퀘스트의 "장소 가기"(W6-②) — 이 방이 "지금 있는 방"인 캐릭터는 이 장소에 와 있어요(방 만들기 · 방에 넣기 · 내보내기로 온 것도 여기서 채워져요)
-  for (const c of here) placeSeen(b, l.w.kit, c);
+  for (const c of here) if (chars.some((x) => x.id === c && x.alive)) placeSeen(b, l.w.kit, c); // 사망한 캐릭터는 방과 같이 옮겨져도 "가 본 것"이 아니에요(W8-①)
   if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });
   return { r, l, b, entries, rules, day0: day, on0: new Set(on) };
 }
@@ -305,6 +309,8 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
     b.sheets.set(c.id, got.s);
     b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
   }
+  // 턴이 끝나며(게이지 · 걸린 효과) 체력이 0이 된 사람도 그 자리에서 사망(W8-①)
+  reap(b, l.w.kit);
   // 방 · 장소가 바뀐 것(W5-① — [이동]) — 새 방을 먼저 만들어야 그 방의 횟수 · 플래그 · 줄 · 흐름을 적을 수 있어요(W5-② — 새 방 횟수 열쇠)
   if (b.out.moves.length) await saveMoves(ctx, world, b.out.moves);
   for (const [k, seen] of [...b.bump].sort(([a], [c]) => (a < c ? -1 : 1))) {
@@ -327,9 +333,11 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   if (b.out.bgm.length) await saveBgm(tx, world, r.id, b.out.bgm, now);
   // 일차(W4-③) — 실을 때의 일차일 때만(R7 · 그사이 다른 방이 올렸으면 late)
   if (b.out.day !== null) {
+    // 한 요청에 두 번 넘어갈 수도 있어요(흐름의 끝 + 제한시간의 "끝나면" 갈래) — 엔진이 센 만큼 그대로(고침 2026-12-25 · 무작위 조합 씨앗 73637)
+    const ups = Math.max(1, b.out.day - x.day0);
     const got = await tx`
-      insert into app.w_world_state (world_id, day, day_n, day_at, updated_at) values (${world}, ${b.out.day}, 1, ${now}::timestamptz, ${now}::timestamptz)
-      on conflict (world_id) do update set day = excluded.day, day_n = app.w_world_state.day_n + 1, day_at = excluded.day_at, updated_at = excluded.updated_at where app.w_world_state.day = ${x.day0}
+      insert into app.w_world_state (world_id, day, day_n, day_at, updated_at) values (${world}, ${b.out.day}, ${ups}, ${now}::timestamptz, ${now}::timestamptz)
+      on conflict (world_id) do update set day = excluded.day, day_n = app.w_world_state.day_n + excluded.day_n, day_at = excluded.day_at, updated_at = excluded.updated_at where app.w_world_state.day = ${x.day0}
       returning day`;
     if (!got.length) return stop("late");
   }
@@ -347,18 +355,21 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
       await tx`
         insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
         select ${world}, c.id, ${e.ending}, ${r.id}, ${now}::timestamptz from app.w_characters c
-         where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead'
+         where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' and c.id <> all(${b.chars.map((c) => c.id)}::text[])
         on conflict (character_id, ending_id) do nothing`;
-    else if (e.chars.length)
+    // 이 방의 사람은 판이 아는 대로(이 요청에서 사망하거나 깨어난 사람은 DB의 몸 상태가 아직 옛것이에요 — W8-①)
+    const mine = e.chars === "world" ? b.chars.filter((c) => b.seen.has(`${c.id}:${e.ending}`)).map((c) => c.id) : e.chars;
+    if (mine.length)
       await tx`
         insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
-        select ${world}, x, ${e.ending}, ${r.id}, ${now}::timestamptz from unnest(${e.chars}::text[]) x
+        select ${world}, x, ${e.ending}, ${r.id}, ${now}::timestamptz from unnest(${mine}::text[]) x
         on conflict (character_id, ending_id) do nothing`;
   }
   // 캐릭터 상태(턴이 지나 끝난 효과 · 판정에 쓴 "다음 한 번" · 블록이 주고 뺀 것)
   // 실을 때 밀린 게이지 · 배고픔을 셈한 캐릭터는 DB에 적힌 그대로와 견줘요(그 몫도 적히게 — W7-④)
   const base = new Map([...l.now].map(([id, s]) => [id, l.live.has(id) ? l.before.get(id)! : s]));
   const moved = await saveSheets(tx, world, base, b.sheets, now);
+  deathRooms(ctx, base, b.sheets); // 사망한 캐릭터를 기다리던 흐름은 바로 다시 세요(W8-①)
   // 펫이 바뀌었으면 버프를 받는 사람의 겉도(W7-④)
   const seen = [...new Set([...moved, ...syncPets(l.w.kit, b.sheets).filter((id) => b.sheets.has(id))])];
   if (seen.length)
@@ -386,11 +397,11 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
     if (!b.run) await tx`delete from app.w_runs where room_id = ${b.room}`;
     else {
       const w = b.run.wait;
-      const deadline = w && (w.t === "choice" || w.t === "vote") && w.ends ? new Date(w.ends) : null;
+      const deadline = w && (w.t === "choice" || w.t === "vote" || w.t === "battle") && w.ends ? new Date(w.ends) : null;
       await tx`
-        insert into app.w_runs (id, world_id, room_id, entry_id, presser, bound, data, deadline, created_at, updated_at)
-        values (${b.run.id}, ${world}, ${b.room}, ${b.run.entry}, ${b.run.presser}, ${b.run.bound}, ${tx.json(b.run as never)}, ${deadline}, ${now}::timestamptz, ${now}::timestamptz)
-        on conflict (room_id) do update set bound = excluded.bound, data = excluded.data, deadline = excluded.deadline, updated_at = excluded.updated_at`;
+        insert into app.w_runs (id, world_id, room_id, entry_id, presser, bound, data, deadline, warn_at, created_at, updated_at)
+        values (${b.run.id}, ${world}, ${b.room}, ${b.run.entry}, ${b.run.presser}, ${b.run.bound}, ${tx.json(b.run as never)}, ${deadline}, ${warnAt(b.run, now.getTime())}, ${now}::timestamptz, ${now}::timestamptz)
+        on conflict (room_id) do update set warn_at = case when app.w_runs.deadline is not distinct from excluded.deadline then app.w_runs.warn_at else excluded.warn_at end, bound = excluded.bound, data = excluded.data, deadline = excluded.deadline, updated_at = excluded.updated_at`;
     }
   }
   // 캐릭터의 지금 있는 방(W5-① — 진입을 누른 방 · 옮겨 간 방)
@@ -502,7 +513,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
 
 /**
  * 결과 없이 끝내요(누른 사람이 그 방에서 빠짐 · 사망은 볼 때 계산이 · 방 완료 · 세계에서 나감은 여기) — 기다리던 카드는 "끝난 진행"으로.
- * 방이 영영 잠기지 않게요. 부르는 쪽이 방(또는 세계)을 잠근 채예요.
+ * 방이 영영 잠기지 않게요. 전투는 사람이 빠져도 남은 사람으로 이어져서 여기서 안 끝내요(다시 세기가 해요 — regroup.ts · W8-①). 부르는 쪽이 방(또는 세계)을 잠근 채예요.
  */
 export async function voidRuns(tx: Tx, at: { room?: string; chars?: readonly string[]; world?: string }, now: Date): Promise<number> {
   const chars = at.chars ? [...at.chars] : null;
@@ -511,13 +522,13 @@ export async function voidRuns(tx: Tx, at: { room?: string; chars?: readonly str
     select room_id, data from app.w_runs
      where ${at.room === undefined ? tx`true` : tx`room_id = ${at.room}`}
        and ${at.world === undefined ? tx`true` : tx`world_id = ${at.world}`}
-       and ${chars === null ? tx`true` : tx`(presser = any(${chars}) or bound && ${chars}::text[])`}
+       and ${chars === null ? tx`true` : tx`data #>> '{wait,t}' is distinct from 'battle' and (presser = any(${chars}) or bound && ${chars}::text[])`}
      order by room_id`) as unknown as Raw[];
   for (const row of rows) {
     const run = row.data as Run;
     if (run.wait?.card) {
       const [m] = (await tx`select kind, card, body from app.w_messages where id = ${run.wait.card}`) as unknown as Raw[];
-      const card = m ? (m.kind === "vote" || m.kind === "puzzle" || m.kind === "send" ? readFlow(m.kind as string, m.card) : (readChoice(m.card) ?? readJudge(m.card) ?? readGive(m.card))) : null;
+      const card = m ? (m.kind === "vote" || m.kind === "puzzle" || m.kind === "send" || m.kind === "battle" ? readFlow(m.kind as string, m.card) : (readChoice(m.card) ?? readJudge(m.card) ?? readGive(m.card))) : null;
       if (card) await changeLine(tx, row.room_id as string, run.wait.card, now, { t: "run", card: { ...card, st: "void" } as typeof card, text: m!.body as string });
     }
     await tx`delete from app.w_runs where room_id = ${row.room_id as string}`;

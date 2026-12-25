@@ -11,6 +11,7 @@ import type { CharBody } from "../../keys";
 import type { MakeDone } from "../../types";
 import { loadBoard, lockRun, saveBoard, type Loaded2 } from "../board";
 import { done, isFail, onceDoor, peekWorld, stop, type Raw } from "../common";
+import { fightingNow } from "../battle";
 import { peekRoom, type RoomLock } from "../rooms";
 import { loadSheets, type WorldKit } from "../sheet";
 import { myChar } from "./bag";
@@ -19,9 +20,9 @@ import { myChar } from "./bag";
  * 시스템 탭의 창들(제작 · 키우기 · 거점 · 공동 창고 · 편지 · 성장 · 펫)과 무전 창의 문이 같이 쓰는 겉(W7-①에서 갈라 냄 · W7-②).
  * 읽기 = 그 캐릭터의 주인 · GM 쪽만(가방과 같은 자격) / 쓰기 = 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 · 판 싣기 → 볼 때 계산 → 묶임 → 일 → 적기
  */
-export type SysDoorKey = "craft" | "farm" | "base" | "storage" | "letter" | "comm" | "growth" | "pet" | "bond" | "gacha";
-const OFF: Record<SysDoorKey, WorldReason> = { craft: "craft_off", farm: "farm_off", base: "base_off", storage: "store_off", letter: "letter_off", comm: "comm_off", growth: "edu_off", pet: "pet_off", bond: "bond_off", gacha: "gacha_off" };
-const ACT = { craft: "craft.act", farm: "farm.act", base: "base.act", storage: "store.act", letter: "letter.act", comm: "comm.act", growth: "edu.take", pet: "pet.act", bond: "bond.act", gacha: "gacha.act" } as const;
+export type SysDoorKey = "craft" | "farm" | "base" | "storage" | "letter" | "comm" | "growth" | "pet" | "bond" | "gacha" | "heal";
+const OFF: Record<SysDoorKey, WorldReason> = { craft: "craft_off", farm: "farm_off", base: "base_off", storage: "store_off", letter: "letter_off", comm: "comm_off", growth: "edu_off", pet: "pet_off", bond: "bond_off", gacha: "gacha_off", heal: "heal_off" };
+const ACT = { craft: "craft.act", farm: "farm.act", base: "base.act", storage: "store.act", letter: "letter.act", comm: "comm.act", growth: "edu.take", pet: "pet.act", bond: "bond.act", gacha: "gacha.act", heal: "heal.act" } as const;
 
 export type At = { id: string; name: string; can: boolean; s: Sheet; w: WorldKit; /** 그 캐릭터가 든, 지금 보는 방(다른 방을 보고 있으면 null) */ room: RoomLock | null; /** 그 방의 장소 */ place: string | null };
 /** 읽기 문의 겉 — 그 캐릭터를 볼 수 있는 사람인가 · 켠 시스템인가 · 지금 이 방에서 할 수 있나 */
@@ -74,6 +75,8 @@ export function sysDoor(ctx: DoorCtx, name: string, sys: SysDoorKey, input: In, 
     const s = x.b.sheets.get(me.id);
     if (!c?.alive || !s) return stop("char_dead");
     if (c.busy) return stop("char_busy");
+    // 싸우는 중이면 스킬 · 회복 · 펫은 행동 줄로만(Y11 · Y155)
+    if ((sys === "bond" || sys === "heal" || sys === "pet") && fightingNow(x.b, [me.id])) return stop("in_battle");
     const got = await work({ x, r, me: me.id, s, gm: gmSide(r.w.t.seat) && memberish(ctx.viewer) });
     if (isFail(got)) return got;
     tidyTimer(x.b, kit);

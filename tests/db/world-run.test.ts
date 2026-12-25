@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { _setHashCostForTests } from "@/lib/server/password";
 import { _setStorageForTests } from "@/lib/server/storage";
 import { labEntries } from "@/lib/world/labBlocks";
+import { labBattleEntries } from "@/lib/world/labBattle";
 import type { EntryView, MsgLine, MsgPage, PlayView, RunDone, WorldDetail } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
 import { peopleOf, type Person } from "../access/types";
@@ -437,7 +438,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     process.env.WORLD_LAB = "1";
     expect(await call("co", "w_lab", R.open, "blocks", null, key())).toEqual(NONE);
     const n = await good<{ n: number }>("member1", "w_lab", R.open, "blocks", null, key());
-    expect(n.n).toBe(labEntries({ fw: "a", fc: "b" }, "x", "p-").length);
+    expect(n.n).toBe(labEntries({ fw: "a", fc: "b" }, "x", "p-").length + labBattleEntries({ foe: () => "f", item: () => "i" }, "p-", "s1").length);
     const chips = (await view("co")).chips[P.one]!;
     expect(chips.some((c) => c.name.startsWith("숨김 진입")), "플래그가 꺼져 있으면 숨김").toBe(false);
     expect(chips.find((c) => c.name === "잠긴 진입")!.lock).toBe("캐릭터의 연습 플래그를 켜야 눌러요");
@@ -462,7 +463,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     const g = await view("member1");
     expect(g.gm!.map((c) => [c.name, c.cond, c.hide])).toEqual([["CANARY-HIDE 진입", true, "hide"], ["문 열기", false, "hide"]]);
     expect((await view("co")).chips[P.one]!.map((c) => c.name)).toEqual(["문 열기"]);
-    expect(await view("guest")).toEqual({ chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {}, due: {}, dueNext: null });
+    expect(await view("guest")).toEqual({ chars: [], chips: {}, gm: null, run: null, busy: null, day: 1, timer: null, votes: [], invs: {}, due: {}, dueNext: null, battle: null, late: false });
   });
 
   it("플레이 화면이 받는 세계에도 진입 표가 생긴 뒤의 모습이 그대로예요", async () => {

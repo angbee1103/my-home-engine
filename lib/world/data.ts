@@ -14,7 +14,7 @@ import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from
 import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
-import type { CharState, WorldStatus } from "./keys";
+import type { BarKey, CharState, WorldStatus } from "./keys";
 
 /** 새 번호표(한 번의 누름 = 번호표 하나) */
 export function ticket(): string {
@@ -201,6 +201,8 @@ export const w_pet_free = write<[string, string], MakeDone>("w_pet_free");
 export const w_bond = remote<(char: string, room: string | null) => Promise<Result<BondView>>>("w_bond");
 export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Promise<Result<{ pins: string[] }>>>("w_bond_pin");
 /** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
+/** 전투 밖 회복(W8-①) — [방, 내 캐릭터, 무엇을, 누구를, 단계(0부터)] */
+export const w_heal = write<[string, string, BarKey, string, number], MakeDone>("w_heal");
 export const w_skill_use = write<[string, string, string, string | string[] | null], MakeDone>("w_skill_use");
 /** (GM 쪽) 스킬 효과 붙이기 · 고치기 / (주인) 스킬 그림 */
 export const w_skill_set = write<[string, string | null, SkillRaw], { id: string }>("w_skill_set");

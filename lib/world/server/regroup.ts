@@ -4,6 +4,7 @@ import type { DoorCtx } from "@/lib/server/door";
 import { tidyTimer } from "../engine/flow";
 import { regroup } from "../engine/run";
 import { loadBoard, lockRun, needsNotice, saveBoard } from "./board";
+import type { Sheet } from "../engine/types";
 import { isFail, type Raw } from "./common";
 import { isRetryable } from "./once";
 
@@ -24,6 +25,16 @@ export function regroupLater(ctx: RegroupCtx, rooms: readonly string[]): void {
   ctx.afterCommit(async (db) => {
     // 기다리는 흐름이 있는 방만(대개는 물음 하나로 끝나요)
     const rows = (await db`select room_id from app.w_runs where room_id = any(${ids}::text[]) order by room_id`) as unknown as Raw[];
+    for (const r of rows) await one(ctx, db, r.room_id as string);
+  });
+}
+
+/** 이 요청에서 사망한 캐릭터가 든 다른 방의 기다리는 흐름(전투 · 판정)도 다시 세요 — 부르는 쪽이 이미 적은 뒤예요(W8-①) */
+export function deathRooms(ctx: RegroupCtx, was: ReadonlyMap<string, Sheet>, now: ReadonlyMap<string, Sheet>): void {
+  const ids = [...now].filter(([id, s]) => !s.alive && was.get(id)?.alive).map(([id]) => id);
+  if (!ids.length) return;
+  ctx.afterCommit(async (db) => {
+    const rows = (await db`select distinct rc.room_id from app.w_room_chars rc join app.w_runs r on r.room_id = rc.room_id where rc.character_id = any(${ids}::text[]) order by rc.room_id`) as unknown as Raw[];
     for (const r of rows) await one(ctx, db, r.room_id as string);
   });
 }

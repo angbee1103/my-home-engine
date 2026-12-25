@@ -1,0 +1,310 @@
+/* 전투(W8-① · 시안 World-Battle .btop .bab .bfs .bps .bprev) — 색은 세계가 고른 색(--w-…)만 써요. 테마별 모양은 look-*.module.css */
+
+/* ── 라운드 카드 ── */
+.card {
+  width: 460px;
+}
+
+.card[data-st="wait"] {
+  border-color: var(--w-wn);
+}
+
+.card :global(svg) {
+  color: var(--w-wn);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+}
+
+.foe,
+.ally {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-bg);
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.foe {
+  min-height: var(--touch);
+  border-width: var(--w-bd);
+}
+
+button.foe {
+  cursor: pointer;
+}
+
+.foe[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-ac) 40%, transparent);
+}
+
+.foe[data-dead],
+.ally[data-st="fled"],
+.ally[data-st="dead"],
+.ally[data-st="gone"] {
+  opacity: 0.55;
+}
+
+.ally[data-me] {
+  border-color: var(--w-ac);
+}
+
+.ally > span {
+  display: grid;
+}
+
+.foe > b,
+.ally > b {
+  font-size: 13px;
+}
+
+.foe small,
+.ally small {
+  color: var(--mu);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ally > em {
+  color: var(--w-ac);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.pic {
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  margin: 2px 0;
+  border: 1px solid var(--ln);
+  background-color: color-mix(in srgb, var(--w-tx) 6%, transparent);
+  overflow: hidden;
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  background-color: var(--w-ac);
+}
+
+.bar[data-foe] > i {
+  background-color: var(--w-wn);
+}
+
+.log {
+  padding: 6px 8px;
+  border: 1px solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: color-mix(in srgb, var(--w-ac) 8%, transparent);
+}
+
+.log > b {
+  color: var(--w-ac);
+  font-size: 12px;
+}
+
+.log > ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log li {
+  padding: 4px 0;
+  border-top: 1px dashed color-mix(in srgb, var(--ln) 70%, transparent);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.log li:first-child {
+  border-top: 0;
+}
+
+.log li[data-c="ok"] {
+  color: var(--w-ac);
+}
+
+.log li[data-c="wn"] {
+  color: var(--w-wn);
+}
+
+/* ── 위 막대 ── */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.top > button:first-child {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 4px 10px;
+  border: var(--w-bd) solid var(--w-wn);
+  border-radius: var(--w-rd);
+  background-color: color-mix(in srgb, var(--w-wn) 10%, var(--w-sf));
+  color: var(--w-tx);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.top > button:first-child > span {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+/* ── 행동 줄 ── */
+.act {
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  padding: 4px 12px 8px;
+  border-top: var(--w-bd) solid var(--w-wn);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--ln);
+}
+
+.tabs > button {
+  flex: 1 1 0;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 4px;
+  position: relative;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* 고른 탭의 줄 — 테마가 단추를 둥글려도 곧은 줄 */
+.tabs > button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background-color: var(--w-ac);
+}
+
+.tabs > button[aria-selected="true"] {
+  color: var(--w-tx);
+  font-weight: 700;
+}
+
+.tabs > .fold {
+  flex: 0 0 var(--touch);
+}
+
+.body {
+  display: grid;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row > span {
+  flex: none;
+  width: 52px;
+  padding-top: 13px;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.row > div {
+  flex: 1;
+  min-width: 0;
+  max-height: none;
+  padding: 0;
+}
+
+.row small {
+  display: block;
+  color: var(--mu);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+/* 고른 단추는 바탕이 포인트 색인 테마가 있어서(미래 · 복고) 작은 글도 그 글씨색으로 */
+.row > div > button[aria-pressed="true"] small {
+  color: inherit;
+}
+
+.row > div > button {
+  padding-block: 5px;
+  text-align: left;
+}
+
+.say {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: var(--w-rd);
+  background-color: var(--w-bg);
+  color: var(--w-tx);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.go {
+  width: 100%;
+}
+
+.sent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sent > p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+}
+
+.sent small {
+  color: var(--mu);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -29,6 +29,9 @@ import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Han
 import { check, check1, type CondCtx } from "./cond";
 import { dayKey } from "./dayKey";
 import { bondAll, bondLine } from "./bond";
+import { battleAct, settleBattle, startBattle, voidBattle, type BattleWait } from "./battle";
+import { reap } from "./death";
+import type { BattleAct } from "../battleCard";
 import { drawFor, drawOff } from "./drawBlock";
 import type { PlaceDef } from "./places";
 import { moveStep, resend, sent } from "./move";
@@ -60,7 +63,9 @@ export type Wait =
   /** 떼어 보낼 사람 정하기([이동 · 방에서 정한 사람들] — W5-① · D11-W5-1 6장 6번) */
   | { t: "send"; block: string; card: string }
   /** 퍼즐 입력(W4-③) — left = 남은 기회(무제한이면 null · 방이 같이) · last = 캐릭터마다 마지막으로 낸 때(연달아 내기 막기) */
-  | { t: "puzzle"; block: string; card: string; left: number | null; wrong: number; last: Record<string, number> };
+  | { t: "puzzle"; block: string; card: string; left: number | null; wrong: number; last: Record<string, number> }
+  /** 전투(W8-①) — 적 · 낸 행동 · 남은 시간이 모두 여기에(engine/battle.ts) */
+  | BattleWait;
 /** 판정 한 사람의 굴림(안쪽 — 숫자 전부) */
 export type JRoll = { id: string; n: string; dice: number[]; stat: number; bonus: number; total: number; res: RollRes };
 /** 방에서 도는 진입 흐름(방마다 하나) — snap = 시작할 때의 블록 묶음 사본(D6b 8-2) · bound = 다른 방 행동을 묶은 캐릭터 · rollers = 바로 앞 판정을 굴린 사람 */
@@ -133,7 +138,7 @@ export type Moved =
 export type Out = {
   lines: Emit[]; fixes: Fix[]; turned: Set<string>; runChanged: boolean; flags: Map<string, boolean>; bgm: BgmOut[];
   /** W4-③: 새 일차 · 제한시간이 바뀜 · 본 엔딩(받는 캐릭터 또는 세계 전체) · 알림(투표 · 스토리 진행 — 받는 범위) */
-  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world" }[]; notes: { kind: "w_vote" | "w_story" | "w_ask"; to: "room" | "world" | "gm" }[];
+  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world" }[]; notes: { kind: "w_vote" | "w_story" | "w_ask" | "w_battle"; to: "room" | "world" | "gm"; /** 이 캐릭터들의 주인에게만(전투 — 도주한 사람에게는 안 가요) */ chars?: string[] }[];
   /** 이 요청에서 돌린 블록의 발자국(흐름 번호 · 블록 번호 · 차례대로) — 저장하지 않아요. 무작위 조합 시험이 "길이 맞나"를 봐요(D11-review-4 2장 ⑤) */
   trace: { run: string; block: string }[];
   /** W5-①: 방 · 장소가 바뀐 것 · 캐릭터의 지금 있는 방(마지막으로 행동한 방 — D11 6장) · 흐름이 다른 방으로 옮겨 가기 전 방의 제한시간 */
@@ -142,11 +147,13 @@ export type Out = {
   tzs: Map<string, number>;
   /** W7-③: 보낸 편지 · 훈련과 교육의 기록 */
   letters: LetterOut[]; grow: GrowOut[];
+  /** W8-①: 이 요청에서 사망한 캐릭터(다른 방에서 기다리던 것 · 걸어 둔 교환은 문이 정리해요) */
+  died: string[];
 };
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -155,7 +162,7 @@ export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: st
 export const boardBase = (): Pick<Board, "day" | "dayRules" | "timer" | "endings" | "seen" | "place" | "places" | "visited" | "meta" | "roomsLeft" | "tz"> => ({
   day: 1, dayRules: DAY_RULES_0, timer: null, endings: new Map(), seen: new Set(), place: null, places: new Map(), visited: new Set(), meta: { mode: "all", hidden: false }, roomsLeft: 0, tz: 0,
 });
-export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [] });
+export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [], died: [] });
 
 /** 막힌 까닭(★ 화면은 이 낱말로 글을 골라요 — D6b 22장 D) */
 export type RunWhy =
@@ -170,6 +177,8 @@ export type RunWhy =
   | "not_yours" /** 내가 고르거나 굴릴 차례가 아님 */
   | "bad_pick" /** 없는 · 잠긴 선택지 / 고를 수 없는 캐릭터 */
   | "too_fast" /** 퍼즐 답을 너무 빨리 다시 냄(W4-③) */
+  | "paused" /** GM이 전투를 멈춤(W8-①) */
+  | "item_gone" | "item_no" /** 전투에서 낼 아이템이 그사이 없어짐 / 전투에서 못 쓰는 것(W8-①) */
   | "act_none"; /** 행동 횟수가 모자람(W5-③-가) — msg = 그 종류(★ ACTS) */
 export type RunRes<T = unknown> = ({ ok: true } & T) | { ok: false; why: RunWhy; msg?: string };
 
@@ -446,6 +455,8 @@ export function go(b: Board, kit: Kit): void {
     if (ok) bump(b, ok);
     b.out.trace.push({ run: run.id, block: blk.id });
     step(b, kit, run, blk);
+    // 블록의 효과로 체력이 0이 된 사람은 그 자리에서 사망(W8-①)
+    reap(b, kit);
   }
 }
 /** 흐름의 끝은 여기 하나 — 누른 사람의 턴도 여기서 끝나요. 그사이 방을 떠나 판에 없으면 건너뛰어요. 배포 때 돌던 흐름 · 제한시간의 갈래에는 turn이 없어요 */
@@ -520,6 +531,8 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
     case "edu":
       openMpc(b, kit, run, blk.id, blk.v.mpc, blk.v.quest ? "quest" : "edu", blk.v.quest ? "quest" : "edu");
       return next(run);
+    case "battle":
+      return startBattle(b, kit, run, blk);
     case "vote":
       return startVote(b, kit, run, blk);
     case "puzzle":
@@ -540,7 +553,7 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return next(run);
     default:
       // 아직 이 엔진이 돌리지 않는 블록 — 아무 일도 안 하고 지나가요(흐름은 안 멈춤 · GM에게만 한 줄 — D6b 8-2)
-      gmNote(b, kit, run, blk.id, BLOCKS_LATER.includes(blk.t) ? `아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(${blk.t})` : `아직 돌릴 수 없는 블록이라 지나갔어요(${blk.t})`);
+      gmNote(b, kit, run, (blk as Block).id, BLOCKS_LATER.includes((blk as Block).t) ? `아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(${(blk as Block).t})` : `아직 돌릴 수 없는 블록이라 지나갔어요(${(blk as Block).t})`);
       return next(run);
   }
 }
@@ -927,7 +940,7 @@ function judged(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<W
 /* ── 답하기 ── */
 
 /** 기다리는 블록에 답하기 — block = 보고 있던 블록(다르면 늦었어요 · D11-W0-4 4-3) · char = 답하는 내 캐릭터(GM이면 null) */
-export type Act = { t: "pick"; n: number } | { t: "roll" } | { t: "choose"; char: string } | { t: "join" } | { t: "vote"; n: number } | { t: "tie"; n: number } | { t: "guess"; a: string } | { t: "send"; chars: string[] };
+export type Act = { t: "pick"; n: number } | { t: "roll" } | { t: "choose"; char: string } | { t: "join" } | { t: "vote"; n: number } | { t: "tie"; n: number } | { t: "guess"; a: string } | { t: "send"; chars: string[] } | { t: "battle"; round: number; a: BattleAct } | { t: "pause"; on: boolean };
 export function answer(b: Board, kit: Kit, block: string, char: string | null, gm: boolean, act: Act): RunRes {
   const run = b.run;
   if (!run?.wait) return { ok: false, why: "no_run" };
@@ -935,6 +948,7 @@ export function answer(b: Board, kit: Kit, block: string, char: string | null, g
   if (w.block !== block) return { ok: false, why: "late" };
   const me = char ? b.chars.find((c) => c.id === char) : null;
   if (char && (!me || !me.alive)) return { ok: false, why: me ? "char_dead" : "not_in_room" };
+  if (w.t === "battle") return act.t === "battle" ? battleAct(b, kit, run, char, gm, act.round, act.a) : act.t === "pause" ? battleAct(b, kit, run, char, gm && char === null, w.round, act) : { ok: false, why: "bad_pick" };
   if (w.t === "vote") {
     if (act.t === "tie") return gm ? gmVote(b, kit, run, act.n) : { ok: false, why: "not_yours" };
     return act.t === "vote" ? castVote(b, kit, run, char, act.n) : { ok: false, why: "bad_pick" };
@@ -1065,14 +1079,20 @@ function tally(b: Board, kit: Kit, run: Run, force: boolean): boolean {
  * ① 누른 사람이 방에서 빠졌거나 사망 → 결과 없이 끝(D11-W4-1 12장 5번) ② 선택지의 제한시간이 지남 ③ 전원 각자 판정에서 빠진 사람 때문에 다 굴린 셈이 됨
  */
 export function settle(b: Board, kit: Kit): boolean {
+  // 실을 때 밀린 것(게이지 · 장소 효과)으로 체력이 0이 된 사람(W8-①)
+  const d = reap(b, kit);
   const a = settleRun(b, kit);
   // 제한시간(W4-③) — 흐름 다음에(D11-W0-4 4-5 1번의 차례)
   const t = settleTimer(b, kit);
-  return a || t;
+  return d || a || t;
 }
+/** 이 방에서 지금 싸우는 캐릭터(도주 · 사망한 사람은 빠져요) */
+export const fighting = (run: Run | null): readonly string[] => (run?.wait?.t === "battle" ? run.bound : []);
 function settleRun(b: Board, kit: Kit): boolean {
   const run = b.run;
   if (!run?.wait) return false;
+  // 전투는 누른 사람이 사망해도 남은 사람으로 이어져요(W8-①)
+  if (run.wait.t === "battle") return settleBattle(b, kit, run);
   if (run.presser) {
     const c = b.chars.find((x) => x.id === run.presser);
     if (!c || !c.alive) {
@@ -1147,6 +1167,7 @@ export function voidRun(b: Board, kit: Kit, by?: { gm: true }): RunRes {
       const { card, gm } = judgeCard(b, kit, run, blk.id, blk.v, w, w.got, null, "void");
       b.out.fixes.push({ room: b.room, id: w.card, card, gm, text: cardText(b, kit, blk.v, w.got, null, "void") });
     }
+    if (w.t === "battle") voidBattle(b, kit, run);
     if (w.t === "vote" || w.t === "puzzle") {
       const [fix] = voidFlowCard(b, run, w);
       if (fix) b.out.fixes.push({ ...fix, room: b.room });
