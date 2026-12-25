@@ -52,7 +52,7 @@ export function labAilEntries(x: { ail: (k: LabAilKey) => string; item: (k: LabM
   return [
     { name: "몸 상태 · 약과 폭탄 받기", kind: "act", data: { blocks: [gain("a1", "syringe", "2"), gain("a2", "pill", "2"), gain("a3", "glass", "3"), gain("a4", "flash", "2"), gain("a5", "gauze", "2")] } },
     { name: "몸 상태 · 출혈과 골절", kind: "act", data: { blocks: [T("a6", "발밑이 꺼지며 녹슨 철근 위로 떨어졌어요. 누를 때마다 출혈이 한 겹씩 심해져요."), eff("a7", [fx("ail_add", null, { pick: x.ail("bleed") }), fx("ail_add", null, { pick: x.ail("bone") })])] } },
-    { name: "몸 상태 · 중독(실제 30분마다)", kind: "act", data: { blocks: [T("a8", "누런 물을 삼켰어요. 접속하지 않아도 30분마다 체력이 깎여요. 연습실의 [1시간 지남]으로 봐요."), eff("a9", [fx("ail_add", null, { pick: x.ail("poison") })])] } },
+    { name: "몸 상태 · 중독(실제 30분마다)", kind: "act", data: { blocks: [T("a8", "누런 물을 삼켰어요. 접속하지 않아도 30분마다 체력이 깎여요. 상태 칸 › 연습의 [한 시간 보내기]로 봐요."), eff("a9", [fx("ail_add", null, { pick: x.ail("poison") })])] } },
     { name: "몸 상태 · 기절", kind: "act", data: { blocks: [T("a10", "뒤통수를 세게 맞았어요. 다음 한 번은 아무것도 못 해요."), eff("a11", [fx("ail_add", null, { pick: x.ail("daze") })])] } },
     { name: "몸 상태 · 잠자기", kind: "act", data: { blocks: [{ id: b("a12"), t: "time", v: { mode: "next", sleep: true, msg: "" } }] } },
     { name: "몸 상태 · 쓰러지기(사망)", kind: "act", data: { blocks: [T("a13", "눈앞이 캄캄해져요. 누른 캐릭터가 사망해요."), eff("a14", [fx("hp", -100)])] } },
