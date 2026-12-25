@@ -197,6 +197,40 @@
   gap: 4px;
 }
 
+/* 스킬의 "고른 여러 명"(W7-⑦) — 이름을 눌러 골라요. 사람이 많으면 이 칸 안에서만 굴러요 */
+.many {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.many button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 1px solid var(--c-line-soft);
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.many button[aria-pressed="true"] {
+  border-color: var(--c-ac);
+  background-color: color-mix(in srgb, var(--c-ac) 16%, var(--c-sf));
+  font-weight: 700;
+}
+
+.many button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* 키우기창의 묶음 이름(W7-②) */
 .sub {
   margin: 4px 0 0;

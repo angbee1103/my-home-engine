@@ -201,7 +201,7 @@ export const w_pet_free = write<[string, string], MakeDone>("w_pet_free");
 export const w_bond = remote<(char: string, room: string | null) => Promise<Result<BondView>>>("w_bond");
 export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Promise<Result<{ pins: string[] }>>>("w_bond_pin");
 /** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
-export const w_skill_use = write<[string, string, string, string | null], MakeDone>("w_skill_use");
+export const w_skill_use = write<[string, string, string, string | string[] | null], MakeDone>("w_skill_use");
 /** (GM 쪽) 스킬 효과 붙이기 · 고치기 / (주인) 스킬 그림 */
 export const w_skill_set = write<[string, string | null, SkillRaw], { id: string }>("w_skill_set");
 export const w_skill_del = write<[string, string], { done: true }>("w_skill_del");

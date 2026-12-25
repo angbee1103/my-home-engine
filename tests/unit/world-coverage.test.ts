@@ -12,7 +12,7 @@ import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/li
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
 import { readGauge, readPet } from "@/lib/world/pets";
-import { LAB_BOND_ITEMS, LAB_COOPS, LAB_SKILL, LAB_STAGES, labStackSkill, labTables } from "@/lib/world/labBond";
+import { LAB_BOND_ITEMS, LAB_COOPS, LAB_SKILL, LAB_STAGES, labStackSkill, labManySkill, labTables } from "@/lib/world/labBond";
 import { readStage, sortStages } from "@/lib/world/bonds";
 import { checkSkill, readCoop, readSkill } from "@/lib/world/skills";
 import { readGacha } from "@/lib/world/gacha";
@@ -257,15 +257,17 @@ describe("빠짐 검사", () => {
     const list = labItems(RULES_0, { arm: "e1", body: "e2", ring: "e3" });
     const effs = list.flatMap((i) => (i.data.eff as { k: string; dur: string; durN?: number }[] | undefined) ?? []);
     const layer = labStackSkill(RULES_0.stats[0]!.id);
+    const many = labManySkill(RULES_0.stats[0]!.id);
     const all: Block[] = [];
     for (const e of read) walk(e.blocks, (b) => void all.push(b));
     const has: Record<(typeof FX_PARTS)[number]["key"], boolean> = {
       one: effs.some((e) => e.k === "roll_search" && e.dur === "turn" && e.durN === 1), nextN: effs.some((e) => e.k === "roll_stat" && e.dur === "next" && e.durN === 2), nextCraft: effs.some((e) => e.k === "craft_rate" && e.dur === "next" && e.durN === 2),
       story: effs.some((e) => e.dur === "story"), trap: all.some((b) => b.t === "effect" && b.v.list.some((e) => e.k === "stun" && e.pick === "all" && e.durN === 1)),
       layer: (layer.data.eff as unknown[]).length === 2 && layer.data.stack === 3, gear: list.some((i) => i.data.cat === "c2" && i.data.unit === "turn"),
+      many: (many.data.eff as { tg: string; tgN: number }[]).every((e) => e.tg === "picks" && e.tgN === 3),
     };
     for (const p of FX_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
-    expect(checkSkill({ ...layer.data, n: layer.name }, { stats: RULES_0.stats, traits: [], bars: { hp: { on: true }, pol: { on: true }, men: { on: true } } }, { item: () => true }).ok).toBe(true);
+    for (const x of [layer, many]) expect(checkSkill({ ...x.data, n: x.name }, { stats: RULES_0.stats, traits: [], bars: { hp: { on: true }, pol: { on: true }, men: { on: true } } }, { item: () => true }).ok).toBe(true);
   });
 
   it("W3의 시스템 연습실 몫은 연습 단추가 채워요", () => {

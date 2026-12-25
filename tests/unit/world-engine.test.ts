@@ -37,8 +37,8 @@ describe("효과 종류 예순넷", () => {
     expect(EFFECT_KEYS.join(" ")).toMatchInlineSnapshot(`"hp pol men ail_add ail_cure ail_resist revive mut_cure mut_delay stat trait roll_stat roll_search roll_explore roll_craft roll_flee roll_summon roll_heal dice_adv reroll atk crit_rate crit_mult crit_dice aoe multi counter sure_crit def dodge dmg_cut taunt cover foe_atk_down foe_ail pet_atk heal_dice heal_amt craft_rate grade_prob grade_score mat_keep harvest_rate harvest_amt grow_fast farm_slots explore_bonus gauge gauge_slow pol_slow men_slow shop_price favor gacha_luck bond act_max act_refill stun learn_recipe flag_on place_open info_get handout_get pet_get"`);
     expect(new Set(EFFECT_KEYS.map(groupOf)).size).toBe(12);
     expect(EFFECT_KEYS.every((k) => EFFECT_NAME[k] && GROUP_NAME[groupOf(k)])).toBe(true);
-    // 숫자만 되는 것(D11 7장 2번)
-    expect(EFFECT_KEYS.filter((k) => unitOf(k) === "N")).toEqual(["mut_delay", "grade_score", "harvest_amt", "farm_slots", "explore_bonus", "act_max"]);
+    // 숫자만 되는 것(D11 7장 2번 + 판정 보너스 일곱 — 확정 2026-12-25 · D11-W7-5 12-8 ⓒ)
+    expect(EFFECT_KEYS.filter((k) => unitOf(k) === "N")).toEqual(["mut_delay", "roll_stat", "roll_search", "roll_explore", "roll_craft", "roll_flee", "roll_summon", "roll_heal", "grade_score", "harvest_amt", "farm_slots", "explore_bonus", "act_max"]);
     expect(TRAIT_EFFECTS.length, "특성에 붙이는 효과(시안 World-Set의 서른둘)").toBe(32);
     expect(TRAIT_EFFECTS.some((k) => unitOf(k) === "x" || classOf(k) === "one")).toBe(false);
   });
@@ -46,7 +46,7 @@ describe("효과 종류 예순넷", () => {
   it("놓이는 곳마다 고를 수 있는 지속(시안 durIds)", () => {
     const D = (c: EffectCtx, k: EffectKey) => durationsOf(c, k).join();
     expect([D("item", "hp"), D("place", "hp"), D("equip", "hp"), D("ail", "hp")]).toEqual(["now", "enter,pturn,phour", "", "now"]);
-    expect([D("item", "stat"), D("reward", "stat"), D("skill", "stat"), D("equip", "stat")]).toEqual(["turn,bat,hour,move,story,perm", "turn,hour,move,story,perm", "turn,bat,hour,move,story,perm,always", "always"]);
+    expect([D("item", "stat"), D("reward", "stat"), D("skill", "stat"), D("equip", "stat")]).toEqual(["turn,bat,hour,move,story,perm", "turn,hour,move,story,perm", "turn,bat,hour,move,story,always", "always"]);
     expect([D("item", "roll_search"), D("item", "shop_price"), D("item", "reroll"), D("equip", "reroll")]).toEqual(["next,turn,bat,hour,move,story,perm", "next,hour,move,story,perm", "next", ""]);
     expect([D("item", "act_max"), D("item", "stun"), D("ail", "stun"), D("equip", "stun"), D("skill", "stun")]).toEqual(["day,hour,story,perm", "turn,bat,hour", "always", "", "turn,bat,hour"]);
     // 어느 자리에서도 못 쓰는 효과는 없어요

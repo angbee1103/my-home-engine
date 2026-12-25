@@ -112,6 +112,8 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   skill_none: "지금 쓸 수 있는 스킬이 아니에요",
   skill_full: "한 캐릭터에게 더는 못 붙여요 — 안 쓰는 스킬을 먼저 떼어 주세요",
   skill_always: "이 스킬은 늘 붙어 있어서 누르지 않아요",
+  skill_later: "아직 쓸 수 없는 효과가 있어요 — 전투와 회복이 생기면 돼요",
+  target_many: "이 스킬이 고를 수 있는 사람 수가 달라졌어요 — 다시 보고 골라 주세요",
   skill_bat: "전투 중에만 쓰는 스킬이에요",
   skill_cnt: "쓸 수 있는 횟수를 다 썼어요",
   skill_cost: "비용이 모자라요",

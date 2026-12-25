@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { CroppedImage } from "@/components/common/media/CroppedImage";
-import { bagCells, bagPages, canAct, doingOf, fxEnd, leftText } from "@/lib/world/bagView";
+import { bagCells, bagPages, canAct, doingOf, fxLineEnd, fxLines, leftText } from "@/lib/world/bagView";
 import { w_item_drop, w_item_equip, w_item_unequip, w_item_use, w_trade_answer } from "@/lib/world/data";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
@@ -20,16 +20,16 @@ import type { useBag } from "./useBag";
 type Api = ReturnType<typeof useBag>;
 type P = { v: PlayView; c: PlayChar; room: PlayRoom | null; api: Api; now: number };
 
-/** 걸린 효과 — 수치와 남은 길이까지 모두가 봐요(확정 2026-12-18) */
+/** 걸린 효과 — 수치와 남은 길이까지 모두가 봐요(확정 2026-12-18). 겹친 스킬은 한 줄로 "힘 +6 · 기합 ×3" */
 export function Effects({ v, c, now }: { v: PlayView; c: PlayChar; now: number }) {
   if (!c.face.fx.length) return null;
   return (
     <>
       <h3 data-k="sub">{BT.fx}</h3>
       <ul className={`${styles.chips} ${bagCss.fx}`} data-k="chips" data-testid="effects">
-        {c.face.fx.map((f) => (
-          <li key={f.id} data-up={f.good ? "1" : "0"} data-off={f.on ? undefined : "1"}>
-            {BT.fxSay(fxText(f, v.rules), f.from, [fxEnd(f, now), f.on ? "" : BT.fxOff].filter(Boolean).join(" · "))}
+        {fxLines(c.face.fx).map(({ key, f, n, all }) => (
+          <li key={key} data-up={f.good ? "1" : "0"} data-off={f.on ? undefined : "1"}>
+            {BT.fxSay(fxText(f, v.rules), BT.fxFrom(f.from, n), [fxLineEnd({ all }, now), f.on ? "" : BT.fxOff].filter(Boolean).join(" · "))}
           </li>
         ))}
       </ul>

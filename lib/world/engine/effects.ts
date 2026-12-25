@@ -28,13 +28,13 @@ export const EFFECTS = {
   mut_delay: ["state", "N", "one"],
   stat: ["stat", "n", "mod", "stat"],
   trait: ["stat", "n", "mod", "trait"],
-  roll_stat: ["roll", "n", "once", "stat"],
-  roll_search: ["roll", "n", "once"],
-  roll_explore: ["roll", "n", "once"],
-  roll_craft: ["roll", "n", "once"],
-  roll_flee: ["roll", "n", "once"],
-  roll_summon: ["roll", "n", "once"],
-  roll_heal: ["roll", "n", "once"],
+  roll_stat: ["roll", "N", "once", "stat"],
+  roll_search: ["roll", "N", "once"],
+  roll_explore: ["roll", "N", "once"],
+  roll_craft: ["roll", "N", "once"],
+  roll_flee: ["roll", "N", "once"],
+  roll_summon: ["roll", "N", "once"],
+  roll_heal: ["roll", "N", "once"],
   dice_adv: ["roll", "x", "single"],
   reroll: ["roll", "x", "single"],
   atk: ["atk", "n", "once"],
@@ -91,18 +91,34 @@ export const unitOf = (k: EffectKey): EffectUnit => row(k)[1];
 export const classOf = (k: EffectKey): EffectClass => row(k)[2];
 export const pickOf = (k: EffectKey): EffectPick | null => row(k)[3] ?? null;
 
-/** "행동 못 함"의 고를 것: 모든 행동 / 전투 행동 / 이동 / 아이템 쓰기 / 말하기 */
+/** "행동 못 함"의 고를 것: 모든 행동 / 전투 행동 / 이동 / 아이템 쓰기 / 말하기(열쇠만 남김 — 막는 곳이 없어서 이제 못 골라요 · BLOCK_PICKS) */
 export const BLOCKS = ["all", "battle", "move", "item", "talk"] as const;
 export type BlockKey = (typeof BLOCKS)[number];
+/** 지금 고를 수 있는 것 — "말하기"는 뺐어요(역극 글은 턴이 아니라서 · 확정 2026-12-25 · D11-W7-5 12-8 ⓓ). 이미 걸린 줄은 표시만 남고 끝나면 사라져요 */
+export const BLOCK_PICKS: readonly BlockKey[] = BLOCKS.filter((b) => b !== "talk");
 /** 행동 횟수의 종류(세계 설정 › 행동 횟수 — W5-③) */
 export const ACTS = ["search", "explore", "craft", "farm", "train"] as const;
 /** "생존 게이지 덜 줄기"의 "모든 게이지" */
 export const ALL_GAUGES = "all";
 
-/** 대상: 나 / 고른 캐릭터 / 같은 방 전원 / 펫 / 적 1마리 / 적 N마리 / 적 전체 */
-export const TARGETS = ["me", "pick", "room", "pet", "foe1", "foeN", "foes"] as const;
+/** 대상: 나 / 고른 캐릭터 / 고른 여러 명(최대 tgN — 스킬에만 · D11-W7-5 12-7 ⑦) / 같은 방 전원 / 펫 / 적 1마리 / 고른 적 N마리(tgN) / 적 전체 */
+export const TARGETS = ["me", "pick", "picks", "room", "pet", "foe1", "foeN", "foes"] as const;
 export type TargetKey = (typeof TARGETS)[number];
 export const isFoe = (t: TargetKey): boolean => t === "foe1" || t === "foeN" || t === "foes";
+/**
+ * 말이 안 되는 조합(D11-W7-5 12-7 ⑥) — 스킬 · 아이템 · 펫의 효과에만 봐요(적이 가진 효과는 뜻이 달라요). 적을 세게 만들거나 아군을 다치게 하는 것은 막지 않아요 — "아무 일도 안 일어나는 것"만이에요.
+ * - foeOk = 적에게도 걸 수 있는 효과(체력 ± · 행동 못 함 · 전투 묶음 셋) · FOE_ONLY = 적에게만 되는 효과
+ * - NO_MINUS = 빼기가 안 먹는 효과(0 밑이 없는 확률 · 성장). 게이지 · 오염도 · 정신력 "덜" 셋은 빼기 = 더 빨리라서 돼요
+ */
+export const foeOk = (k: EffectKey): boolean => k === "hp" || k === "stun" || ["atk", "def", "bat"].includes(groupOf(k));
+export const FOE_ONLY: ReadonlySet<EffectKey> = new Set<EffectKey>(["foe_atk_down", "foe_ail", "aoe", "pet_atk"]);
+export const NO_MINUS: ReadonlySet<EffectKey> = new Set<EffectKey>(["craft_rate", "harvest_rate", "mat_keep", "grade_prob", "gacha_luck", "grow_fast"]);
+/** "덜 줄기" 셋 — 빼기면 그만큼 더 빨리(합은 −100 ~ 100% · −100% = 두 배) */
+export const SLOWS: ReadonlySet<EffectKey> = new Set<EffectKey>(["gauge_slow", "pol_slow", "men_slow"]);
+export const slowPct = (p: number): number => Math.min(100, Math.max(-100, p));
+/** 스킬에서 그 효과의 대상으로 고를 수 있는 것 */
+export const skillTargets = (k: EffectKey): TargetKey[] => [...(FOE_ONLY.has(k) ? [] : (["me", "pick", "picks", "room"] as const)), ...(foeOk(k) ? (["foe1", "foeN", "foes"] as const) : [])];
+
 /** 지속: 즉시 / 다음 N번(durN — 없으면 한 번 · 실제로 쓰일 때만 줄어요) / N턴 / 이번 전투 / 오늘 하루 / 실제 N시간 / 장소 옮기기 전 / 다음 스토리 / 영구 / 켜져 있는 동안 / (장소) 들어올 때 · 턴마다 · 실제 N시간마다 */
 export const DURS = ["now", "next", "turn", "bat", "day", "hour", "move", "story", "perm", "always", "enter", "pturn", "phour"] as const;
 export type DurKey = (typeof DURS)[number];
@@ -138,8 +154,11 @@ export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
   const battle = ["atk", "def", "bat", "roll", "stat"].includes(groupOf(k)) || k === "ail_resist" || k === "stun";
   const all: DurKey[] =
     cls === "cap" ? ["day", "hour", "story", "perm"] : cls === "state" ? ["turn", "bat", "hour"] : [...(cls === "once" ? (["next"] as const) : []), "turn", "bat", "hour", "move", "story", "perm"];
-  const out = all.filter((d) => (d !== "bat" || (battle && ctx !== "reward")) && (d !== "turn" || !NO_TURN.has(k)));
-  return (ctx === "skill" || ctx === "pet") && cls !== "state" ? [...out, "always"] : out;
+  const skill = ctx === "skill";
+  // 스킬의 스탯 · 특성에는 "계속"이 없어요 — 쓸 때마다 원래 점수가 영구로 올라서(학습지 · 교육의 일 — S2)
+  const out = all.filter((d) => (d !== "bat" || (battle && ctx !== "reward")) && (d !== "turn" || !NO_TURN.has(k)) && (d !== "perm" || !skill || (k !== "stat" && k !== "trait")));
+  // 늘 붙는 스킬은 본인에게만이라, 적에게만 되는 효과에는 없어요
+  return (skill || ctx === "pet") && cls !== "state" && !(skill && FOE_ONLY.has(k)) ? [...out, "always"] : out;
 }
 
 /**

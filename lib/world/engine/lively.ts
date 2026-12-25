@@ -12,6 +12,7 @@ import { fillOf, growMax, stageAt, type PetDef } from "../pets";
 import { LV } from "../textPet";
 import { amountOf, applyEffects, effectLater } from "./apply";
 import { mergeText } from "./placeFx";
+import { slowPct } from "./effects";
 import { clampBar, passTurn, round, sumOf } from "./sheet";
 import type { Change, ClaimRow, Effect, FxRow, GaugeRow, GaugeUse, ItemDef, Kit, LiveKit, PetRow, Sheet } from "./types";
 import { validEffect, type EffectWorld } from "./valid";
@@ -42,7 +43,7 @@ function zeroHit(s: Sheet, kit: Kit, g: GaugeUse): { s: Sheet; ch: Change[] } {
 /** 줄어드는 차례가 times번 왔어요 — 0이 된 순간과 0인 동안의 효과는 한 줄로 모아 둬요(대화방에는 그 캐릭터의 주인 · GM 쪽에게만) */
 function drain(s0: Sheet, kit: Kit, g: GaugeUse, times: number): Sheet {
   if (times <= 0 || !s0.alive) return s0;
-  const slow = Math.min(100, Math.max(0, sumOf(s0, kit, "gauge_slow", g.id).p));
+  const slow = slowPct(sumOf(s0, kit, "gauge_slow", g.id).p); // 빼기로 걸려 있으면 그만큼 더 빨리
   const amt = round((g.amt * (100 - slow)) / 100);
   let s = s0;
   let hit = false;

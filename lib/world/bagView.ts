@@ -3,6 +3,7 @@ import { LV } from "./textPet";
 import { UT } from "./textBond";
 import { BAG } from "./limits";
 import { BT } from "./textBag";
+import { goodFx } from "./engine/sheet";
 import type { BagItem, CharBag, FaceNews, FxView, PlayChar, PlayRoom, PlayView } from "./types";
 
 /** 가방의 쪽 — 빈칸까지 보여 줘요(몇 칸 남았는지 보이게). 제한 없음이면 가진 것 + 줄을 채우는 빈칸 */
@@ -31,6 +32,34 @@ export function fxEnd(f: Pick<FxView, "ends" | "left" | "until" | "uses"> & { id
   if (f.ends === "time") return f.until ? BT.left("hour", Math.max(1, Math.floor((Date.parse(f.until) - now) / 1000))) : "";
   if (f.ends === "next") return BT.nextN(f.uses ?? 1);
   return BT.end[f.ends];
+}
+/** 걸린 효과의 줄(상태 칸) — 같은 스킬 · 같은 효과(종류 · 무엇에 · 끝나는 법)로 겹친 것은 한 줄로: 값은 모두 더하고, n = 몇 겹(쓴 번). 나머지는 한 줄에 하나 그대로 */
+export type FxLine = { key: string; f: FxView; n: number; all: FxView[] };
+export function fxLines(fx: readonly FxView[]): FxLine[] {
+  const out: FxLine[] = [];
+  const at = new Map<string, FxLine>();
+  for (const f of fx) {
+    const key = f.cast ? [f.cast[0], f.k, f.pick, f.unit, f.ends, f.on].join("|") : f.id;
+    const had = at.get(key);
+    if (!had) {
+      const line: FxLine = { key: f.id, f, n: 1, all: [f] };
+      at.set(key, line);
+      out.push(line);
+      continue;
+    }
+    had.all.push(f);
+    had.f = { ...had.f, amt: Math.round((had.f.amt + f.amt) * 100) / 100 };
+    had.f.good = goodFx(f.k, had.f.amt);
+    had.n = new Set(had.all.map((x) => x.cast![1])).size;
+  }
+  return out;
+}
+/** 묶은 줄이 언제 끝나나 — 겹마다 다르면 "1턴 ~ 3턴"(먼저 끝나는 것부터) */
+export function fxLineEnd(l: Pick<FxLine, "all">, now: number): string {
+  const when = (f: FxView) => (f.until ? Date.parse(f.until) : (f.left ?? f.uses ?? 1));
+  const list = [...l.all].sort((a, b) => when(a) - when(b)).map((f) => fxEnd(f, now));
+  const [a, b] = [list[0]!, list[list.length - 1]!];
+  return a === b ? a : `${a} ~ ${b}`;
 }
 /** 이 세계에서 다음에 저절로 끝나는 때(밀리초) — 그때 화면의 자료를 한 번 새로 받아요 */
 export function nextEnd(chars: readonly PlayChar[]): number | null {

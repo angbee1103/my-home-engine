@@ -234,8 +234,8 @@ describe("겹(S1)", () => {
     const two = skill([str, { ...str, parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] }], 2);
     const s = cast(two, 3).get("a")!;
     expect([s.fx.length, new Set(s.fx.map((f) => f.ord)).size, s.fx.map((f) => f.amt).sort()]).toEqual([4, 2, [2, 2, 6, 6]]);
-    const all = cast(skill([{ ...str, tg: "room" }, fxE("def", 1, { dur: "hour", durN: 1 })], 2), 4);
-    expect([all.get("a")!.fx.map((f) => f.k).sort(), all.get("b")!.fx.map((f) => f.k)]).toEqual([["def", "def", "stat", "stat"], ["stat", "stat"]]);
+    const all = cast(skill([{ ...str, tg: "room" }, fxE("roll_search", 1, { dur: "hour", durN: 1 })], 2), 4);
+    expect([all.get("a")!.fx.map((f) => f.k).sort(), all.get("b")!.fx.map((f) => f.k)]).toEqual([["roll_search", "roll_search", "stat", "stat"], ["stat", "stat"]]);
   });
   it("대화의 줄: 같은 종류가 둘이어도 저마다 제 값이 나와요(힘 +2 · 힘 +1 · 민첩 +1)", () => {
     const kit = kitOf();

@@ -117,6 +117,8 @@ export type WorldReason =
   | "bond_off" | "gacha_off" /** 그 시스템을 끈 세계 */
   | "skill_none" /** 효과를 아직 안 붙인 스킬 · 없는 스킬 · 남의 스킬(모두 같은 답 — Y139) */
   | "skill_full" /** 한 캐릭터의 스킬이 안전 끝(SKILL.per)에 닿음 */
+  | "skill_later" /** 아직 안 되는 효과(전투 · 회복 …)가 든 스킬 */
+  | "target_many" /** 고른 사람이 그 스킬이 정한 수보다 많음(그사이 GM이 바꿈 · Y145) */
   | "skill_always" | "skill_bat" | "skill_cnt" | "skill_cost" /** 늘 붙어 있는 스킬 · 전투용 · 횟수 끝 · 비용 모자람(Y139 · R41) */
   | "skill_need" /** 스킬 효과를 붙여야 승인할 수 있어요(D11-W7-4 2장 ②) */
   | "pins_full" /** 더 고정할 수 없음 */

@@ -1,7 +1,7 @@
 /** 효과를 실제로 거는 곳(W3-① · D6b 22장 E `apply`) — 바뀐 한 벌과 바뀐 줄을 돌려줘요. 하나라도 못 하는 효과가 있으면 아무것도 안 바꿔요 */
 import { RULE_LIMITS } from "../limits";
 import type { BarKey } from "../keys";
-import { ALL_GAUGES, classOf, unitOf, type EffectCtx, type EffectKey } from "./effects";
+import { ALL_GAUGES, classOf, slowPct, unitOf, type EffectCtx, type EffectKey } from "./effects";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
 import { learn } from "./know";
@@ -12,7 +12,7 @@ import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
 /** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤) */
 const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond"];
-export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "foes"].includes(p.kind));
+export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !NOW_OK.includes(e.k)) || !["me", "pick", "picks", "room"].includes(e.tg) || (e.parts ?? []).some((p) => ["dmg", "foes"].includes(p.kind));
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
 export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg: Sheet, kit: Kit): number {
@@ -48,11 +48,11 @@ export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg
 /** 효과 "유대"의 양 — 한 쌍마다 같은 값(주사위는 한 번만 굴려요) */
 export const bondAmt = (e: Effect, me: Sheet, kit: Kit): number => { const v = amountOf(e, me, me, kit); return e.unit === "p" ? (v * (kit.bond?.set.max ?? 0)) / 100 : v; };
 
-/** 상태 하나를 바꿔요 — 오염도가 오를 때 · 정신력이 깎일 때는 "덜 오르기 · 덜 깎이기"가 먼저 걸려요 */
+/** 상태 하나를 바꿔요 — 오염도가 오를 때 · 정신력이 깎일 때는 "덜 오르기 · 덜 깎이기"가 먼저 걸려요(빼기로 걸려 있으면 그만큼 더 — M3) */
 export function moveBar(s: Sheet, kit: Kit, k: BarKey, by: number): { s: Sheet; by: number } {
   if (!kit.rules.bars[k].on) return { s, by: 0 };
   const slow = k === "pol" && by > 0 ? sumOf(s, kit, "pol_slow").p : k === "men" && by < 0 ? sumOf(s, kit, "men_slow").p : 0;
-  const real = round((by * (100 - Math.min(100, Math.max(0, slow)))) / 100);
+  const real = round((by * (100 - slowPct(slow))) / 100);
   const to = clampBar(s.bars[k] + real);
   const moved = to - s.bars[k];
   return { s: moved ? { ...s, bars: { ...s.bars, [k]: to } } : s, by: moved };
@@ -76,7 +76,10 @@ function fxOf0(e: Effect, amt: number, src: Source, kit: Kit, ord: number): FxRo
   };
 }
 
-export type Cast = { me: string; pick: string | null; room: readonly string[] };
+/** pick = 고른 한 명 · picks = 고른 여러 명(스킬 — W7-⑦) */
+export type Cast = { me: string; pick: string | null; picks?: readonly string[]; room: readonly string[] };
+/** 그 효과가 걸릴 사람들 — 적이 대상인 것은 아무에게도(전투가 생기는 W8-①이 적 쪽을 이어요 · 아군 전원에게 새지 않게 — G5) */
+export const aimed = (tg: Effect["tg"], c: Cast): string[] => (tg === "me" ? [c.me] : tg === "pick" ? (c.pick ? [c.pick] : []) : tg === "picks" ? [...new Set(c.picks ?? [])] : tg === "room" ? [...c.room] : []);
 /**
  * 효과 묶음을 걸어요. all = 이 방의 살아 있는 캐릭터들의 한 벌(번호 → 한 벌) · cast = 누가 · 누구에게
  * 돌려주는 것: 바뀐 한 벌들(새 묶음) · 바뀐 것 목록. 바뀐 것이 없으면 빈 목록이에요
@@ -86,16 +89,15 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
   const changes: Change[] = [];
   for (const e of effects) {
     if (e.k === "bond") {
-      // 유대(W7-⑤) — 고른 한 명 = 나와 그 사람 / 나 = 나와 같은 방 사람들 / 같은 방 전원 = 서로 모두. %는 유대 범위의 %
+      // 유대(W7-⑤) — 고른 한 명 = 나와 그 사람 · 고른 여러 명 = 나와 고른 사람들 하나하나 / 나 = 나와 같은 방 사람들 / 같은 방 전원 = 서로 모두. %는 유대 범위의 %
       const me = now.get(cast.me);
       if (!bondOn(kit) || !me?.alive || !condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
       const amt = bondAmt(e, me, kit);
       const live = cast.room.filter((id) => now.get(id)?.alive);
-      changes.push(...(e.tg === "pick" ? bondWith(now, kit, cast.me, cast.pick && now.get(cast.pick)?.alive ? [cast.pick] : [], amt) : e.tg === "me" ? bondWith(now, kit, cast.me, live, amt) : bondAll(now, kit, live, amt)));
+      changes.push(...(e.tg === "pick" || e.tg === "picks" ? bondWith(now, kit, cast.me, aimed(e.tg, cast).filter((id) => now.get(id)?.alive), amt) : e.tg === "me" ? bondWith(now, kit, cast.me, live, amt) : bondAll(now, kit, live, amt)));
       continue;
     }
-    const who = e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room];
-    for (const id of who) {
+    for (const id of aimed(e.tg, cast)) {
       const me = now.get(cast.me)!;
       let t = now.get(id);
       if (!t?.alive) continue;

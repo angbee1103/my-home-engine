@@ -4,7 +4,7 @@ import { checkField } from "@/lib/world/input";
 import { readIntroFit, readPicFit } from "@/lib/world/fit";
 import { BARS, type SysPicKind } from "@/lib/world/keys";
 import { BRIGHT_NAME, FONT_NAME, JOIN_NAME, PALETTE_NAME, SHAPE_NAME, SPEC_NAME, STYLE_NAME, SYS_PIC_NAME, WT } from "@/lib/world/text";
-import { RULES_0, rulesFit } from "@/lib/world/rules";
+import { RULES_0, oldPct, rulesFit } from "@/lib/world/rules";
 import { ROLL_0, dieText, readSys, rollFit } from "@/lib/world/rollRules";
 import { DAY_RULES_0 } from "@/lib/world/day";
 import { FT, SYS_NAME } from "@/lib/world/textFlow";
@@ -202,7 +202,8 @@ export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Pa
     if (checkField(k, f[k])) continue;
     out[k] = k === "name" ? S.nameErr : k === "one" ? S.oneErr : k === "sys_name" ? S.sysErr : S.field[k];
   }
-  if (out.traits && f.traits.every((t) => t.n.trim()) && f.traits.some((t) => t.e && !(t.v > 0))) out.traits = BT.set.trait.err;
+  if (out.traits && f.traits.some(oldPct)) out.traits = BT.set.trait.pct;
+  else if (out.traits && f.traits.every((t) => t.n.trim()) && f.traits.some((t) => t.e && !(t.v > 0))) out.traits = BT.set.trait.err;
   else if (out.traits) out.traits = CT.set.trait.err;
   if (out.bars) out.bars = BT.set.bar.err;
   if (out.eq) out.eq = BT.set.bag.err;

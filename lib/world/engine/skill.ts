@@ -15,12 +15,12 @@ import { dayKey } from "./dayKey";
 import type { EffectWorld } from "./valid";
 import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
 
-export type SkillWhy = "skill_none" | "skill_always" | "skill_bat" | "skill_cnt" | "skill_cost" | "need_target" | "no_change";
+export type SkillWhy = "skill_none" | "skill_later" | "skill_always" | "skill_bat" | "skill_cnt" | "skill_cost" | "need_target" | "no_change";
 export const worldOf = (kit: Pick<Kit, "rules">): EffectWorld => ({ stats: kit.rules.stats, traits: kit.rules.traits, bars: kit.rules.bars });
 export const effOf = (u: Pick<SkillUse, "eff">, kit: Pick<Kit, "rules">): Effect[] => skillEffects(u, worldOf(kit));
 export const kindOf = (d: SkillDef | undefined, kit: Pick<Kit, "rules">): SkillKind => (d ? skillKind(d, effOf(d, kit)) : "none");
-/** 누구에게 쓸지 골라야 하나 */
-export const skillAims = (eff: readonly Effect[]): boolean => eff.some((e) => e.tg === "pick");
+/** 같은 방에서 몇 명까지 고르나 — 0 안 고름 · 1 한 명 · 2 이상 여러 명(그 수까지 · 덜 골라도 돼요). 한 스킬에 하나뿐이에요(skills.ts aimsFit) */
+export const skillAims = (eff: readonly Effect[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "picks" ? (e.tgN ?? 1) : e.tg === "pick" ? 1 : 0), 0);
 
 /**
  * 횟수 기록의 열쇠(없으면 안 세요) — `k:<스킬>:c:<캐릭터>` + 하루면 그날(세계 설정의 채우는 기준 — kit.today: "r:날짜" / "d:일차").
@@ -51,18 +51,20 @@ export function paySkill(s: Sheet, u: Pick<SkillUse, "cost" | "costB" | "costI" 
 export function skillWhy(d: SkillDef | undefined, s: Sheet, used: number, kit: Kit): SkillWhy | null {
   const k = kindOf(d, kit);
   if (!d || k === "none") return "skill_none";
+  if (k === "later") return "skill_later"; // 효과를 만드는 묶음이 skills.ts의 skillLater에서 빼면 열려요
   if (k === "always") return "skill_always";
   if (k === "bat") return "skill_bat"; // 전투가 생기는 W8-①에서 kit.battle을 봐요
   if (skillLeft(d, used) === 0) return "skill_cnt";
   return paySkill(s, d, kit) ? null : "skill_cost";
 }
-/** 쓰기 — 효과의 어디서 = 스킬 이름. 돌려주는 changes에는 비용으로 깎인 것이 없어요(줄에는 효과만) */
+/** 쓰기 — 고른 사람은 cast.pick(한 명) · cast.picks(여러 명 — 한 명 이상이면 써져요 · 횟수와 비용은 한 번 · 효과는 사람마다 따로 셈해요). 효과의 어디서 = 스킬 이름. 돌려주는 changes에는 비용으로 깎인 것이 없어요(줄에는 효과만) */
 export function useSkill(all: ReadonlyMap<string, Sheet>, cast: Cast, d: SkillDef | undefined, used: number, kit: Kit, dayEnd: number): { ok: false; why: SkillWhy } | { ok: true; all: Map<string, Sheet>; changes: Change[] } {
   const me = all.get(cast.me)!;
   const why = skillWhy(d, me, used, kit);
   if (why || !d) return { ok: false, why: why ?? "skill_none" };
   const eff = effOf(d, kit);
-  if (skillAims(eff) && !cast.pick) return { ok: false, why: "need_target" };
+  const aims = skillAims(eff);
+  if (aims === 1 ? !cast.pick : aims > 1 && !cast.picks?.length) return { ok: false, why: "need_target" };
   const got = applyEffects(eff, new Map(all).set(cast.me, paySkill(me, d, kit)!), cast, { ctx: "skill", from: d.n, ref: d.id }, kit, dayEnd);
   if (!got.changes.length) return { ok: false, why: "no_change" };
   for (const id of new Set(got.changes.flatMap((c) => (c.t === "fx" ? [c.who] : [])))) got.all.set(id, layer(got.all.get(id)!, all.get(id), d));

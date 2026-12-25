@@ -4,7 +4,7 @@ import { isIdLike } from "@/lib/server/ids";
 import { worldCan } from "../../can";
 import { bondStageAt } from "../../bonds";
 import { bondOf } from "../../engine/bond";
-import { skillKey, skillWhy, useSkill } from "../../engine/skill";
+import { effOf, skillAims, skillKey, skillWhy, useSkill } from "../../engine/skill";
 import { changeText, dayEnd } from "../../engine/happen";
 import { bondLines, type BondChange } from "../../engine/bond";
 import { emit } from "../../engine/run";
@@ -12,7 +12,7 @@ import { todayOf } from "../../engine/questBlock";
 import { stunned } from "../../engine/sheet";
 import { turnOver } from "../../engine/lively";
 import type { CharBody } from "../../keys";
-import { BOND } from "../../limits";
+import { BOND, EFFECT } from "../../limits";
 import type { SkillCard } from "../../flowCards";
 import { skillHead, skillText } from "../../skillSay";
 import { UT } from "../../textBond";
@@ -133,14 +133,18 @@ export const w_bond_pin = defineDoor<{ char: unknown; who: string; on: boolean }
   },
 });
 
-/** 스킬 쓰기 — what = 스킬 번호 · to = 고른 캐릭터(그럴 스킬일 때만). 대화방에는 누가 무엇을 썼는지와 바뀐 것 · 스킬 그림이 떠요 */
-export const w_skill_use = defineDoor<In & { what: string; to: string | null }, MakeDone>({
+/**
+ * 스킬 쓰기 — what = 스킬 번호 · to = 고른 캐릭터(그럴 스킬일 때만 · 번호 하나나 번호 목록 — "고른 여러 명"은 목록 · 옛 화면이 하나만 보내도 돼요).
+ * 고른 사람이 하나라도 안 맞으면(다른 방 · 사망 · 정한 수를 넘음) 통째로 거절 — 횟수와 비용은 그대로예요(Y145). 대화방에는 누가 무엇을 썼는지와 바뀐 것 · 스킬 그림이 떠요
+ */
+export const w_skill_use = defineDoor<In & { what: string; to: string | string[] | null }, MakeDone>({
   name: "w_skill_use",
   mode: "write",
   open: "signed_in",
   input: (args) => {
-    const to = args[3] ?? null;
-    return isIdLike(args[2]) && (to === null || isIdLike(to)) ? { ok: true, value: { room: args[0], char: args[1], what: args[2], to, key: args[4] } } : { ok: false, fail: invalid("id") };
+    const to = Array.isArray(args[3]) && !args[3].length ? null : (args[3] ?? null);
+    const list = (x: unknown): x is string[] => Array.isArray(x) && x.length <= EFFECT.picks.max && x.every(isIdLike) && new Set(x).size === x.length;
+    return isIdLike(args[2]) && (to === null || isIdLike(to) || list(to)) ? { ok: true, value: { room: args[0], char: args[1], what: args[2], to, key: args[4] } } : { ok: false, fail: invalid("id") };
   },
   run: (ctx, input) =>
     sysDoor(
@@ -156,10 +160,13 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | null }, 
           return { res: { win: false, text: RT.stuck } };
         }
         const room = x.b.chars.filter((c) => c.alive && c.owner !== null).map((c) => c.id);
-        if (input.to !== null && !room.includes(input.to)) return stop("target_gone");
+        const aims = skillAims(effOf(d, kit));
+        const to = input.to === null ? [] : Array.isArray(input.to) ? input.to : [input.to];
+        if (to.length > Math.max(1, aims) || (Array.isArray(input.to) && aims < 2)) return stop("target_many");
+        if (to.some((id) => !room.includes(id))) return stop("target_gone");
         const key = skillKey(d, me, { ...kit, today: todayOf(x.b, kit) });
         const used = key ? (x.b.counts.get(key) ?? 0) : 0;
-        const got = useSkill(x.b.sheets, { me, pick: input.to, room }, d, used, kit, dayEnd(kit.now, kit.dayH));
+        const got = useSkill(x.b.sheets, { me, pick: to[0] ?? null, picks: to, room }, d, used, kit, dayEnd(kit.now, kit.dayH));
         if (!got.ok) return stop(got.why);
         for (const [id, t] of got.all) x.b.sheets.set(id, t);
         if (key) {

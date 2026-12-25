@@ -80,8 +80,8 @@ export const TT = {
   fxMany: (place: string, n: number, what: string) => `${place}에 머무는 동안 ${n}번 — ${what}`,
 } as const;
 
-/** 값 조각을 글로 — "+3" · "+1d6" · "+힘" · 셈이 복잡한 조각(피해 · 유대 · 적 수 · 상태 값)은 "…"(장소 카드의 장소 효과 줄 · W5-③-가) */
-function partsText(e: Pick<Effect, "parts" | "unit">, r: Pick<CharRules, "stats" | "traits">): string {
+/** 값 조각을 글로 — "+3" · "+1d6" · "+힘" · 셈이 복잡한 조각(피해 · 유대 · 적 수 · 상태 값)은 "…"(장소 카드의 장소 효과 줄 · W5-③-가 · 스킬 창의 "이 창에 없는 조각" · W7-⑦) */
+export function partsText(e: Pick<Effect, "parts" | "unit">, r: Pick<CharRules, "stats" | "traits">): string {
   if (!e.parts.length) return "";
   const one = e.parts.map((p, i) => {
     const sign = p.sign < 0 ? "−" : i === 0 ? "+" : " + ";

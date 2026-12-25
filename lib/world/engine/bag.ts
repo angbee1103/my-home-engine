@@ -1,6 +1,6 @@
 /** 가방 · 장비칸(W3-① · 기획서 4장 · D6b 22장 E `give_item`) — 넣기 · 쓰기 · 장착 · 해제 · 버리기. 실패하면 한 벌은 그대로예요 */
 import { BAG } from "../limits";
-import { applyEffects, effectLater, type Cast } from "./apply";
+import { aimed, applyEffects, effectLater, type Cast } from "./apply";
 import { alivePet, fillsOf, gauges0, moveGauge } from "./lively";
 import { moveFree } from "./quest";
 import { bars0 } from "./sheet";
@@ -79,7 +79,7 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
   const effects = all0.filter((e) => !isFlagFx(e));
   if (effects.some(effectLater)) return no("effect_later");
   if (all0.some((e) => e.tg === "pick") && !cast.pick) return no("need_target");
-  const aim = (e: Effect): string[] => (e.tg === "me" ? [cast.me] : e.tg === "pick" ? (cast.pick ? [cast.pick] : []) : [...cast.room]);
+  const aim = (e: Effect): string[] => aimed(e.tg, cast);
   // 알(효과 "펫 얻기") — 받을 사람이 이미 펫과 함께면 막아요(물건은 그대로 — Y11)
   if (effects.some((e) => e.k === "pet_get" && aim(e).some((id) => { const s = all.get(id); return !!s && alivePet(s, kit) !== null; }))) return no("pet_have");
   const got = applyEffects(effects, all, cast, { ctx: "item", from: it.n, ref: it.id }, kit, dayEnd);

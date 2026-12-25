@@ -430,7 +430,7 @@ export type BagItem = {
   quest: number; questBy: string[];
 };
 /** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
-export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; /** "다음 N번"의 남은 번(한 번이면 없음) */ uses?: number; good: boolean; on: boolean };
+export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; /** "다음 N번"의 남은 번(한 번이면 없음) */ uses?: number; /** 스킬로 건 줄(W7-⑦) — [이 캐릭터에게 걸린 스킬 가운데 몇 번째 스킬, 몇 번째로 쓴 것]. 상태 칸이 겹을 한 줄로 묶어요. 스킬 번호는 안 나가요 */ cast?: [number, number]; good: boolean; on: boolean };
 /** 쓰기 · 장착 · 해제 · 버리기의 답 — stuck = "행동 못 함"에 걸려 못 했어요(그래도 한 턴이 지나요) */
 export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간을 안 쓰는 홈에서도 내 화면이 바로 바뀌게) */ news: FaceNews[]; stuck?: true };
 /** (GM) 세계 설정에서 고르는 아이템 한 줄 */
@@ -644,7 +644,7 @@ export type PetView = {
 /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
 
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
-export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; aims: boolean };
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
 export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number };
 /**

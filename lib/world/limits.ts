@@ -165,7 +165,7 @@ export const ITEM_LIMITS = {
  */
 export const EFFECT = {
   parts: 6, num: 99_999, mul: { min: 0, max: 99 }, dice: { min: 1, max: 20 }, sides: [4, 6, 8, 10, 12, 20, 100],
-  dur: { min: 1, max: 999 }, /** "다음 N번"(D11-W7-5 12-7) */ uses: { min: 1, max: 99 }, foes: { min: 1, max: 99 }, pct: { min: 1, max: 100 }, per: { min: 0.01, max: 1000 },
+  dur: { min: 1, max: 999 }, /** "다음 N번"(D11-W7-5 12-7) */ uses: { min: 1, max: 99 }, foes: { min: 1, max: 99 }, /** "고른 여러 명"의 수(D11-W7-5 12-7 ⑦) */ picks: { min: 2, max: 99 }, pct: { min: 1, max: 100 }, per: { min: 0.01, max: 1000 },
 } as const;
 
 /* ── 블록 엔진 · 진입(W4-① · D6b 5-2 · 5-3 · 시안 World-Blocks `BT`) ── */

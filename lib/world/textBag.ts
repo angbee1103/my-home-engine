@@ -28,6 +28,8 @@ export const BT = {
   fx: "버프 · 너프",
   fxOff: "조건이 맞을 때만",
   fxSay: (t: string, from: string, end: string) => `${t} · ${from}${end ? ` · ${end}` : ""}`,
+  /** 겹친 스킬 — "기합 ×3" */
+  fxFrom: (from: string, n: number) => (n > 1 ? `${from} ×${num(n)}` : from),
   /** "다음 N번"의 남은 번 */
   nextN: (n: number) => (n > 1 ? `다음 ${num(n)}번` : "다음 한 번"),
   end: { bat: "이번 전투", move: "장소 옮기기 전까지", story: "다음 일차까지", perm: "계속", worn: "장착한 동안" } as const,
@@ -132,6 +134,7 @@ export const BT = {
       p: "%",
       ex: (t: string) => `예: 특성 3점이면 ${t}`,
       err: "1점당 값을 0보다 큰 숫자로 써 주세요",
+      pct: "판정 보너스는 숫자로만 더해요 — 단위가 %인 특성을 숫자로 바꿔 주세요",
     },
     start: {
       items: "시작 아이템",

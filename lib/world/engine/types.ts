@@ -19,7 +19,7 @@ export type Scores = Record<string, number>;
  * 조각 사이의 + − 는 sign이에요(1 · −1)
  */
 export type Part = { sign: 1 | -1; kind: PartKind; v: number | string; m?: number; mul?: number; who?: PartWho };
-/** 효과 한 줄(D6b 22장 C) — condP = 조건이 보는 상태(le · ge) · tgN = 적 N마리 · pct = (적 효과) 걸릴 확률 */
+/** 효과 한 줄(D6b 22장 C) — condP = 조건이 보는 상태(le · ge) · tgN = 고른 적 N마리 · 고른 여러 명의 N · pct = (적 효과) 걸릴 확률 */
 export type Effect = {
   k: EffectKey;
   pick: string;

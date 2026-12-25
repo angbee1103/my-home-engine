@@ -25,7 +25,7 @@ import { readBgmNow } from "../../bgm";
 import { readDayRules, tzFit, tzName } from "../../day";
 import { stayFaces } from "../stay";
 import { liveFaces } from "../lively";
-import { skillFaces } from "../skills";
+import { castFaces, skillFaces } from "../skills";
 import { memberish } from "@/lib/auth/can";
 import { prepPlaces } from "../places";
 import type { DoorCtx } from "@/lib/server/door";
@@ -65,6 +65,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.live = await liveFaces(ctx.tx, w.id, ctx.now);
     // 늘 붙어 있는 스킬(W7-⑤)도
     keep.skill = await skillFaces(ctx.tx, w.id);
+    // 겹친 스킬을 한 줄로 묶을 수 있게(W7-⑦)
+    keep.casts = await castFaces(ctx.tx, w.id);
     // 시스템 탭에 나오는 것(W6-②) — 켬/끔 하나뿐(규칙 묶음은 내려가서 못 읽어요)
     const [sy] = (await ctx.tx`select rules -> 'sys' as sys from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
     const on = readSys(sy?.sys);
@@ -77,6 +79,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const stay = (ctx.pre.stay ?? {}) as Record<string, Outer["fx"]>;
     const lively = (ctx.pre.live ?? {}) as Awaited<ReturnType<typeof liveFaces>>;
     const skill = (ctx.pre.skill ?? {}) as Awaited<ReturnType<typeof skillFaces>>;
+    const casts = (ctx.pre.casts ?? {}) as Awaited<ReturnType<typeof castFaces>>;
     const w = await peekWorld(ctx, input.id);
     if (isFail(w)) return w;
     if (worldCan(v, "world.enter", w.t).result !== "ok") return NOT_FOUND;
@@ -87,7 +90,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       if (!f) return NO_FACE;
       const bars = barsOr0({ hp: f.hp as number | null, pol: f.pol as number | null, men: f.men as number | null }, rules);
       const lv = lively[id];
-      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? []), ...(skill[id] ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false);
+      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? []), ...(skill[id] ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false, new Map(casts[id] ?? []));
       return lv?.gauges?.length ? { ...got, gauges: lv.gauges } : got;
     };
     const chars = ((await tx`

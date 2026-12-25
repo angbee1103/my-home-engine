@@ -16,11 +16,23 @@ export const NO_FACE: CharFace = { bars: {}, stats: {}, traits: {}, worn: [], fx
 export const barsOr0 = (raw: Partial<Record<BarKey, number | null>>, rules: CharRules): Sheet["bars"] =>
   Object.fromEntries(BARS.map((k) => [k, raw[k] ?? rules.bars[k].start])) as Sheet["bars"];
 
+/** 스킬로 건 줄의 겹(W7-⑦ · D11-W7-6 7장) — 줄 번호 → [몇 번째 스킬, 몇 번째로 쓴 것]. 한 번 쓴 줄들은 같은 차례 번호(ord)라 그 수가 겹이에요(engine/skill.ts layer). rows는 걸린 차례대로 */
+export function castsOf(rows: readonly { id: string; ctx: string; ref: string | null; ord: number }[]): Map<string, [number, number]> {
+  const refs: string[] = [];
+  const out = new Map<string, [number, number]>();
+  for (const f of rows) {
+    if (f.ctx !== "skill" || f.ref === null) continue;
+    if (!refs.includes(f.ref)) refs.push(f.ref);
+    out.set(f.id, [refs.indexOf(f.ref), f.ord]);
+  }
+  return out;
+}
+
 /**
  * 모두가 보는 겉(올라간 스탯 · 걸린 효과의 수치까지 — 확정 2026-12-18). 끈 상태의 막대는 빼요.
  * 화면을 열 때(DB의 app.w_char_faces)와 바뀐 순간(한 벌 Sheet)이 같은 함수로 만들어요 — 시험이 두 답을 견줘요.
  */
-export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: CharRules, battle: boolean): CharFace {
+export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: CharRules, battle: boolean, casts: ReadonlyMap<string, [number, number]> = new Map()): CharFace {
   const kit = { rules, battle };
   return {
     bars: Object.fromEntries(BARS.filter((k) => rules.bars[k].on).map((k) => [k, s.bars[k]])),
@@ -28,7 +40,7 @@ export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: C
     traits: Object.fromEntries(rules.traits.map((x) => [x.id, scoreOf(s, kit, "trait", x.id)])),
     worn,
     fx: s.fx.map((f): FxView => ({
-      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), ...((f.uses ?? 1) > 1 ? { uses: f.uses! } : {}), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
+      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), ...((f.uses ?? 1) > 1 ? { uses: f.uses! } : {}), ...(casts.has(f.id) ? { cast: casts.get(f.id)! } : {}), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
     })),
     end: end === null ? null : new Date(end).toISOString(),
   };
@@ -41,7 +53,7 @@ export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
   const ends = [...s.bag, ...s.fx].flatMap((x) => (x.until === null ? [] : [x.until]));
   // 저장하지 않는 것(장소 효과 "머무는 동안" · 시설 · 게이지 0 · 펫 버프)도 걸린 효과로 보여요
   const stay = addedFx(s, kit);
-  const face = outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle);
+  const face = outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle, castsOf(s.fx));
   const gauges = gaugeFaces(s, kit);
   return gauges.length ? { ...face, gauges } : face;
 }

@@ -3,6 +3,7 @@ import type { Tx } from "@/lib/server/db";
 import { ACTS } from "../engine/effects";
 import { effOf, skillAims, skillRows } from "../engine/skill";
 import { bars0 } from "../engine/sheet";
+import { castsOf } from "../bag";
 import { statsOf, traitsOf } from "../char";
 import { effectText } from "../engine/skillText";
 import type { FxRow, Kit, Sheet } from "../engine/types";
@@ -10,7 +11,7 @@ import { ACT_NAME } from "../textTime";
 import { UT } from "../textBond";
 import { readRules, type CharRules } from "../rules";
 import { readSys } from "../rollRules";
-import { readSkill, skillKind, type SkillDef, type SkillUse } from "../skills";
+import { readSkill, skillKind, staysOn, type SkillDef, type SkillUse } from "../skills";
 import type { SkillFace, SkillRaw } from "../types";
 import type { Raw } from "./common";
 
@@ -49,8 +50,8 @@ export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & 
   const eff = effOf(d, kit);
   const kind = skillKind(d, eff);
   return {
-    id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge)).join(" · "), when: UT.when[kind], cnt: kind === "always" ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: kind === "always" ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff),
+    id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge)).join(" · "), when: UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
+    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff),
   };
 }
 export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
@@ -67,6 +68,14 @@ export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> 
     on, need: on && !!c.skill_req && !faces.length, faces,
     raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN, stack: d.stack })),
   };
+}
+
+/** 플레이 화면의 겉에 얹을 겹(W7-⑦) — 스킬로 건 줄마다 몇 번째로 쓴 것인지(캐릭터 → castsOf). 겉 함수(w_char_faces)는 차례 번호를 안 줘서 서버 그대로 읽어요 · 스킬 번호는 안 내보내요 */
+export async function castFaces(tx: Tx, world: string): Promise<Record<string, [string, [number, number]][]>> {
+  const rows = (await tx`select id, character_id, ctx, ref_id as ref, ord from app.w_effects where world_id = ${world} and ctx = 'skill' order by character_id, ord, id`) as unknown as Raw[];
+  const by = new Map<string, Parameters<typeof castsOf>[0][number][]>();
+  for (const x of rows) by.set(x.character_id as string, [...(by.get(x.character_id as string) ?? []), { id: x.id as string, ctx: x.ctx as string, ref: x.ref as string | null, ord: Number(x.ord) }]);
+  return Object.fromEntries([...by].map(([id, list]) => [id, [...castsOf(list)]]));
 }
 
 /**

@@ -4,7 +4,7 @@
  */
 import { BARS, type BarKey, type ItemWhen } from "../keys";
 import { EFFECT as L } from "../limits";
-import { ACTS, ALL_GAUGES, BLOCKS, EFFECT_CONDS, NO_TURN, PART_KINDS, PART_WHO, TARGETS, durationsOf, isEffect, isFoe, pickOf, unitOf, type EffectCtx, type EffectKey, type EffectPick } from "./effects";
+import { ACTS, ALL_GAUGES, BLOCK_PICKS, EFFECT_CONDS, FOE_ONLY, NO_MINUS, NO_TURN, PART_KINDS, PART_WHO, TARGETS, durationsOf, foeOk, isEffect, isFoe, pickOf, unitOf, type EffectCtx, type EffectKey, type EffectPick } from "./effects";
 import type { Effect, Part } from "./types";
 
 export type EffectFault =
@@ -13,6 +13,11 @@ export type EffectFault =
   | "off" /** 꺼진 상태 · 세계 방식과 안 맞는 효과 */
   | "pick" /** 무엇에 걸지 안 고름 · 없는 것을 고름 */
   | "target" /** 이 자리에 안 맞는 대상 */
+  | "foe" /** 적에게는 걸 수 없는 효과(제작 · 상점 …)를 적에게 */
+  | "foe_only" /** 적에게만 되는 효과를 나 · 아군에게 */
+  | "tgn" /** 몇 명까지 · 몇 마리가 틀림 */
+  | "minus" /** 빼기가 안 먹는 효과를 빼기로 */
+  | "dice" /** (저장할 때) 늘 붙어 있는 효과에 주사위 */
   | "foe_when" /** 적에게 쓰려면 전투 중에만 쓰는 아이템 */
   | "self_revive" /** 부활을 "나"에게 */
   | "self_ail" /** 자기 자신을 다시 거는 상태이상 */
@@ -37,9 +42,11 @@ export type EffectWorld = {
   crit?: "x2" | "add";
   craft?: "prob" | "score";
 };
-/** 그 효과가 놓인 곳 — when = 쓰는 아이템의 "쓸 수 있는 때" · self = 이 효과가 든 상태이상의 번호 */
-export type EffectSpot = { ctx: EffectCtx; when?: ItemWhen; self?: string };
+/** 그 효과가 놓인 곳 — when = 쓰는 아이템의 "쓸 수 있는 때" · self = 이 효과가 든 상태이상의 번호 · save = 지금 저장하려는 것(전에 붙인 것은 그대로 읽어 주지만 새로는 못 저장하는 것까지 봐요) */
+export type EffectSpot = { ctx: EffectCtx; when?: ItemWhen; self?: string; save?: boolean };
 
+/** 말이 안 되는 조합을 보는 자리 */
+const COMBO: readonly EffectCtx[] = ["item", "skill", "pet"];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const BAR_OF: Partial<Record<EffectKey, BarKey>> = { hp: "hp", pol: "pol", men: "men", pol_slow: "pol", men_slow: "men" };
 const num = (x: unknown, lo: number, hi: number): number | null => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi ? Math.round(x * 100) / 100 : null);
@@ -77,10 +84,17 @@ function readPart(raw: unknown, w: EffectWorld, ctx: EffectCtx): Part | null {
   }
 }
 
+/**
+ * 이 값이 0보다 커질 수 있나 — 빼기가 안 먹는 효과(NO_MINUS)의 검사. 스탯 · 상태처럼 쓸 때 정해지는 조각은 더하기면 "커질 수 있음"으로 쳐요("−10 + 힘"은 돼요)
+ */
+function canPlus(parts: readonly Part[], min: number | null, max: number | null): boolean {
+  const top = (p: Part): number => (p.kind === "num" ? p.sign * Number(p.v) : p.sign < 0 ? (p.kind === "dice" ? -Number(p.v) : 0) : p.kind === "dice" ? Number(p.v) * (p.m ?? 6) : p.kind === "stat" && p.mul === 0 ? 0 : Infinity);
+  return Math.max(min ?? -Infinity, Math.min(max ?? Infinity, parts.reduce((a, p) => a + top(p), 0))) > 0;
+}
 function pickOk(kind: EffectPick, id: string, w: EffectWorld): boolean {
   if (kind === "stat") return w.stats.some((s) => s.id === id);
   if (kind === "trait") return w.traits.some((s) => s.id === id);
-  if (kind === "block") return (BLOCKS as readonly string[]).includes(id);
+  if (kind === "block") return (BLOCK_PICKS as readonly string[]).includes(id);
   if (kind === "act") return (ACTS as readonly string[]).includes(id);
   if (kind === "gauge" && id === ALL_GAUGES) return true;
   return ID.test(id) && (w.has?.[kind]?.(id) ?? true);
@@ -119,9 +133,15 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   else {
     if (isFoe(tg) && ctx === "item" && at.when !== "bat") why.add("foe_when");
     if (k === "revive" && tg === "me") why.add("self_revive");
+    // 고른 여러 명은 지금은 스킬에만(아이템은 큰 효과 창이 생기는 W9-②)
+    if (tg === "picks" && ctx !== "skill") why.add("target");
+    if (COMBO.includes(ctx)) {
+      if (isFoe(tg) && !foeOk(k)) why.add("foe");
+      if (!isFoe(tg) && FOE_ONLY.has(k)) why.add("foe_only");
+    }
   }
-  const tgN = tg === "foeN" ? int(r.tgN, L.foes.min, L.foes.max) : undefined;
-  if (tgN === null) why.add("target");
+  const tgN = tg === "foeN" ? int(r.tgN, L.foes.min, L.foes.max) : tg === "picks" ? int(r.tgN, L.picks.min, L.picks.max) : undefined;
+  if (tgN === null) why.add("tgn");
 
   const u = unitOf(k);
   const unit = u === "p" ? "p" : u === "n" && r.unit === "p" ? "p" : "n";
@@ -138,6 +158,8 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   if (min === undefined || max === undefined) why.add("parts");
   else if (min !== null && max !== null && min > max) why.add("range");
 
+  if (COMBO.includes(ctx) && NO_MINUS.has(k) && parts.length && min !== undefined && max !== undefined && parts.some((p) => p.sign < 0 || (p.kind === "num" && Number(p.v) < 0)) && !canPlus(parts, min, max)) why.add("minus");
+
   // 전에 저장된 "제작 성공률 · 3턴" 같은 것은 "다음 3번"으로 바꿔 읽어요(D11-W7-5 12-7 ④)
   const was = r.dur === "turn" && NO_TURN.has(k) && durs.includes("next");
   const dur = was ? "next" : (durs.find((d) => d === r.dur) ?? null);
@@ -146,6 +168,8 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   // "다음 한 번"은 durN을 안 적어요(옛 코드도 그대로 읽게)
   const durN = dur === "turn" || dur === "hour" || dur === "phour" ? int(r.durN, L.dur.min, L.dur.max) : uses === 1 ? undefined : uses;
   if (durN === null) why.add("dur");
+  // 늘 붙어 있는 효과는 굴릴 때가 없어요 — 전에 붙인 것은 평균으로 읽고, 새로는 못 저장해요(M6)
+  if (at.save && dur === "always" && COMBO.includes(ctx) && parts.some((p) => p.kind === "dice")) why.add("dice");
   if (dur === "bat" && ctx === "item" && at.when !== "bat") why.add("bat_when");
 
   const cond = (EFFECT_CONDS as readonly unknown[]).includes(r.cond ?? "none") ? ((r.cond ?? "none") as Effect["cond"]) : null;

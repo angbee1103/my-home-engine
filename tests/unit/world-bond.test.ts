@@ -82,9 +82,9 @@ describe("스킬", () => {
       why({ eff: [fx("stat", 1, { pick: "s1", dur: "always" }), fx("hp", 1)] }), why({ cntN: 0 }), why({ cnt: "week" }), why({ costN: 101 }), why({ cost: "item", costI: "zz" }), why({ cost: "item", costI: "a" }), why({ cost: "act", costA: "sleep" }),
     ]).toEqual(["n", "eff", "eff", "eff", "eff", "eff", "mix", "cost", "cost", "cost", "cost", "ok", "cost"]);
   });
-  it("갈래: 효과 없음 · 늘 붙음 · 전투용(전투당 1회 · 적이 대상 · 전투 중에만) · 누르면 씀", () => {
+  it("갈래: 효과 없음 · 늘 붙음 · 전투용(전투당 1회 · 전투 중에만) · 아직 안 됨(전투 묶음 · 적이 대상) · 누르면 씀", () => {
     const k = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf" }, eff as never);
-    expect([k([]), k([fx("stat", 1, { dur: "always" })]), k([fx("hp", 1)], "bat"), k([fx("atk", 1, { tg: "foes", dur: "turn", durN: 1 })]), k([fx("hp", 1, { cond: "inBat" })]), k([fx("hp", 1)])]).toEqual(["none", "always", "bat", "bat", "bat", "use"]);
+    expect([k([]), k([fx("stat", 1, { dur: "always" })]), k([fx("hp", 1)], "bat"), k([fx("atk", 1, { tg: "foes", dur: "turn", durN: 1 })]), k([fx("hp", 1, { cond: "inBat" })]), k([fx("hp", 1)])]).toEqual(["none", "always", "bat", "later", "bat", "use"]);
   });
   it("쓰기: 횟수 → 비용 → 효과 · 바뀔 것이 없으면 아무것도 안 써요 · 체력 비용은 1을 남겨요", () => {
     const kit = kitOf();

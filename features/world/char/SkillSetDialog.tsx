@@ -2,6 +2,7 @@
 /**
  * GM의 스킬 효과 붙이기 · 고치기 창(W7-⑤ · 시안 World-Char "스킬 효과 붙이기" · D11-W7-4 2장 ② · D11-W7-5) — 주인이 적은 글을 위에 두고, 이름을 다듬고 효과(SKILL.eff줄까지) · 횟수 · 비용을 정해요.
  * - 고르는 목록은 이 세계에서 쓸 수 있는 효과만(꺼진 상태의 효과는 안 나와요). 검사는 서버와 같은 함수(checkSkill)로 미리 하고, 마지막 답은 서버예요(Y140).
+ * - 말이 안 되는 조합은 고르는 칸에 처음부터 안 나와요(적에게 못 거는 효과의 "적" · 빼기가 안 먹는 효과의 "− 빼기" · 판정 보너스의 "%" … — W7-⑦ · D11-W7-5 12-7 ⑥). 전에 붙인 것에 그런 값이 있으면 그 값을 보여 주고 고치라고 알려요.
  * - 늘 붙어 있는 효과는 본인에게만 · 횟수와 비용이 없어요. 아래에 "이렇게 돼요" 한 줄로 결과를 보여 줘요.
  */
 import { useState } from "react";
@@ -9,16 +10,16 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { useDoor } from "@/lib/data/useDoor";
 import { w_items, w_skill_set } from "@/lib/world/data";
-import { ACTS, BLOCKS, EFFECT_GROUPS, EFFECT_KEYS, NO_TURN, classOf, durationsOf, groupOf, isEffect, pickOf, unitOf, type EffectCond, type EffectKey } from "@/lib/world/engine/effects";
+import { ACTS, BLOCK_PICKS, EFFECT_GROUPS, EFFECT_KEYS, NO_MINUS, NO_TURN, SLOWS, classOf, durationsOf, groupOf, isEffect, pickOf, skillTargets, unitOf, type BlockKey, type EffectCond, type EffectKey } from "@/lib/world/engine/effects";
 import { effectText } from "@/lib/world/engine/skillText";
 import { effectOff, validEffect, type EffectWorld } from "@/lib/world/engine/valid";
 import type { Effect, Part } from "@/lib/world/engine/types";
 import { BARS } from "@/lib/world/keys";
 import { CHAR_LIMITS, EFFECT as EL, SKILL as L } from "@/lib/world/limits";
-import { SKILL_CNT, SKILL_COST, checkSkill, skillFits, skillKind } from "@/lib/world/skills";
+import { SKILL_CNT, SKILL_COST, checkSkill, outOfBattle, skillFits, skillKind } from "@/lib/world/skills";
 import { UT } from "@/lib/world/textBond";
 import { BLOCK_NAME, GROUP_NAME, effectName } from "@/lib/world/textEffect";
-import { ACT_NAME } from "@/lib/world/textTime";
+import { ACT_NAME, partsText } from "@/lib/world/textTime";
 import type { CharView, SkillRaw } from "@/lib/world/types";
 import { CountField } from "../Field";
 import { useAct } from "../useAct";
@@ -26,20 +27,23 @@ import world from "../world.module.css";
 import styles from "./char.module.css";
 
 const T = UT.set;
-const TGS = ["me", "pick", "room", "foe1", "foes"] as const;
 const CONDS = ["none", "inBat", "outBat"] as const;
-/** 화면의 효과 한 줄 — 수치 = (숫자나 주사위) + (고르면) 스탯. rest = 이 창에 없는 조각(그대로 남겨요) */
-type Line = { k: EffectKey | ""; pick: string; tg: Effect["tg"]; sign: 1 | -1; kind: "num" | "dice"; v: string; m: number; stat: string; unit: "n" | "p"; dur: Effect["dur"]; durN: string; keep: Partial<Effect>; rest: Part[] };
-const LINE_0: Line = { k: "", pick: "", tg: "me", sign: 1, kind: "num", v: "", m: 6, stat: "", unit: "n", dur: "now", durN: "2", keep: {}, rest: [] };
+/** 화면의 효과 한 줄 — 수치 = 부호 × ((숫자나 주사위) + (고르면) 스탯) — 빼기면 스탯도 같이 빼요(B7). rest = 이 창에 없는 조각(그대로 남겨요 · 뺄 수도 있어요) */
+type Line = { k: EffectKey | ""; pick: string; tg: Effect["tg"]; tgN: string; sign: 1 | -1; kind: "num" | "dice"; v: string; m: number; stat: string; unit: "n" | "p"; dur: Effect["dur"]; durN: string; keep: Partial<Effect>; rest: Part[] };
+const LINE_0: Line = { k: "", pick: "", tg: "me", tgN: "3", sign: 1, kind: "num", v: "", m: 6, stat: "", unit: "n", dur: "now", durN: "2", keep: {}, rest: [] };
+/** 고르는 목록 — 지금 값이 목록에 없으면(전에 붙인 것) 그것까지 보여 줘요 */
+const withNow = <T extends string>(list: readonly T[], now: T): readonly T[] => (list.includes(now) ? list : [...list, now]);
+const isMany = (tg: Effect["tg"]): tg is "picks" | "foeN" => tg === "picks" || tg === "foeN";
 const digits = (s: string, max: number) => s.replace(/[^0-9]/g, "").slice(0, max);
 
 function lineOf(raw: unknown): Line {
   const e = raw as Effect;
   if (!e || !isEffect(e.k)) return LINE_0;
   const base = e.parts.find((p) => p.kind === "num" || p.kind === "dice");
-  const stat = e.parts.find((p) => p.kind === "stat" && p.sign === 1 && (p.mul ?? 1) === 1 && (p.who ?? "me") === "me");
+  // 전에 "− 숫자 + 스탯"으로 저장된 것의 스탯은 부호가 달라서 이 창에 없는 조각으로 남아요(값은 그대로 — B7)
+  const stat = e.parts.find((p) => p.kind === "stat" && (!base || p.sign === base.sign) && (p.mul ?? 1) === 1 && (p.who ?? "me") === "me");
   return {
-    k: e.k, pick: e.pick, tg: e.tg, sign: base?.sign ?? 1, kind: base?.kind === "dice" ? "dice" : "num", v: base ? String(base.v) : "", m: base?.m ?? 6, stat: stat ? String(stat.v) : "", unit: e.unit,
+    k: e.k, pick: e.pick, tg: e.tg, tgN: String(e.tgN ?? 3), sign: base?.sign ?? stat?.sign ?? 1, kind: base?.kind === "dice" ? "dice" : "num", v: base ? String(base.v) : "", m: base?.m ?? 6, stat: stat ? String(stat.v) : "", unit: e.unit,
     // 전에 "N턴"으로 붙인 제작 · 상점 효과는 서버가 읽는 대로 "다음 N번"으로 보여요
     ...(e.dur === "turn" && NO_TURN.has(e.k) ? { dur: "next" as const, durN: String(Math.min(EL.uses.max, e.durN ?? 1)) } : { dur: e.dur, durN: String(e.durN ?? (e.dur === "next" ? 1 : 2)) }),
     keep: { min: e.min, max: e.max }, rest: e.parts.filter((p) => p !== base && p !== stat),
@@ -47,8 +51,8 @@ function lineOf(raw: unknown): Line {
 }
 function effectOfLine(l: Line, cond: EffectCond): unknown {
   if (!l.k) return null;
-  const parts: Part[] = unitOf(l.k) === "x" ? [] : [...(l.v ? [l.kind === "dice" ? { sign: l.sign, kind: "dice" as const, v: Number(l.v), m: l.m } : { sign: l.sign, kind: "num" as const, v: Number(l.v) }] : []), ...(l.stat ? [{ sign: 1 as const, kind: "stat" as const, v: l.stat, mul: 1, who: "me" as const }] : []), ...l.rest];
-  return { k: l.k, pick: pickOf(l.k) ? l.pick : "", tg: l.dur === "always" ? "me" : l.tg, parts, min: l.keep.min ?? null, max: l.keep.max ?? null, unit: unitOf(l.k) === "p" ? "p" : unitOf(l.k) === "n" ? l.unit : "n", dur: l.dur, ...(l.dur === "turn" || l.dur === "hour" || l.dur === "next" ? { durN: Number(l.durN) } : {}), cond };
+  const parts: Part[] = unitOf(l.k) === "x" ? [] : [...(l.v ? [l.kind === "dice" ? { sign: l.sign, kind: "dice" as const, v: Number(l.v), m: l.m } : { sign: l.sign, kind: "num" as const, v: Number(l.v) }] : []), ...(l.stat ? [{ sign: l.sign, kind: "stat" as const, v: l.stat, mul: 1, who: "me" as const }] : []), ...l.rest];
+  return { k: l.k, pick: pickOf(l.k) ? l.pick : "", tg: l.dur === "always" ? "me" : l.tg, ...(l.dur !== "always" && isMany(l.tg) ? { tgN: Number(l.tgN) } : {}), parts, min: l.keep.min ?? null, max: l.keep.max ?? null, unit: unitOf(l.k) === "p" ? "p" : unitOf(l.k) === "n" ? l.unit : "n", dur: l.dur, ...(l.dur === "turn" || l.dur === "hour" || l.dur === "next" ? { durN: Number(l.durN) } : {}), cond };
 }
 
 /** 이름 붙은 고르는 칸 */
@@ -81,7 +85,7 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
   const [n, setN] = useState(raw?.n || (c.skillRaws.length ? "" : c.skill?.n) || "");
   const [eff, setEff] = useState<Line[]>(() => (raw?.eff.length ? raw.eff.map(lineOf) : [LINE_0]));
   const [cond, setCond] = useState<EffectCond>(() => (raw?.eff[0] as Effect | undefined)?.cond ?? "none");
-  const [use, setUse] = useState<Omit<SkillRaw, "n" | "eff" | "cntN" | "costN" | "stack"> & { cntN: string; costN: string; stack: string }>(() => ({ cnt: raw?.cnt ?? "bat", cntN: String(raw?.cntN ?? 1), cost: raw?.cost ?? "none", costB: raw?.costB ?? "hp", costI: raw?.costI ?? "", costA: raw?.costA ?? "explore", costN: String(raw?.costN ?? 5), stack: String(raw?.stack ?? L.stack0) }));
+  const [use, setUse] = useState<Omit<SkillRaw, "n" | "eff" | "cntN" | "costN" | "stack"> & { cntN: string; costN: string; stack: string }>(() => ({ cnt: raw?.cnt ?? "inf", cntN: String(raw?.cntN ?? 1), cost: raw?.cost ?? "none", costB: raw?.costB ?? "hp", costI: raw?.costI ?? "", costA: raw?.costA ?? "explore", costN: String(raw?.costN ?? 5), stack: String(raw?.stack ?? L.stack0) }));
   const [dirty, setDirty] = useState(false);
   const put = (i: number, o: Partial<Line>) => (setDirty(true), setEff((a) => a.map((x, j) => (j === i ? { ...x, ...o } : x))));
   const set = (o: Partial<typeof use>) => (setDirty(true), setUse((x) => ({ ...x, ...o })));
@@ -93,8 +97,8 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
     const kind = pickOf(k);
     const durs = durationsOf("skill", k);
     put(i, {
-      k, pick: kind === "stat" ? (c.rules.stats[0]?.id ?? "") : kind === "trait" ? (c.rules.traits[0]?.id ?? "") : kind === "block" ? BLOCKS[0] : kind === "act" ? "explore" : kind === "gauge" ? (gauges[0]?.id ?? "") : "",
-      unit: unitOf(k) === "p" ? "p" : "n", dur: durs[0]!, durN: durs[0] === "next" ? "1" : "2", rest: [], keep: {}, tg: classOf(k) === "one" && k === "hp" ? "pick" : "me",
+      k, pick: kind === "stat" ? (c.rules.stats[0]?.id ?? "") : kind === "trait" ? (c.rules.traits[0]?.id ?? "") : kind === "block" ? BLOCK_PICKS[0]! : kind === "act" ? "explore" : kind === "gauge" ? (gauges[0]?.id ?? "") : "",
+      unit: unitOf(k) === "p" ? "p" : "n", dur: durs[0]!, durN: durs[0] === "next" ? "1" : "2", rest: [], keep: {}, tg: k === "hp" ? "pick" : skillTargets(k)[0]!, ...(NO_MINUS.has(k) ? { sign: 1 } : {}),
     });
   };
   const always = eff.length > 0 && eff.every((e) => e.k && e.dur === "always");
@@ -107,7 +111,11 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
   const good = read.flatMap((r) => (r?.ok ? [r.value] : []));
   const nameOf = (id: string) => gauges.find((g) => g.id === id)?.n ?? "";
   const sum = good.map((e) => effectText(e, c.rules, nameOf)).join(" + ");
-  const why = checked.ok ? "" : checked.why === "n" ? T.why.n : checked.why === "mix" ? T.why.mix : checked.why === "cost" ? (use.cost === "item" && !use.costI ? T.why.item : T.why.val) : eff.some((e) => !e.k) ? T.why.k : read.some((r) => r && !r.ok && r.why.includes("pick")) ? T.why.pick : T.why.val;
+  // 효과 줄에서 걸린 까닭 — 줄이 아직 덜 채워졌으면 그 안내가 먼저
+  const fault = !checked.ok && checked.fault ? (T.why as Partial<Record<string, string>>)[checked.fault] : undefined;
+  const kind = checked.ok ? skillKind(checked.value, checked.value.eff) : null;
+  const noBat = !always && good.length > 0 && good.every((e) => outOfBattle(e.k)) && (use.cnt === "bat" || cond === "inBat");
+  const why = checked.ok ? "" : checked.why === "n" ? T.why.n : checked.why === "mix" ? T.why.mix : checked.why === "aim" ? T.why.aim : checked.why === "cost" ? (use.cost === "item" && !use.costI ? T.why.item : T.why.val) : eff.some((e) => !e.k) ? T.why.k : fault ?? T.why.val;
   const go = async () => {
     if (busy || !checked.ok) return;
     setBusy(true);
@@ -142,7 +150,7 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
         {eff.map((e, i) => {
           const kind = e.k ? pickOf(e.k) : null;
           const u = e.k ? unitOf(e.k) : "x";
-          const picks = kind === "stat" ? c.rules.stats.map((s) => [s.id, s.n]) : kind === "trait" ? c.rules.traits.map((s) => [s.id, s.n]) : kind === "block" ? BLOCKS.map((b) => [b, BLOCK_NAME[b]]) : kind === "act" ? ACTS.map((a) => [a, ACT_NAME[a]]) : kind === "gauge" ? gauges.map((g) => [g.id, g.n]) : [];
+          const picks = kind === "stat" ? c.rules.stats.map((s) => [s.id, s.n]) : kind === "trait" ? c.rules.traits.map((s) => [s.id, s.n]) : kind === "block" ? withNow(BLOCK_PICKS, (e.pick || "all") as BlockKey).map((b) => [b, BLOCK_NAME[b]]) : kind === "act" ? ACTS.map((a) => [a, ACT_NAME[a]]) : kind === "gauge" ? gauges.map((g) => [g.id, g.n]) : [];
           return (
             <fieldset key={i} className={styles.effLine} data-testid={`skill-eff-${i}`}>
               <legend>{T.line(i + 1)}</legend>
@@ -172,8 +180,8 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
                   </Pick>
                 ) : null}
                 {e.k ? (
-                  <Pick label={T.dur} value={e.dur} onChange={(dur) => put(i, { dur: dur as Effect["dur"], ...((dur === "next") !== (e.dur === "next") ? { durN: dur === "next" ? "1" : "2" } : {}) })} testId="eff-dur">
-                    {durationsOf("skill", e.k).map((d) => (
+                  <Pick label={T.dur} value={e.dur} onChange={(dur) => put(i, { dur: dur as Effect["dur"], ...(dur === "always" && e.kind === "dice" ? { kind: "num", v: "" } : {}), ...((dur === "next") !== (e.dur === "next") ? { durN: dur === "next" ? "1" : "2" } : {}) })} testId="eff-dur">
+                    {withNow(durationsOf("skill", e.k), e.dur).map((d) => (
                       <option key={d} value={d}>
                         {T.durs[d as keyof typeof T.durs]}
                       </option>
@@ -183,22 +191,23 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
                 {e.dur === "turn" || e.dur === "hour" || (e.k && e.dur === "next") ? <Num label={T.durN[e.dur]} value={e.durN} max={2} onChange={(durN) => put(i, { durN })} testId="eff-durn" /> : null}
                 {e.k && e.dur !== "always" ? (
                   <Pick label={T.tg} value={e.tg} onChange={(tg) => put(i, { tg: tg as Effect["tg"] })} testId="eff-tg">
-                    {TGS.map((t) => (
+                    {withNow(skillTargets(e.k), e.tg).map((t) => (
                       <option key={t} value={t}>
-                        {T.tgs[t]}
+                        {T.tgs[t as keyof typeof T.tgs] ?? t}
                       </option>
                     ))}
                   </Pick>
                 ) : null}
+                {e.k && e.dur !== "always" && isMany(e.tg) ? <Num label={T.tgN[e.tg]} value={e.tgN} max={2} onChange={(tgN) => put(i, { tgN })} testId="eff-tgn" /> : null}
                 {u !== "x" ? (
                   <>
                     <Pick label={T.val} value={String(e.sign)} onChange={(x) => put(i, { sign: x === "-1" ? -1 : 1 })} testId="eff-sign">
                       <option value="1">{T.plus}</option>
-                      <option value="-1">{T.minus}</option>
+                      {e.k && NO_MINUS.has(e.k) && e.sign === 1 ? null : <option value="-1">{T.minus}</option>}
                     </Pick>
                     <Pick label={T.how} value={e.kind} onChange={(x) => put(i, { kind: x === "dice" ? "dice" : "num", v: "" })} testId="eff-kind">
                       <option value="num">{T.num}</option>
-                      <option value="dice">{T.dice}</option>
+                      {e.dur === "always" && e.kind !== "dice" ? null : <option value="dice">{T.dice}</option>}
                     </Pick>
                     <Num label={e.kind === "dice" ? T.diceN : T.num} value={e.v} max={e.kind === "dice" ? 2 : 3} onChange={(v) => put(i, { v })} testId="eff-v" />
                     {e.kind === "dice" ? (
@@ -216,8 +225,8 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
                         <option value="p">{T.unit.p}</option>
                       </Pick>
                     ) : null}
-                    <Pick label={T.stat} value={e.stat} onChange={(stat) => put(i, { stat })} testId="eff-stat">
-                      <option value="">{T.noStat}</option>
+                    <Pick label={e.sign < 0 ? T.statMinus : T.stat} value={e.stat} onChange={(stat) => put(i, { stat })} testId="eff-stat">
+                      <option value="">{e.sign < 0 ? T.noStatMinus : T.noStat}</option>
                       {c.rules.stats.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.n}
@@ -227,6 +236,16 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
                   </>
                 ) : null}
               </div>
+              {e.dur === "turn" ? <p className={world.small} data-testid="eff-turn-say">{T.turnSay}</p> : null}
+              {e.k && SLOWS.has(e.k) ? <p className={world.small}>{T.slowSay}</p> : null}
+              {e.rest.length ? (
+                <p className={world.small} data-testid="eff-rest">
+                  {T.rest(partsText({ parts: e.rest, unit: e.unit }, c.rules))}{" "}
+                  <Button onClick={() => put(i, { rest: [] })} data-testid="eff-rest-del">
+                    {T.restDel}
+                  </Button>
+                </p>
+              ) : null}
               {eff.length > 1 ? (
                 <Button onClick={() => (setDirty(true), setEff((a) => a.filter((_, j) => j !== i)))} data-testid="eff-del">
                   {T.del}
@@ -301,7 +320,16 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
         <p className={styles.say} data-testid="skill-sum">
           {sum ? T.sum(sum) : T.sumNone}
         </p>
-        {checked.ok && skillKind(checked.value, checked.value.eff) === "bat" ? <p className={world.small}>{T.bat}</p> : null}
+        {kind === "later" || kind === "bat" ? (
+          <p className={world.small} data-testid="skill-set-kind">
+            {kind === "later" ? T.later : T.bat}
+          </p>
+        ) : null}
+        {noBat ? (
+          <p className={world.small} data-testid="skill-set-nobat">
+            {T.noBat}
+          </p>
+        ) : null}
         {why ? (
           <p className={world.err} data-testid="skill-set-why">
             {why}

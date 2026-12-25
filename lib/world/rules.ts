@@ -9,7 +9,7 @@
  * - 화면과 서버가 같은 함수를 써요.
  */
 import { lineText } from "./text-clean";
-import { ACTS, TRAIT_EFFECTS, unitOf, type EffectKey } from "./engine/effects";
+import { ACTS, TRAIT_EFFECTS, groupOf, unitOf, type EffectKey } from "./engine/effects";
 import { BARS, EQ_KINDS, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
 import { BAG, BAR, EFFECT, RULE_LIMITS as R, SKILL, TIME } from "./limits";
 
@@ -111,15 +111,20 @@ const withDesc = (r: Record<string, unknown>, id: string, n: string) => {
   const d = lineText(r.d ?? "", R.desc);
   return d === null ? null : { id, n, d };
 };
+/**
+ * 판정 보너스의 단위는 숫자뿐이에요(확정 2026-12-25 · D11-W7-5 12-8 ⓒ — %는 아무 일도 안 했어요). 전에 %로 적어 둔 특성은 **읽을 때는 그대로 두고**(특성 목록이 통째로 처음 값이 되지 않게 · 셈에서는 여전히 0)
+ * 특성을 고쳐 저장할 때 "고칠 것"으로 알려요
+ */
+export const oldPct = (t: Pick<TraitDef, "e" | "u">): boolean => t.e !== "" && t.u === "p" && groupOf(t.e) === "roll" && unitOf(t.e) === "N";
 /** 특성 — 효과는 늘 켜져 있는 것만(TRAIT_EFFECTS). 효과 칸이 없던 때의 줄은 "없음"으로 읽어요 */
-const withEffect = (r: Record<string, unknown>, id: string, n: string): TraitDef | null => {
+const withEffect = (r: Record<string, unknown>, id: string, n: string, stored = false): TraitDef | null => {
   const base = withDesc(r, id, n);
   if (!base) return null;
   if (r.e === undefined || r.e === "") return { ...base, e: "", u: "n", v: 1 };
   if (!(TRAIT_EFFECTS as readonly unknown[]).includes(r.e) || typeof r.v !== "number" || !(r.v >= EFFECT.per.min && r.v <= EFFECT.per.max)) return null;
   const e = r.e as EffectKey;
   const only = unitOf(e);
-  if ((only === "p" && r.u !== "p") || (only === "N" && r.u !== "n") || (r.u !== "n" && r.u !== "p")) return null;
+  if ((only === "p" && r.u !== "p") || (only === "N" && r.u !== "n" && !(stored && oldPct({ e, u: r.u as "n" | "p" }))) || (r.u !== "n" && r.u !== "p")) return null;
   return { ...base, e, u: r.u, v: Math.round(r.v * 100) / 100 };
 };
 /** 상태 셋 — 켠 것이 하나는 있어야 해요(시안 "하나 남은 상태는 못 꺼요") */
@@ -152,13 +157,14 @@ function readStart(raw: unknown): StartItem[] | null {
 const int = (x: unknown, min: number, max: number): number | null => (typeof x === "number" && Number.isInteger(x) && x >= min && x <= max ? x : null);
 
 /** 칸 하나의 검사 — 틀리면 null. 총점은 주스탯 수와 같이 봐야 해서 rulesFit이 한 번 더 봐요 */
-export function checkRule(key: RuleKey, raw: unknown): { value: CharRules[RuleKey] } | null {
+/** stored = 이미 저장된 것을 읽는 중(전에 되던 값을 봐줘요 — oldPct) */
+export function checkRule(key: RuleKey, raw: unknown, stored = false): { value: CharRules[RuleKey] } | null {
   const wrap = (v: CharRules[RuleKey] | null) => (v === null ? null : { value: v });
   switch (key) {
     case "stats":
       return wrap(rows<StatDef>(raw, R.stats, R.statName, withDesc));
     case "traits":
-      return wrap(rows<TraitDef>(raw, R.traits, R.traitName, withEffect));
+      return wrap(rows<TraitDef>(raw, R.traits, R.traitName, (r, id, n) => withEffect(r, id, n, stored)));
     case "pf":
       return wrap(rows<PfDef>(raw, R.pf, R.pfName, (r, id, n) => (typeof r.ml === "boolean" ? { id, n, ml: r.ml } : null)));
     case "total":
@@ -213,7 +219,7 @@ export const rulesFit = (r: Pick<CharRules, "stats" | "total">): boolean => r.to
 export function readRules(raw: unknown): CharRules {
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const get = <K extends RuleKey>(k: K): CharRules[K] => {
-    const c = r[k] === undefined ? null : checkRule(k, r[k]);
+    const c = r[k] === undefined ? null : checkRule(k, r[k], true);
     return (c ? c.value : RULES_0[k]) as CharRules[K];
   };
   const stats = get("stats");

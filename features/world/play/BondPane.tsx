@@ -114,17 +114,38 @@ function SkillList(p: SkillsProps) {
 function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill }) {
   const me = got.char.id;
   const [to, setTo] = useState("");
+  const [sel, setSel] = useState<string[]>([]);
   const act = useMake(onDone);
   // 처음에는 나 — 고른 사람이 방을 나가면 다시 나로
   const pick = s.mates.some((m) => m.id === to) ? to : (s.mates.find((m) => m.id === me)?.id ?? s.mates[0]?.id ?? "");
-  const why = k.kind === "always" ? T.why.always : k.why === "skill_bat" ? T.why.bat : k.why === "skill_cnt" ? (k.day ? T.why.cntDay : T.why.cnt) : k.why === "skill_cost" ? T.why.cost : k.why ? whyText(k.why, KT.actFail) : "";
+  // 고른 여러 명 — 그사이 방을 나간 사람 · GM이 줄인 수만큼은 빠져요
+  const many = k.aims > 1;
+  const picks = sel.filter((x) => s.mates.some((m) => m.id === x)).slice(0, k.aims);
+  const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why === "skill_bat" ? T.why.bat : k.why === "skill_cnt" ? (k.day ? T.why.cntDay : T.why.cnt) : k.why === "skill_cost" ? T.why.cost : k.why ? whyText(k.why, KT.actFail) : "";
   return (
     <>
       <SkillPicView name={k.n} file={k.pic} />
       <Facts rows={[...(k.say ? ([[T.textRows.say, k.say]] as const) : []), ...(k.desc ? ([[T.textRows.desc, k.desc]] as const) : []), [T.rows.eff, k.eff], [T.rows.when, k.when], ...(k.cnt ? ([[T.rows.cnt, k.cnt]] as const) : []), ...(k.cost ? ([[T.rows.cost, k.cost]] as const) : []), [T.rows.pic, k.pic ? T.picHas : T.picNone]]} />
       {k.kind === "use" && got.own ? (
         <>
-          {k.aims ? (
+          {many ? (
+            <div className={styles.pickRow}>
+              <small id={`to-${k.id}`} data-testid="skill-to-n">
+                {T.toN(k.aims, picks.length)}
+              </small>
+              <div className={styles.many} data-k="seg" role="group" aria-labelledby={`to-${k.id}`} data-testid="skill-to-many">
+                {s.mates.map((m) => {
+                  const on = picks.includes(m.id);
+                  return (
+                    <button key={m.id} type="button" aria-pressed={on} disabled={!got.can || (!on && picks.length >= k.aims)} onClick={() => setSel(on ? picks.filter((x) => x !== m.id) : [...picks, m.id])} data-testid="skill-to-one">
+                      {s.hpName ? T.toHp(m.n, s.hpName, m.hp) : m.n}
+                    </button>
+                  );
+                })}
+              </div>
+              <small>{T.toHint}</small>
+            </div>
+          ) : k.aims ? (
             <label className={styles.pickRow}>
               <small>{T.to}</small>
               <select className={world.input} value={pick} disabled={!got.can} onChange={(e) => setTo(e.target.value)} data-testid="skill-to">
@@ -137,7 +158,7 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
             </label>
           ) : null}
           <div className={styles.acts} data-full="1">
-            <Button data-k="btn pri" tone="solid" disabled={act.busy || !got.can || !!k.why || (k.aims && !pick)} onClick={() => void act.run(() => w_skill_use(at, me, k.id, k.aims ? pick : null), (r) => r.res?.text ?? T.used(k.n))} data-testid="skill-use">
+            <Button data-k="btn pri" tone="solid" disabled={act.busy || !got.can || !!k.why || (many ? !picks.length : k.aims > 0 && !pick)} onClick={() => void act.run(() => w_skill_use(at, me, k.id, many ? picks : k.aims ? pick : null), (r) => r.res?.text ?? T.used(k.n))} data-testid="skill-use">
               {T.use}
             </Button>
           </div>
