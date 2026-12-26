@@ -34,6 +34,21 @@ export function pushEndpointOk(raw: unknown): raw is string {
   return PUSH_HOSTS.some((h) => (typeof h === "string" ? h === host : h.test(host)));
 }
 
+/** 서비스의 짧은 이름(기록 · 시험 알림의 답에 — 기기 주소는 적지 않으려고) */
+export type PushService = "google" | "apple" | "mozilla" | "windows" | "other";
+export function pushServiceOf(endpoint: string): PushService {
+  let host = "";
+  try {
+    host = new URL(endpoint).hostname;
+  } catch {
+    return "other";
+  }
+  if (host === "fcm.googleapis.com") return "google";
+  if (host === "web.push.apple.com") return "apple";
+  if (host === "updates.push.services.mozilla.com") return "mozilla";
+  return host.endsWith(".notify.windows.com") ? "windows" : "other";
+}
+
 /**
  * 가짜 문이 쓰던 "이 기기의 주소 흉내"(lib/notify/device.ts — `fake-…`) 또는 진짜 서비스 주소.
  * 가짜 문만 흉내 주소를 받아요(서버 문은 진짜 서비스 주소만 — pushEndpointOk).

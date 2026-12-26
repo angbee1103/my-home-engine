@@ -18,7 +18,7 @@ import { deviceEndpoint } from "@/lib/notify/device";
 import { setDevicePref, useDevicePref } from "@/lib/shell/device";
 import { HINT } from "@/lib/text/notify";
 import { openNotifySettings } from "./notifyUi";
-import { usePush } from "./usePush";
+import { usePush, usePushOn } from "./usePush";
 import styles from "./notify.module.css";
 
 /** 띄울지 — 홈 화면이 띠 높이만큼 바탕을 줄이려고 따로 물어요 */
@@ -30,7 +30,8 @@ export function usePushHint(): boolean {
   const endpoint = typeof window === "undefined" ? null : deviceEndpoint();
   const q = useDoor<NotifyPrefsView>("notify_prefs_get", [endpoint], () => notify_prefs_get(endpoint), can && !off);
   const p = q.data?.ok ? q.data.data : null;
-  return can && !off && !!p && !p.push_here && (push.reason === null || push.reason === "push_ios_home");
+  const on = usePushOn(p, push.support);
+  return can && !off && !!p && !on && (push.reason === null || push.reason === "push_ios_home");
 }
 
 export function PushHint() {

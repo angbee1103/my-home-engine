@@ -445,6 +445,13 @@ export const AUTO_BACKUP_EVERY = { everyDays: 7, freshDays: TRASH_DAYS - 7 } as 
 export const BACKUP_LINK = { minutes: 60 } as const;
 export const NOTI_KEEP = { days: 90 } as const;
 export const PUSH_DEVICES = 5;
+/**
+ * 기기 알림을 다시 보내기까지 쉬는 시간(밀리초 · 칸 수 = 다시 보내는 횟수 · 29 문서 4장 4번) — 연결이 끊기거나 429 · 5xx일 때만.
+ * 같은 Topic이라 두 번 닿아도 폰에는 하나만 남아요. Claude가 정함(2026-12-27).
+ */
+export const PUSH_RETRY = { waitsMs: [500, 1500] } as const;
+/** 제어판의 [시험 알림 보내기]를 누를 수 있는 횟수(주인 한 사람 · 29 문서 4장 5번) — Claude가 정함(2026-12-27) */
+export const PUSH_TEST = { tries: 5, minutes: 5 } as const;
 export const LINK_GC = { daysAfterExpiry: 30 } as const;
 export const USAGE_WARN = { ratio: 0.8 } as const;
 /** 저장 공간 한도(연결 점검의 "DB · 사진 저장 공간" 막대 — F21 ②) · 무료 요금제 값이라 바뀔 수 있어요(백엔드 첫머리에 공식 문서로 다시 · D8 9장 A2) */

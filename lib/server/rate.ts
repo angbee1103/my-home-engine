@@ -15,7 +15,7 @@ import { ensureSecret } from "./secrets";
  */
 
 /** 무엇을 세나 — DB에 적는 이름이라 배포 뒤 바꾸지 않아요(새 종류는 끝에 더해요) */
-export const RATE_KINDS = ["login", "postpw", "reset", "join", "comment", "setup", "pwchange", "login_ip", "postpw_ip", "upload_ip", "upload_ip_backup", "join_try"] as const;
+export const RATE_KINDS = ["login", "postpw", "reset", "join", "comment", "setup", "pwchange", "login_ip", "postpw_ip", "upload_ip", "upload_ip_backup", "join_try", "push_test"] as const;
 export type RateKind = (typeof RATE_KINDS)[number];
 
 async function keyHash(db: Db | Tx, kind: RateKind, key: string): Promise<string> {

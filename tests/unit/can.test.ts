@@ -257,6 +257,7 @@ describe("기기 알림(X1-14)", () => {
     expect(show(can({ ...P.멤1, keepLogin: true }, "push.enable"))).toBe("ok");
     expect(show(can(P.손, "push.enable"))).toBe("hidden");
   });
+  expectRow("시험 알림 보내기는 주인만(Z38-owner)", (v) => can(v, "push.test"), { 손: "hidden", 대: "hidden", 세: "hidden", 멤1: "hidden", 멤2: "hidden", 공: "hidden", 주: "ok" });
 });
 
 describe("정답지에 없는 일", () => {

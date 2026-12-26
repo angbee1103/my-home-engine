@@ -40,7 +40,7 @@ import { placed_sticker_add, placed_sticker_clear, placed_sticker_list, placed_s
 import { link_banner_create, link_banner_delete, link_banner_move, link_banner_update, my_banner_set } from "./links";
 import { trash_empty, trash_list, trash_purge, trash_restore } from "./trash";
 import { account_leave, account_nickname, account_password, my_account } from "./me";
-import { notify_count, notify_list, notify_prefs_get, notify_prefs_set, notify_read, push_device_add, push_device_remove } from "./notify";
+import { notify_count, notify_list, notify_prefs_get, notify_prefs_set, notify_read, push_device_add, push_device_remove, push_test } from "./notify";
 import { health_check, notice_band, notice_list, notice_read, version_info } from "./ops";
 import { backup_make, backup_remind_set, backup_status } from "./backup";
 import { backup_import, backup_preview, backup_restore, backup_restore_preview, backup_stage } from "./backupImport";
@@ -248,6 +248,7 @@ export const DOORS: DoorList = {
   notify_prefs_set,
   push_device_add,
   push_device_remove,
+  push_test,
   version_info,
   notice_list,
   notice_band,

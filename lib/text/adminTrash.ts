@@ -5,9 +5,9 @@
  */
 
 import { ENGINE_NAME } from "@/lib/config/keys";
-import { AUTO_BACKUP_KEEP, BACKUP_REMIND, TRASH_DAYS } from "@/lib/config/limits";
+import { AUTO_BACKUP_KEEP, BACKUP_REMIND, PUSH_TEST, TRASH_DAYS } from "@/lib/config/limits";
 import type { BoardKind } from "@/lib/config/keys";
-import { josa } from "./josa";
+import { josa, withJosa } from "./josa";
 
 /** 휴지통 줄의 종류 이름(시안 TR0 — 글 · 사진 · 댓글 · 게시판 · 위젯 · 세션 · 메모 · 페어 · 프로필 · 할 일) */
 export const TRASH_KIND: Record<BoardKind, string> = { posting: "글", album: "사진", memo: "메모", pair: "페어", card: "프로필", todo: "할 일", session: "세션", world: "세계" };
@@ -174,6 +174,22 @@ export const ADMIN_TRASH = {
     dailyStep: { notes: "알림", trash: "휴지통 정리", expired: "만료 정리", old_rows: "오래된 기록", files: "파일 정리", backup: "자동 백업", notice: "공지 읽기" },
     dbsizeWarn: (pct: number) => `${pct}%를 썼어요 · 무료 DB는 넘으면 쓰기가 막혀요. 오래된 로그 · 세션을 정리하거나 유료 요금제를 봐 주세요.`,
     dbBar: "DB 쓴 양",
+    /** 시험 알림 보내기(주인만 · 2026-12-27 · 29 문서 4장 5번) — 지금 이 기기로 보내고 서비스의 답을 한 줄로 */
+    pushTest: {
+      button: "시험 알림 보내기",
+      sending: "보내는 중이에요…",
+      row: "시험 알림 (이 기기)",
+      service: { google: "구글", apple: "애플", mozilla: "모질라", windows: "윈도우", other: "알림 서비스" },
+      ok: (s: string, status: number, tries: number) => `${withJosa(s, "이/가")} 받았어요 (${status}${tries > 1 ? ` · ${tries}번째에` : ""}) · 곧 이 기기에 떠요`,
+      gone: (s: string, status: number) => `${withJosa(s, "이/가")} 이제 없는 기기라고 했어요 (${status}) · 알림 설정 › 받는 방법에서 다시 켜 주세요`,
+      refused: (s: string, status: number) => `${withJosa(s, "이/가")} 거절했어요 (${status})`,
+      unreached: (s: string, why: string) => `${s}에 닿지 못했어요 (${why})`,
+      off: "이 기기는 기기 알림을 안 켰어요 · 알림 설정 › 받는 방법에서 켜 주세요",
+      denied: "이 기기의 알림 허용이 꺼져 있어요 · 폰(브라우저) 설정에서 허용해 주세요",
+      fake: "가짜 자료라 실제로 보내지 않아요",
+      flood: `${PUSH_TEST.minutes}분에 ${PUSH_TEST.tries}번까지예요 · 잠시 뒤 다시 눌러 주세요`,
+      failed: "답을 받지 못했어요 · 다시 눌러 주세요",
+    },
     usageLinks: "사용량 보러 가기",
     usageLinksHint: "한 달에 한 번 봐 주세요(주인에게 달마다 알림이 가요). 각 서비스에 로그인한 화면이 열려요.",
     usageSupabase: "Supabase 사용량 (DB · 나가는 양)",

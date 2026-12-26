@@ -143,6 +143,11 @@
   overflow-wrap: anywhere;
 }
 
+/* 답이 문장인 줄(시험 알림) — 이름 아래로 글이 넉넉히 내려가게 */
+.chkWrap {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
 .w {
   color: var(--c-warn);
   font-weight: 700;

@@ -215,6 +215,47 @@ export async function subscribeDevice(key: string): Promise<SubscribeResult> {
   return { ok: true, sub: { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } } };
 }
 
+/** 이 기기에 적어 둔 주소를 바꿔요(null = 지움) */
+export function rememberEndpoint(endpoint: string | null): void {
+  memoryEndpoint = endpoint;
+  try {
+    if (endpoint) window.localStorage.setItem(LOCAL_KEYS.device.name, endpoint);
+    else window.localStorage.removeItem(LOCAL_KEYS.device.name);
+  } catch {
+    /* 저장소가 막혀 있으면 이 탭이 열려 있는 동안만 */
+  }
+}
+
+/** 브라우저가 지금 쓰는 기기 알림 주소 — null = 구독이 없음 · "unknown" = 못 읽음(서비스 워커가 아직 없음 · 답이 없음) */
+export async function currentEndpoint(): Promise<string | null | "unknown"> {
+  try {
+    const reg = await workerReady();
+    if (!reg) return "unknown";
+    const sub = await within(reg.pushManager.getSubscription(), WAIT.current);
+    return sub === "time" ? "unknown" : (sub?.endpoint ?? null);
+  } catch {
+    return "unknown";
+  }
+}
+
+/** 이 기기에서 (지금 로그인한 사람이) 기기 알림을 켠 표 — 값은 서버의 공개 열쇠 · 없으면 null */
+export function pushMark(): string | null {
+  try {
+    return window.localStorage.getItem(LOCAL_KEYS.pushOn.name);
+  } catch {
+    return null;
+  }
+}
+/** 켠 표 적기(key = 서버의 공개 열쇠) · 지우기(null — [끔]) */
+export function setPushMark(key: string | null): void {
+  try {
+    if (key) window.localStorage.setItem(LOCAL_KEYS.pushOn.name, key);
+    else window.localStorage.removeItem(LOCAL_KEYS.pushOn.name);
+  } catch {
+    /* 저장소가 막혀 있으면 다시 맞추기를 안 할 뿐이에요 */
+  }
+}
+
 /** 이 기기의 구독을 풀어요(기기 알림 끄기 — 서버의 줄은 push_device_remove가 지워요) */
 export async function unsubscribeDevice(): Promise<void> {
   try {

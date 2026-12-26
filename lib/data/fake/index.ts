@@ -39,7 +39,7 @@ export { link_banner_create, link_banner_update, link_banner_move, link_banner_d
 export { placed_sticker_list, placed_sticker_add, placed_sticker_update, placed_sticker_order, placed_sticker_remove, placed_sticker_clear } from "./stickers";
 export { backup_status, backup_remind_set, backup_make, backup_preview, backup_import, backup_restore_preview, backup_restore, trash_empty } from "./backup";
 export { version_info, notice_list, notice_band, notice_read, health_check } from "./notice";
-export { notify_list, notify_count, notify_read, notify_prefs_get, notify_prefs_set, push_device_add, push_device_remove } from "./notify";
+export { notify_list, notify_count, notify_read, notify_prefs_get, notify_prefs_set, push_device_add, push_device_remove, push_test } from "./notify";
 export { calendar_month, calendar_sticker_days, calendar_event_create, calendar_event_update, calendar_event_delete, calendar_color_set, calendar_sticker_set, calendar_sticker_look, calendar_memo_set, sticker_list, sticker_add, sticker_delete } from "./calendar";
 
 /** 로그아웃 — 로그인 표시와 비밀번호 통과표를 지워요 · 이 기기(endpoint)의 기기 알림 줄도 — 로그아웃하는 사람 것만(D8 4-5 · F23 다-01) */

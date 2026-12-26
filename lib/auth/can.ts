@@ -225,7 +225,8 @@ const DELEGATED = {
 /** notice.band = 홈 첫 화면의 보안 공지 띠(D8 7-3 "보안 공지는 주인에게 홈 첫 화면에도" — F21 ②) */
 /** notify.owner_ops = 주인에게만 가는 알림(공동 작성자가 백업을 만들거나 가져옴 · 다시 정하기 코드를 만듦 · 저장 공간 — D8 4-2 · F22) */
 /** backup.no_owner_note = 백업을 만들어도 "주인에게 알림이 가요"가 붙지 않는 사람(= 주인 — 공동 작성자가 하면 주인에게 알림 · D8 4-2 · F23 가-05) */
-const OWNER_ONLY = ["delegate.manage", "audit.view", "notice.band", "notify.owner_ops", "backup.no_owner_note"] as const;
+/** push.test = 제어판 › 버전 · 공지 › 연결 점검의 [시험 알림 보내기](2026-12-27 · 29 문서 4장 5번 · 정답지 Z38-owner) */
+const OWNER_ONLY = ["delegate.manage", "audit.view", "notice.band", "notify.owner_ops", "backup.no_owner_note", "push.test"] as const;
 /** 세계형(V2) — V1에서는 늘 안 보임 */
 const WORLD = ["world.config", "world.create", "world.promote"] as const;
 
