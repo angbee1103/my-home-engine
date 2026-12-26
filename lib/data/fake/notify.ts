@@ -20,7 +20,7 @@ import type { CoBackupWhat, NotifyKind } from "@/lib/config/keys";
 import { endpointShapeOk } from "../pushEndpoint";
 import { canReceive as receives, checkPrefsPatch, prefsKindsFor, prefsRow, readPrefs, wantsKind } from "../notifyRules";
 import { todayKey } from "@/lib/widgets/ddayMath";
-import type { Fail, FakeDb, NotificationRow, NotifyCount, NotifyItem, NotifyPage, NotifyPrefsRow, NotifyPrefsView, NotifyTarget, PostRow, Result } from "../types";
+import type { Fail, FakeDb, NotificationRow, NotifyCount, NotifyItem, NotifyPage, NotifyPrefsRow, NotifyPrefsView, NotifyTarget, PostRow, PushTestView, Result } from "../types";
 import { FORBIDDEN } from "./read";
 import { getDb, mutate } from "./store";
 import { currentViewer, postTarget, viewerFor } from "./targets";
@@ -394,11 +394,12 @@ export async function push_device_add(input: unknown): Promise<Result<{ devices:
   const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   if (!endpointShapeOk(o.endpoint)) return invalid("endpoint");
   const endpoint = o.endpoint;
+  const old = endpointShapeOk(o.old) ? o.old : null; // 이 기기가 전에 쓰던 주소(내 줄만 빼요 · S22-old)
   const ua = typeof o.ua === "string" ? o.ua.slice(0, 60) : "";
   const id = v.id!;
   const now = new Date();
   mutate((db) => {
-    db.push_devices = db.push_devices.filter((p) => p.endpoint !== endpoint); // 같은 기기에 다른 사람이 있었으면 그 줄은 빠져요
+    db.push_devices = db.push_devices.filter((p) => p.endpoint !== endpoint && !(p.endpoint === old && p.member_id === id)); // 같은 기기에 다른 사람이 있었으면 그 줄은 빠져요
     db.push_devices.push({ member_id: id, endpoint, ua, added_at: now.toISOString(), session_until: new Date(now.getTime() + KEEP_DAYS * DAY).toISOString() });
     const mine = db.push_devices.filter((p) => p.member_id === id).sort((a, b) => a.added_at.localeCompare(b.added_at));
     const extra = mine.length - PUSH_DEVICES;
@@ -419,4 +420,12 @@ export async function push_device_remove(endpoint: unknown): Promise<Result<{ de
     db.push_devices = db.push_devices.filter((p) => !(p.member_id === id && p.endpoint === endpoint));
   });
   return done({ devices: getDb().push_devices.filter((p) => p.member_id === id).length });
+}
+
+/** 시험 알림 보내기(주인만 · Z38-owner) — 가짜 자료는 실제로 보내지 않아요(횟수 막기도 서버만). 이 기기를 안 켰으면 그렇다고 */
+export async function push_test(endpoint: unknown): Promise<Result<PushTestView>> {
+  const d = getDb();
+  const v = currentViewer(d);
+  if (!isOk(can(v, "push.test"))) return FORBIDDEN;
+  return done({ state: d.push_devices.some((p) => p.member_id === v.id && p.endpoint === endpoint) ? "fake" : "off" });
 }

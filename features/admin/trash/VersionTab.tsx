@@ -7,6 +7,7 @@
  *   아직 없으면 보이되 막힘 + 까닭) · [오류 정보 복사](비밀번호 · 키 · 아이디 · 홈 주소 · 글 번호는 안 들어가요 — lib/shell/errorInfo).
  * - 연결 점검: [지금 점검하기] → 시안 네 줄 + 더한 네 줄(날마다 하는 정리 · 자동 백업 · 사진 저장 공간 · DB 크기 막대 — USAGE_WARN을 넘으면 경고).
  *   사진 저장소가 안 되면 까닭 한 줄(새 저장소 계정의 인증서 대기 포함 — B14) · 날마다 하는 정리는 덜 된 일 이름까지.
+ *   그 옆의 [시험 알림 보내기]는 홈 주인에게만(PushTest.tsx — 2026-12-27).
  * - 사용량 보러 가기 두 줄(Supabase · Vercel — 24 문서 8장 ① · B14).
  * - 앱 안 공지: 꼬리표(보안 / 안내) · 날짜 · 제목 · 글(**글자로만** — 주소도 누를 수 없는 글자) · [읽음] · [모두 읽음] · 안 읽은 수.
  * 누가: 주인 · 공동 작성자(admin.misc) — 문이 한 번 더 봐요.
@@ -18,13 +19,15 @@ import { useToast } from "@/components/common/toast/ToastProvider";
 import { Card } from "@/features/admin/home/parts";
 import { health_check, notice_list, notice_read, version_info } from "@/lib/data";
 import type { HealthRow, NoticeItem, VersionInfo } from "@/lib/data/types";
-import { useDoor, useRefreshDoors } from "@/lib/data/useDoor";
+import { isOk } from "@/lib/auth/can";
+import { useCan, useDoor, useRefreshDoors } from "@/lib/data/useDoor";
 import { USAGE_LINKS } from "@/lib/config/keys";
 import { errorInfoText } from "@/lib/shell/errorInfo";
 import { ADMIN_TRASH, sizeText } from "@/lib/text/adminTrash";
 import { listDate } from "@/lib/text/date";
 import home from "@/features/admin/home/home.module.css";
 import mem from "@/features/admin/members/members.module.css";
+import { PushTestButton, PushTestRow, usePushTest } from "./PushTest";
 import styles from "./trash.module.css";
 
 const T = ADMIN_TRASH.ver;
@@ -61,6 +64,8 @@ export function VersionTab() {
   const nq = useDoor<NoticeItem[]>("notice_list", [], notice_list);
   const [rows, setRows] = useState<HealthRow[] | null>(null);
   const [checking, setChecking] = useState(false);
+  const mayPush = isOk(useCan()("push.test"));
+  const pushTest = usePushTest();
   const v = vq.data?.ok ? vq.data.data : null;
   const notices = nq.data?.ok ? nq.data.data : [];
   const unread = notices.filter((n) => !n.read).length;
@@ -151,9 +156,13 @@ export function VersionTab() {
             })}
           </div>
         ) : null}
-        <Button className={home.btnSm} style={{ marginTop: 10 }} onClick={() => void runCheck()} disabled={checking} data-testid="ver-check-now">
-          {checking ? T.checking : T.checkNow}
-        </Button>
+        {mayPush && pushTest.line ? <PushTestRow line={pushTest.line} /> : null}
+        <div className={home.lk} style={{ marginTop: 10 }}>
+          <Button className={home.btnSm} onClick={() => void runCheck()} disabled={checking} data-testid="ver-check-now">
+            {checking ? T.checking : T.checkNow}
+          </Button>
+          {mayPush ? <PushTestButton busy={pushTest.busy} run={pushTest.run} /> : null}
+        </div>
         {/* 사용량 보러 가기 두 줄(24 문서 8장 ① · B14) — 각 서비스의 로그인한 화면으로(주소에 우리 홈의 값은 안 실어요) */}
         <h2 className={styles.h3}>{T.usageLinks}</h2>
         <div className={home.lk} data-testid="ver-usage-links">

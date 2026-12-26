@@ -184,3 +184,4 @@ export const notify_prefs_get: typeof Door.notify_prefs_get = remote("notify_pre
 export const notify_prefs_set: typeof Door.notify_prefs_set = remote("notify_prefs_set"); // B13
 export const push_device_add: typeof Door.push_device_add = remote("push_device_add"); // B13
 export const push_device_remove: typeof Door.push_device_remove = remote("push_device_remove"); // B13
+export const push_test: typeof Door.push_test = remote("push_test"); // 시험 알림(주인만 · 2026-12-27)

@@ -325,6 +325,11 @@ export const LOCAL_KEYS = {
    * 로그아웃하면 서버(가짜 문)가 이 주소의 기기 알림 줄을 지워요(D8 4-5).
    */
   device: { name: "v2.device", personal: false },
+  /**
+   * 이 기기에서 지금 로그인한 사람이 기기 알림을 켜 뒀다는 표(값 = 서버의 공개 열쇠 · 2026-12-27 · 29 문서 4장 2번).
+   * 앱을 열 때 주소가 바뀌었으면 이 표가 있을 때만 다시 등록해요. [끔]을 누르거나 로그아웃하면 지워요(그 기기를 저절로 다시 켜지 않게).
+   */
+  pushOn: { name: "v2.pushOn", personal: true },
   /** 기기 알림 첫 안내 줄에서 [나중에]를 눌렀나(F22 · D8 4-5 "그 기기에서 다시 안 떠요" · 기기의 것) */
   pushHintOff: { name: "v2.pushHintOff", personal: false },
 } as const;

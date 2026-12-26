@@ -1,13 +1,13 @@
 import { decrypt, newDevice, reg, type Device } from "./device";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PUSH_DEVICES } from "@/lib/config/limits";
+import { PUSH_DEVICES, PUSH_RETRY, PUSH_TEST } from "@/lib/config/limits";
 import { runDaily } from "@/lib/data/fake/notify";
 import { FAKE_POST_PASSWORD } from "@/lib/data/fake/seed";
 import { _resetAllForTests, getDb, mutate, setSession } from "@/lib/data/fake/store";
-import type { NotifyItem, NotifyPage } from "@/lib/data/types";
+import type { NotifyItem, NotifyPage, PushTestView } from "@/lib/data/types";
 import { dailyCalendarNotes } from "@/lib/server/notify/daily";
 import { _setHashCostForTests } from "@/lib/server/password";
-import { _setPushTransportForTests, sendPushes, type PushTransport } from "@/lib/server/push/send";
+import { _setPushTransportForTests, _setPushWaitsForTests, sendPushes, type PushTransport } from "@/lib/server/push/send";
 import { todayKey } from "@/lib/widgets/ddayMath";
 import { SHEET } from "../access/sheet";
 import type { Person } from "../access/types";
@@ -128,10 +128,12 @@ beforeEach(async () => {
   sent = [];
   answer = () => 201;
   _setPushTransportForTests(stub);
+  _setPushWaitsForTests(PUSH_RETRY.waitsMs.map(() => 1)); // 쉬는 시간만 짧게(횟수는 그대로)
 });
 afterEach(async () => {
   metering = null;
   _setPushTransportForTests(null);
+  _setPushWaitsForTests(null);
   await sql`delete from app.push_devices`;
   await sql`delete from app.calendar_events where id <> all(${events as string[]})`;
   await sql`update app.posts set deleted_at = null where id in ('p-일기-all')`;
@@ -621,10 +623,12 @@ const PROBES: Record<string, () => Promise<void>> = {
   H6: async () => {
     const today = todayKey();
     const o = await as("owner");
+    const made: string[] = []; // 시험 자료의 이달 일정이 마침 오늘이면(달마다 하루) 그 알림도 와서, 여기서 만든 둘만 세요
     for (const alarm of ["all", "me"] as const) {
       const s = (await o.call("calendar_event_create", { start: today, name: `오늘 일정 ${alarm}`, alarm })).body;
       expect(s.ok).toBe(true);
       const id = (s.data as { id: string }).id;
+      made.push(id);
       mutate((db) => {
         db.calendar_events.push({ id, name: `오늘 일정 ${alarm}`, start: today, end: null, color: 0, alarm, by: PERSON_ID.owner! });
       });
@@ -637,7 +641,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     for (const who of ["guest", "pending", "rejected", "world_only", "left", "member1", "member2", "co", "owner"] as const) {
       const id = PERSON_ID[who];
       const want = who === "owner" ? 2 : ["member1", "member2", "co"].includes(who) ? 1 : 0;
-      const rows = id ? await sql`select group_key from app.notifications where to_id = ${id} and kind = 'calendar'` : [];
+      const rows = id ? await sql`select group_key from app.notifications where to_id = ${id} and kind = 'calendar' and ref_id = any(${made})` : [];
       expect(rows.length, `${who} 일정 알림(서버)`).toBe(want);
       expect(id ? fakeGot.has(id) : false, `${who} 일정 알림(가짜)`).toBe(want > 0);
     }
@@ -730,5 +734,180 @@ describe("예산(24 문서 5-1) — B13의 화면 · 버튼", () => {
     expect(overBudget(used[0]![1], BUDGET.idleHour, used[0]![0])).toEqual([]);
     expect(overBudget(used[1]![1], BUDGET.screen, used[1]![0])).toEqual([]);
     for (const [n, u] of used.slice(2)) expect(overBudget(u, BUDGET.action, n)).toEqual([]);
+  });
+});
+
+/* ── PUSH1(2026-12-27 · 29 문서 4장) — 기록 · 급함 · 다시 보내기 · 시험 알림 · 옛 주소 빼기 ─────────── */
+
+const PUSH1: Record<string, () => Promise<void>> = {
+  /* ── Z38-owner: 시험 알림 = 주인만(자기 기기를 켜 둔 사람도 거절) ── */
+  "Z38-owner": async () => {
+    for (const who of ["guest", "pending", "rejected", "world_only", "member1", "co", "left"] as const) {
+      const b = await as(who, "all", true);
+      const d = newDevice();
+      if (!(GUESTY as readonly string[]).includes(who)) {
+        fakeTo(who, true);
+        expect((await both(b, "push_device_add", reg(d))).map((r) => r.ok), `${who} 기기 등록`).toEqual([true, true]);
+      }
+      for (const ep of [d.endpoint, null, "javascript:alert(1)/x"]) await sameAnswer(b, "push_test", [ep], DENY);
+    }
+    expect(sent, "밖으로 보낸 것").toHaveLength(0);
+    expect((await sql`select n from app.rate_counters where kind = 'push_test'`).length, "횟수도 안 셈").toBe(0);
+  },
+
+  /* ── Z38-test: 주인의 이 기기 하나로만 · 답에 주소 0 · 횟수 막기 ── */
+  "Z38-test": async () => {
+    const { d: other } = await deviceFor("member1");
+    const { d: second } = await deviceFor("owner"); // 주인의 다른 기기(다른 로그인)
+    const { b, d } = await deviceFor("owner");
+    const call = async (ep: unknown) => (await b.call("push_test", ep)).body as R;
+    for (const ep of [other.endpoint, second.endpoint, null]) expect(norm(await call(ep)), "이 기기가 아닌 주소").toEqual({ ok: true, data: { state: "off" } });
+    expect(sent).toHaveLength(0);
+    const got = await call(d.endpoint);
+    expect(got.data).toEqual({ state: "ok", service: "google", status: 201, why: null, tries: 1 } satisfies PushTestView);
+    expect(JSON.stringify(got), "답에 주소 · 열쇠 0").not.toMatch(/https:|p256dh|auth/);
+    expect(sent.map((x) => x.endpoint)).toEqual([d.endpoint]);
+    const [home] = await sql`select name from app.home_public`;
+    expect(decrypt(d, sent[0]!.body)).toMatchObject({ t: home!.name, b: "시험 알림이 잘 왔어요", u: "/admin/trash?tab=ver" });
+    expect((await notesOf("owner")).some((n) => n.group_key === "push_test"), "종 모양에는 안 생김").toBe(false);
+    // 횟수 막기 — PUSH_TEST.tries번까지(지금까지 네 번)
+    for (let i = 4; i < PUSH_TEST.tries; i++) expect((await call(d.endpoint)).ok).toBe(true);
+    sent = [];
+    expect(norm(await call(d.endpoint))).toEqual({ ok: false, error: "blocked", reason: "flood" });
+    expect(sent).toHaveLength(0);
+  },
+
+  /* ── S22-old: 바뀐 주소로 다시 등록 — 내 옛 줄만 빠짐 ── */
+  "S22-old": async () => {
+    const { d: mine } = await deviceFor("owner");
+    const { b, d: before } = await deviceFor("member1");
+    const next = newDevice();
+    await sameAnswer(b, "push_device_add", [{ ...reg(next), old: before.endpoint }], { ok: true, data: { devices: 1 } });
+    const rows = async () => (await sql`select endpoint from app.push_devices`).map((r) => r.endpoint as string).sort();
+    expect(await rows()).toEqual([mine.endpoint, next.endpoint].sort());
+    expect(getDb().push_devices.map((p) => p.endpoint).sort()).toEqual([mine.endpoint, next.endpoint].sort());
+    // 남의 기기 주소를 old로 보내도 그 줄은 그대로 · 이상한 값은 없는 셈
+    await sameAnswer(b, "push_device_add", [{ ...reg(next), old: mine.endpoint }], { ok: true, data: { devices: 1 } });
+    await sameAnswer(b, "push_device_add", [{ ...reg(next), old: { x: 1 } }], { ok: true, data: { devices: 1 } });
+    expect(await rows()).toEqual([mine.endpoint, next.endpoint].sort());
+  },
+};
+
+describe("정답지 — PUSH1 줄(기기 알림 고침)", () => {
+  const lines = SHEET.filter((l) => l.since === "PUSH1");
+  it("켠 줄마다 해 보는 일이 있어요", () => {
+    expect(Object.keys(PUSH1).sort()).toEqual(lines.map((l) => l.id).sort());
+  });
+  for (const l of lines) it(`${l.id}: ${l.say}`, async () => PUSH1[l.id]!());
+});
+
+describe("보낸 결과의 기록 · 다시 보내기(29 문서 4장 1 · 3 · 4번)", () => {
+  const M1 = PERSON_ID.member1!;
+  /** 멤버 1에게 한 번 보내고 — 남은 기록과 결과 */
+  async function sendOnce() {
+    const lines: string[] = [];
+    const [r] = await sendPushes(sql, [M1], { origin: ORIGIN, log: (l) => lines.push(l) });
+    return { r: r!, lines };
+  }
+  /** 기록에 있으면 안 되는 것 — 기기 주소 · 사람 번호 · 별명 · 홈 이름 · 글 */
+  async function clean(lines: string[], ...devices: Device[]) {
+    const text = lines.join("\n");
+    const [home] = await sql`select name from app.home_public`;
+    const people = (await sql`select nickname from app.members`).map((r) => r.nickname as string);
+    for (const no of ["https:", "googleapis", M1, home!.name as string, ...people, ...devices.flatMap((d) => [d.endpoint.split("/").pop()!, d.p256dh, d.auth]), "댓글"]) expect(text, `기록에 ${no} 0`).not.toContain(no);
+  }
+
+  it("잘 갔으면 한 줄 — 역할 · 보낸 수 · 서비스와 숫자 · 급함으로 보냄", async () => {
+    const { d } = await deviceFor("member1");
+    const { r, lines } = await sendOnce();
+    expect(r).toMatchObject({ sent: 1, gone: 0, failed: 0 });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^\[push\] role=member devices=1 sent=1 gone=0 failed=0 answers=google:201 tries=1 ms=\d+$/);
+    expect(sent[0]!.headers.Urgency).toBe("high");
+    await clean(lines, d);
+  });
+
+  it("건너뛰면 그 까닭 한 줄 — 기기 없음 · 새 알림 없음 · 볼 수 없는 글 · 방해 금지", async () => {
+    expect((await sendOnce()).lines[0]).toMatch(/^\[push\] role=member skip=no_device ms=\d+$/);
+    const { b } = await deviceFor("member1");
+    await trash("p-일기-all", true);
+    expect((await sendOnce()).lines[0]).toMatch(/skip=unseen/);
+    await trash("p-일기-all", false);
+    await b.call("notify_prefs_set", { dnd: { on: true, from: "00:00", to: "00:00" } });
+    const dnd = await sendOnce();
+    expect(dnd.r.held).toBe(true);
+    expect(dnd.lines[0]).toMatch(/skip=dnd/);
+    await b.call("notify_prefs_set", { dnd: { on: false } });
+    await b.call("notify_read", "all");
+    expect((await sendOnce()).lines[0]).toMatch(/skip=none/);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("연결이 끊기면 두 번까지 다시 — 셋째에 되면 보낸 것 · 같은 Topic", async () => {
+    const { d } = await deviceFor("member1");
+    let n = 0;
+    answer = () => {
+      if (++n < 3) throw Object.assign(new TypeError("fetch failed https://secret.example"), { cause: { code: "ECONNRESET" } });
+      return 201;
+    };
+    const { r, lines } = await sendOnce();
+    expect(r).toMatchObject({ sent: 1, failed: 0 });
+    expect(sent).toHaveLength(1 + PUSH_RETRY.waitsMs.length);
+    expect(new Set(sent.map((x) => x.headers.Topic)).size, "폰에는 하나만").toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("answers=google:201 tries=3");
+    await clean(lines, d);
+  });
+
+  it("끝까지 못 닿으면 실패 한 줄 — 까닭의 짧은 이름만 · 기기 줄은 그대로", async () => {
+    const { d } = await deviceFor("member1");
+    answer = () => {
+      throw Object.assign(new TypeError("fetch failed https://secret.example"), { cause: { code: "ECONNRESET" } });
+    };
+    const { r, lines } = await sendOnce();
+    expect(r).toMatchObject({ sent: 0, gone: 0, failed: 1 });
+    expect(lines[0]).toContain("sent=0 gone=0 failed=1 answers=google:ECONNRESET tries=3");
+    await clean(lines, d);
+    expect((await sql`select 1 from app.push_devices`).length).toBe(1);
+  });
+
+  it("429 · 5xx는 다시 · 400 · 403 · 404 · 410은 한 번만(404 · 410은 줄을 지움)", async () => {
+    for (const [status, tries, gone] of [[429, 3, 0], [500, 3, 0], [503, 3, 0], [400, 1, 0], [403, 1, 0], [404, 1, 1], [410, 1, 1]] as const) {
+      await sql`delete from app.push_devices`;
+      await deviceFor("member1");
+      sent = [];
+      answer = () => status;
+      const { r, lines } = await sendOnce();
+      expect(sent, `${status} 보낸 횟수`).toHaveLength(tries);
+      expect(r, String(status)).toMatchObject({ sent: 0, gone, failed: 1 - gone });
+      expect(lines[0]).toContain(`answers=google:${status} tries=${tries}`);
+      expect((await sql`select 1 from app.push_devices`).length, `${status} 뒤 기기 줄`).toBe(1 - gone);
+    }
+  });
+
+  it("기기 둘 가운데 하나만 실패해도 다른 하나는 가고 한 줄에 같이", async () => {
+    const { b, d: a } = await deviceFor("member1");
+    const c = newDevice("web.push.apple.com");
+    expect((await b.call("push_device_add", reg(c))).body.ok).toBe(true);
+    answer = (ep) => (ep === a.endpoint ? 403 : 201);
+    const { r, lines } = await sendOnce();
+    expect(r).toMatchObject({ sent: 1, failed: 1 });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("devices=2 sent=1 gone=0 failed=1 answers=google:403,apple:201 tries=1,1");
+    await clean(lines, a, c);
+  });
+
+  it("시험 알림의 답: 없는 기기(410 — 줄도 지움) · 거절 · 못 닿음", async () => {
+    const { b, d } = await deviceFor("owner");
+    const test = async () => ((await b.call("push_test", d.endpoint)).body as { data: PushTestView }).data;
+    answer = () => 403;
+    expect(await test()).toEqual({ state: "refused", service: "google", status: 403, why: null, tries: 1 });
+    answer = () => {
+      throw Object.assign(new Error("x"), { name: "TimeoutError" });
+    };
+    expect(await test()).toEqual({ state: "unreached", service: "google", status: null, why: "TimeoutError", tries: 3 });
+    answer = () => 410;
+    expect(await test()).toEqual({ state: "gone", service: "google", status: 410, why: null, tries: 1 });
+    expect(await test()).toEqual({ state: "off" });
   });
 });

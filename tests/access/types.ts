@@ -57,7 +57,7 @@ export type Line = {
   /** 쉬운 말 한 줄 — 실패했을 때 보고에 그대로 실어요 */
   say: string;
   /**
-   * 어느 묶음에서 켰나(B0 ~ B16) · SEC1 = V1 보안 점검 1차에서 찾아 고친 것(27 문서 2장 — 해 보는 일은 tests/db/sec1.test.ts)
+   * 어느 묶음에서 켰나(B0 ~ B16) · SEC1 = V1 보안 점검 1차에서 찾아 고친 것(27 문서 2장 — 해 보는 일은 tests/db/sec1.test.ts) · PUSH1 = 기기 알림 고침(29 문서)
    * 세계형은 W큰단계-차례(W0-3 · W1-1 …) — 계획은 worldPlan.ts
    */
   since: string;

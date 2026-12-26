@@ -128,6 +128,25 @@ test("버전 · 공지: 새 버전 · 지금 점검하기(일곱 줄 · 저장 �
   await expect(page.getByTestId("notice-unread")).toHaveCount(0);
 });
 
+test("연결 점검의 [시험 알림 보내기]는 주인에게만 · 안 켠 기기면 그렇다고 한 줄", async ({ page }) => {
+  await page.goto("/");
+  await become(page, "공동 작성자");
+  await page.goto("/admin/trash?tab=ver");
+  await expect(page.getByTestId("ver-check-now")).toBeVisible();
+  await expect(page.getByTestId("ver-push-test")).toHaveCount(0);
+  await become(page, "주인");
+  await page.goto("/admin/trash?tab=ver");
+  await expect(page.getByTestId("ver-push-test-line")).toHaveCount(0);
+  await page.getByTestId("ver-push-test").click();
+  await expect(page.getByTestId("ver-push-test-line")).toContainText("기기 알림을 안 켰어요");
+  await page.getByTestId("ver-check-now").click();
+  await expect(page.getByTestId("ver-check-db")).toBeVisible();
+  await expect(page.getByTestId("ver-push-test-line")).toBeVisible();
+  expect(await horizontalOverflow(page)).toBe(0);
+  expect(await unnamedControls(page)).toEqual([]);
+  if (page.viewportSize()!.width < 500) expect(await smallTargets(page)).toEqual([]);
+});
+
 test("내 정보: 멤버는 내가 지운 것을 그 자리에서 되살려요", async ({ page }, info) => {
   pcOnly(info);
   await page.goto("/");

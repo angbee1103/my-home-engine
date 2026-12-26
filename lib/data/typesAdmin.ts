@@ -15,6 +15,7 @@ import type {
 import type { Blocks } from "@/lib/richtext/blocks";
 import type { ImageRef } from "@/lib/media/refs";
 import type { CardVersion } from "./card";
+import type { PushService } from "./pushEndpoint";
 import type { SortKey } from "./sort";
 import type { AutoBackupRow, BackupLogRow, BoardRow, CalendarEventRow, CalendarStickerRow, DdayRow, DraftData, JoinMode, PostRow, ThemeRow } from "./types";
 
@@ -357,6 +358,16 @@ export type HealthRow = {
   why?: "missing" | "write" | "read" | "cert";
   fails?: DailyStep[];
 };
+
+/**
+ * [시험 알림 보내기]의 답(연결 점검 칸 · 주인만 · 29 문서 4장 5번) — 이 기기의 기기 알림 서비스가 뭐라고 했나.
+ * off = 이 기기는 기기 알림을 안 켬 · ok = 받음 · gone = 이제 없는 기기(404 · 410 — 서버의 줄도 지움) ·
+ * refused = 거절(그 밖의 숫자) · unreached = 서비스에 못 닿음(why = 오류의 짧은 이름) · fake = 가짜 자료라 안 보냄
+ */
+export type PushTestView =
+  | { state: "off" }
+  | { state: "fake" }
+  | { state: "ok" | "gone" | "refused" | "unreached"; service: PushService; status: number | null; why: string | null; tries: number };
 
 /* ── 알림(F22) — 화면이 받는 모양 ─────────────────────────── */
 

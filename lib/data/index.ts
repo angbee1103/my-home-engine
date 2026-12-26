@@ -300,3 +300,5 @@ export const notify_prefs_get = call("notify_prefs_get");
 export const notify_prefs_set = call("notify_prefs_set");
 export const push_device_add = call("push_device_add");
 export const push_device_remove = call("push_device_remove");
+/** 시험 알림 보내기(제어판 › 버전 · 공지 › 연결 점검 · 주인만 — 2026-12-27) */
+export const push_test = call("push_test");

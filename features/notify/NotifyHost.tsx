@@ -13,6 +13,7 @@ import { BellDialog } from "./BellDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { closeNotify, useNotifyUi } from "./notifyUi";
 import { useBellRefresh } from "./useBellRefresh";
+import { usePushResync } from "./usePush";
 
 export function NotifyHost() {
   const ui = useNotifyUi();
@@ -23,6 +24,7 @@ export function NotifyHost() {
     closeNotify();
   }, [version]);
   useBellRefresh(can); // 종 숫자가 저절로 늘기(기기 알림 신호 · 화면으로 돌아옴 · 보이는 동안 NOTI_POLL마다 — B13)
+  usePushResync(isOk(ask("push.enable")), version); // 이 기기의 알림 주소가 바뀌었으면 다시 등록(같으면 서버를 안 부름)
   if (!can) return null;
   return (
     <>

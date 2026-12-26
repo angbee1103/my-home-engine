@@ -24,7 +24,7 @@ import { ROUTES } from "@/lib/routes";
 import { SET } from "@/lib/text/notify";
 import { reasonText } from "@/lib/text/reasons";
 import { closeNotify, openNotifySettings, type SetTab } from "./notifyUi";
-import { usePush } from "./usePush";
+import { usePush, usePushOn } from "./usePush";
 import styles from "./notify.module.css";
 
 const TABS: SetTab[] = ["kind", "how", "dnd"];
@@ -128,8 +128,9 @@ function KindTab({ p, save }: TabProps) {
 function HowTab({ p, save }: TabProps) {
   const push = usePush();
   const toast = useToast();
-  const blocked = !p.push_here && push.reason !== null;
-  const off = !p.site && !p.push_here;
+  const on = usePushOn(p, push.support); // 서버의 줄 + 브라우저의 알림 허용까지 맞을 때만 [켬]
+  const blocked = !on && push.reason !== null;
+  const off = !p.site && !on;
   return (
     <div data-testid="notify-how">
       <OnOff label={SET.site[0]} sub={SET.site[1]} on={p.site} onPick={(v) => void save({ site: v })} testId="notify-how-site" />
@@ -151,11 +152,11 @@ function HowTab({ p, save }: TabProps) {
         <div className={styles.seg2} role="group" aria-label={SET.push[0]}>
           <button
             type="button"
-            aria-pressed={p.push_here}
+            aria-pressed={on}
             aria-disabled={blocked ? true : undefined}
             aria-busy={push.busy ? true : undefined}
             onClick={() => {
-              if (p.push_here) return;
+              if (on) return;
               if (blocked) {
                 toast.show(reasonText(push.reason!));
                 return;
@@ -168,7 +169,7 @@ function HowTab({ p, save }: TabProps) {
           </button>
           <button
             type="button"
-            aria-pressed={!p.push_here}
+            aria-pressed={!on}
             onClick={() => {
               if (p.push_here) void push.disable();
             }}

@@ -51,7 +51,13 @@ test("주인: 안 읽은 수 · 알림 창 · 줄을 누르면 그 글의 댓글
   const cmt = lines.filter({ hasText: "가을 기록 1" });
   await expect(cmt).toContainText("댓글 2개");
   await expect(dlg).toContainText("가입 신청이 들어왔어요");
+  // 시험 자료의 이달 일정이 마침 오늘이면(달마다 하루) 한 줄이 더 와서, 폰(한 쪽 5줄)에서는 가장 옛 줄이 다음 쪽에 있어요
+  const next = dlg.getByRole("button", { name: "다음 쪽" });
+  const turned = (await next.count()) > 0 && (await next.isEnabled());
+  if (turned) await next.click();
   await expect(dlg).toContainText("도토리 님이 백업 파일을 만들었어요");
+  if (turned) await dlg.getByRole("button", { name: "앞쪽" }).click();
+  await expect(cmt).toBeVisible();
   expect(await unnamedControls(page)).toEqual([]);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   if (page.viewportSize()!.width < 500) expect(await smallTargets(page)).toEqual([]);
@@ -201,6 +207,25 @@ test("기기 알림 켜기: 브라우저가 허용하면 이 기기가 받는 �
   await page.getByTestId("notify-push-off").click();
   await expect(page.getByText("이 기기의 기기 알림을 껐어요")).toBeVisible();
   await expect(page.getByTestId("notify-push-on")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("알림 허용이 막히면 켠 기기도 [켬]으로 보이지 않아요 · 까닭이 보여요", async ({ page, context }, info) => {
+  pcOnly(info);
+  await context.grantPermissions(["notifications"]);
+  await home(page, "멤버");
+  test.skip(!(await pushReady(page)), "이 시험용 브라우저는 기기 알림을 못 받아요");
+  const bar = page.getByRole("button", { name: /^보는 사람 · / });
+  await bar.click();
+  await page.getByRole("dialog", { name: "보는 사람 바꾸기" }).getByRole("checkbox", { name: /로그인 유지/ }).check();
+  await bar.click();
+  await page.getByTestId("push-hint-on").click();
+  await expect(page.getByText("이 기기에서 기기 알림을 켰어요")).toBeVisible();
+  await page.evaluate(() => Object.defineProperty(Notification, "permission", { get: () => "denied", configurable: true }));
+  await bell(page).click();
+  await page.getByTestId("bell-settings").click();
+  await page.getByTestId("notify-tab-how").click();
+  await expect(page.getByTestId("notify-push-on")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("notify-how-push")).toHaveAttribute("data-blocked", "push_denied");
 });
 
 test("일정 알림을 누르면 캘린더의 그날(?day=)", async ({ page }, info) => {
