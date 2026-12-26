@@ -103,6 +103,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await restoreDb(sql, snap);
+  // 앞에 돈 시험 파일이 남긴 실시간 기록을 이 시험의 것으로 세지 않게(파일 차례는 때마다 달라요)
+  await sql`delete from realtime.messages`;
   browsers = new Map();
   await sql`update app.home_private set delegates = ${sql.json(delegatesOf("all"))}`;
   await sql`delete from app.rate_counters`;
