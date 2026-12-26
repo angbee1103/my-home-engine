@@ -201,6 +201,9 @@ test.describe("홈이 열리지 않을 때", () => {
       await expect(page.getByTestId("setup")).toBeVisible();
       await expect(page.getByTestId("menubar")).toHaveCount(0);
     }
+    // 홈 주소에서 마쳐요 — 폰은 /admin이 마치는 순간 /admin/home으로 넘어가면서 알림 글이 닫힐 수 있어요(어느 쪽이 먼저냐의 경주로 가끔 떨어지던 것)
+    await page.goto("/");
+    await expect(page.getByTestId("setup")).toBeVisible();
     await page.getByLabel("설치 비밀 값").fill("not-the-secret");
     await page.getByRole("button", { name: "다음" }).click();
     await expect(alertBox(page)).toContainText("설치 비밀 값이 맞지 않아요. 4번 더");
