@@ -12,7 +12,7 @@
  * - 넘기기: 화살표 · 옆으로 밀기(마우스 · 손가락 · 펜 공용). 크기는 위젯 폭을 따라 같이 커져요(시안 cqw).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { isOk } from "@/lib/auth/can";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { dday_create, dday_update } from "@/lib/data";
@@ -30,6 +30,9 @@ import { useSwipe } from "@/lib/shell/useSwipe";
 import styles from "./dday.module.css";
 
 type Shown = DdayView & { pre: string; num: string; suf: string; date: string; next: string };
+
+/** 숫자의 대략 폭(em) — 네 자리(D+1000)부터 칸에 맞게 작아지게 CSS가 써요. 숫자는 폭이 같고, "일째"는 두 글자 */
+const numWidth = (d: Shown) => ({ "--em": (d.num.length * 0.6 + d.suf.length * 0.96).toFixed(2) }) as CSSProperties;
 
 export function shownOf(d: DdayView, cfg: DdayCfg): Shown {
   const c = countDday(d.since, { from1: cfg.from1, ann: cfg.ann });
@@ -140,7 +143,7 @@ export function DdayBody({ widget: w, editing, mobile }: WidgetBodyProps) {
         <div className={`${styles.ls} ${styles.scr}`}>
           {n === 0 && <p className={styles.empty}>{DDAY.empty}</p>}
           {items.map((d, i) => (
-            <div key={d.id} className={styles.lr} data-testid="dday-item">
+            <div key={d.id} className={styles.lr} data-cell="" data-testid="dday-item">
               <div className={styles.lh}>
                 <span className={styles.ix}>{DDAY.no(i + 1)}</span>
                 <i className={styles.rule} />
@@ -148,7 +151,7 @@ export function DdayBody({ widget: w, editing, mobile }: WidgetBodyProps) {
                   {d.date} · {d.next}
                 </span>
               </div>
-              <span className={styles.lnum}>
+              <span className={styles.lnum} style={numWidth(d)} data-testid="dday-num">
                 <small>{d.pre}</small>
                 {d.num}
                 {d.suf}
@@ -172,7 +175,7 @@ export function DdayBody({ widget: w, editing, mobile }: WidgetBodyProps) {
     const onPh = !!d && d.photo.on && !!d.photo.img && d.photo.fit === "cover";
     return (
       <div className={styles.wb} data-layout="poster" data-mob={mobile ? "1" : undefined} role="group" aria-label={DDAY.layoutAria(w.name)}>
-        <div key={d?.id ?? "none"} className={styles.po} data-onph={onPh ? "1" : undefined} data-turned={turned ? "1" : undefined} {...swipe.handlers}>
+        <div key={d?.id ?? "none"} className={styles.po} data-cell="" data-onph={onPh ? "1" : undefined} data-turned={turned ? "1" : undefined} {...swipe.handlers}>
           {d ? (
             <>
               {pic(d, styles.bg)}
@@ -194,7 +197,7 @@ export function DdayBody({ widget: w, editing, mobile }: WidgetBodyProps) {
                 </span>
                 <div className={styles.bn}>
                   <span className={styles.pre}>{d.pre}</span>
-                  <span className={styles.pnum}>
+                  <span className={styles.pnum} style={numWidth(d)} data-testid="dday-num">
                     {d.num}
                     {d.suf}
                   </span>
@@ -230,9 +233,9 @@ export function DdayBody({ widget: w, editing, mobile }: WidgetBodyProps) {
               </button>
             </div>
           ) : d ? (
-            <div key={d.id} className={styles.rc} data-testid="dday-item">
+            <div key={d.id} className={styles.rc} data-cell="" data-testid="dday-item">
               <span className={styles.pre}>{d.pre}</span>
-              <span className={styles.rnum}>
+              <span className={styles.rnum} style={numWidth(d)} data-testid="dday-num">
                 {d.num}
                 {d.suf}
               </span>
