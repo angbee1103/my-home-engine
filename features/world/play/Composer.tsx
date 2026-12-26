@@ -16,6 +16,7 @@ import { len } from "@/lib/world/text-clean";
 import { WT } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
 import { TT as TimeT } from "@/lib/world/textTime";
+import { HT } from "@/lib/world/textHunt";
 import { FT } from "@/lib/world/textBattle";
 import { CMT } from "@/lib/world/textLetter";
 import { TT } from "@/lib/world/textTrade";
@@ -50,11 +51,13 @@ type Props = {
   onGm: (() => void) | null;
   /** (GM 모드) 행동 횟수 채우기(D11-W5-3 14장) — 셀 행동 횟수가 있는 세계의 GM 모드에서만 */
   onFill?: (() => void) | null;
+  /** (GM 모드) 추적자 창(W8-②-가) — 전투를 켠 세계의 GM 모드에서만 */
+  onTrack?: (() => void) | null;
   /** 지금 말하는 이가 바뀌면(진입 버튼은 말하는 이로 눌러요 — W4-① 고침 2026-12-18) */
   onWho?: (key: string) => void;
 };
 
-export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onGm, onFill = null, onWho }: Props) {
+export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onGm, onFill = null, onTrack = null, onWho }: Props) {
   const toast = useToast();
   const narrow = useNarrow();
   const [d, setD] = useState(() => readDraft(room));
@@ -126,6 +129,12 @@ export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, on
             <button type="button" onClick={() => (setPop(""), onFill())} data-testid="act-fill-open">
               <b>{TimeT.fillMenu}</b>
               <small>{TimeT.fillMenuSub}</small>
+            </button>
+          ) : null}
+          {onTrack ? (
+            <button type="button" onClick={() => (setPop(""), onTrack())} data-testid="track-open">
+              <b>{HT.stop.menu}</b>
+              <small>{HT.stop.sub}</small>
             </button>
           ) : null}
           <button type="button" autoFocus={!onGm} onClick={() => (setPop(""), onPhoto(me))} data-testid="photo-open">

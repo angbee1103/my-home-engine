@@ -99,6 +99,8 @@ describe("블록 무작위 조합", () => {
       "fx:turn", "fx:turn:wait", "fx:next2", "fx:next", "fx:story",
       // 전투(W8-①): 라운드 · 멈춤 · 세 가지 끝 · 카드의 끝 모양 · 쏘기와 타격 · 최대와 빗나감 · 크리티컬 · 사망 · 도주 · 회복 · 안 냄 · 마주침 · 라운드마다 턴
       "wait:battle", "battle:round", "battle:next", "battle:paused", "battle:win", "battle:lose", "battle:flee", "battle:done", "battle:over", "battle:void", "battle:shot", "battle:strike", "battle:best", "battle:miss", "battle:crit", "battle:dead", "battle:fled", "battle:heal", "battle:late", "battle:meet", "battle:turn",
+      // 추적자 · 드롭(W8-②-가): 저절로 나타남 · 도주 판정의 두 끝 · 중단 · 따라붙음 · 쉬는 굴림 · 드롭
+      "hunt:come", "wait:hunt", "hunt:flee", "hunt:lose", "hunt:done", "hunt:void", "hunt:chase", "hunt:rest", "battle:drop",
       // 상태이상 · 스킬 · 펫 · 부활(W8-①-나)
       "ail", "ail:stack", "ail:tick", "battle:skill", "battle:pet", "battle:petHit", "battle:counter", "battle:cover", "battle:dodge", "battle:revive", "battle:foeAil", "battle:foeStun",
     ];

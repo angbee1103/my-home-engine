@@ -54,8 +54,8 @@ export const WORLD_ROW_OK: Record<WorldTable, (r: Raw) => boolean> = {
   ...PLAY_ROW_OK,
   ...PLACE_ROW_OK,
 };
-/** 백업에서 받지 않는 칸 — 기다리던 GM 넘기기 요청(그 순간의 상태) · 방의 채널 열쇠(들여놓을 때마다 새로 — 손으로 고친 파일이 열쇠를 정하지 못하게) · 바뀐 때와 불린 캐릭터(화면 · 알림이 잠깐 쓰는 것) */
-export const WORLD_DROP_COLS: Record<string, readonly string[]> = { w_world_private: ["gm_offer_to", "gm_offer_at"], w_rooms: ["rt_key", "turn_at"], w_messages: ["changed_at", "calls"], w_char_state: ["at_room", "kick_due", "place_at"], w_world_state: ["rest_at", "rest_ms", "live_from"], w_pets: ["note"] };
+/** 백업에서 받지 않는 칸 — 기다리던 GM 넘기기 요청(그 순간의 상태) · 방의 채널 열쇠(들여놓을 때마다 새로 — 손으로 고친 파일이 열쇠를 정하지 못하게) · 바뀐 때와 불린 캐릭터(화면 · 알림이 잠깐 쓰는 것) · 방에 따라붙은 추적자와 쉬는 굴림(도는 흐름처럼 그 순간의 상태 — W8-②-가) */
+export const WORLD_DROP_COLS: Record<string, readonly string[]> = { w_world_private: ["gm_offer_to", "gm_offer_at"], w_rooms: ["rt_key", "turn_at"], w_messages: ["changed_at", "calls"], w_char_state: ["at_room", "kick_due", "place_at"], w_world_state: ["rest_at", "rest_ms", "live_from"], w_pets: ["note"], w_room_marks: ["hunt", "hunt_rest"] };
 
 /** 안 믿는 묶음의 세계 줄: 화면과 같은 검사 함수로 다듬어요(글 길이 · 디자인 · 시스템 계정 그림) */
 export function cleanWorldRow(r: Raw): Raw {
@@ -97,7 +97,7 @@ export const cleanRoomRow = (r: Raw): Raw => ({ ...r, name: roomName(r.name) });
  * 이 홈이 만든 백업 — 다른 칸은 그대로 믿고, 기다리던 카드만 끝난 모습으로(걸려 있던 교환 · 승인 부탁(W7-②) · 도는 흐름 · 제한시간은 백업에 없어요).
  * 흐름 블록의 카드(투표 · 퍼즐 · 제한시간 — W4-③)도 같이: 빠져 있어서, 되돌린 뒤에 누를 수 없는 투표 · 퍼즐 카드와 "도는 중"인 제한시간 카드가 열린 채 남았어요(D11-review-4 3장 ⑨)
  */
-const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask"];
+const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask", "battle", "hunt"];
 export const voidWaiting = (r: Raw): Raw =>
   r.deleted_at ? r : r.kind === "trade" ? { ...r, card: restTrade(r.card) } : WAITING_CARDS.includes(r.kind) ? { ...r, card: cleanRunCard(r.kind, r.card) } : r;
 export const cleanMsgRow = (r: Raw): Raw => ({

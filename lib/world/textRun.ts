@@ -31,7 +31,8 @@ export const RT = {
   /* GM의 진행 중 표시 */
   running: "진행 중",
   runBy: (who: string | null) => (who ? `${who}${josa(who, "이/가")} 누름` : "GM이 누름"),
-  runWait: { choice: "선택을 기다리는 중", roll: "판정을 기다리는 중", pick: "받을 사람을 기다리는 중", vote: "투표를 기다리는 중", puzzle: "정답을 기다리는 중", send: "떼어 보낼 사람을 기다리는 중", battle: "전투 중" } as const,
+  runSelf: "저절로 등장",
+  runWait: { choice: "선택을 기다리는 중", roll: "판정을 기다리는 중", pick: "받을 사람을 기다리는 중", vote: "투표를 기다리는 중", puzzle: "정답을 기다리는 중", send: "떼어 보낼 사람을 기다리는 중", battle: "전투 중", hunt: "도주 판정을 기다리는 중" } as const,
   forceEnd: "강제로 끝내기",
   forceAsk: (name: string) => `"${name}" 강제 종료 — 결과 없음. 어느 갈래로도 이어지지 않음.`,
   forceDone: "진행 종료",

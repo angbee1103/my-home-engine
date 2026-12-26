@@ -17,6 +17,8 @@ import { reap } from "@/lib/world/engine/death";
 import { ammoOf, gunOf } from "@/lib/world/engine/gun";
 import { fighting } from "@/lib/world/engine/run";
 import { readEnemy } from "@/lib/world/enemies";
+import { readTracker } from "@/lib/world/trackers";
+import { trackerOf } from "@/lib/world/engine/hunt";
 import { GUN_SLOT } from "@/lib/world/keys";
 import { FT } from "@/lib/world/textBattle";
 import { LV } from "@/lib/world/textPet";
@@ -115,11 +117,22 @@ export const fightRowsOf = (p: Palette): { id: string; kind: "enemy" | "item"; n
   if (!F) return [];
   const num = (v: number) => [{ sign: 1, kind: "num", v }];
   return [
-    { id: F.weak, kind: "enemy", name: "좀비", data: { hp: 6, atk: [{ sign: 1, kind: "dice", v: 1, m: 6 }, ...num(4)], atkN: 1, inT: "비틀거리며 다가와요", atkT: [{ t: "팔을 휘둘러요" }, { t: "물려고 해요" }], dieT: "바닥에 쓰러져요", weak: [{ x: p.stat, m: 1.5 }] } },
+    { id: F.weak, kind: "enemy", name: "좀비", data: { drops: [{ kind: "item", ref: p.item, min: 1, max: 2, pct: 50 }, { kind: "coin", min: 1, max: 6, pct: 100 }, { kind: "cat", ref: "c1", min: 1, max: 1, pct: 30 }], rewB: 2, hp: 6, atk: [{ sign: 1, kind: "dice", v: 1, m: 6 }, ...num(4)], atkN: 1, inT: "비틀거리며 다가와요", atkT: [{ t: "팔을 휘둘러요" }, { t: "물려고 해요" }], dieT: "바닥에 쓰러져요", weak: [{ x: p.stat, m: 1.5 }] } },
     { id: F.hard, kind: "enemy", name: "거인", data: { hp: 60, atk: num(45), atkN: 2, hitE: [{ ...FX("men", -5, "now"), tg: "pick", pct: 50 }], meetE: [{ ...FX("hp", -3, "now"), tg: "room", pct: 100 }], meet1: true, spE: [{ ...FX("hp", 5, "now"), tg: "me", pct: 40 }, { ...FX("hp", -4, "now"), tg: "pick", pct: 30 }], weak: [] } },
     { id: F.gun, kind: "item", name: "권총", data: { cat: "cgun", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 1, gun: { am: [F.ammo], hit: { n: 1, m: 4, add: 2 } } } },
     { id: F.ammo, kind: "item", name: "권총 탄환", data: { cat: "cammo", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 20, ammo: { dmg: { n: 1, m: 30, add: 10 } } } },
     { id: F.other, kind: "item", name: "산탄", data: { cat: "cammo", rar: "r1", d: "", say: "", eff: [], when: "any", stack: 20, ammo: { dmg: { n: 0, m: 0, add: 40 } } } },
+  ];
+};
+/** 추적자 셋의 목록 줄(W8-②-가) — 진짜 DB와 견주는 시험도 이 줄을 넣어요. 이름은 나타나면 모두에게 보여서 표식을 안 넣어요 */
+export const huntRowsOf = (p: Palette): { id: string; name: string; data: Record<string, unknown> }[] => {
+  const H = p.hunt;
+  if (!H || !p.fight) return [];
+  const dmg = [{ sign: 1, kind: "dice", v: 1, m: 6 }, { sign: 1, kind: "num", v: 3 }];
+  return [
+    { id: H.run, name: "그림자", data: { inT: "발소리가 뒤따라요", when: "enter", pct: 70, deal: "run", rs: p.stat, rv: 8, fail: "dmg", fDmg: dmg, chase: { on: true, n: 3, unit: "turn" } } },
+    { id: H.fight, name: "사냥꾼", data: { when: "pturn", pct: 45, deal: "fight", foe: p.fight.weak, rs: p.stat, rv: 6, fail: p.body ? "ail" : "dmg", fAil: p.body?.bleed ?? "", fDmg: dmg, chase: { on: true, n: 2, unit: "move" } } },
+    { id: H.drag, name: "끌고 가는 것", data: { when: "enter", pct: 1, places: ["pl-nowhere"], deal: "run", rs: "", rv: 7, fail: "drag", fPl: p.places?.other ?? "" } },
   ];
 };
 /** 총을 낀 캐릭터의 가방 줄 */
@@ -139,7 +152,7 @@ const FX = (k: string, v: number, dur: string) => ({ k, pick: "", tg: "room", pa
 const ITEM = (id: string): ItemDef => ({ id, n: "붕대", cat: "c1", rar: "r1", pic: null, d: "", say: "", eff: [], effG: null, when: "any", slot: "", left: 5, unit: "turn", stack: 10, noSell: false, buy: null, sell: null, give: true });
 function fightKitOf(p: Palette, world: SimWorld): Partial<Kit> {
   const foes = new Map(fightRowsOf(p).filter((r) => r.kind === "enemy").map((r) => [r.id, readEnemy(r.id, r.name, r.data)]));
-  return { enemy: (id) => foes.get(id), catA: () => "", fight: { set: fightSetOf(p, world.fight), heal: HEAL_SET_0, healOn: world.sys.heal === true, roll: ROLL_0 } };
+  return { trackers: huntRowsOf(p).map((r) => readTracker(r.id, r.name, r.data)), enemy: (id) => foes.get(id), catA: () => "", fight: { set: fightSetOf(p, world.fight), heal: HEAL_SET_0, healOn: world.sys.heal === true, roll: ROLL_0 } };
 }
 const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   id: c.id, name: c.name, alive: c.alive, stats: { [p.stat]: 3 }, traits: {}, bars: { hp: c.hp, pol: 0, men: 100 }, money: c.money,
@@ -243,7 +256,7 @@ type Line = { kind: string; scope: string; open: boolean; room: string };
 const OPEN = new Set(["wait", "gm", "run", "pause"]);
 const stOf = (card: Card | undefined): string | null => (card && "st" in card ? (card.st as string) : null);
 /** 기다리는 블록 → 그 카드 줄의 종류 */
-const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send", battle: "battle" };
+const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send", battle: "battle", hunt: "hunt" };
 
 export const NOW0 = Date.UTC(2026, 11, 19, 3);
 
@@ -461,6 +474,8 @@ export class Sim {
       const marks = over?.presser === c.id ? new Set(over.turn ?? []) : pressed ? new Set(x.keys()) : new Set<string>();
       // 전투 중에 사망한 누른 사람은 흐름에서 빠져요(남은 사람이 이어 가요 — W8-①)
       if (over?.presser === c.id && fought?.out[c.id]) continue;
+      // 도주 판정에 실패해 사망한 누른 사람도(W8-②-가)
+      if (over?.presser === c.id && was.run?.wait?.t === "hunt" && !c.alive) continue;
       const round = inIt.includes(c.id) ? 1 : 0;
       // 사망한 사람의 턴은 안 줄어요
       if (round && died(c.name)) continue;
@@ -572,7 +587,7 @@ export class Sim {
     if (!here) return bad("3-모양", `판이 없는 방에 있어요(${b.room})`);
     if (JSON.stringify([...b.chars.map((c) => c.id)].sort()) !== JSON.stringify([...here.chars].sort())) bad("3-모양", `판의 캐릭터와 그 방의 캐릭터가 달라요(${b.chars.map((c) => c.id).join(",")} ≠ ${here.chars.join(",")})`);
     if (b.place !== here.place) bad("3-모양", `판의 장소와 그 방의 장소가 달라요(${b.place} ≠ ${here.place})`);
-    if (b.run?.presser && b.run.wait?.t !== "battle" && !b.chars.some((c) => c.id === b.run!.presser)) bad("2-잠금", "흐름이 누른 사람이 없는 방에 남았어요");
+    if (b.run?.presser && b.run.wait?.t !== "battle" && b.run.wait?.t !== "hunt" && !b.chars.some((c) => c.id === b.run!.presser)) bad("2-잠금", "흐름이 누른 사람이 없는 방에 남았어요");
     // 시간대 · 행동 횟수(W5-③-가): 시간대 번호는 늘 시간대 수 안 · 쓴 행동 횟수는 0 이상의 정수이고 하루 끝(+ 효과)을 안 넘어요
     if (b.dayRules.tzOn && (b.tz < 0 || b.tz >= b.dayRules.tzN.length)) bad("3-모양", `시간대 번호가 시간대 수 밖이에요(${b.tz})`);
     if (b.out.tzs.size) this.seen.add("tz");
@@ -590,8 +605,15 @@ export class Sim {
    * 갈래 안의 블록은 그 부모를 돈 뒤에만 · 한 부모의 두 갈래를 한 흐름이 같이 돌지 않아요 · 제한시간의 "끝나면" 갈래는 그 제한시간이 끝난 흐름에서만.
    */
   private path(b: Board): void {
+    // 저절로 나타난 추적자(W8-②-가)의 흐름은 진입에 없는 블록 하나짜리예요 — GM에게 간 굴림 줄의 수만큼만
+    let came = b.out.lines.filter((l) => l.scope === "gm" && l.text.startsWith("추적자 굴림")).length;
     for (const t of b.out.trace) {
       const at = this.up.get(t.block);
+      if (at === undefined && came > 0) {
+        came--;
+        this.seen.add("hunt:come");
+        continue;
+      }
       if (at === undefined) bad("5-길", `진입에 없는 블록을 돌렸어요(${t.block})`);
       let w = this.walks.get(t.run);
       if (!w) {
@@ -635,14 +657,21 @@ export class Sim {
       if (g.rates.length && Math.abs(g.rates.reduce((a, r) => a + r.p, 0) - 100) > 0.1) bad("3-모양", `확률이 더해서 100이 아니에요(${JSON.stringify(g.rates)})`);
       if (g.st === "done" && g.rows.reduce((a, r) => a + r.t, 0) !== g.n) bad("3-모양", `뽑은 수와 결과 수가 달라요(${g.n})`);
     }
+    // 도주 판정 카드(W8-②-가)에는 겉만 — 확률 · 따라붙음 · 끌려갈 곳이 실리면 안 돼요(Y13)
+    if (c.t === "hunt") {
+      if (Object.keys(c).some((k) => !["v", "t", "run", "block", "st", "n", "pic", "how", "bad", "ends", "party", "res", "end"].includes(k))) bad("3-비밀", `도주 판정 카드에 겉 말고 다른 칸이 실렸어요(${Object.keys(c).join(",")})`);
+      if ((c.st === "done") !== (c.end !== "")) bad("3-모양", `끝난 도주 판정의 결과가 이상해요(${String(c.st)} · ${String(c.end)})`);
+      if (c.end) this.seen.add(`hunt:${String(c.end)}`);
+    }
     // 라운드 카드(W8-①)에는 누가 무엇을 냈는지가 없어요 — "냈어요"뿐(P4)
     if (c.t === "battle") {
       const k = c as unknown as BattleCard;
       if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
       if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
       if (k.end) this.seen.add(`battle:${k.end}`);
-      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/]] as const)
+      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
+      if (k.res.some((l) => / 획득$/.test(l.t))) this.seen.add("battle:drop");
     }
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
     if ("hidden" in c && c.hidden === true) {
@@ -654,6 +683,12 @@ export class Sim {
   /** 요청이 끝난 뒤 판의 모양(늘) */
   private check(): void {
     const b = this.board;
+    // 추적자 자리(W8-②-가): 쉬는 굴림은 0 ~ 끝 · 따라붙은 것은 아는 추적자이고 남은 수는 정한 수 안
+    const h = b.hunt;
+    const tk = h.chase && trackerOf(this.kitBase as Kit, h.chase.id);
+    if (h.rest < 0 || h.rest > 1 || (h.chase && (!tk?.chase.on || h.chase.n < 1 || h.chase.n > tk.chase.n))) bad("3-모양", `추적자 자리가 이상해요(${JSON.stringify(h)})`);
+    if (h.chase) this.seen.add("hunt:chase");
+    if (h.rest) this.seen.add("hunt:rest");
     // 호감도는 늘 0 ~ 999(W6-①) · 끈 MPC · 없는 MPC의 호감도는 생기지 않아요(Y91)
     for (const s of b.sheets.values())
       for (const [m, n] of Object.entries(s.favor ?? {})) {
@@ -732,8 +767,15 @@ export class Sim {
       const l = this.lines.get(w.card);
       if (!l || l.kind !== WAIT_KIND[w.t]) bad("3-모양", `기다리는 카드가 없거나 종류가 달라요(${w.t} → ${l?.kind ?? "없음"})`);
       else if (!l.open) bad("3-모양", `기다리는 중인데 카드는 닫혀 있어요(${w.t})`);
-      const want = w.t === "battle" ? w.who.filter((c) => !w.out[c]) : run.presser ? [run.presser] : [];
+      const want = w.t === "battle" ? w.who.filter((c) => !w.out[c]) : w.t === "hunt" ? w.need.filter((c) => !w.got.some((g) => g.id === c)) : run.presser ? [run.presser] : [];
       if (w.t === "battle") this.battle(w);
+      if (w.t === "hunt") {
+        const left = w.need.filter((c) => !w.got.some((g) => g.id === c));
+        if (!left.length) bad("1-멈춰 남음", "다 굴렸는데 도주 판정이 안 끝났어요");
+        // 이 요청에서 사망한 사람(게이지 · 턴 효과)은 다음 볼 때 계산이 빼요 — 그 전 요청에서 사망한 사람이 남아 있으면 안 돼요
+        if (left.some((c) => !b.out.died.includes(c) && !b.chars.some((x) => x.id === c && x.alive))) bad("5-나간 사람", "방에 없는 · 사망한 사람의 도주 판정을 기다려요");
+        if (w.ends === null) bad("2-잠금", "도주 판정에 끝나는 때가 없어요");
+      }
       if (JSON.stringify(run.bound) !== JSON.stringify(want)) bad("2-잠금", `묶인 캐릭터가 누른 캐릭터와 달라요(${JSON.stringify(run.bound)} ≠ ${JSON.stringify(want)})`);
       this.seen.add(`wait:${w.t}${w.t === "roll" ? `:${w.mode}` : w.t === "choice" ? `:${w.who}` : w.t === "vote" && w.gm ? ":gm" : ""}`);
     }
@@ -806,7 +848,7 @@ export class Sim {
     if (r) r.chars = r.chars.filter((c) => c !== id);
     b.sheets.delete(id);
     // 전투는 사람이 빠져도 남은 사람으로 이어져요(voidRuns가 건너뛰고 다시 세기가 해요 — W8-①)
-    if (b.run && b.run.wait?.t !== "battle" && (b.run.presser === id || b.run.bound.includes(id))) {
+    if (b.run && b.run.wait?.t !== "battle" && b.run.wait?.t !== "hunt" && (b.run.presser === id || b.run.bound.includes(id))) {
       const l = b.run.wait ? this.lines.get(b.run.wait.card) : undefined;
       if (l) l.open = false;
       b.run = null;
@@ -936,6 +978,8 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
       });
       return r.chance(0.04) ? [req(null, { t: "pause", on: true })] : out;
     }
+    case "hunt":
+      return w.need.filter((c) => !w.got.some((g) => g.id === c)).map((c) => req(c, { t: "roll" }));
     case "puzzle": {
       const ans = ansOf(run, w.block);
       return act.map((c) => {
@@ -964,7 +1008,7 @@ const deadline = (b: Board): number | null => {
   const w = b.run?.wait;
   if (w?.t === "choice") return w.ends;
   if (w?.t === "vote") return w.gm ? null : w.ends;
-  if (w?.t === "battle") return w.ends;
+  if (w?.t === "battle" || w?.t === "hunt") return w.ends;
   return null;
 };
 /** 무엇을 기다리다 막혔나(사람만으로는 못 끝내는 자리) */

@@ -29,6 +29,7 @@ import { readQuest, readTrain } from "../quests";
 import { craftSetOf, farmItems, farmSetOf, readFarm, readRecipe, recipeItems, type FarmDef, type RecipeDef } from "../crafts";
 import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
+import { dropRefs } from "../enemies";
 import { bondPair, bondSetOf, readStage, sortStages } from "../bonds";
 import { readCoop, readSkill, type SkillDef } from "../skills";
 import { gachaRefs, readGacha } from "../gacha";
@@ -96,11 +97,13 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   // 적(W8-① — 블록이 부르는 것만)
   const foes = enemiesOf(lq.filter((r) => r.kind === "enemy"));
   const drawn = [...gachas.values()].map(gachaRefs);
-  const cats = [...new Set(drawn.flatMap((g) => g.cats))];
+  // 적의 드롭(W8-②-가) — 나올 수 있는 아이템과 분류
+  const drops = dropRefs(foes.values());
+  const cats = [...new Set([...drawn.flatMap((g) => g.cats), ...drops.cats])];
   // 총 · 탄환(W8-①) — 맞는 탄환의 이름 · 총기 칸이 나타날지(총이 하나라도 있나)를 알려고 그 분류는 모두 읽어요
   const arms = lists.cats.filter((c) => c.m === "gun" || c.m === "ammo").map((c) => c.id);
   // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
-  const qItems = [...drawn.flatMap((g) => g.items), ...[...[...skills.values()].flat(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
+  const qItems = [...drops.items, ...drawn.flatMap((g) => g.items), ...[...[...skills.values()].flat(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
   const sys = readSys(raw.sys);
   // 거점(W7-② — 시설 · 레벨 · 베이스캠프)도 같이(거점을 끈 세계는 안 물어요)
   const [itemRows, base] = await Promise.all([

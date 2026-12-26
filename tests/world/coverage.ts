@@ -22,7 +22,7 @@ export const SYS_BUNDLE: Record<SysKey, string> = {
   craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-5",
   pair: "W8-3", bond: "W7-5", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
   dex: "W10-1", journal: "W10-1", endings: "W10-1",
-  pet: "W7-4", growth: "W7-3", madness: "W8-2", ailment: "W8-1b", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
+  pet: "W7-4", growth: "W7-3", madness: "W8-2b", ailment: "W8-1b", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
 };
 
 /** 시스템 29가지 말고 W3에서 시작한 시스템 연습실의 몫(28 문서 8-2 W3 줄) — 어느 연습 단추가 채우나 */
@@ -287,4 +287,16 @@ export const AIL_PARTS: readonly { part: string; bundle: string; key: "turn" | "
   { part: "부활 아이템", bundle: "W8-1b", key: "revive" }, { part: "상태이상 풀기 아이템", bundle: "W8-1b", key: "pill" }, { part: "고른 적 여러 마리 아이템", bundle: "W8-1b", key: "foeN" }, { part: "적 전체 아이템", bundle: "W8-1b", key: "foes" },
   { part: "도발 스킬", bundle: "W8-1b", key: "taunt" }, { part: "대신 맞기 스킬", bundle: "W8-1b", key: "cover" }, { part: "연속 공격 스킬", bundle: "W8-1b", key: "multi" }, { part: "반격 스킬", bundle: "W8-1b", key: "counter" },
   { part: "적에게 상태이상 스킬", bundle: "W8-1b", key: "foeAil" }, { part: "부활 스킬", bundle: "W8-1b", key: "skRevive" }, { part: "싸우는 펫", bundle: "W8-1b", key: "pet" }, { part: "잠자기", bundle: "W8-1b", key: "sleep" }, { part: "쓰러지기", bundle: "W8-1b", key: "die" },
+];
+
+/**
+ * W8-②-가(드롭 · 추적자 — D11-W8-2)의 연습실 몫 — 블록 연습실(lib/world/labHunt.ts)에 하나씩 있어야 해요
+ */
+export const HUNT_PARTS: readonly { part: string; bundle: string; key: "enter" | "pturn" | "places" | "all" | "conds" | "run" | "fight" | "dmg" | "ail" | "drag" | "chaseT" | "chaseM" | "noChase" | "call" | "win" | "lose" | "flee" | "dItem" | "dCat" | "dCoin" | "dPct" | "dMany" | "rewB" | "flag" }[] = [
+  { part: "나타나는 때 — 장소에 들어올 때", bundle: "W8-2", key: "enter" }, { part: "나타나는 때 — 머무는 동안 턴마다", bundle: "W8-2", key: "pturn" }, { part: "나타나는 장소 — 고른 곳", bundle: "W8-2", key: "places" }, { part: "나타나는 장소 — 모든 위험 지역", bundle: "W8-2", key: "all" },
+  { part: "나타나는 조건", bundle: "W8-2", key: "conds" }, { part: "도주만", bundle: "W8-2", key: "run" }, { part: "싸울 수도", bundle: "W8-2", key: "fight" }, { part: "도주 실패 — 피해", bundle: "W8-2", key: "dmg" }, { part: "도주 실패 — 상태이상", bundle: "W8-2", key: "ail" }, { part: "도주 실패 — 끌려감", bundle: "W8-2", key: "drag" },
+  { part: "쫓아오기 — N턴", bundle: "W8-2", key: "chaseT" }, { part: "쫓아오기 — 장소 N번", bundle: "W8-2", key: "chaseM" }, { part: "쫓아오지 않음", bundle: "W8-2", key: "noChase" }, { part: "[전투]로 추적자 부르기", bundle: "W8-2", key: "call" },
+  { part: "추적자 — 이기면", bundle: "W8-2", key: "win" }, { part: "추적자 — 지면", bundle: "W8-2", key: "lose" }, { part: "추적자 — 도주하면", bundle: "W8-2", key: "flee" },
+  { part: "드롭 — 아이템", bundle: "W8-2", key: "dItem" }, { part: "드롭 — 분류에서 하나", bundle: "W8-2", key: "dCat" }, { part: "드롭 — 화폐", bundle: "W8-2", key: "dCoin" }, { part: "드롭 — 확률", bundle: "W8-2", key: "dPct" }, { part: "드롭 — 개수 범위", bundle: "W8-2", key: "dMany" }, { part: "보상 유대", bundle: "W8-2", key: "rewB" },
+  { part: "저절로 나타나게 켜고 끄기", bundle: "W8-2", key: "flag" },
 ];

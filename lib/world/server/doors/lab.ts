@@ -30,6 +30,7 @@ import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
 import { labBody } from "../labBody";
+import { labHunt, tieHunt } from "../labHunt";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
 import { labFarms, labRecipes, type LabCraftItemKey } from "../../labCraft";
@@ -257,7 +258,9 @@ async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", cha
   const fight = await labBattle(ctx, world, stat);
   const list0 = labEntries({ fw: idOf("fw"), fc: idOf("fc") }, (band?.id as string | undefined) ?? null, `${newId().slice(0, 8)}-`, stat, had, (end?.id as string | undefined) ?? "");
   // 상태이상 · 부활 · 전투 스킬(W8-①-나)
-  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...(await labBody(tx, now, world, room, { stat, gauze: fight.item("gauze") }))];
+  const body = await labBody(tx, now, world, room, { stat, gauze: fight.item("gauze") });
+  // 추적자 · 드롭(W8-②-가)
+  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...body, ...(await labHunt(tx, now, world, { stat, gauze: fight.item("gauze") }))];
   for (const [i, e] of list.entries())
     await tx`
       insert into app.w_entries (id, world_id, place_id, name, kind, ord, data, created_at, updated_at)
@@ -463,6 +466,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
     await tx`insert into app.w_room_marks (room_id, world_id, visited, updated_at) values (${room}, ${world}, ${[x.place(LAB_START)]}, ${now}::timestamptz)
              on conflict (room_id) do update set visited = excluded.visited, updated_at = excluded.updated_at`;
   }
+  await tieHunt(tx, world); // 추적자의 고른 장소 · 끌려갈 곳(W8-②-가)
   await sendRoomNews(tx, { world });
   return made.places.length;
 }

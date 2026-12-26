@@ -325,7 +325,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await good("co", "w_pref_set", W.guest, { called_only: true });
     await good("co", "w_pref_set", W.guest, { kind: { key: "w_call", on: false } });
     for (const who of peopleOf(line("Y18"))) expect([(await inner(who, "select * from app.w_notify")).length, (await inner(who, "select * from app.w_prefs")).length], who).toEqual([0, 0]);
-    expect((await play("co")).prefs).toEqual({ pins: [], mutes: [], kinds: { w_msg: true, w_call: false, w_vote: true, w_story: true, w_done: true, w_ask: true, w_hand: true, w_battle: true }, called_only: true });
+    expect((await play("co")).prefs).toEqual({ pins: [], mutes: [], kinds: { w_msg: true, w_call: false, w_vote: true, w_story: true, w_done: true, w_ask: true, w_hand: true, w_battle: true, w_tracker: true }, called_only: true });
     for (const t of ["w_notify", "w_prefs"]) expect((await asReader(sql, id("co"), (tx) => tx.unsafe(`update app.${t} set updated_at = now()`))).kind).toBe("denied");
   },
   Y42: async () => {

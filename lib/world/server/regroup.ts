@@ -2,9 +2,10 @@ import "server-only";
 import type { Db, Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
 import { tidyTimer } from "../engine/flow";
-import { regroup } from "../engine/run";
+import { huntRoll } from "../engine/hunt";
+import { regroup, type Board } from "../engine/run";
 import { loadBoard, lockRun, needsNotice, saveBoard } from "./board";
-import type { Sheet } from "../engine/types";
+import type { Kit, Sheet } from "../engine/types";
 import { isFail, type Raw } from "./common";
 import { isRetryable } from "./once";
 
@@ -39,7 +40,20 @@ export function deathRooms(ctx: RegroupCtx, was: ReadonlyMap<string, Sheet>, now
   });
 }
 
-async function one(from: DoorCtx, db: Db, room: string): Promise<void> {
+/**
+ * 다른 장소에서 온 캐릭터가 방에 들어온 뒤 — 추적자를 굴려요(W8-②-가 · D11 10장). 지도 이동은 판이 있어서 엔진이 바로 하지만, 방에 넣는 문은 판을 안 실어서 저장된 뒤 새 거래로.
+ * 그사이 누가 진입을 눌렀으면 방에 도는 것이 있어서 안 굴려요(R24 — 하나만).
+ */
+export function huntLater(ctx: RegroupCtx, room: string): void {
+  ctx.afterCommit((db) =>
+    one(ctx, db, room, (b, kit) => {
+      huntRoll(b, kit, { enter: true });
+      return b.out.hunts.size > 0 || b.out.runChanged;
+    }),
+  );
+}
+
+async function one(from: DoorCtx, db: Db, room: string, work: (b: Board, kit: Kit) => boolean = regroup): Promise<void> {
   for (let n = 1; ; n++) {
     try {
       await db.begin(async (sql) => {
@@ -54,7 +68,7 @@ async function one(from: DoorCtx, db: Db, room: string): Promise<void> {
         // 닫힌 방 · 완결한 세계에서는 아무것도 안 해요(시간 끝 신호와 같게)
         if (r.done || (r.w.status !== "live" && r.w.status !== "rest")) return;
         const x = await loadBoard(ctx, r);
-        if (!regroup(x.b, x.l.w.kit)) return;
+        if (!work(x.b, x.l.w.kit)) return;
         tidyTimer(x.b, x.l.w.kit);
         if (await saveBoard(ctx, x)) throw new Again();
       });

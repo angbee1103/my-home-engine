@@ -10,6 +10,7 @@
 import type { FlowKind } from "./keys";
 import { SKILL } from "./limits";
 import { readBattle, type BattleCard } from "./battleCard";
+import { readHunt, type HuntCard } from "./huntCard";
 
 type Who = { id: string; n: string };
 /** 투표 카드 — opts의 n = 블록의 후보 번호(캐릭터 투표면 그 캐릭터의 차례) · id = 캐릭터 투표의 캐릭터 */
@@ -100,7 +101,7 @@ export type GachaCard = {
  * 글은 head 세계의 대사(이름을 넣은 뒤) → say 주인의 대사 → desc 설명 → fx 바뀐 것(사람마다 한 줄). 빈 것은 안 그려요. head가 없으면(옛 카드) 줄의 글로
  */
 export type SkillCard = { v: 1; t: "skill"; who: Who; name: string; pic: string | null; head: string; say: string; desc: string; fx: string[] };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard | BattleCard;
+export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard | BattleCard | HuntCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -184,6 +185,8 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
     }
     case "battle":
       return readBattle(c);
+    case "hunt":
+      return readHunt(c);
     default:
       return null;
   }

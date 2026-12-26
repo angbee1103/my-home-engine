@@ -15,6 +15,7 @@ import { w_room_chars, w_room_done, w_room_make, w_room_name } from "./room";
 import { w_move, w_places } from "./place";
 import { w_room_delete, w_room_restore, w_room_trash } from "./roomTrash";
 import { w_act_fill, w_act_view } from "./acts";
+import { w_track, w_track_stop } from "./hunt";
 import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "./mpc";
 import { w_craft, w_craft_make, w_craft_take, w_farm, w_farm_care, w_farm_clear, w_farm_plant, w_farm_reap } from "./craft";
 import { w_due, w_wake_look } from "./due";
@@ -51,7 +52,7 @@ export const WORLD_DOORS = {
   w_give, w_trade_offer, w_trade_answer, w_claim_take, w_claim_drop,
   w_entries, w_press, w_answer, w_tick, w_run_end, w_timer_stop,
   w_places, w_move, w_room_delete, w_room_trash, w_room_restore,
-  w_act_fill, w_act_view,
+  w_act_fill, w_act_view, w_track, w_track_stop,
   w_mpc, w_shop_buy, w_shop_sell, w_gift, w_edu,
   w_craft, w_craft_make, w_craft_take, w_farm, w_farm_plant, w_farm_care, w_farm_reap, w_farm_clear, w_due,
   w_base, w_base_build, w_store, w_store_put, w_store_take, w_ask_answer,

@@ -66,6 +66,8 @@ export type Palette = {
   bond?: { free: string; coin: string; hidden: string; ghost: string; rare: string };
   /** 전투(W8-①) — weak = 한 방에 쓰러지는 적 · hard = 잘 안 쓰러지고 세게 때리는 적(맞으면 · 마주치면 · 특수 행동) · ghost = 목록에 없는 번호 / gun = 총 · ammo = 맞는 탄환 · other = 안 맞는 탄환. 없으면 [전투]는 늘 없는 적 */
   fight?: { weak: string; hard: string; ghost: string; gun: string; ammo: string; other: string };
+  /** 추적자(W8-②-가) — run = 도주만(핀 없는 위험 지역에 들어올 때 · 쫓아옴) · fight = 싸울 수도(턴마다 · 싸울 적 = weak) · drag = 블록으로만 부르는 것(끌려감) */
+  hunt?: { run: string; fight: string; drag: string };
   /** 상태이상 · 부활(W8-①-나) — bleed = 턴마다 깎이고 겹치는 것 · bone = 풀 때까지 스탯이 내려가는 것 · daze = 행동 못 함 · ghost = 목록에 없는 번호 / shot = 부활약 · bomb = 적 전체에게 던지는 것. 없으면 상태이상을 안 걸어요 */
   body?: { bleed: string; bone: string; daze: string; ghost: string; shot: string; bomb: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
@@ -79,6 +81,7 @@ export const PALETTE_MEM: Palette = {
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
+  hunt: { run: "tk-run", fight: "tk-fight", drag: "tk-drag" },
   fight: { weak: "en-weak", hard: "en-hard", ghost: "en-none", gun: "it-gun", ammo: "it-ammo", other: "it-ammo2" },
   body: { bleed: "ai-bleed", bone: "ai-bone", daze: "ai-daze", ghost: "ai-none", shot: "it-shot", bomb: "it-bomb" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
@@ -244,7 +247,10 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   // [전투](W8-①) — 약한 적 · 센 적 · 섞임 · 없는 적(그 줄만 빼고 · 다 없으면 지나가요) / 쉬운 도주 · 어려운 도주
   battle: (c, _id, d) => {
     const F = c.p.fight;
-    const foes = F ? [[{ n: F.weak, c: "1d3" }], [{ n: F.hard, c: "1" }], [{ n: F.weak, c: "2" }, { n: F.ghost, c: "1" }], [{ n: F.hard, c: "2" }, { n: F.weak, c: "1" }], [{ n: F.ghost, c: "1" }]][c.seq % 5]! : [{ n: "foe1", c: "1d3" }];
+    const H = c.p.hunt;
+    // 추적자(W8-②-가) — 도주만 · 끌려감 · 싸울 수도(다른 적과 섞으면 추적자만)
+    const tk = H && c.seq % 4 === 3 ? [[{ n: H.run, c: "1" }], [{ n: H.drag, c: "1" }, ...(F ? [{ n: F.weak, c: "1" }] : [])], [{ n: H.fight, c: "2" }]][Math.floor(c.seq / 4) % 3]! : null;
+    const foes = tk ?? (F ? [[{ n: F.weak, c: "1d3" }], [{ n: F.hard, c: "1" }], [{ n: F.weak, c: "2" }, { n: F.ghost, c: "1" }], [{ n: F.hard, c: "2" }, { n: F.weak, c: "1" }], [{ n: F.ghost, c: "1" }]][c.seq % 5]! : [{ n: "foe1", c: "1d3" }]);
     return { v: { foes, fstat: c.seq % 3 ? c.p.stat : "", fdc: c.r.pick([5, 9, 99]), intro: c.seq % 2 ? "적이 나타났어요" : "" }, br: br(c, d, ["win", "lose", "flee"], 0.5) };
   },
   // [이동](W5-①) — 대상 넷 · 장소: 같은 장소 · 다른 장소 · 핀 없는 장소 · 없는 장소

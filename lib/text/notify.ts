@@ -57,6 +57,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_pet: "펫",
   w_skill: "스킬",
   w_battle: "전투",
+  w_tracker: "추적자",
 };
 
 const WHAT: Record<CoBackupWhat, string> = {
@@ -111,6 +112,8 @@ export function noteText(n: NotifyItem, today: string): string {
       return `세계 "${t}" — GM이 내 캐릭터의 스킬 효과 결정`;
     case "w_battle":
       return `세계 "${t}" — 전투 행동을 선택할 차례`;
+    case "w_tracker":
+      return `세계 "${t}" — 추적자 등장`;
     case "w_hand":
       return n.count > 1 ? `세계 "${t}" — 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 편지 또는 무전 도착`;
     case "w_done":
@@ -236,6 +239,8 @@ export const PUSH_TEXT = {
         return "내 캐릭터의 스킬 효과 결정";
       case "w_battle":
         return "전투 행동을 선택할 차례";
+      case "w_tracker":
+        return "추적자 등장";
       case "w_hand":
         return count > 1 ? `편지 · 무전 ${count}개 도착` : "편지 또는 무전 도착";
       case "w_done":

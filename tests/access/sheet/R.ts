@@ -86,4 +86,7 @@ export const R: Line[] = [
   { id: "R46", who: "co", seat: "in_room", action: "w_answer", target: "char:전투당 1회 스킬", via: ["api"], expect: "ok", say: "전투당 1회 스킬을 두 기기에서 같이 냄 · 같은 번호표로 두 번 — 한 번만 쓰임", since: "W8-1b" },
   { id: "R47", who: ["co", "co2", "member1"], seat: ["dead", "in_room", "gm"], action: "w_revive", target: "char:부활이 겹침", via: ["api"], expect: "ok", say: "[부활하기]와 [부활시키기] · 부활 아이템이 동시에 — 한 번만 살아나고 줄도 하나 · 아이템은 헛되이 안 줄어듦", since: "W8-1b" },
   { id: "R48", who: ["co", "co2"], seat: "in_room", action: "w_play", target: "char:실제 시간으로 깎이는 상태이상", via: ["api"], expect: "ok", say: "실제 시간 상태이상을 두 곳에서 동시에 봄(1분 예약 · 세계를 엶 · 진입) — 그만큼 한 번만 깎임", since: "W8-1b" },
+  // ── W8-②-가 추적자(D11-W8-2) — 해 보는 일은 tests/db/world-hunt.test.ts ──
+  { id: "R24", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "run:추적자와 진입이 겹침", via: ["api"], expect: "ok", say: "추적자 굴림과 같은 방의 진입 누름이 겹침 — 하나만 열림", since: "W8-2" },
+  { id: "R49", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:마지막 도주 판정", via: ["api"], expect: "ok", say: "마지막 도주 판정을 두 기기에서 동시에 · 같은 번호표로 두 번 — 결과 · 벌은 한 번만", since: "W8-2" },
 ];

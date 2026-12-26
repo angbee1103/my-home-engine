@@ -17,7 +17,7 @@ import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
-import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -54,6 +54,8 @@ const PAL: Palette = {
   live: { turn: "gg-fz-turn", day: "gg-fz-day", pet: "pt-fz-dog", summon: "pt-fz-crow", ghost: "gp-none" },
   // 뽑기 표 · 귀한 아이템(W7-⑤) — 진짜 목록 줄
   bond: { free: "gc-fz-free", coin: "gc-fz-coin", hidden: "gc-fz-hid", ghost: "gc-none", rare: "it-fz-rare" },
+  // 추적자 셋(W8-②-가) — 진짜 목록 줄
+  hunt: { run: "tk-fz-run", fight: "tk-fz-fight", drag: "tk-fz-drag" },
   // 적 둘 · 총 · 탄환 둘(W8-①) — 진짜 목록 줄
   fight: { weak: "en-fz-weak", hard: "en-fz-hard", ghost: "en-none", gun: "it-fz-gun", ammo: "it-fz-ammo", other: "it-fz-ammo2" },
   // 상태이상 셋 · 부활약 · 폭탄(W8-①-나) — 진짜 목록 줄 · 스킬은 하나와 두울에게
@@ -115,6 +117,7 @@ async function setup(seed: number): Promise<void> {
   await sql`update app.w_world_private set rules = rules || jsonb_build_object('lists', coalesce(rules -> 'lists', '{}'::jsonb) || ${sql.json({ boards: [{ id: q.board, n: "알림판", m: "gm", c: 3, h: 24 }] } as never)}) where world_id = ${W.guest}`;
   // 전투(W8-①) — 적 · 총 · 탄환의 목록 줄 · 총과 탄환 분류 · 전투 설정 · 셋에 둘은 하나가, 셋에 하나는 두울도 총을 낀 채로
   for (const x of fightRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
+  for (const x of huntRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, 'tracker', ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   const [ru] = await sql`select rules -> 'lists' as lists from app.w_world_private where world_id = ${W.guest}`;
   const lists = { ...(ru!.lists as object), cats: [...readLists(ru!.lists).cats, ...FIGHT_LISTS.cats.filter((c) => c.m === "gun" || c.m === "ammo")] };
   await sql`update app.w_world_private set rules = rules || ${sql.json({ lists, combat: fightSetOf(PAL, w.fight), ...(({ revive, reviveV }) => ({ revive, reviveV }))(bodyRulesOf(w)) } as never)} where world_id = ${W.guest}`;
@@ -157,7 +160,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, ails: k.ails, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -204,10 +207,12 @@ function digest(b: Board): Rec {
     : w.t === "roll" ? { t: w.t, block: w.block, mode: w.mode, need: w.need, got: w.got.map((g) => [g.id, g.dice, g.total, g.res]), joined: w.joined }
     : w.t === "pick" || w.t === "send" ? { t: w.t, block: w.block }
     : w.t === "vote" ? { t: w.t, block: w.block, ids: w.ids, votes: w.votes, round: w.round, gm: w.gm, tied: w.tied, timed: w.ends !== null }
-    : w.t === "battle" ? { t: w.t, block: w.block, round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
+    : w.t === "battle" ? { t: w.t, block: b.run?.entry === ENTRY ? w.block : "auto", round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
+    // 저절로 나타난 추적자의 블록 번호는 두 판이 달라요
+    : w.t === "hunt" ? { t: w.t, tk: w.tk.id, need: w.need, got: w.got, out: w.out }
     : { t: w.t, block: w.block, left: w.left, wrong: w.wrong, guessed: Object.keys(w.last).sort() };
   return {
-    day: b.day,
+    day: b.day, hunt: b.hunt,
     // 그 캐릭터만의 플래그는 이 방에 있는 사람 것만(진짜 판은 이 방 사람 것만 실어요 — 떼어 보낸 사람 것은 그 방에서 견줘요)
     flags: [...b.flags.on].filter((k) => !k.includes("@") || k.endsWith("@r") || b.chars.some((c) => k.endsWith(`@${c.id}`))).sort(),
     run: b.run ? { entry: b.run.entry, presser: b.run.presser, pos: b.run.pos, bound: b.run.bound, rollers: b.run.rollers, day: b.run.day, wait } : null,
@@ -262,9 +267,13 @@ async function one(seed: number): Promise<{ steps: number }> {
     const oneIn = sim.board.chars.some((c) => c.id === P.one);
     // 놀다가 생긴 가방 줄의 번호는 두 판이 달라요 — 전투에서 쓰는 물건은 같은 물건의 줄로 바꿔 보내요(W8-①)
     const rowItem = req.t === "answer" && req.act.t === "battle" && req.act.a.t === "item" ? sim.board.sheets.get(req.char ?? "")?.bag.find((x) => x.id === (req.act as { a: { row: string } }).a.row)?.item : undefined;
+    const auto = sim.board.run && sim.board.run.entry !== ENTRY ? (sim.board.run.wait?.block ?? null) : null;
     const mem = sim.request(req, diceOf(rngOf(seed * 31 + steps)));
     _setRollForTests(diceOf(rngOf(seed * 31 + steps)));
-    const db = await door(await asRow(req, rowItem), dbRoom(memRoom), oneIn);
+    const mine = await asRow(req, rowItem);
+    // 저절로 나타난 추적자의 블록 번호도 두 판이 달라요(W8-②-가) — 메모리 판의 그 번호로 답하는 것은 진짜 판의 번호로
+    const theirs = auto !== null && mine.t === "answer" && mine.block === auto ? ((await sql`select data -> 'wait' ->> 'block' as b from app.w_runs where room_id = ${dbRoom(memRoom)}`)[0]?.b as string | null) : null;
+    const db = await door(theirs && mine.t === "answer" ? { ...mine, block: theirs } : mine, dbRoom(memRoom), oneIn);
     // 없는 캐릭터로 누른 것: 그 방을 볼 수 없는 사람이면 "없는 방"이 먼저예요(핀 없는 장소로 갈라진 방 — 더 단단한 쪽)
     if ("char" in req && req.char === "c-none" && !db.ok && !mem.ok && db.why === "notfound") db.why = mem.why;
     expect(db, at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);

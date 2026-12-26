@@ -7,6 +7,9 @@ import type { Block, Rich } from "./blocks";
 import { costText, gaugeNames, moveCheck, payCost, startOf, type Lack, type MoveWhy, type PlaceDef, type PlaceLink } from "./places";
 import { markPlace } from "./quest";
 import { alive, blockOf, branchWho, condCtx, emit, gmNote, go, josaOf, next, presserOf, sys1, type Board, type Run, type Wait } from "./run";
+import { HUNT_0 } from "../trackers";
+import { reap } from "./death";
+import { huntRoll } from "./hunt";
 import { turnOver } from "./lively";
 import { endOf, stunned } from "./sheet";
 import type { Kit } from "./types";
@@ -101,6 +104,11 @@ export function mapMove(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
   b.out.moves.push({ t: "room", room: b.room, place: p.id, first });
   arrive(b, kit, b.room, p, first, sheets.map((x) => x.id));
   b.visited.add(p.id);
+  // 이동만 해도 추적자가 나타나요(W8-②-가 · D11 10장) — GM 비상구는 턴이 아니라서 안 굴려요
+  if (!gm) {
+    reap(b, kit);
+    huntRoll(b, kit, { enter: true, turn: true, move: true });
+  }
   return { ok: true };
 }
 
@@ -125,6 +133,7 @@ export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: Place
   }
   const names = movers.filter((c) => c.alive && c.owner !== null).map((c) => c.name).join(", ");
   if (whole) {
+    run.came = true;
     sys1(b, kit, "room", `이 방이 "${to.name}"${josaOf("으로/로", to.name)} 이동.`);
     b.place = to.id;
     const first = !b.visited.has(to.id);
@@ -149,6 +158,7 @@ export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: Place
     else b.away.set(c.id, went ? room : b.room);
   }
   if (follow) {
+    run.came = true;
     // 흐름이 누른 사람을 따라 새 방으로 — 이 방의 "방" 플래그 · 제한시간은 이 방에 남아요.
     // 남는 캐릭터의 "그 캐릭터만" 플래그도 판에서 내려요(새 방의 판을 새로 실은 모습과 같게 — 적을 값은 out에 그대로 · W5-③-가 무작위 조합 씨앗 231에서 찾음)
     leaveRoom(b);
@@ -173,6 +183,7 @@ function leaveRoom(b: Board): void {
   if (b.out.timerChanged || b.timer) b.out.stash.push({ room: b.room, timer: b.timer });
   b.timer = null;
   b.out.timerChanged = false;
+  b.hunt = { ...HUNT_0, off: b.hunt.off }; // 따라붙은 추적자는 원래 방에 남아요(D11 10장)
 }
 /**
  * 도착 — 들어갈 때 지문(시스템 계정 이름 · 그림 · 첫 방문만 / 매번 — 기획서 7장) + 장소 효과 "들어올 때 한 번"(W5-③-가 · 들어온 사람마다 · 매번) ·

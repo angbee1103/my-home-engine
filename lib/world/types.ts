@@ -506,6 +506,9 @@ export type ActFillPick = { chars: string[] | "all"; add: Partial<Record<ActKind
 /** 채우기 창 — 셀 종류와 하루 끝 · 이 방의 캐릭터와 남은 수 · 세계의 살아 있는 캐릭터 수(GM 쪽만) */
 export type ActFillView = { kinds: { k: ActKind; max: number }[]; room: { id: string; name: string; acts: { k: ActKind; left: number; max: number }[] }[]; world: number };
 
+/** GM의 〈추적자〉 창(W8-②-가) — on = 추적자가 나올 수 있는 세계인가(전투 · 체력) · off = 멈춤 · here = 이 방에서 나타날 수 있는 것 · chase = 따라붙은 것 */
+export type TrackView = { on: boolean; off: boolean; rest: boolean; here: { id: string; n: string; pct: number; when: "enter" | "pturn" }[]; chase: { n: string; left: number; unit: "turn" | "move" } | null };
+
 /* ── MPC 창(W6-① — 시안 World-Play `NPC` · D11-W6-1 6장) ── */
 
 /**

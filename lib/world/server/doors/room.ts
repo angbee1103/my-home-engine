@@ -14,7 +14,7 @@ import { sysLine } from "../lines";
 import { dropRoomNotes } from "../roomNotes";
 import { voidWaits } from "../asks";
 import { voidRuns, voidTimers } from "../board";
-import { regroupLater } from "../regroup";
+import { huntLater, regroupLater } from "../regroup";
 import { lockRoom, namesOf, type RoomLock } from "../rooms";
 import { placeSet, seerFor, type PlaceSet } from "../places";
 import { whereIs } from "../where";
@@ -193,6 +193,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
         if (r.place) await tx`update app.w_char_state set at_room = ${r.id} where character_id = any(${add.map((c) => c.id)})`;
         await sendRoomNews(tx, { room: r.id });
       }
+      if (came.far.length && !gmSide(r.w.t.seat)) huntLater(ctx, r.id); // 다른 장소에서 들어온 사람이 있으면 추적자를 굴려요(GM 쪽이 넣은 것은 턴이 아니라서 안 굴림 — W8-②-가)
       if (out.length || add.length) regroupLater(ctx, [r.id]); // 기다리던 판정 · 투표를 지금 있는 사람으로 바로 다시 세요
       return done({ n: left.length + add.length });
     }),

@@ -186,7 +186,8 @@ function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
   if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
   if (v.kind === "pet") return LV.gain(kit.live?.pet(v.name)?.n ?? "");
-  const it = kit.item(v.name);
+  // 아이템이 아닌 종류(아직 지원하지 않는 것)의 번호로 아이템을 찾지 않아요 — 판에 실린 것에 따라 이름이 달라졌어요
+  const it = v.kind === "item" ? kit.item(v.name) : undefined;
   return `${it?.n ?? ""} ×${amtText(v.cnt)}`;
 }
 function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {

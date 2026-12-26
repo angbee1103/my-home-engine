@@ -134,7 +134,7 @@ export function EntryBar({ room, speaker, onDone }: Props) {
               {RT.running} · {v.run.name}
             </b>
             <small>
-              {RT.runBy(v.run.by)}
+              {v.run.self ? RT.runSelf : RT.runBy(v.run.by)}
               {v.run.wait ? ` · ${RT.runWait[v.run.wait]}` : ""}
             </small>
           </span>

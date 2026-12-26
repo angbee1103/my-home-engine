@@ -12,6 +12,7 @@ import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
 import type { RarDef } from "../items";
 import type { EnemyDef } from "../enemies";
+import type { TrackerDef } from "../trackers";
 import type { CombatSet, HealSet } from "../battleSet";
 import type { RollRules } from "../rollRules";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
@@ -229,6 +230,8 @@ export type Kit = {
   /** 전투(W8-①) — 적(실은 것만) · 전투와 회복의 설정 · 회복을 켰나 · 분류의 공격 스탯(없으면 빈 글) · 이 세계의 총(숨긴 것 빼고 — 하나라도 있으면 총기 칸이 나타나요) */
   enemy?: (id: string) => EnemyDef | undefined;
   fight?: FightKit;
+  /** 추적자(W8-②-가) — 이 세계의 것(숨긴 것 빼고 · 목록 차례대로). 전투를 끈 세계는 빈 목록 */
+  trackers?: readonly TrackerDef[];
   catA?: (cat: string) => string;
   guns?: readonly ItemDef[];
   /**

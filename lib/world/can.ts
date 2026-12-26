@@ -275,6 +275,8 @@ type WorldTargets = {
   "run.force_end": WorldTarget;
   /** GM 쪽의 [모든 캐릭터 행동 횟수 채우기](W5-③-가 · D11-W5-3 2장 ④ — 손댄 기록) */
   "act.fill": WorldTarget;
+  /** GM 쪽의 〈추적자 잠깐 멈추기〉와 그 창(W8-②-가 · D11 10장 · Y168 — 손댄 기록) */
+  "hunt.stop": WorldTarget;
   /** 지도 이동(W5-① · 시안 10-13 "이동은 그 방을 만든 사람과 GM만") — made = 내가 만든 방 · by_gm = GM이 만든 방(GM 쪽만) */
   "room.move": WorldTarget & { made: boolean; by_gm: boolean; done: boolean };
 };
@@ -403,6 +405,7 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     }
     case "run.force_end":
     case "act.fill":
+    case "hunt.stop":
       return w.status === "prep" || !(gmSide(w.seat) && memberish(v)) ? HIDDEN : playing(w) ? OK : stop("world_done");
     case "room.move": {
       const r = target as WorldTargets["room.move"];

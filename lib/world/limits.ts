@@ -405,11 +405,14 @@ export const REVIVE = { hp: { min: 1, max: 100 }, hp0: 50, regen: { min: 5, max:
 
 /**
  * 전투 — name = 적 이름 · hp · atkN(한 라운드에 때리는 수) · text = 지문 글자 · lines = 공격 지문 줄 · eff = 효과 줄 · weak · weakM = 약점 줄 · 배수 ·
- * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · multi = 한 라운드에 때리는 끝(연속 공격) · am = 총 하나에 맞는 탄환 가지 수
+ * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · multi = 한 라운드에 때리는 끝(연속 공격) · drops = 드롭 줄 · dropN · dropCoin · dropPct = 개수 · 화폐 · 확률 · rewB = 보상 유대 · am = 총 하나에 맞는 탄환 가지 수
  */
 export const BATTLE = {
   name: 20, hp: { min: 1, max: 99_999 }, hp0: 20, atkN: { min: 1, max: 5 }, text: 80, lines: 8, eff: 4, weak: 6, weakM: { min: 1, max: 10 }, foes: 20, hits: 3,
   turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6, multi: 5, taken: 1_000_000,
+  drops: 10, dropN: { min: 1, max: 99 }, dropCoin: { min: 1, max: 99_999 }, dropPct: { min: 1, max: 100 }, rewB: { min: 0, max: 100 },
 } as const;
+/** 추적자(W8-②-가 · D11 10장 · 시안 `KD.tk`) — pct 확률 · places 나타날 장소 수 · conds 조건 줄 · rv 도주 성공수치 · chase 쫓아오기 N번 · rest = 끝난 방이 쉬는 굴림 수(D11의 `TRACKER_REST`) */
+export const TRACK = { name: 20, text: 80, pct: { min: 1, max: 100 }, pct0: 10, places: 30, conds: 6, rv: { min: 1, max: 100 }, rv0: 12, chase: { min: 1, max: 20 }, chase0: 3, rest: 1 } as const;
 /** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;

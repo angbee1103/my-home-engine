@@ -17,6 +17,7 @@ import { ChoiceCardView, GiveCardView, JudgeCardView, RichText, type CardWho } f
 import { AskCardView, BaseCardView, BoardCardView, EndingCardView, LetterCardView, MpcCardView, RadioCardView, QuestCardView, PuzzleCardView, TimerCardView, VoteCardView, SendCardView } from "./FlowCards";
 import { DrawCardView, SkillLineView } from "./DrawCard";
 import { BattleCardView } from "./BattleCards";
+import { HuntCardView } from "./HuntCard";
 import type { BaseCard, BoardCard, MpcCard } from "@/lib/world/flowCards";
 import { DAY_RULES_0, dayLabel, type DayRules } from "@/lib/world/day";
 import type { Act } from "@/lib/world/engine/run";
@@ -157,7 +158,7 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
         </div>
       </div>
     );
-  else if ((l.kind === "vote" || l.kind === "puzzle" || l.kind === "timer" || l.kind === "ending" || l.kind === "send" || l.kind === "battle") && (l.flow || l.gone)) {
+  else if ((l.kind === "vote" || l.kind === "puzzle" || l.kind === "timer" || l.kind === "ending" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt") && (l.flow || l.gone)) {
     const f = l.flow;
     body = (
       <div className={styles.msg} data-k="msg" data-testid="run-card">
@@ -171,6 +172,8 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
               <TimerCardView c={f} gm={l.gm} />
             ) : f?.t === "battle" ? (
               <BattleCardView c={f} who={cardWho ?? NOBODY} />
+            ) : f?.t === "hunt" ? (
+              <HuntCardView c={f} who={cardWho ?? NOBODY} can={canTrade} onAnswer={acts.answer} onTick={acts.tick} />
             ) : f?.t === "ending" ? (
               <EndingCardView c={f} />
             ) : f?.t === "send" ? (

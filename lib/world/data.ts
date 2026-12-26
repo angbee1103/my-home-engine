@@ -14,7 +14,7 @@ import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from
 import type { CombatSet } from "./battleSet";
 import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
-import type { ActFillPick, ActFillView, EntryView, RoomTrashItem, RunDone } from "./types";
+import type { ActFillPick, ActFillView, TrackView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { BarKey, CharState, WorldStatus } from "./keys";
 
 /** 새 번호표(한 번의 누름 = 번호표 하나) */
@@ -138,6 +138,8 @@ export const w_room_restore = write<[string], { done: true }>("w_room_restore");
 /** (GM 쪽) 행동 횟수 채우기(W5-③-가 · D11-W5-3 2장 ④ · 14장) — 세계 · 누구를 · 얼마나 / 채우기 창 */
 export const w_act_fill = write<[string, ActFillPick], { n: number }>("w_act_fill");
 export const w_act_view = remote<(room: string) => Promise<Result<ActFillView>>>("w_act_view");
+export const w_track = remote<(room: string) => Promise<Result<TrackView>>>("w_track");
+export const w_track_stop = write<[string, boolean], { off: boolean }>("w_track_stop");
 /** MPC 창 · 상점 · 선물(W6-①) — 방 · MPC · 내 캐릭터. 사기 = 아이템 번호 · 개수 / 팔기 · 선물 = 가방 줄 번호 */
 export const w_mpc = remote<(room: string, mpc: string, char: string | null) => Promise<Result<MpcView>>>("w_mpc");
 export const w_shop_buy = write<[string, string, string, string, number], MpcDone>("w_shop_buy");

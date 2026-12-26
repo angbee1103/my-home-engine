@@ -5,6 +5,8 @@ import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
 import { LAB_OPS } from "@/lib/world/lab";
 import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
+import { LAB_DROP_FOE, LAB_HUNT_AT, labDropFoe, labHuntEntries, labTrackers } from "@/lib/world/labHunt";
+import { readTracker } from "@/lib/world/trackers";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/lib/world/labBattle";
 import { labAilEntries, labAils, labFightSkills, labMeds } from "@/lib/world/labAil";
 import { readAil } from "@/lib/world/ailments";
@@ -15,7 +17,7 @@ import { validEffect } from "@/lib/world/engine/valid";
 import { LISTS_0, checkItem, readItem } from "@/lib/world/items";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { AIL_PARTS, BASE_PARTS, BATTLE_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { AIL_PARTS, BASE_PARTS, BATTLE_PARTS, HUNT_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
@@ -50,7 +52,7 @@ const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
 const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
-const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-")];
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-"), ...labHuntEntries({ tk: (k) => `tk-${k}`, foe: "en-drop", flag: "f-h" }, "z-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
 
 describe("빠짐 검사", () => {
@@ -340,5 +342,29 @@ describe("빠짐 검사", () => {
       pet: pets.some((p) => p.role === "atk" && p.atk.length > 0), sleep: time.length > 0, die: lab.some((e) => e.name.includes("쓰러지기")),
     };
     for (const p of AIL_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W8-②-가: 추적자 셋 · 떨어뜨리는 적 · 연습 진입이 온전하고, 할 일마다 하나씩 있어요", () => {
+    const raw = labTrackers({ flag: "f-h", stat: "s1", foe: "en-drop", bleed: "ai-bleed" });
+    const tks = raw.map((t) => ({ k: t.key, d: readTracker(`tk-${t.key}`, t.name, { ...t.data, places: LAB_HUNT_AT[t.key].places.map(ids.place), ...(LAB_HUNT_AT[t.key].to ? { fPl: ids.place(LAB_HUNT_AT[t.key].to!) } : {}) }) }));
+    // 고른 장소 · 끌려갈 곳이 장소 연습실에 정말 있고, 고른 장소는 모두 위험 지역이에요(아니면 영영 안 나타나요)
+    const spots = labPlaces(ids).places;
+    for (const t of tks) for (const p of LAB_HUNT_AT[t.k].places) expect(spots.find((x) => x.key === p)?.kind, `${t.d.n} · ${p}`).toBe("danger");
+    expect(spots.some((x) => x.key === LAB_HUNT_AT.hand.to)).toBe(true);
+    // 저절로 나타나는 것은 모두 플래그를 켠 동안만
+    for (const t of tks) expect(t.d.conds, t.d.n).toHaveLength(1);
+    const foe = readEnemy("en-drop", LAB_DROP_FOE, labDropFoe({ gauze: "it-gauze", ammo: "cammo" }));
+    expect(foe.drops).toHaveLength(3);
+    const calls: Extract<Block, { t: "battle" }>[] = [];
+    const flags: Block[] = [];
+    for (const e of read) walk(e.blocks, (b) => { if (b.t === "battle" && b.v.foes.some((f) => f.n.startsWith("tk-"))) calls.push(b); if (b.t === "flag" && b.v.name === "f-h") flags.push(b); });
+    const br = (k: string) => calls.some((f) => f.br.some((x) => x.k === k && x.ch.length));
+    const any = (f: (t: (typeof tks)[number]["d"]) => boolean) => tks.some((t) => f(t.d));
+    const has: Record<(typeof HUNT_PARTS)[number]["key"], boolean> = {
+      enter: any((t) => t.when === "enter"), pturn: any((t) => t.when === "pturn"), places: any((t) => t.places.length > 0), all: any((t) => t.places.length === 0), conds: any((t) => t.conds.length > 0), run: any((t) => t.deal === "run"), fight: any((t) => t.deal === "fight" && t.foe !== ""),
+      dmg: any((t) => t.fail === "dmg" && t.fDmg.length > 0), ail: any((t) => t.fail === "ail" && t.fAil !== ""), drag: any((t) => t.fail === "drag" && t.fPl !== ""), chaseT: any((t) => t.chase.on && t.chase.unit === "turn"), chaseM: any((t) => t.chase.on && t.chase.unit === "move"), noChase: any((t) => !t.chase.on),
+      call: calls.length === 3, win: br("win"), lose: br("lose"), flee: br("flee"), dItem: foe.drops.some((d) => d.kind === "item"), dCat: foe.drops.some((d) => d.kind === "cat"), dCoin: foe.drops.some((d) => d.kind === "coin"), dPct: foe.drops.some((d) => d.pct < 100), dMany: foe.drops.some((d) => d.max > d.min), rewB: foe.rewB > 0, flag: flags.length === 2,
+    };
+    for (const p of HUNT_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 });

@@ -33,6 +33,7 @@ import world from "../world.module.css";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { ActFill } from "./ActFill";
 import { Composer, type Voice } from "./Composer";
+import { TrackBox } from "./TrackBox";
 import { GmSay } from "./GmSay";
 import { Line, PendingLine, type Acts } from "./Line";
 import { PhotoSay } from "./PhotoSay";
@@ -53,7 +54,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -93,6 +94,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [mgr, setMgr] = useState(false);
   const [gm, setGm] = useState(false);
   const [fill, setFill] = useState(false);
+  const [track, setTrack] = useState(false);
   const [up, setUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<Voice | null>(null);
@@ -461,6 +463,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
+          onTrack={gmOn && v.world.status !== "done" ? () => setTrack(true) : null}
           onWho={setSpeaker}
         />
       ) : (
@@ -470,6 +473,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       )}
       <GmSay open={gm} sysName={v.world.sys_name} chars={room.chars.flatMap((id) => v.chars.filter((c) => c.id === id && !c.gone))} onClose={() => setGm(false)} onSend={(as, name, text, to) => feed.send(room.id, as, name, text, to ? { to } : {})} />
       {fill ? <ActFill worldId={v.world.id} room={room.id} onClose={() => setFill(false)} /> : null}
+      {track ? <TrackBox worldId={v.world.id} room={room.id} onClose={() => setTrack(false)} /> : null}
       {photo ? <PhotoSay who={photo.name} onClose={() => setPhoto(null)} onSend={(media, text) => feed.send(room.id, photo.as, photo.name, text, { media })} /> : null}
       {mgr ? <RoomManager v={v} room={room} onFace={onFace} onClose={() => setMgr(false)} onChanged={onChanged} /> : null}
       {give && give.as.t === "char" ? (() => {

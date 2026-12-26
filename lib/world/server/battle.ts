@@ -6,6 +6,7 @@ import { falls, die } from "../engine/death";
 import type { Kit, Sheet } from "../engine/types";
 import { combatSetOf } from "../battleSet";
 import { readEnemy, type EnemyDef } from "../enemies";
+import { readTracker, type TrackerDef } from "../trackers";
 import type { Block } from "../engine/blocks";
 import { walk } from "../engine/blocks";
 import { BATTLE, WAKE } from "../limits";
@@ -25,11 +26,12 @@ export function battleRefs(list: readonly Block[]): string[] {
   walk(list, (b) => { if (b.t === "battle") for (const f of b.v.foes) if (f.n) out.add(f.n); });
   return [...out];
 }
-/** 전투가 든 흐름이면 "전멸하면 깨어날 장소"도 판에 실어요 */
-export function wakeRefs(rules: unknown, list: readonly Block[]): string[] {
+/** 적이 나올 수 있는 판이면(블록 · 추적자) "전멸하면 깨어날 장소"도 실어요 */
+export function wakeRefs(rules: unknown, foes: readonly string[]): string[] {
   const c = combatSetOf(rules);
-  return c.wipe === "faint" && c.wipeTo && battleRefs(list).length ? [c.wipeTo] : [];
+  return c.wipe === "faint" && c.wipeTo && foes.length ? [c.wipeTo] : [];
 }
+export const trackersOf = (rows: readonly Raw[]): TrackerDef[] => rows.map((r) => readTracker(r.id as string, r.name as string, r.data));
 export const enemiesOf = (rows: readonly Raw[]): Map<string, EnemyDef> => new Map(rows.map((r) => [r.id as string, readEnemy(r.id as string, r.name as string, r.data)]));
 
 /** 그 가운데 이 방에서 싸우는 중인 캐릭터가 있나 — 전투 중에는 물건 쓰기 · 장착 · 회복 · 스킬을 행동 줄에서만 해요 */

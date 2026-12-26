@@ -33,6 +33,16 @@ export function pool(g: GachaDef, kit: Kit): Cand[] {
     });
   }).filter((x) => x.w > 0);
 }
+/** 그 분류의 아이템 하나 — 희귀도 가중치대로(모두 0이면 고르게). 비어 있으면 없음(적의 드롭 · 탐색 표의 "분류 전체") */
+export function oneOfCat(kit: Kit, cat: string): ItemDef | undefined {
+  const list = kit.itemsOf?.(cat) ?? [];
+  if (!list.length) return undefined;
+  const w = list.map((it) => rarW(kit, it.rar));
+  const all = w.some((x) => x > 0) ? w : w.map(() => 1);
+  const sum = all.reduce((a, x) => a + x, 0);
+  let at = ((kit.roll(1, GACHA.parts) - 0.5) / GACHA.parts) * sum;
+  return list.find((_, i) => (at -= all[i]!) <= 0) ?? list[list.length - 1];
+}
 /** 확률표 — 줄마다 한 줄(분류 전체는 그 분류 이름만 · 무엇이 들었는지는 안 알려요 — Y144). p = %(소수 둘째 자리까지) */
 export type Rate = { n: string; c: number; r: string; k: string; p: number };
 export function rates(g: GachaDef, kit: Kit): Rate[] {

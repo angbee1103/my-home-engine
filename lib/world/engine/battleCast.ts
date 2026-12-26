@@ -19,10 +19,11 @@ import { bump, countOf, type Board } from "./run";
 import { effOf, skillAims, skillKey, useSkill } from "./skill";
 import { aliveFoes, petHit, type Round } from "./strike";
 import type { Change, Effect, Kit, Sheet } from "./types";
+import type { TrackerDef } from "../trackers";
 import { validEffect } from "./valid";
 
 /** left = 일시정지한 동안의 남은 시간(밀리초 · 도는 중이면 null) · out = 이 전투에서 빠진 사람(도주 · 사망 · 방을 떠남) */
-export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[] };
+export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef };
 export type Blk = Extract<Block, { t: "battle" }>;
 
 export const nameOf = (b: Board, id: string) => b.chars.find((c) => c.id === id)?.name ?? b.sheets.get(id)?.name ?? "";

@@ -171,7 +171,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
   for (const w of [...worlds, "no-such"]) calls.push(["w_get", [w]], ["w_member_pick", [w]], ["w_invite_people", [w]], ["w_link_list", [w]], ["w_char_desk", [w, null]], ["w_items", [w]]);
   for (const c of [...((await s`select id from app.w_characters`).map((r) => r.id as string)), "no-such"]) calls.push(["w_char_get", [c]], ["w_bag", [c]]);
   for (const w of [...worlds, "no-such"]) calls.push(["w_play", [w]], ["w_places", [w, null]], ["w_room_trash", [w]]);
-  for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) calls.push(["w_msgs", [r, null]], ["w_msgs", [r, { after: "2000-01-01T00:00:00Z" }]], ["w_rt_token", [r]], ["w_entries", [r]], ["w_act_view", [r]]);
+  for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) calls.push(["w_msgs", [r, null]], ["w_msgs", [r, { after: "2000-01-01T00:00:00Z" }]], ["w_rt_token", [r]], ["w_entries", [r]], ["w_act_view", [r]], ["w_track", [r]]);
   // MPC 창(W6-①) — 시험 자료의 방 × MPC 번호(없는 번호까지)
   const mpcs = [...(await s`select id from app.w_list_items where kind = 'mpc'`).map((x) => x.id as string), "no-such"];
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const m of mpcs) calls.push(["w_mpc", [r, m, null]]);
