@@ -116,7 +116,7 @@ test("[편지] 블록: 카드는 받은 사람과 GM에게만 → [편지함 열
   await expect(card).toContainText("[편지] 상인 할머니 → 이슬");
   await expect(card).toContainText("나에게 온 편지");
   await expect(card).toContainText("같이 온 것: 사탕 ×");
-  await expect(log(g.page).getByTestId("letter-card").last()).toContainText("이슬에게 · GM도 봐요");
+  await expect(log(g.page).getByTestId("letter-card").last()).toContainText("이슬에게 · GM도 열람 가능");
   await expect(log(c.page)).toContainText("할머니께 안부를 전한다");
   await expect(log(c.page).getByTestId("letter-card")).toHaveCount(0);
   await expect(m.page.getByTestId("play-ltab-sys")).toContainText("1");
@@ -133,11 +133,11 @@ test("[편지] 블록: 카드는 받은 사람과 GM에게만 → [편지함 열
   await expect(p.getByTestId("letter-tab-in")).toHaveText("받은 1");
   await shot(m.page, "02-letter-open");
   await l.getByTestId("letter-take").click();
-  await expect(l).toContainText("받았어요");
+  await expect(l).toContainText("수령 완료");
   await expect(l.getByTestId("letter-take")).toHaveCount(0);
   // 접으면 읽은 편지 쪽으로
   await l.getByTestId("letter-head").click();
-  await expect(p).toContainText("새 편지가 없어요.");
+  await expect(p).toContainText("새 편지 없음.");
   await p.getByTestId("letter-old").click();
   await expect(p.getByTestId("letter-list-old").getByTestId("letter")).toHaveCount(1);
   expect(c.w.bodies.join("")).not.toMatch(/안부 고맙구나/);
@@ -152,7 +152,7 @@ test("편지 쓰기: 물건을 넣어 보내면 받는 사람의 딱지가 새�
   const p = pane(m.page, "letter");
   await p.getByTestId("letter-tab-new").click();
   await expect(p.getByTestId("letter-send")).toBeDisabled();
-  await expect(p.getByTestId("letter-why")).toHaveText("받는 사람을 골라요");
+  await expect(p.getByTestId("letter-why")).toHaveText("받는 사람 선택 필요");
   await p.getByTestId("letter-to").selectOption({ label: "새벽" });
   await p.getByTestId("letter-title").fill("등대 불빛");
   await p.getByTestId("letter-text").fill("오늘 밤에도 불을 켜 줘.\n기다릴게.");
@@ -163,7 +163,7 @@ test("편지 쓰기: 물건을 넣어 보내면 받는 사람의 딱지가 새�
   await expect(p.getByTestId("letter-send")).toBeEnabled();
   await shot(m.page, "03-write");
   await p.getByTestId("letter-send").click();
-  await expect(m.page.getByTestId("toast")).toContainText("새벽에게 편지를 보냈어요 — 바로 도착했어요 (같이 보낸 물건은 가방에서 빠졌어요)");
+  await expect(m.page.getByTestId("toast")).toContainText("새벽에게 편지 전송 — 바로 도착 (동봉한 물건은 가방에서 제외)");
   await expect(p.getByTestId("letter-tab-out")).toHaveText("보낸 1");
   await expect(p).toContainText("→ 새벽");
   // 새벽: 대화방에는 아무 줄도 없고 딱지만
@@ -177,10 +177,10 @@ test("편지 쓰기: 물건을 넣어 보내면 받는 사람의 딱지가 새�
   await l.getByTestId("letter-head").click();
   await expect(l.getByTestId("letter-body")).toHaveText("오늘 밤에도 불을 켜 줘.\n기다릴게.");
   await l.getByTestId("letter-take").click();
-  await expect(l).toContainText("받았어요");
+  await expect(l).toContainText("수령 완료");
   // 보낸 사람에게는 읽었는지 · 받았는지가 안 보여요
   await mail(m.page, "등대 불빛").getByTestId("letter-head").click();
-  await expect(mail(m.page, "등대 불빛")).not.toContainText("받았어요");
+  await expect(mail(m.page, "등대 불빛")).not.toContainText("수령 완료");
   await expect(mail(m.page, "등대 불빛")).toContainText("같이 보낸 것");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
@@ -204,18 +204,18 @@ test("세계 설정 › 편지 \"보내는 사람이 정함\" → 날짜와 시�
   await p.getByTestId("letter-title").fill("내일 볼 것");
   await p.getByTestId("letter-text").fill("아침에 읽어 줘.");
   await p.getByTestId("letter-when-at").click();
-  await expect(p.getByTestId("letter-why")).toHaveText("도착하는 날짜와 시각을 골라요");
+  await expect(p.getByTestId("letter-why")).toHaveText("도착하는 날짜와 시각 선택 필요");
   const day = (n: number) => dayKey(new Date(Date.now() + n * 86_400_000).toISOString());
   await p.getByTestId("letter-date").fill(day(-1));
   await p.getByTestId("letter-time").fill("09:00");
-  await expect(p.getByTestId("letter-why")).toHaveText("지난 때예요 — 앞으로 올 때를 골라요");
+  await expect(p.getByTestId("letter-why")).toHaveText("이미 지난 시각 — 이후 시각 선택 필요");
   await p.getByTestId("letter-date").fill(day(40));
-  await expect(p.getByTestId("letter-why")).toHaveText("지금부터 30일 안에서 골라요");
+  await expect(p.getByTestId("letter-why")).toHaveText("지금부터 30일 안에서 선택 가능");
   await p.getByTestId("letter-date").fill(day(1));
   await p.getByTestId("letter-time").fill("09:30");
   await shot(m.page, "06-write-at");
   await p.getByTestId("letter-send").click();
-  await expect(m.page.getByTestId("toast")).toContainText(`${day(1).slice(5).replace("-", ".")} 09:30에 도착해요`);
+  await expect(m.page.getByTestId("toast")).toContainText(`${day(1).slice(5).replace("-", ".")} 09:30에 도착`);
   await expect(mail(m.page, "내일 볼 것")).toContainText("가는 중");
   await goSys(c.page, "letter");
   await expect(mail(c.page, "등대 불빛").or(pane(c.page, "letter").getByTestId("letter-old"))).toBeVisible();
@@ -232,7 +232,7 @@ test("무전: 갈 수 있는 방만 나와요 → 두 방에 한 줄씩 / 세계
   let b = await radio(m.page);
   await expect(b.getByTestId("radio-rooms").getByRole("button")).toHaveText(["등대"]);
   expect(m.w.bodies.join("")).not.toContain("지하 금고");
-  await expect(b.getByTestId("radio-why")).toHaveText("보낼 대화방을 골라요");
+  await expect(b.getByTestId("radio-why")).toHaveText("보낼 대화방 선택 필요");
   await b.getByRole("button", { name: "등대" }).click();
   await b.getByTestId("radio-text").fill("등대, 들려?");
   await shot(m.page, "07-radio-box");
@@ -266,7 +266,7 @@ test("무전: 갈 수 있는 방만 나와요 → 두 방에 한 줄씩 / 세계
   await expect(g.page.getByTestId("world-save")).toBeDisabled();
   await open(g.page, side);
   b = await radio(m.page);
-  await expect(b.getByTestId("radio-lim")).toHaveText("오늘 남은 무전 3 / 3번 (밤 12시마다 채워져요)");
+  await expect(b.getByTestId("radio-lim")).toHaveText("오늘 남은 무전 3 / 3번 (밤 12시마다 충전)");
   await b.getByRole("button", { name: "등대" }).click();
   await b.getByTestId("radio-text").fill("폭풍우때문에잘안들릴거야");
   await b.getByTestId("radio-send").click();

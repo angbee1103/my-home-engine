@@ -265,6 +265,6 @@ describe("쓰는 아이템은 그대로", () => {
     expect(got.ok && got.all.get("b")!.bars.hp).toBe(55);
   });
   it("글과 한도", () => {
-    expect([EFFECT.picks, UT.toN(3, 1), UT.set.picks(3)]).toEqual([{ min: 2, max: 99 }, "누구에게 — 3명까지 · 지금 1명", "고른 여러 명 (3명까지)"]);
+    expect([EFFECT.picks, UT.toN(3, 1), UT.set.picks(3)]).toEqual([{ min: 2, max: 99 }, "사용 대상 — 3명까지 · 지금 1명", "고른 여러 명 (3명까지)"]);
   });
 });

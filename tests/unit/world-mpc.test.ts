@@ -107,9 +107,9 @@ describe("호감도 · 단계", () => {
   });
   it("호감도 줄 — 숫자는 그 캐릭터에게만 가는 줄로(조사는 받침대로)", () => {
     const got = moveFavor(sheet("a"), GRAN, 25, true)!;
-    expect(favorSay(got.ch, GRAN.n, "하나", "like")).toBe('좋아하는 물건 · 상인 할머니 호감도 +25 (25) · 하나 — 상인 할머니와 "단골" 사이가 됐어요');
+    expect(favorSay(got.ch, GRAN.n, "하나", "like")).toBe('좋아하는 물건 · 상인 할머니 호감도 +25 (25) · 하나 — 상인 할머니와 "단골" 사이로 발전');
     const down = moveFavor(sheet("a", { favor: { gran: 25 } }), GRAN, -10, true)!;
-    expect(favorSay(down.ch, "경비원", "하나")).toBe('경비원 호감도 −10 (15) · 하나 — 경비원과의 사이가 "낯섦"으로 바뀌었어요');
+    expect(favorSay(down.ch, "경비원", "하나")).toBe('경비원 호감도 −10 (15) · 하나 — 경비원과의 사이 변화 — "낯섦"');
   });
   it("효과 \"호감도\" — 블록 · 아이템에서 바로 · 방 전체 글에는 숫자가 안 실려요", () => {
     const k = kitOf();
@@ -201,10 +201,10 @@ describe("[상점 열기] · [선물 받기] · 진입 종류 \"상점\"", () =>
       press(b, k, entry(blocks, { kind: "act" }), "a");
       return texts(b).filter((t) => t.startsWith("[gm]"));
     };
-    expect(run([{ id: "s", t: "shop", v: { shop: "nobody" } }])).toEqual(["[gm] 목록에 없는 MPC라 창을 열지 않고 건너뛰었어요"]);
-    expect(run([{ id: "s", t: "shop", v: { shop: "gran" } }], { sys: { ...readSys(null), shop: false } })[0]).toContain("상점이 꺼져 있어서");
-    expect(run([{ id: "s", t: "gift", v: { mpc: "gran" } }], {}, kitOf({ loveW: false }))[0]).toContain("선물이 꺼져 있어서");
-    expect(run([{ id: "s", t: "shop", v: { shop: "gran" } }], { place: "pl-other" })[0]).toContain("지금 이 장소에 없어서");
+    expect(run([{ id: "s", t: "shop", v: { shop: "nobody" } }])).toEqual(["[gm] 목록에 없는 MPC — 창 열기 건너뜀"]);
+    expect(run([{ id: "s", t: "shop", v: { shop: "gran" } }], { sys: { ...readSys(null), shop: false } })[0]).toContain("상점 꺼짐");
+    expect(run([{ id: "s", t: "gift", v: { mpc: "gran" } }], {}, kitOf({ loveW: false }))[0]).toContain("선물 꺼짐");
+    expect(run([{ id: "s", t: "shop", v: { shop: "gran" } }], { place: "pl-other" })[0]).toContain("지금 이 장소에 없음");
   });
   it("진입 종류 \"상점\" — 블록이 끝나면 그 상점 카드(사기 탭)", () => {
     const b = boardOf();
@@ -224,11 +224,11 @@ describe("[상점 열기] · [선물 받기] · 진입 종류 \"상점\"", () =>
   it("[효과: 호감도] — 그 캐릭터에게만 가는 줄 · 끈 MPC면 GM 한 줄(Y91)", () => {
     const b = boardOf();
     press(b, kitOf(), entry([{ id: "f", t: "effect", v: { list: [fav("favor", "gran", 25)], who: "presser" } }], { kind: "act" }), "a");
-    expect(texts(b).filter((t) => t.includes("호감도"))).toEqual(['[a] 상인 할머니 호감도 +25 (25) · 하나 — 상인 할머니와 "단골" 사이가 됐어요']);
+    expect(texts(b).filter((t) => t.includes("호감도"))).toEqual(['[a] 상인 할머니 호감도 +25 (25) · 하나 — 상인 할머니와 "단골" 사이로 발전']);
     expect(b.sheets.get("a")!.favor).toEqual({ gran: 25 });
     const off = boardOf();
     press(off, kitOf({ loveW: false }), entry([{ id: "f", t: "effect", v: { list: [fav("favor", "gran", 5)], who: "presser" } }], { kind: "act" }), "a");
-    expect(texts(off).filter((t) => t.startsWith("[gm]"))).toEqual(["[gm] 상인 할머니의 호감도를 안 쓰는 세계 · MPC라 호감도가 안 바뀌었어요"]);
+    expect(texts(off).filter((t) => t.startsWith("[gm]"))).toEqual(["[gm] 상인 할머니의 호감도를 쓰지 않는 세계 · MPC — 호감도 변화 없음"]);
   });
   it("MPC가 말하는 글 — 이름이 제대로", () => {
     const b = boardOf();

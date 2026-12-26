@@ -7,7 +7,6 @@ import { ROOM_MODES, type RoomMode } from "../../keys";
 import { ROOM_LIMITS } from "../../limits";
 import { lineText } from "../../text-clean";
 import { PT } from "../../textPlay";
-import { withJosa } from "@/lib/text/josa";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw } from "../common";
 import { arriveBy, ringDue } from "../letters";
 import { cut, sendRoomNews } from "../live";
@@ -16,7 +15,7 @@ import { dropRoomNotes } from "../roomNotes";
 import { voidWaits } from "../asks";
 import { voidRuns, voidTimers } from "../board";
 import { regroupLater } from "../regroup";
-import { lockRoom, namesJosa, type RoomLock } from "../rooms";
+import { lockRoom, namesOf, type RoomLock } from "../rooms";
 import { placeSet, seerFor, type PlaceSet } from "../places";
 import { whereIs } from "../where";
 import { lockInOrder } from "../once";
@@ -117,7 +116,7 @@ export const w_room_make = defineDoor<{ world: unknown; name: string; mode: Room
         await tx`update app.w_char_state set at_room = ${id} where character_id = any(${chars.map((c) => c.id)})`;
       }
       const L = PT.line;
-      await sysLine(tx, id, ctx.now, L.made(gm ? "GM이" : withJosa(me!.name, "이/가"), L.modeName[input.hidden ? "hidden" : input.mode], chars.length));
+      await sysLine(tx, id, ctx.now, L.made(gm ? "GM" : me!.name, L.modeName[input.hidden ? "hidden" : input.mode], chars.length));
       return done({ id });
     }),
 });
@@ -178,7 +177,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
         await tx`delete from app.w_room_chars where room_id = ${r.id} and character_id = any(${out.map((c) => c.id)})`;
         await dropRoomNotes(tx, [r.id], out.flatMap((c) => c.owner ?? []));
         await cut(tx, { room: r.id }); // 빠진 사람의 옛 출입증으로는 이 뒤의 글이 안 와요(Y26)
-        await sysLine(tx, r.id, now, PT.line.out(namesJosa(out.map((c) => c.name), "이/가")));
+        await sysLine(tx, r.id, now, PT.line.out(namesOf(out.map((c) => c.name))));
       }
       // 장소가 있는 방(W5-① · D11 9-2 · 2장 ②): 같은 장소의 캐릭터는 그대로 · 다른 장소의 내 캐릭터는 혼자 이동하는 것과 같은 검사 · 비용 · 1턴 ·
       // 다른 장소의 남의 캐릭터는 막힘(Y68) · GM 쪽이 넣으면 검사 없이(손댄 기록)
@@ -186,7 +185,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
       if (!came.ok) return came.fail;
       if (add.length) {
         await putChars(tx, r.id, add, now);
-        await sysLine(tx, r.id, now, PT.line.in(namesJosa(add.map((c) => c.name), "이/가")));
+        await sysLine(tx, r.id, now, PT.line.in(namesOf(add.map((c) => c.name))));
         if (came.far.length && gmSide(r.w.t.seat))
           await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${r.w.id}, ${now}::timestamptz, ${v.id}, 'room_add', ${tx.json({ room: r.id, chars: came.far } as never)})`;
         if (came.text) await addLine(tx, r.id, now, { kind: "acct", by: "acct", name: (r.w.row.sys_name as string) || "", text: came.text, card: { v: 1, rich: [{ t: came.text }] } });

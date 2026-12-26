@@ -82,7 +82,7 @@ describe("효과", () => {
     b.chars[1]!.busy = "r2";
     b.sheets.set("b", sheet("b", { bars: { hp: 60, pol: 0, men: 100 } }));
     press(b, kitOf(), entry([{ id: "e1", t: "effect", v: { list: [eff("hp", -10)], who: "presser" } }, { id: "e2", t: "effect", v: { list: [eff("hp", 5)], who: "room" } }]), "a");
-    expect(texts(b).slice(1)).toEqual(["하나 체력 −10 (90 / 100)", "하나 체력 +5 (95 / 100) · 두리 체력 +5 (65 / 100)"]);
+    expect(texts(b).slice(1)).toEqual(["하나 — 체력 −10 (90 / 100)", "하나 체력 +5 (95 / 100) · 두리 체력 +5 (65 / 100)"]);
     expect([b.sheets.get("a")!.bars.hp, b.sheets.get("b")!.bars.hp]).toEqual([95, 65]);
   });
   it("판정 결과가 이 갈래인 사람 · 조건에 맞는 사람(플래그)", () => {
@@ -99,13 +99,13 @@ describe("효과", () => {
     const b = boardOf(["a"]);
     press(b, kitOf(), entry([{ id: "e", t: "effect", v: { list: [eff("stat", 2, { pick: "s1", dur: "turn", durN: 3 }), eff("stat", 1, { pick: "s9", dur: "turn", durN: 1 }), { k: "bond", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }, { k: "favor", pick: "m1", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } }]), "a");
     // 유대(W7-④)는 아직 못 거는 효과 · 호감도(W6-①)는 목록에 없는 MPC라 건너뜀
-    expect(texts(b).slice(1)).toEqual(["[gm] 이 세계에 맞지 않는 효과라 건너뛰었어요(주스탯)", "[gm] 유대 · 스킬 시스템이 꺼져 있어서 유대를 건너뛰었어요", "[gm] 목록에 없는 MPC라 호감도를 건너뛰었어요", "하나 힘 +2 · 3턴 동안"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 이 세계에 맞지 않는 효과 — 건너뜀(주스탯)", "[gm] 유대 · 스킬 시스템 꺼짐 — 유대 건너뜀", "[gm] 목록에 없는 MPC — 호감도 건너뜀", "하나 — 힘 +2 · 3턴 동안"]);
     expect(b.sheets.get("a")!.fx.map((f) => [f.k, f.amt, f.left, f.ctx])).toEqual([["stat", 2, 3, "reward"]]);
   });
   it("GM이 누른 흐름의 '누른 사람'은 아무도 아니라 건너뛰어요", () => {
     const b = boardOf(["a"]);
     press(b, kitOf(), entry([{ id: "e", t: "effect", v: { list: [eff("hp", -10)], who: "presser" } }]), null);
-    expect(texts(b)).toEqual(["[gm] 받을 캐릭터가 없어서 건너뛰었어요"]);
+    expect(texts(b)).toEqual(["[gm] 받을 캐릭터 없음 — 건너뜀"]);
   });
 });
 
@@ -121,7 +121,7 @@ describe("얻기 · 잃기", () => {
   it("화폐 — 줄에는 받은 만큼만(잔액은 상태 칸에서 · Y53)", () => {
     const b = boardOf(["a"]);
     press(b, kitOf(), entry([{ id: "g", t: "gain", v: { kind: "coin", cnt: "20", to: "presser" } }]), "a");
-    expect(b.out.lines.at(-1)!.text).toBe("하나가 20코인을 받았어요.");
+    expect(b.out.lines.at(-1)!.text).toBe("하나 — 20코인 획득");
     expect(JSON.stringify(b.out.lines)).not.toMatch(/50|70/);
     expect(b.sheets.get("a")!.money).toBe(70);
   });
@@ -130,13 +130,13 @@ describe("얻기 · 잃기", () => {
     b.sheets.set("a", sheet("a", { bag: [1, 2, 3].map((i) => ({ id: `x${i}`, item: "i-pipe", grade: null, n: 1, left: null, until: null, slot: null, at: 0, ord: i })) }));
     press(b, kitOf(), entry([{ id: "g", t: "gain", v: { kind: "item", name: "i-band", cnt: "4", to: "presser" } }]), "a");
     // 얻기 카드는 그대로 뜨고(D6b 18장 ③) 맡아 둔 줄은 주인에게만
-    expect(texts(b).slice(1)).toEqual(["[a] 하나의 가방이 가득 차서 붕대 4개를 받을 것에 맡아 뒀어요.", "하나가 붕대 4개를 받았어요."]);
+    expect(texts(b).slice(1)).toEqual(["[a] 하나 — 가방 가득 참, 붕대 4개 받을 것에 보관", "하나 — 붕대 4개 획득"]);
     expect(b.sheets.get("a")!.claims.map((c) => [c.item, c.n, c.src])).toEqual([["i-band", 4, "block"]]);
   });
   it("아직 못 주는 것(탐색 표 · 정보 · 레시피 · 핸드아웃 · 펫) · 목록에 없는 아이템은 건너뛰어요", () => {
     const b = boardOf(["a"]);
     press(b, kitOf(), entry([{ id: "g1", t: "gain", v: { kind: "info", title: "메모", body: "열쇠는 원장실에", to: "presser" } }, { id: "g2", t: "gain", v: { kind: "item", name: "i-gone", to: "presser" } }]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 아직 이 세계에서 줄 수 없는 것이라 건너뛰었어요(얻기 · info)", "[gm] 목록에 없는 아이템이라 건너뛰었어요"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 아직 지원하지 않는 종류 — 건너뜀(얻기 · info)", "[gm] 목록에 없는 아이템 — 건너뜀"]);
   });
   it("잃기 — 가진 만큼만 · 장착 안 한 것부터 · 장착한 것을 가져가면 그 효과도 끝 · 화폐는 '냈어요'", () => {
     const s0 = sheet("a", {
@@ -152,7 +152,7 @@ describe("얻기 · 잃기", () => {
     const b = boardOf(["a"]);
     b.sheets.set("a", s0);
     press(b, kitOf(), entry([{ id: "l", t: "lose", v: { kind: "item", name: "i-pipe", cnt: "9", who: "presser" } }, { id: "l2", t: "lose", v: { kind: "coin", cnt: "80", who: "presser" } }]), "a");
-    expect(texts(b).slice(1)).toEqual(["하나가 쇠파이프 2개를 잃었어요.", "하나가 50코인을 냈어요."]);
+    expect(texts(b).slice(1)).toEqual(["하나 — 쇠파이프 2개 잃음", "하나 — 50코인 지불"]);
     expect(b.sheets.get("a")!.money).toBe(0);
   });
 });
@@ -209,7 +209,7 @@ describe("플래그(장면 12 · R28)", () => {
     b.flags.on.add("door");
     press(b, kitOf(), entry([{ id: "f", t: "flag", v: { name: "key", on: true, to: "cond", tw: "item", twn: "i-band" } }, { id: "g", t: "flag", v: { name: "nope", on: true } }, { id: "h", t: "flag", v: { name: "door", on: true } }]), "a");
     expect([...b.out.flags.keys()]).toEqual(["key@b", "door"]);
-    expect(texts(b).slice(2)).toEqual(["[gm] 목록에 없는 플래그라 건너뛰었어요", '[gm] 플래그 "문" 켜짐 (세계 전체) · 이미 켜져 있었어요']);
+    expect(texts(b).slice(2)).toEqual(["[gm] 목록에 없는 플래그 — 건너뜀", '[gm] 플래그 "문" 켜짐 (세계 전체) · 이미 켜진 상태']);
   });
 });
 
@@ -228,11 +228,11 @@ describe("브금 바꾸기 · 들리는 차례(D6b 14장)", () => {
       { scope: "room", v: null, fade: "slow", room: "r1" },
     ]);
     expect(b.out.lines.filter((l) => l.scope !== "gm").length).toBe(1);
-    expect(texts(b).at(-1)).toBe("[gm] 브금 주소가 비어서 건너뛰었어요");
+    expect(texts(b).at(-1)).toBe("[gm] 브금 주소가 비어 있음 — 건너뜀");
   });
   it("소리 창의 '어디서 왔는지' — 바꾼 진입의 이름 + 받침에 맞는 조사(시안 World-Play)", () => {
     expect([HT.sound.from.room("원장실 문"), HT.sound.from.block("음악"), HT.sound.from.off("브금 · 세계 전체 끄기"), HT.sound.from.room("")]).toEqual([
-      '블록 "원장실 문"이 바꾼 브금 · 이 대화방만', '블록 "음악"이 바꾼 브금 · 세계 전체', '블록 "브금 · 세계 전체 끄기"가 브금을 껐어요', "블록이 바꾼 브금 · 이 대화방만",
+      '블록 "원장실 문"이 바꾼 브금 · 이 대화방만', '블록 "음악"이 바꾼 브금 · 세계 전체', '블록 "브금 · 세계 전체 끄기"가 브금 끔', "블록이 바꾼 브금 · 이 대화방만",
     ]);
   });
   it("차례: 이 방의 값 → 세계의 값 → 세계 브금 → 조용함(홈 브금을 다시 틀지 않음)", () => {

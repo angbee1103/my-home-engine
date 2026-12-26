@@ -224,7 +224,7 @@ test("진행을 시작하면 멤버 · 손님에게 보여요 · 폰에서는 �
   await g.page.goto(`/b/${board}`);
   await shot(g.page, "15-guest-phone");
   await g.page.getByTestId("world-card").click();
-  await expect(g.page.getByTestId("world-intro")).toContainText("참여하려면 홈에 가입해야 해요");
+  await expect(g.page.getByTestId("world-intro")).toContainText("참여하려면 홈 가입 필요");
   await expect(g.page.getByTestId("world-card")).toHaveCount(0);
   expect(await g.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(g.page, "16-guest-phone-intro");
@@ -282,7 +282,7 @@ test("초대하기 창: 멤버 고르기 · 초대 취소 · 초대 링크 만�
   await page.getByTestId("world-new-one").fill("불이 아직 안 켜진 등대");
   await page.getByTestId("world-new-ok").click();
   await expect(page.getByTestId("world-invite-open")).toBeDisabled();
-  await expect(page.getByTestId("world-intro")).toContainText("진행을 시작한 뒤에 초대할 수 있어요");
+  await expect(page.getByTestId("world-intro")).toContainText("진행을 시작한 뒤 초대 가능");
   await shot(page, "30-invite-prep");
 
   await page.goto(`/b/${board}?w=${world}&it=gm`);
@@ -506,7 +506,7 @@ test("세계형을 끄면 게시판이 숨고 · 다시 켜면 그대로 돌아�
   await expect(page.getByTestId("toast")).toContainText("세계형을 껐어요");
   const m = await person(browser, M2);
   await m.page.goto(`/b/${board}`);
-  await expect(m.page.getByTestId("world-off")).toContainText("지금은 세계형을 쓰지 않아요");
+  await expect(m.page.getByTestId("world-off")).toContainText("세계형 사용이 꺼진 상태");
   await shot(m.page, "23-off");
   await page.goto("/admin/boards");
   await expect(page.getByTestId("board-list")).toContainText("세계형 꺼짐");

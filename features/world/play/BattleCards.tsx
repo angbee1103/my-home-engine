@@ -1,8 +1,8 @@
 "use client";
 /**
  * 전투의 겉(W8-① · 시안 World-Battle · D11-W8-1) — 대화 속 라운드 카드 · 대화창 위 얇은 막대.
- * - 카드 하나 = 라운드 하나. 앞 라운드의 결과는 다음 카드 맨 위에, 마지막 라운드의 결과는 자기 카드에 나와요. 지난 카드는 결과만 남기고 접어요.
- * - 누가 무엇을 냈는지는 결과가 나기 전에 어디에도 없어요 — "냈어요"만(GM도 · P4).
+ * - 카드 하나 = 라운드 하나. 앞 라운드의 결과는 다음 카드 맨 위에, 마지막 라운드의 결과는 자기 카드에 나와요(스킬을 쓴 라운드면 스킬 카드들 뒤에 새 카드로). 지난 카드는 결과만 남기고 접어요.
+ * - 누가 무엇을 냈는지는 결과가 나기 전에 어디에도 없어요 — "선택 완료"만(GM도 · P4).
  * - 적 칸을 누르면 공격 대상이 돼요(행동 줄과 같은 값 — Talk가 들고 있어요). 구경꾼 · 관전에게는 누르는 것이 없어요.
  * - 막대는 이 방을 보는 모두에게 · [전투 일시정지]는 GM 모드에게만. 시간이 0이 되면 [시간 끝]을 한 번 보내요(볼 때 계산).
  */
@@ -34,7 +34,7 @@ function Lines({ list, title, testId }: { list: BLine[]; title: string; testId: 
       <ul>
         {list.map((l, i) => (
           <li key={i} data-c={l.c}>
-            {/* 스킬을 쓰면 그 캐릭터의 주인이 넣은 그림도(시안 — 글 위에) */}
+            {/* 스킬 그림은 2026-12-26부터 스킬 카드에 — 그 앞에 적힌 카드의 줄에만 남아 있어요 */}
             {l.pic ? <CroppedImage img={{ file: l.pic }} ratio={16 / 9} className={css.skillPic} /> : null}
             {l.t}
           </li>
@@ -57,7 +57,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
   const inN = c.party.filter((p) => p.st === "in").length;
   const all = c.party.filter((p) => p.st === "in" || p.st === "think").length;
   return (
-    <div id={anchor(c)} className={`${styles.rcard} ${css.card}`} data-k="rcard" data-st={live ? "wait" : c.st} data-testid="battle-card">
+    <div id={live ? anchor(c) : undefined} className={`${styles.rcard} ${css.card}`} data-k="rcard" data-st={live ? "wait" : c.st} data-testid="battle-card">
       <div className={styles.rhead}>
         <Icon name="sword" size={18} />
         <b>{FT.head(c.round)}</b>

@@ -99,10 +99,10 @@ describe("만들기", () => {
       const y = whyStep(step, x, rules, taken);
       return y && CT.whyText(y);
     };
-    expect([say("pf"), say("pf", { ...d, name: "하나" }, true), say("pf", { ...d, name: "하나" })]).toEqual(["캐릭터 이름을 써 주세요", "이 세계에 같은 이름의 캐릭터가 있어요", null]);
-    expect(say("stat")).toBe("점수가 21 남았어요 — 다 나눠야 해요");
-    expect(say("trait")).toBe("특성 포인트가 3 남았어요 — 다 나눠야 해요");
-    expect(say("skill", { ...d, skill: { n: "응급처치", d: " " } })).toBe("스킬로 하고 싶은 것을 써 주세요");
+    expect([say("pf"), say("pf", { ...d, name: "하나" }, true), say("pf", { ...d, name: "하나" })]).toEqual(["캐릭터 이름 입력 필요", "이 세계에 같은 이름의 캐릭터 있음", null]);
+    expect(say("stat")).toBe("점수 21 남음 — 모두 분배 필요");
+    expect(say("trait")).toBe("특성 포인트 3 남음 — 모두 분배 필요");
+    expect(say("skill", { ...d, skill: { n: "응급처치", d: " " } })).toBe("스킬로 하고 싶은 것 입력 필요");
     expect(firstBad(d, rules, false)).toBe(0);
     expect(firstBad({ ...d, name: "하나" }, rules, false)).toBe(1);
   });

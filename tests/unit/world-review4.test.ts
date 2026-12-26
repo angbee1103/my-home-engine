@@ -169,14 +169,14 @@ describe("제한시간의 \"끝나면\" 갈래와 일차(R7)", () => {
     const b2 = { ...again(b), day: 2 }; // 다른 방이 먼저 2일차로
     expect(settle(b2, kitOf([], NOW + 31_000))).toBe(true);
     expect([b2.day, b2.out.day]).toEqual([2, null]);
-    expect(texts(b2)).toContain("[gm] 이미 2일차라 일차를 넘기지 않았어요");
+    expect(texts(b2)).toContain("[gm] 이미 2일차 — 일차 넘기기 건너뜀");
   });
 });
 
 describe("스토리 진행 알림", () => {
   it("모든 대화방 공지 글도 알려요(일차 · 엔딩과 같이 — D11-W4-3 2장 ④)", () => {
     const b = boardOf(["a"]);
-    press(b, kitOf(), entry([T("n", "정전이 시작됐어요", { dest: "all" }), T("m", "방에만 보이는 글")]), "a");
+    press(b, kitOf(), entry([T("n", "정전 시작", { dest: "all" }), T("m", "방에만 보이는 글")]), "a");
     expect(b.out.notes).toEqual([{ kind: "w_story", to: "world" }]);
     const c = boardOf(["a"]);
     press(c, kitOf(), entry([T("m", "방에만 보이는 글")]), "a");

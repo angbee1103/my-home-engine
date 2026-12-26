@@ -199,8 +199,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     const now = await atRoom(P.one);
     expect([now, now && (await roomPlace(now))]).toEqual([expect.any(String), gate]);
     expect(await charsOf(now!)).toEqual([P.one]);
-    expect(await texts("co", now!)).toContain("하나가 검문소에 왔어요.");
-    expect(await texts("member1", a)).toContain("하나가 벙커 내부에서 내보내졌어요.");
+    expect(await texts("co", now!)).toContain("하나 — 검문소 도착");
+    expect(await texts("member1", a)).toContain("하나 — 벙커 내부에서 추방");
     // 다시 못 들어감(도장이 없어서)
     expect(await call("co", "w_room_chars", a, { add: [P.one], remove: [] }, key())).toEqual(stop("place_locked"));
     expect(await roomPlace(a)).toBe(bunker);
@@ -237,7 +237,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await addRoom(sql, "r-far", "먼 방", { made_by: PERSON_ID.co2!, chars: ["p-far"] });
     await putAt("r-far", await placeOf("gate"));
     expect((await press("co", await entryOf("폐건물 열기"), P.one)).ok).toBe(true);
-    expect(await texts("co", R.open)).toContain("새 장소가 지도에 나타났어요: CANARY-UL");
+    expect(await texts("co", R.open)).toContain("새 장소 발견 — CANARY-UL");
     expect(JSON.stringify(await texts("co2", "r-far")), "볼 수 없는 방에는 줄이 없어요").not.toContain("CANARY-UL");
   },
   Y73: async () => {
@@ -249,12 +249,12 @@ const PROBES: Record<string, () => Promise<void>> = {
     const flags = Number((await sql`select count(*)::int as n from app.w_flag_values where world_id = ${W.guest}`)[0]!.n);
     expect((await press("co", "e-open-yard", P.one)).ok).toBe(true);
     expect(Number((await sql`select count(*)::int as n from app.w_flag_values where world_id = ${W.guest}`)[0]!.n)).toBe(flags);
-    expect((await texts("member1", R.open)).join(" ")).toContain("열 것이 없는 장소");
-    expect((await texts("co", R.open)).join(" ")).not.toContain("열 것이 없는 장소");
+    expect((await texts("member1", R.open)).join(" ")).toContain("해금할 것이 없는 장소");
+    expect((await texts("co", R.open)).join(" ")).not.toContain("해금할 것이 없는 장소");
     // 해금 플래그가 있는 곳은 범위대로(세계) — 그 순간 알림 줄
     expect((await press("co", await entryOf("폐건물 열기"), P.one)).ok).toBe(true);
     expect((await sql`select 1 from app.w_flag_values where flag_id = ${await flagOf("폐건물 해금")} and room_id is null and character_id is null`).length).toBe(1);
-    expect(await texts("co", R.open)).toContain("새 장소가 지도에 나타났어요: 폐건물");
+    expect(await texts("co", R.open)).toContain("새 장소 발견 — 폐건물");
   },
   Y74: async () => {
     const f1 = await placeOf("f1");

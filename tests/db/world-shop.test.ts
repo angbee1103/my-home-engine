@@ -144,7 +144,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     const mine = await texts("co");
     expect(mine.some((t) => t.includes("상인 할머니 호감도 +10"))).toBe(true);
     expect(mine.some((t) => t.includes("상인 할머니 호감도 +15 (25)") && t.includes("단골"))).toBe(true);
-    expect(mine).toContain("하나가 상인 할머니에게서 사탕 ×2를 샀어요. (−6코인)");
+    expect(mine).toContain("하나 — 상인 할머니에게서 사탕 ×2 구매 (−6코인)");
     for (const who of peopleOf(line("Y86"))) {
       const got = who === "co2" ? await texts("co2") : [];
       expect(got.filter((t) => t.includes("호감도") || t.includes("단골") || t.includes("771")), who).toEqual([]);
@@ -275,7 +275,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 효과 "호감도"는 안 바뀌고 GM 한 줄 · 조건 "호감도"는 0으로
     await good("co", "w_press", R.open, await entryOf("할머니 심부름"), P.one, 1, key());
     expect(await favorOf(P.one, gran)).toBe(25);
-    expect((await texts("member1")).some((t) => t.includes("호감도를 안 쓰는 세계"))).toBe(true);
+    expect((await texts("member1")).some((t) => t.includes("호감도를 쓰지 않는 세계"))).toBe(true);
     await good("co", "w_press", R.open, await entryOf("할머니와 이야기한다"), P.one, 1, key());
     expect((await texts("co")).at(-1)).toBe("처음 보는 얼굴이구먼.");
     // [선물 받기] 블록도 GM 한 줄만(카드 0)
@@ -370,9 +370,9 @@ describe("상점 연습실", () => {
     expect(await countOf(P.one, bar)).toBe(1);
     // 대화방 줄
     const t = await texts("co2");
-    expect(t).toContain("하나가 상인 할머니에게서 깨끗한 붕대 ×2를 샀어요. (−30코인)");
-    expect(t).toContain("하나가 상인 할머니에게 깨끗한 붕대를 1개 팔았어요. (+5코인)");
-    expect(t).toContain("하나가 상인 할머니에게 사탕을 선물했어요.");
+    expect(t).toContain("하나 — 상인 할머니에게서 깨끗한 붕대 ×2 구매 (−30코인)");
+    expect(t).toContain("하나 — 상인 할머니에게 깨끗한 붕대 1개 판매 (+5코인)");
+    expect(t).toContain("하나 — 상인 할머니에게 사탕 선물");
   });
   it("진입 종류 \"상점\"(밤 손님) — 블록이 끝나면 사기 탭 카드 · 다른 MPC의 창은 카드가 있어야", async () => {
     await setTz(R.open, 1);

@@ -64,8 +64,8 @@ export function dayLabel(r: DayRules, n: number): string {
  */
 export function dayLine(r: DayRules, n: number, msg: string, tz = ""): string {
   const label = dayLabel(r, n);
-  if (msg.trim()) return fillTime(msg, r.dayOn ? label : "", tz) || (r.dayOn ? `${withJosa(label, "이/가")} 시작됐어요` : "다음 날이 됐어요");
-  return r.dayOn ? `${withJosa(label, "이/가")} 시작됐어요` : "다음 날이 됐어요";
+  if (msg.trim()) return fillTime(msg, r.dayOn ? label : "", tz) || (r.dayOn ? `${label} 시작` : "다음 날 시작");
+  return r.dayOn ? `${label} 시작` : "다음 날 시작";
 }
 
 /**
@@ -121,7 +121,7 @@ export function tzLine(r: DayRules, day: number, tz: number, msg: string): strin
     const t = fillTime(msg, r.dayOn ? dayLabel(r, day) : "", name);
     if (t) return t;
   }
-  return `이 방이 ${withJosa(name, "이/가")} 됐어요.`;
+  return `이 방의 시간대 — ${name}`;
 }
 
 /** 세계 설정 › 시간의 칸(★ 시안 `W0` 열쇠) — 규칙 묶음(w_world_private.rules)에 적어요 */

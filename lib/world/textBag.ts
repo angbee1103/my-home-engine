@@ -17,10 +17,10 @@ const left = (unit: ItemUnit, n: number): string => {
 export const BT = {
   /* 대화방의 줄(모두가 봐요) */
   line: {
-    use: (who: string, item: string, say: string, bars: string[]) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 사용했어요.${say ? ` ${say}` : ""}${bars.length ? ` · ${bars.join(" · ")}` : ""}`,
+    use: (who: string, item: string, say: string, bars: string[]) => `${who} — ${item} 사용${say ? ` · ${say}` : ""}${bars.length ? ` · ${bars.join(" · ")}` : ""}`,
     bar: (who: string | null, n: string, by: number, to: number) => `${who ? `${who}의 ` : ""}${n} ${signed(by)} (${to} / ${BAR.max})`,
-    equip: (who: string, item: string, slot: string, off: string | null) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 장착했어요. (${slot}${off ? ` · ${withJosa(off, "은/는")} 가방으로` : ""})`,
-    unequip: (who: string, item: string) => `${withJosa(who, "이/가")} ${withJosa(item, "을/를")} 벗었어요.`,
+    equip: (who: string, item: string, slot: string, off: string | null) => `${who} — ${item} 장착 (${slot}${off ? ` · ${withJosa(off, "은/는")} 가방으로` : ""})`,
+    unequip: (who: string, item: string) => `${who} — ${item} 장착 해제`,
   },
 
   /* 상태 칸 */
@@ -41,7 +41,7 @@ export const BT = {
   offOf: (n: string) => `${n} 해제`,
   bag: (used: number, max: number) => `인벤토리 ${num(used)}${max ? ` / ${num(max)}` : ""}`,
   money: (n: number, coin: string) => `돈 ${num(n)} ${coin}`,
-  noBag: "가방이 비어 있어요",
+  noBag: "가방 비어 있음",
   slotOf: (n: string, c: number) => `${n}, ${c}개`,
   slotEmpty: "빈칸",
   page: (i: number, n: number) => `${i} / ${n}쪽`,
@@ -49,7 +49,7 @@ export const BT = {
   next: "다음 쪽",
   gaugePrev: "게이지 앞쪽",
   gaugeNext: "게이지 다음 쪽",
-  loadFail: "가방을 불러오지 못했어요",
+  loadFail: "가방 불러오기 실패",
   retry: "다시 불러오기",
 
   /* 고른 물건 */
@@ -60,25 +60,25 @@ export const BT = {
   wear: "장착",
   swap: (old: string) => `장착 · ${withJosa(old, "와/과")} 바꾸기`,
   drop: "버리기",
-  dropAsk: (n: string) => `${withJosa(n, "을/를")} 버릴까요? 버린 물건은 되돌릴 수 없어요.`,
-  dropped: (n: string, c: number) => `${n} ${num(c)}개를 버렸어요`,
+  dropAsk: (n: string) => `${n} 버리기 — 버린 물건은 되돌릴 수 없음.`,
+  dropped: (n: string, c: number) => `${n} ${num(c)}개 버림`,
   less: "하나 줄이기",
   more: "하나 늘리기",
   cancel: "취소",
-  who: "누구에게 쓸까요",
+  who: "사용 대상 선택",
   whoMe: (n: string) => `${n} (나)`,
   hint: {
-    other: "내 캐릭터의 가방만 쓸 수 있어요.",
-    away: "이 방에 없는 캐릭터라 볼 수만 있어요.",
-    closed: "읽기만 하는 곳이라 쓸 수 없어요.",
-    dead: "사망한 캐릭터라 쓸 수 없어요.",
-    mat: "재료예요. 직접 쓰지 않고 만들거나 건넬 때 써요.",
-    key: "중요 아이템이에요. 갖고 있으면 돼요 · 버릴 수 없어요.",
-    bat: "전투 중에만 쓸 수 있어요.",
-    out: "전투 밖에서만 쓸 수 있어요.",
+    other: "내 캐릭터의 가방만 사용 가능.",
+    away: "이 방에 없는 캐릭터 — 보기만 가능.",
+    closed: "읽기 전용 — 사용 불가.",
+    dead: "사망한 캐릭터 — 사용 불가.",
+    mat: "재료. 제작하거나 건넬 때 사용.",
+    key: "중요 아이템. 보유만으로 효력 · 버리기 불가.",
+    bat: "전투 중에만 사용 가능.",
+    out: "전투 밖에서만 사용 가능.",
   },
-  stuck: "움직일 수 없어요 · 한 턴이 지나요",
-  fail: "하지 못했어요 · 다시 해 주세요",
+  stuck: "행동 불가 · 한 턴 경과",
+  fail: "실패 · 다시 시도",
 
   /* 시스템 연습실(시험용 홈의 GM에게만) */
   lab: {

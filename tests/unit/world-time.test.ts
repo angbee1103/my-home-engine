@@ -55,9 +55,9 @@ describe("시간대 규칙(day.ts)", () => {
     expect(tzName({ ...TZ, tzOn: false }, 1)).toBe("");
   });
   it("알림 문구 — {시간대}에 이름 · 조사는 받침대로", () => {
-    expect(tzLine(TZ, 3, 1, "")).toBe("이 방이 밤이 됐어요.");
-    expect(tzLine({ ...TZ, tzN: ["낮", "새벽"] }, 3, 1, "")).toBe("이 방이 새벽이 됐어요.");
-    expect(tzLine({ ...TZ, tzN: ["낮", "저녁노을"] }, 3, 1, "")).toBe("이 방이 저녁노을이 됐어요.");
+    expect(tzLine(TZ, 3, 1, "")).toBe("이 방의 시간대 — 밤");
+    expect(tzLine({ ...TZ, tzN: ["낮", "새벽"] }, 3, 1, "")).toBe("이 방의 시간대 — 새벽");
+    expect(tzLine({ ...TZ, tzN: ["낮", "저녁노을"] }, 3, 1, "")).toBe("이 방의 시간대 — 저녁노을");
     expect(tzLine({ ...TZ, tzN: ["밤", "아침해"] }, 3, 0, "{시간대}이 되었다.")).toBe("밤이 되었다.");
   });
   it("알림 문구 — {시간대} · {일차} 뒤에 쓴 조사도 값의 받침대로 다시 붙여요(D11-W5-3 14장 ①)", () => {
@@ -86,31 +86,31 @@ describe("[시간 넘기기] 다음 · 정한 시간대", () => {
     expect([...b.out.tzs]).toEqual([["r1", 1]]);
     expect(b.day).toBe(3);
     expect(b.out.day).toBeNull();
-    expect(texts(b)).toContain("이 방이 밤이 됐어요.");
+    expect(texts(b)).toContain("이 방의 시간대 — 밤");
   });
   it("정한 시간대 — 같으면 GM에게만 한 줄 · 없는 시간대면 GM에게만", () => {
     const b = boardOf({ tz: 1 });
     press(b, kitOf(), time({ mode: "set", tod: "1" }), "a");
     expect(b.out.tzs.size).toBe(0);
-    expect(texts(b).some((t) => t.startsWith("[gm] 시간대를 바꾸지 않았어요"))).toBe(true);
+    expect(texts(b).some((t) => t.startsWith("[gm] 시간대 변경 없음"))).toBe(true);
     const c = boardOf();
     press(c, kitOf(), time({ mode: "set", tod: "4" }), "a");
     expect(c.out.tzs.size).toBe(0);
-    expect(texts(c)).toContain("[gm] 이 세계에 없는 시간대라 건너뛰었어요");
+    expect(texts(c)).toContain("[gm] 이 세계에 없는 시간대 — 건너뜀");
   });
   it("시간대를 끈 세계 — GM에게만 한 줄 · 잠자기로 치는 것은 따로 돼요(W8-①-나)", () => {
     const b = boardOf({ dayRules: DAY_RULES_0 });
     press(b, kitOf(), time({ mode: "next", sleep: true }), "a");
     expect(b.out.tzs.size).toBe(0);
-    expect(texts(b)).toContain("[gm] 시간대를 끈 세계라 건너뛰었어요");
-    expect(texts(b).some((t) => t.startsWith("잠을 자고")), "저절로 회복을 끈 세계").toBe(false);
+    expect(texts(b)).toContain("[gm] 시간대를 끈 세계 — 건너뜀");
+    expect(texts(b).some((t) => t.startsWith("수면 회복")), "저절로 회복을 끈 세계").toBe(false);
     const kit = kitOf();
     const on = { ...kit, rules: { ...kit.rules, bars: { ...kit.rules.bars, hp: { ...kit.rules.bars.hp, regen: 10 }, pol: { ...kit.rules.bars.pol, on: true, regen: -5 } } } } as typeof kit;
     const c = boardOf({ dayRules: DAY_RULES_0 });
     for (const [id, s] of c.sheets) c.sheets.set(id, { ...s, bars: { hp: 50, pol: 3, men: 50 } });
     press(c, on, time({ mode: "next", sleep: true }), "a");
     expect([...c.sheets.values()].map((s) => [s.bars.hp, s.bars.pol])).toEqual([...c.sheets.values()].map(() => [60, 0]));
-    expect(texts(c).filter((t) => t.startsWith("잠을 자고 회복했어요 — "))).toHaveLength(1);
+    expect(texts(c).filter((t) => t.startsWith("수면 회복 — "))).toHaveLength(1);
   });
 });
 
@@ -216,9 +216,9 @@ describe("진입의 행동 횟수 소모(Y77)", () => {
     const b = boardOf();
     expect(chipsFor(b, kitOf(), [e], "a")[0]!.act).toEqual({ k: "explore", n: 1 });
     expect(press(b, kitOf(), e, "a").ok).toBe(true);
-    expect(texts(b)).toContain("[a] 행동 횟수(탐색) 1 썼어요 · 남은 1 / 2");
+    expect(texts(b)).toContain("[a] 행동 횟수(탐색) 1 사용 · 남은 횟수 1 / 2");
     press(b, kitOf(), e, "a");
-    expect(chipsFor(b, kitOf(), [e], "a")[0]!.lock).toBe("행동 횟수(탐색)가 없어요");
+    expect(chipsFor(b, kitOf(), [e], "a")[0]!.lock).toBe("행동 횟수(탐색) 없음");
     const n = b.out.lines.length;
     b.out.turned.clear();
     expect(press(b, kitOf(), e, "a")).toEqual({ ok: false, why: "act_none", msg: "explore" });

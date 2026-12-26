@@ -29,13 +29,13 @@ export function moveStep(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
   const raw = b.places.get(blk.v.place);
   const to = raw?.isArea ? startOf(raw, b.places) : raw;
   if (!to) {
-    gmNote(b, kit, run, blk.id, "갈 장소가 없어서 [이동]을 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "이동할 장소 없음 — [이동] 건너뜀");
     return next(run);
   }
   if (blk.v.who === "split") {
     const cands = alive(b).map((c) => ({ id: c.id, n: c.name }));
     if (!cands.length) {
-      gmNote(b, kit, run, blk.id, "떼어 보낼 사람이 없어서 [이동]을 건너뛰었어요");
+      gmNote(b, kit, run, blk.id, "보낼 사람 없음 — [이동] 건너뜀");
       return next(run);
     }
     const line = emit(b, kit, { room: b.room, kind: "send", scope: "room", to: [], by: null, name: "", ...sendFace(run, blk.id, to.name, cands) });
@@ -93,9 +93,9 @@ export function mapMove(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
     b.out.at.set(s.id, b.room);
   }
   const paid = gm ? "" : costText(p, b.coin, (id) => kit.item(id)?.n ?? "아이템", actCtx(b, kit).on, gaugeNames(kit));
-  sys1(b, kit, "room", `${by}${josaOf("이/가", by)} 이 방을 ${p.name}${josaOf("으로/로", p.name)} 옮겼어요. 방의 캐릭터가 같이 왔어요.${paid ? ` (${paid}씩 씀)` : ""}`);
-  if (got.skipped) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "아직 이 세계에서 쓰지 않는 비용이라 건너뛰었어요(생존 게이지)" });
-  if (gm) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "GM 비상구로 옮겼어요 — 연결 · 조건 · 비용을 보지 않았고 턴도 안 지났어요" });
+  sys1(b, kit, "room", `${by} — 이 방을 ${p.name}${josaOf("으로/로", p.name)} 이동. 방의 캐릭터 모두 동행.${paid ? ` (${paid}씩 소모)` : ""}`);
+  if (got.skipped) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "아직 지원하지 않는 비용 — 건너뜀(생존 게이지)" });
+  if (gm) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: "GM 비상구로 이동 — 연결 · 조건 · 비용 확인 없음, 턴 경과 없음" });
   const first = !b.visited.has(p.id);
   b.place = p.id;
   b.out.moves.push({ t: "room", room: b.room, place: p.id, first });
@@ -107,11 +107,11 @@ export function mapMove(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
 /** 옮겨요 — 방째 또는 새 방. 방 수 끝에 닿았으면 통째로 안 하고(반쯤 하지 않게) GM에게만 한 줄(D11-W5-1 6장 11번) */
 export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: PlaceDef, who: readonly string[]): void {
   const ids = [...new Set(who)];
-  if (!ids.length) return gmNote(b, kit, run, block, "옮길 사람이 없어서 [이동]을 건너뛰었어요");
+  if (!ids.length) return gmNote(b, kit, run, block, "이동할 사람 없음 — [이동] 건너뜀");
   const live = alive(b).map((c) => c.id);
   const whole = live.every((c) => ids.includes(c));
-  if (whole && b.place === to.id) return gmNote(b, kit, run, block, `이미 "${to.name}"에 있어서 [이동]을 건너뛰었어요`);
-  if (!whole && b.roomsLeft <= 0) return gmNote(b, kit, run, block, "이 세계에 방을 더 열 수 없어서 [이동]을 하지 않았어요");
+  if (whole && b.place === to.id) return gmNote(b, kit, run, block, `이미 "${to.name}"에 있음 — [이동] 건너뜀`);
+  if (!whole && b.roomsLeft <= 0) return gmNote(b, kit, run, block, "이 세계에 방을 더 열 수 없음 — [이동] 건너뜀");
   const movers = b.chars.filter((c) => (whole ? true : ids.includes(c.id)));
   // "장소 옮기기까지" 효과는 옮겨진 사람에게서 끝나요(D6b 9장)
   for (const c of movers) {
@@ -125,7 +125,7 @@ export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: Place
   }
   const names = movers.filter((c) => c.alive && c.owner !== null).map((c) => c.name).join(", ");
   if (whole) {
-    sys1(b, kit, "room", `이 방이 "${to.name}"${josaOf("으로/로", to.name)} 옮겨졌어요.`);
+    sys1(b, kit, "room", `이 방이 "${to.name}"${josaOf("으로/로", to.name)} 이동.`);
     b.place = to.id;
     const first = !b.visited.has(to.id);
     b.out.moves.push({ t: "room", room: b.room, place: to.id, first });
@@ -138,7 +138,7 @@ export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: Place
   const lead = (run.presser && movers.find((c) => c.id === run.presser)) || movers[0]!;
   b.roomsLeft--;
   b.out.moves.push({ t: "split", from: b.room, room, place: to.id, name: to.name, mode: b.meta.mode, hidden: b.meta.hidden, madeBy: lead.owner, chars: movers.map((c) => c.id), first: true });
-  sys1(b, kit, "room", `${names}${josaOf("이/가", names)} "${to.name}"${josaOf("으로/로", to.name)} 떠났어요.`);
+  sys1(b, kit, "room", `${names} — "${to.name}"${josaOf("으로/로", to.name)} 출발`);
   for (const c of movers) b.out.at.set(c.id, room);
   const follow = run.presser !== null && movers.some((c) => c.id === run.presser);
   // 갈라진 사람이 지금 있는 방 — 같이 하는 퀘스트가 이 흐름 뒤에서 끝나면 그 방에도 알려요(D11-W6-2 11장 · 무작위 조합 씨앗 568에서 찾음)
@@ -159,7 +159,7 @@ export function moveChars(b: Board, kit: Kit, run: Run, block: string, to: Place
     b.place = to.id;
     b.visited = new Set([to.id]);
   } else b.chars = b.chars.filter((c) => !ids.includes(c.id));
-  emit(b, kit, { room, kind: "sys", scope: "room", to: [], by: null, name: "", text: `${names}${josaOf("이/가", names)} ${to.name}에 왔어요.` });
+  emit(b, kit, { room, kind: "sys", scope: "room", to: [], by: null, name: "", text: `${names} — ${to.name} 도착` });
   arrive(b, kit, room, to, true, movers.filter((c) => c.alive).map((c) => c.id));
 }
 /** 흐름이 다른 방으로 옮겨 가기 전 — 이 방의 "방" 플래그(열쇠 플래그@r)는 "플래그@r:방"으로 · 제한시간은 이 방 몫으로 남겨요 */
@@ -184,7 +184,7 @@ export function arrive(b: Board, kit: Kit, room: string, to: PlaceDef, first: bo
     emit(b, kit, { room, kind: "acct", scope: "room", to: [], by: "acct", name: b.sysName, text: to.text, rich });
   }
   const { list, later } = placeEffects(to, kit, "enter");
-  if (later) emit(b, kit, { room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 이 세계에서 걸 수 없는 장소 효과라 건너뛰었어요(${to.name} · 들어올 때)` });
+  if (later) emit(b, kit, { room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 지원하지 않는 장소 효과 — 건너뜀(${to.name} · 들어올 때)` });
   const texts: string[] = [];
   for (const id of chars) {
     const s = b.sheets.get(id);
@@ -199,7 +199,7 @@ export function arrive(b: Board, kit: Kit, room: string, to: PlaceDef, first: bo
 }
 /** 떼어 보낼 사람을 정하는 카드(기다리는 모습) */
 const sendFace = (run: Run, block: string, place: string, cands: SendCard["cands"]): { text: string; card: SendCard } => ({
-  text: `"${place}"${josaOf("으로/로", place)} 떼어 보낼 사람을 정해요`,
+  text: `"${place}"${josaOf("으로/로", place)} 보낼 사람 선택`,
   card: { v: 1, t: "send", run: run.id, block, place, cands, sent: [], st: "wait" },
 });
 /** 방의 사람이 바뀌었어요 — 고를 사람을 지금 방에 맞춰요(run.ts의 regroup) */

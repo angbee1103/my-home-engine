@@ -282,7 +282,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await good("co", "w_room_restore", R.open, key());
     const v = await play("co");
     expect(v.rooms.find((r) => r.id === R.open)?.done_at, "되살리면 완료한 방으로").toBeTruthy();
-    expect((await texts("co", R.open)).at(-1)).toContain("지운 대화방을 되살렸어요");
+    expect((await texts("co", R.open)).at(-1)).toContain("삭제한 대화방 복원");
   },
   Y69: async () => {
     const [yard, iso, alley] = [await placeOf("yard"), await placeOf("iso"), await placeOf("alley")];
@@ -372,7 +372,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 이제 돼요 — 들어가는 조건(벙커)은 장소 겉의 막힘과 같은 까닭
     await good("co", "w_move", R.open, gate, yard, key());
     expect(await move("co", R.open, bunker, gate)).toEqual(stop("place_locked"));
-    expect((await texts("co", R.open)).slice(-2)).toEqual(["하나가 이 방을 검문소로 옮겼어요. 방의 캐릭터가 같이 왔어요.", "철조망 너머로 검문관이 손짓한다."]);
+    expect((await texts("co", R.open)).slice(-2)).toEqual(["하나 — 이 방을 검문소로 이동. 방의 캐릭터 모두 동행.", "철조망 너머로 검문관이 손짓한다."]);
   },
   Y68: async () => {
     const [iso, yard] = [await placeOf("iso"), await placeOf("yard")];
@@ -506,12 +506,12 @@ describe("장면 — 입김 검문(진짜 문)", () => {
     expect(await roomFlag(made!, "통행 허가"), "새 방으로 안 따라와요").toBe(false);
     expect(await atRoom(P.one)).toBe(made);
     expect((await sql`select 1 from app.w_runs`).length, "흐름이 끝났어요(원래 방 잠금이 풀림)").toBe(0);
-    expect((await texts("co2", R.open)).at(-1)).toBe('하나가 "격리실"로 떠났어요.');
-    expect((await texts("co", made!))).toEqual(["하나가 격리실에 왔어요.", "하얀 방. 문은 밖에서 잠긴다."]);
+    expect((await texts("co2", R.open)).at(-1)).toBe('하나 — "격리실"로 출발');
+    expect((await texts("co", made!))).toEqual(["하나 — 격리실 도착", "하얀 방. 문은 밖에서 잠긴다."]);
     // 남은 두울은 도장이 있으니 혼자 벙커로("방 전원" = 지금 남은 사람만) — 방을 만든 하나가 옮겨요
     await good("co", "w_move", R.open, p.bunker, p.gate, key());
     expect(await roomPlace(R.open)).toBe(p.bunker);
-    expect((await texts("co2", R.open)).at(-2)).toBe("방을 만든 사람이 이 방을 벙커 내부로 옮겼어요. 방의 캐릭터가 같이 왔어요.");
+    expect((await texts("co2", R.open)).at(-2)).toBe("방을 만든 사람 — 이 방을 벙커 내부로 이동. 방의 캐릭터 모두 동행.");
     // 격리실에서 지도로 갈 곳은 없어요(연결 없음)
     expect(await move("co", made!, p.gate, p.iso)).toEqual(stop("no_link"));
   });
@@ -633,7 +633,7 @@ describe("GM 비상구 · 나가는 길 점검 · 탐험(W5-① 확인 뒤)", ()
     expect((await move("member1", R.open, alley, secret)).ok).toBe(true);
     expect(await roomPlace(R.open)).toBe(alley);
     expect(await money(), "GM 비상구는 비용을 안 받아요").toBe(before);
-    expect(await texts("member1", R.open)).toContain("GM이 이 방을 격리실로 옮겼어요. 방의 캐릭터가 같이 왔어요.");
+    expect(await texts("member1", R.open)).toContain("GM — 이 방을 격리실로 이동. 방의 캐릭터 모두 동행.");
     expect((await texts("co", R.open)).some((t) => t.startsWith("GM 비상구로")), "GM에게만 가는 줄").toBe(false);
     const log = await sql`select what, data from app.w_gm_log where world_id = ${W.guest} and what = 'room_move' order by at, id`;
     expect(log.map((r) => (r.data as { to: string }).to)).toEqual([iso, secret, alley]);

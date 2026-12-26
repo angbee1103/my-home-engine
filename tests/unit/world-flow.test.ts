@@ -70,7 +70,7 @@ describe("투표", () => {
     const b2 = again(b);
     answer(b2, kitOf(), "v", "a", false, { t: "vote", n: 0 });
     answer(b2, kitOf(), "v", "b", false, { t: "vote", n: 1 });
-    expect(texts(b2)).toContain("동점이라 다시 투표해요.");
+    expect(texts(b2)).toContain("동점 — 다시 투표.");
     expect(b2.run?.wait?.t === "vote" && b2.run.wait.round).toBe(2);
 
     const g = boardOf();
@@ -105,7 +105,7 @@ describe("투표", () => {
   it("시스템을 끈 세계는 건너뛰어요(GM에게만)", () => {
     const b = boardOf(["a"], { sys: readSys({}) });
     press(b, kitOf(), entry([V({}), T("n", "다음")]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 시스템이 꺼져 있어서 투표를 건너뛰었어요", "다음"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 시스템 꺼짐 — 투표 건너뜀", "다음"]);
   });
 });
 
@@ -119,7 +119,7 @@ describe("퍼즐", () => {
     expect(JSON.stringify(card.gm)).toContain("Open Sesame");
     const b2 = again(b);
     expect(answer(b2, kitOf(), "p", "b", false, { t: "guess", a: "  open  sesame " }).ok).toBe(true);
-    expect(texts(b2)).toEqual(["두리가 정답을 맞혔어요!", "열렸어요"]);
+    expect(texts(b2)).toEqual(["두리 — 정답!", "열렸어요"]);
   });
   it("틀리면 기회가 줄고 · 다 쓰면 실패 갈래 · 너무 빨리 다시 내면 막혀요", () => {
     const b = boardOf();
@@ -128,7 +128,7 @@ describe("퍼즐", () => {
     expect(answer(b2, kitOf(), "p", "a", false, { t: "guess", a: "x" }).ok).toBe(true);
     expect(answer(b2, at(kitOf(), 500), "p", "a", false, { t: "guess", a: "y" })).toEqual({ ok: false, why: "too_fast" });
     expect(answer(b2, at(kitOf(), 2000), "p", "a", false, { t: "guess", a: "y" }).ok).toBe(true);
-    expect(texts(b2)).toEqual(['하나: "x" — 틀렸어요 (남은 1번)', '하나: "y" — 틀렸어요 (남은 0번)', "기회를 다 썼어요.", "잠겼어요"]);
+    expect(texts(b2)).toEqual(['하나: "x" — 오답 (남은 1번)', '하나: "y" — 오답 (남은 0번)', "기회 소진.", "잠겼어요"]);
   });
   it("GM · 방에 없는 사람은 답을 못 내요", () => {
     const b = boardOf();
@@ -143,12 +143,12 @@ describe("제한시간", () => {
   it("카드를 내고 흐름은 바로 이어져요 · 시간이 끝나면 \"끝나면\" 갈래", () => {
     const b = boardOf();
     press(b, kitOf(), entry([TM({}, [T("x", "무너졌어요")]), T("n", "달려요")]), "a");
-    expect(texts(b)).toEqual(['하나가 "흐름"을 눌렀어요.', "탈출", "달려요"]);
+    expect(texts(b)).toEqual(['하나 — "흐름" 선택', "탈출", "달려요"]);
     expect(timerFace(b)).toMatchObject({ label: "탈출", lock: true });
     const b2 = again(b);
     expect(settle(b2, at(kitOf(), 9 * 60_000))).toBe(false);
     expect(settle(b2, at(kitOf(), 10 * 60_000))).toBe(true);
-    expect(texts(b2)).toEqual(['"탈출" — 시간이 끝났어요.', "무너졌어요"]);
+    expect(texts(b2)).toEqual(['"탈출" — 제한시간 종료.', "무너졌어요"]);
     expect(b2.timer).toBeNull();
   });
   it("끝나면 갈래가 이겨요 — 기다리던 흐름은 결과 없이 끝(확정 2026-12-19 · D11-W4-3 2장 ③)", () => {
@@ -157,7 +157,7 @@ describe("제한시간", () => {
     expect(b.run?.wait?.t).toBe("puzzle");
     const b2 = again(b);
     expect(settle(b2, at(kitOf(), 31_000))).toBe(true);
-    expect(texts(b2)).toEqual(['"탈출" — 시간이 끝났어요.', '시간이 끝나 "흐름"이 멈췄어요.', "무너졌어요"]);
+    expect(texts(b2)).toEqual(['"탈출" — 제한시간 종료.', '제한시간 종료로 "흐름" 중단.', "무너졌어요"]);
   });
   it("멈추는 플래그가 켜지면 결과 없이 멈춰요(같은 거래에서)", () => {
     const b = boardOf();
@@ -166,17 +166,17 @@ describe("제한시간", () => {
     const b2 = again(b);
     b2.flags.on.add("safe@r");
     tidyTimer(b2, kitOf());
-    expect(texts(b2)).toEqual(['"탈출" — 시간이 멈췄어요.']);
+    expect(texts(b2)).toEqual(['"탈출" — 제한시간 중단.']);
     expect(b2.timer).toBeNull();
   });
   it("새 제한시간은 앞 것을 덮어요 · GM이 멈추면 끝나면 갈래가 안 돌아요", () => {
     const b = boardOf();
     press(b, kitOf(), entry([TM({}), { ...TM({ label: "두 번째" }), id: "t2" }]), "a");
-    expect(texts(b)).toContain('[gm] 앞 제한시간 "탈출"을 새 제한시간으로 바꿨어요');
+    expect(texts(b)).toContain('[gm] 앞 제한시간 "탈출"을 새 제한시간으로 교체');
     expect(b.timer?.label).toBe("두 번째");
     const b2 = again(b);
     expect(stopTimer(b2, kitOf()).ok).toBe(true);
-    expect(texts(b2)).toEqual(['GM이 제한시간 "두 번째"를 멈췄어요.']);
+    expect(texts(b2)).toEqual(['GM — 제한시간 "두 번째" 중단.']);
     expect(stopTimer(again(b2), kitOf())).toEqual({ ok: false, why: "no_run" });
   });
 });
@@ -189,18 +189,18 @@ describe("시간 넘기기 · 엔딩 · 잠깐 멈춤", () => {
     expect(b.out.day).toBe(2);
     const l = b.out.lines.find((x) => x.kind === "day")!;
     expect(l.room).toBe("*");
-    expect(l.text).toBe("2일차가 시작됐어요");
+    expect(l.text).toBe("2일차 시작");
     expect(b.out.notes).toEqual([{ kind: "w_story", to: "world" }]);
     // 다른 방이 1일차를 보고 눌렀으면 넘기지 않아요
     const c = again({ ...b, run: null });
     press(c, kitOf(), entry([{ id: "d", t: "time", v: { mode: "day" } }]), "a", 1);
     expect(c.day).toBe(2);
-    expect(texts(c)).toContain("[gm] 이미 2일차라 일차를 넘기지 않았어요");
+    expect(texts(c)).toContain("[gm] 이미 2일차 — 일차 넘기기 건너뜀");
   });
   it("일차 표시 방식", () => {
     expect(dayLabel(readDayRules({ dayFmt: "day" }), 3)).toBe("DAY 3");
     expect(dayLabel(readDayRules({ dayFmt: "own", dayOwn: "제N막" }), 3)).toBe("제3막");
-    expect(dayLine(readDayRules({ dayOn: false }), 3, "")).toBe("다음 날이 됐어요");
+    expect(dayLine(readDayRules({ dayOn: false }), 3, "")).toBe("다음 날 시작");
     expect(dayLine(readDayRules({}), 3, "{일차}의 아침")).toBe("3일차의 아침");
   });
   it("엔딩 — 카드 · 본 엔딩 기록(엔딩 수집이 켜졌을 때) · 조건 \"본 엔딩\"", () => {

@@ -7,6 +7,7 @@
  * - 때리고 맞는 셈은 strike.ts · 적에게 걸린 것은 foe.ts · 물건과 스킬을 쓰는 것은 battleCast.ts에 있어요(W8-①-나).
  * - 총: 쏘기 · 타격은 스탯 · 크리티컬 · 공격 버프와 상관없이 정해진 피해값만. 탄환은 **결과가 날 때** 한 발 줄어요(빗나가도) — 확정 2026-12-25 · D11-W8-1 1장.
  */
+import { skillText } from "../skillSay";
 import { combatStats, type BattleAct, type BattleCard, type BattleMine, type BattleView, type BLine } from "../battleCard";
 import { atkText } from "../enemies";
 import { BARS } from "../keys";
@@ -260,10 +261,10 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   const w = run.wait as BattleWait;
   const kit = inBattle(kit0, w);
   const L: BLine[] = [];
-  const add: Add = (t, c, pic) => void L.push({ t, ...(c ? { c } : {}), ...(pic ? { pic } : {}) });
+  const add: Add = (t, c) => void L.push({ t, ...(c ? { c } : {}) });
   const turn = fighters(w);
   w.taken ??= {};
-  const r: Round = { b, kit, foes: w.foes, full: set(kit).log === "full", add, hits: new Map(), got: new Map(), back: new Set(), taken: w.taken, put: (id, s) => put(b, id, s), name: (id) => nameOf(b, id), fighters: () => fighters(w) };
+  const r: Round = { b, kit, foes: w.foes, full: set(kit).log === "full", add, hits: new Map(), got: new Map(), back: new Set(), casts: [], taken: w.taken, put: (id, s) => put(b, id, s), name: (id) => nameOf(b, id), fighters: () => fighters(w) };
   // 이 라운드의 턴에 줄어들 것 — 전투의 "N턴" = 그 효과가 쓰이는 차례 N번(D11-W8-1b 12장): 내 행동에 쓰이는 것은 내 차례 바로 앞에, 맞을 때 쓰이는 것(도발 · 방어 …)은 적의 차례 바로 앞에 걸려 있던 것만 줄어요
   const marks = new Map(turn.map((id) => [id, turnMarks(b.sheets.get(id)!)]));
   const foeM = new Map(w.foes.map((f) => [f.id, foeMarks(f, kit, "start")]));
@@ -339,13 +340,13 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   fallNow();
   for (const id of syncPets(kit0, b.sheets)) b.out.faced.add(id);
   w.acts = {};
-  if (!alive(w).length || !fighters(w).length) {
-    deadLines(b, kit0);
-    return close(b, kit0, run, w, blk, L);
-  }
-  // 앞 카드는 끝난 모습으로(결과 줄은 다음 카드 맨 위에) → 새 카드
-  fix(b, kit0, run, w, "done");
+  const last = !alive(w).length || !fighters(w).length;
+  // 앞 카드는 끝난 모습으로 → 쓴 스킬(전투 밖과 같은 카드 · 쓴 차례로) → 결과가 든 새 카드. 마지막 라운드는 스킬을 썼을 때만 카드를 새로 띄워요(결과가 스킬보다 위에 나오지 않게)
+  const fresh = !last || r.casts.length > 0;
+  if (fresh) fix(b, kit0, run, w, "done");
+  for (const c of r.casts) emit(b, kit0, { room: b.room, kind: "skill", scope: "room", to: [], by: null, name: "", text: skillText(c), card: c });
   deadLines(b, kit0);
+  if (last) return close(b, kit0, run, w, blk, L, fresh);
   w.round++;
   w.ends = kit.now + set(kit).turn * 60_000;
   w.prev = L;
@@ -372,11 +373,12 @@ function flee(b: Board, kit: Kit, blk: Blk | undefined, id: string, full: boolea
 /* ── 끝 ── */
 
 /** 이기면 / 지면 / 도주하면 — 남은 사람이 없을 때 도주에 성공한 사람이 하나라도 있으면 "도주하면"(확정 2026-12-25 · D11-W8-1 1장 ⑨) */
-function close(b: Board, kit: Kit, run: Run, w: BattleWait, blk: Blk | undefined, L: BLine[]): void {
+function close(b: Board, kit: Kit, run: Run, w: BattleWait, blk: Blk | undefined, L: BLine[], fresh = false): void {
   const k = !alive(w).length ? "win" : Object.values(w.out).includes("fled") ? "flee" : "lose";
   w.ends = null;
   L.push(...rewards(b, kit, w, k));
-  fix(b, kit, run, w, "over", { res: L, end: k });
+  if (fresh) w.card = emit(b, kit, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit, run, w, "over", [], L, k) }).id;
+  else fix(b, kit, run, w, "over", { res: L, end: k });
   over(b, w);
   run.wait = null;
   run.bound = [];

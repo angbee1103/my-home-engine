@@ -91,24 +91,24 @@ test("들어가기 → 빈 목록 → 새 대화방 → 글 보내기 · 줄바�
   await enter.click();
   await expect(page.getByTestId("play")).toBeVisible();
   await expect(page.getByTestId("play-badge")).toHaveText("참여 중");
-  await expect(page.getByTestId("play")).toContainText("아직 대화방이 없어요");
+  await expect(page.getByTestId("play")).toContainText("대화방 없음");
   await shot(page, "02-empty");
 
   await page.getByTestId("room-new").click();
   const mk = page.getByTestId("room-make");
   await page.getByTestId("room-make-go").click();
-  await expect(mk).toContainText("대화방 제목을 써 주세요");
+  await expect(mk).toContainText("대화방 제목 입력 필요");
   await page.getByTestId("room-make-name").fill("등대 앞 방파제");
   await mk.getByRole("button", { name: "해무 참여" }).click(); // 내 캐릭터를 빼면
   await page.getByTestId("room-make-go").click();
-  await expect(mk).toContainText("내 캐릭터가 한 명은 들어 있어야 해요");
+  await expect(mk).toContainText("내 캐릭터가 한 명 이상 필요");
   await mk.getByRole("button", { name: "해무 불참" }).click();
   await mk.getByRole("button", { name: "소금 불참" }).click();
   await shot(page, "03-make");
   await page.getByTestId("room-make-go").click();
-  await expect(toast(page)).toContainText("대화방을 만들었어요");
+  await expect(toast(page)).toContainText("대화방 생성 완료");
   await expect(page.getByTestId("room-name")).toHaveText("등대 앞 방파제");
-  await expect(page.getByTestId("sys")).toHaveText("해무가 대화방을 만들었어요. (모두 · 2명)");
+  await expect(page.getByTestId("sys")).toHaveText("해무 — 대화방 생성 (모두 · 2명)");
   await expect(page).toHaveURL(/\?r=/);
 
   await say(page, "바람이 세네.");
@@ -146,7 +146,7 @@ test("다른 사람(캐릭터 둘): 안 든 방에는 못 쓰고 · 말할 캐�
   await a.page.getByTestId("room-fresh").click();
   await expect(a.page.getByTestId("msg")).toHaveCount(3);
   await a.page.getByTestId("room-fresh").click();
-  await expect(toast(a.page)).toContainText("새로 올라온 글이 없어요");
+  await expect(toast(a.page)).toContainText("새로 올라온 글 없음");
   // 돌아올 때(초점) — 5초 틈을 지나서
   await say(b.page, "서둘러.");
   await a.page.waitForTimeout(5200);
@@ -156,10 +156,10 @@ test("다른 사람(캐릭터 둘): 안 든 방에는 못 쓰고 · 말할 캐�
   // 두 번째 캐릭터도 넣고(방을 만든 사람) → 말할 캐릭터를 고를 수 있어요
   await a.page.getByTestId("room-manage").click();
   await a.page.getByTestId("room-mgr").getByRole("button", { name: "등불 넣기" }).click();
-  await expect(toast(a.page)).toContainText("등불을 넣었어요");
+  await expect(toast(a.page)).toContainText("등불 추가 완료");
   await shot(a.page, "07-manage");
   await a.page.keyboard.press("Escape");
-  await expect(a.page.getByTestId("sys").last()).toHaveText("등불이 대화방에 들어왔어요.");
+  await expect(a.page.getByTestId("sys").last()).toHaveText("등불 — 대화방 입장");
   await b.page.reload();
   await b.page.getByTestId("speaker").click();
   await b.page.getByTestId("speaker-pick").getByRole("button", { name: "등불" }).click();
@@ -175,7 +175,7 @@ test("GM: 시스템 계정 · 직접 쓴 이름으로 보내고 · 숨긴 방 ·
   await page.getByTestId("more").click();
   await page.getByTestId("gm-say").click();
   await page.getByTestId("gm-send").click();
-  await expect(page.getByTestId("gm-dialog")).toContainText("보낼 글을 써 주세요");
+  await expect(page.getByTestId("gm-dialog")).toContainText("보낼 글 입력 필요");
   await page.getByTestId("gm-text").fill("먼 바다에서 종소리가 들려온다.");
   await shot(page, "08-gm-say");
   await page.getByTestId("gm-send").click();
@@ -204,7 +204,7 @@ test("GM: 시스템 계정 · 직접 쓴 이름으로 보내고 · 숨긴 방 ·
   await expect(m.page.getByTestId("room-locked")).toHaveCount(1);
   await expect(m.page.getByTestId("room-list")).toContainText("비공개 대화방");
   await m.page.getByTestId("room-locked").click();
-  await expect(toast(m.page)).toContainText("참여자만 읽을 수 있는 방이에요");
+  await expect(toast(m.page)).toContainText("참여자만 열람 가능한 방");
   await shot(m.page, "10-locked");
   expect(m.w.bodies.join("")).not.toMatch(/창고 안쪽|비밀 통로/);
   const c = await person(browser, CO);
@@ -213,7 +213,7 @@ test("GM: 시스템 계정 · 직접 쓴 이름으로 보내고 · 숨긴 방 ·
   // GM이 만든 방은 든 사람도 관리할 수 없어요
   await c.page.getByTestId("room").filter({ hasText: "창고 안쪽" }).click();
   await c.page.getByTestId("room-manage").click();
-  await expect(c.page.getByTestId("room-mgr")).toContainText("GM · 공동 GM만 바꿔요");
+  await expect(c.page.getByTestId("room-mgr")).toContainText("GM · 공동 GM만 변경 가능");
   await expect(c.page.getByTestId("mgr-done")).toHaveCount(0);
   expect([...w.errors, ...m.w.errors, ...c.w.errors, ...w.csp]).toEqual([]);
 });
@@ -228,7 +228,7 @@ test("손님 · 홈 주인: 주의사항을 읽고 구경 — 읽기만 · 비�
     await notice.getByRole("checkbox").check();
     await page.getByTestId("world-notice-go").click();
     await expect(page.getByTestId("play-badge")).toHaveText("구경 중");
-    await expect(page.getByTestId("closed")).toContainText("구경 중이라 쓸 수 없어요");
+    await expect(page.getByTestId("closed")).toContainText("구경 중 — 읽기만 가능");
     await expect(page.getByTestId("msg").first()).toContainText("바람이 세네.");
     if (!who) await shot(page, "11-watch-phone");
     await page.getByTestId("rooms-open").click();
@@ -301,7 +301,7 @@ test("못 보낸 글은 입력 칸으로 돌아오고 다시 보내면 한 번�
   });
   await page.getByTestId("say").fill("끊긴 글");
   await page.getByTestId("say").press("Enter");
-  await expect(toast(page)).toContainText("보내지 못했어요");
+  await expect(toast(page)).toContainText("전송 실패");
   await expect(page.getByTestId("say")).toHaveValue("끊긴 글");
   await page.getByTestId("say").press("Enter");
   await expect(page.getByTestId("msg")).toHaveCount(before + 1);
@@ -337,12 +337,12 @@ test("완료 → 읽기만 → 다시 열기 / 세계 완결 → 읽기", async 
   await m.page.getByTestId("room-manage").click();
   await m.page.getByTestId("mgr-name").fill("무너진 방파제");
   await m.page.getByTestId("mgr-rename").click();
-  await expect(toast(m.page)).toContainText("방 이름을 바꿨어요");
+  await expect(toast(m.page)).toContainText("방 이름 변경 완료");
   await m.page.getByTestId("mgr-done").click();
   await m.page.getByTestId("mgr-done-yes").click();
-  await expect(toast(m.page)).toContainText("대화방을 완료했어요");
+  await expect(toast(m.page)).toContainText("대화방 완료");
   await expect(m.page.getByTestId("room-name")).toHaveText("무너진 방파제");
-  await expect(m.page.getByTestId("closed")).toContainText("완료된 대화방이에요");
+  await expect(m.page.getByTestId("closed")).toContainText("완료된 대화방");
   await shot(m.page, "17-done");
   await m.page.getByTestId("room-manage").click();
   await m.page.getByTestId("mgr-reopen").click();
@@ -352,8 +352,8 @@ test("완료 → 읽기만 → 다시 열기 / 세계 완결 → 읽기", async 
   await door(g.page, "w_status", [world, "live", "done"]);
   await m.page.getByTestId("say").fill("늦은 글");
   await m.page.getByTestId("say").press("Enter");
-  await expect(toast(m.page)).toContainText("완결한 세계");
-  await expect(m.page.getByTestId("closed")).toContainText("완결된 세계예요");
+  await expect(toast(m.page)).toContainText("완결된 세계");
+  await expect(m.page.getByTestId("closed")).toContainText("완결된 세계");
   await m.page.goto(`/b/${board}?w=${world}&tab=done`);
   await m.page.getByTestId("world-intro").getByRole("link", { name: "읽기", exact: true }).click();
   await expect(m.page.getByTestId("play-badge")).toHaveText("완결 · 읽기만");

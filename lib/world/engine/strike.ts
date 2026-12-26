@@ -6,6 +6,7 @@
  * - 직접 공격하는 펫은 라운드마다 저절로 한 번(주인이 무엇을 내든 · 주인이 고른 적 — 확정 2026-12-26 · 2장 ⑤). 적의 대상 후보에도 들어가요(무게는 캐릭터의 절반).
  * - 한 사람(펫도)이 한 라운드에 맞는 것은 BATTLE.hits번까지 — 도발 · 대신 맞기도 그 안에서.
  */
+import type { SkillCard } from "../flowCards";
 import { combatStats, type BattleAct, type BLine } from "../battleCard";
 import type { EnemyDef } from "../enemies";
 import { BATTLE } from "../limits";
@@ -22,9 +23,9 @@ import type { Board } from "./run";
 import { condOk, fxNow, scoreOf, spendNext, sumOf } from "./sheet";
 import type { Amt, FxRow, Kit, Sheet } from "./types";
 
-export type Add = (t: string, c?: BLine["c"], pic?: string) => void;
-/** 한 라운드의 판 — hits = 맞은 횟수(캐릭터 번호 · 펫은 "pet:주인") · got = 적마다 준 피해(반격) · back = 이 라운드에 부활한 사람(다음 라운드부터) */
-export type Round = { b: Board; kit: Kit; foes: FoeRow[]; full: boolean; add: Add; hits: Map<string, number>; got: Map<string, Map<string, number>>; back: Set<string>; taken: Record<string, number>; put: (id: string, s: Sheet) => void; name: (id: string) => string; fighters: () => string[] };
+export type Add = (t: string, c?: BLine["c"]) => void;
+/** 한 라운드의 판 — hits = 맞은 횟수(캐릭터 번호 · 펫은 "pet:주인") · got = 적마다 준 피해(반격) · back = 이 라운드에 부활한 사람(다음 라운드부터) · casts = 이 라운드에 쓴 스킬의 카드(결과 카드 앞에 차례로) */
+export type Round = { b: Board; kit: Kit; foes: FoeRow[]; full: boolean; add: Add; hits: Map<string, number>; got: Map<string, Map<string, number>>; back: Set<string>; casts: SkillCard[]; taken: Record<string, number>; put: (id: string, s: Sheet) => void; name: (id: string) => string; fighters: () => string[] };
 
 export const aliveFoes = (list: readonly FoeRow[]): FoeRow[] => list.filter((f) => f.hp > 0);
 export const targetFoe = (list: readonly FoeRow[], kit: Kit, id: string | null): FoeRow => { const l = aliveFoes(list); return l.find((f) => f.id === id) ?? l[kit.roll(1, l.length) - 1]!; };

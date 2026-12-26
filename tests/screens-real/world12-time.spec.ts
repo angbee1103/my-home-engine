@@ -148,9 +148,9 @@ test("놀이: 위치 줄의 시간대 · [쉬기] → 밤 · 밤에만 보이는
   await closeList(m.page);
   await expect(m.page.getByTestId("acts")).toContainText("탐색 2 / 2");
   await pressChip(m.page, "잔해 뒤지기");
-  await expect(log(m.page)).toContainText("행동 횟수(탐색) 1 썼어요 · 남은 1 / 2");
+  await expect(log(m.page)).toContainText("행동 횟수(탐색) 1 사용 · 남은 횟수 1 / 2");
   await expect(m.page.getByTestId("acts")).toContainText("탐색 1 / 2");
-  await expect(log(c.page)).not.toContainText("썼어요 · 남은");
+  await expect(log(c.page)).not.toContainText("사용 · 남은 횟수");
   await pressChip(m.page, "잔해 뒤지기");
   await expect(m.page.getByTestId("acts")).toContainText("탐색 0 / 2");
   await shot(m.page, "03-acts-pc");
@@ -158,7 +158,7 @@ test("놀이: 위치 줄의 시간대 · [쉬기] → 밤 · 밤에만 보이는
   const done = await chipOf(m.page, "잔해 뒤지기");
   await expect(done).toHaveAttribute("data-lock", "1");
   await done.click({ force: true });
-  await expect(m.page.getByTestId("toast")).toContainText("행동 횟수(탐색)가 없어요");
+  await expect(m.page.getByTestId("toast")).toContainText("행동 횟수(탐색) 없음");
   await closeList(m.page);
   // GM이 채워요 — GM 모드(말하는 이 = 시스템)의 대화창 + 메뉴 › [행동 횟수 채우기](D11-W5-3 14장) · 상태 칸에는 버튼이 없어요
   const g = await person(browser, GM);
@@ -173,22 +173,22 @@ test("놀이: 위치 줄의 시간대 · [쉬기] → 밤 · 밤에만 보이는
   await expect(box.getByTestId("act-fill-full-explore")).toHaveAttribute("aria-pressed", "true");
   // 아무도 안 고르면 까닭
   await box.getByTestId("act-fill-go").click();
-  await expect(box.getByRole("alert")).toHaveText("채울 캐릭터를 골라 주세요");
+  await expect(box.getByRole("alert")).toHaveText("충전할 캐릭터 선택 필요");
   // 한 번만 채워요(가득 끄고 1번)
   await box.getByTestId("act-fill-full-explore").click();
   await expect(box.getByTestId("act-fill-step-explore").locator("input")).toHaveValue("1");
   await box.getByTestId("act-fill-chars").getByRole("button", { name: /^이슬/ }).click();
   await shot(g.page, "03b-act-fill");
   await box.getByTestId("act-fill-go").click();
-  await expect(g.page.getByTestId("toast")).toContainText("1명의 행동 횟수를 채웠어요");
+  await expect(g.page.getByTestId("toast")).toContainText("1명의 행동 횟수 충전 완료");
   await expect(m.page.getByTestId("acts")).toContainText("탐색 1 / 2");
-  await expect(log(m.page)).toContainText("GM이 이슬의 행동 횟수를 채웠어요.");
+  await expect(log(m.page)).toContainText("GM — 이슬의 행동 횟수 충전");
   // 세계의 모든 캐릭터 · 가득
   await g.page.getByTestId("more").click();
   await g.page.getByTestId("act-fill-open").click();
   await box.getByTestId("act-fill-all").click();
   await box.getByTestId("act-fill-go").click();
-  await expect(log(m.page)).toContainText("GM이 모든 캐릭터의 행동 횟수를 채웠어요.");
+  await expect(log(m.page)).toContainText("GM — 모든 캐릭터의 행동 횟수 충전");
   await expect(m.page.getByTestId("acts")).toContainText("탐색 2 / 2");
   // 참여자의 + 메뉴에는 없어요
   await m.page.getByTestId("more").click();

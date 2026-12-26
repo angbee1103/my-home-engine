@@ -153,7 +153,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await sql`select 1 from app.w_message_gm where data::text ~ 'it-ammo'`).length).toBe(0);
     // 결과가 나면 줄로 다 보여요
     await act("co2", P.two, HIT);
-    expect((await card("guest")).res.map((l) => l.t).join("\n")).toContain("권총 쏨");
+    expect((await card("guest")).res.map((l) => l.t).join("\n")).toContain("권총 사격");
   },
   R11: async () => {
     await setFight([{ n: E.hard, c: "1" }]);
@@ -231,7 +231,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await gun(null)).ok, "탄환이 없으면 타격").toBe(true);
     await act("co2", P.two, { t: "flee" });
     expect(await count(P.one, G.ammo)).toBe(3);
-    expect((await card()).prev.map((l) => l.t).join("\n")).toContain("권총으로 타격");
+    expect((await card()).prev.map((l) => l.t).join("\n")).toContain("권총 타격");
   },
   Y151: async () => {
     // 두울은 다른 방에만 있다가 전투가 시작된 뒤에 들어와요(전투에 없는 사람)
@@ -380,7 +380,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await sql`select 1 from app.w_trades`).length).toBe(1);
     await good("co", "w_item_use", R.open, P.one, "g-bad", null, key());
     expect([await body(P.one), await hp(P.one), (await sql`select 1 from app.w_trades`).length]).toEqual(["dead", 0, 0]);
-    expect((await texts("guest")).at(-1)).toBe("[사망] 하나가 사망했어요. 이 방의 글은 계속 읽을 수 있어요.");
+    expect((await texts("guest")).at(-1)).toBe("[사망] 하나 — 이 방의 글은 계속 열람 가능.");
     await no(() => press(), stop("char_dead"), "진입");
     await no(() => call("co", "w_item_use", R.open, P.one, "g-bad", null, key()), stop("char_dead"), "물건");
     await no(() => call("co", "w_heal", R.open, P.one, "hp", P.two, 0, key()), stop("char_dead"), "회복");
@@ -413,7 +413,7 @@ describe("전투 — 진짜 문으로", () => {
     await act("co2", P.two, { t: "hit", foe: "f1" });
     const c = await card();
     expect([c.st, c.end, c.foes[0]!.hp, c.round]).toEqual(["over", "win", 0, 1]);
-    expect(c.res.map((l) => l.t)).toEqual([expect.stringMatching(/^하나 → 멧돼지 · 권총 쏨 — 10 \+ 1D20 \(20\) · 피해 30 · 체력 10 \/ 40 · 권총 탄환 2발 남음$/), expect.stringMatching(/^두울 → 멧돼지 — .*크리티컬!$/), "멧돼지 — 쓰러져요"]);
+    expect(c.res.map((l) => l.t)).toEqual([expect.stringMatching(/^하나 → 멧돼지 · 권총 사격 — 10 \+ 1D20 \(20\) · 피해 30 · 체력 10 \/ 40 · 권총 탄환 2발 남음$/), expect.stringMatching(/^두울 → 멧돼지 — .*크리티컬!$/), "멧돼지 — 쓰러져요"]);
     expect((await texts()).slice(-2)).toEqual(["이김", "다음 글"]);
     expect([await run(), await hp(P.one), await hp(P.two)]).toEqual([undefined, 100, 100]);
   });
@@ -423,17 +423,17 @@ describe("전투 — 진짜 문으로", () => {
     await sql`delete from app.w_room_chars where room_id = ${R.open} and character_id = ${P.two}`;
     await setRules({ critOn: true, critHi: 10, fumLo: 2 });
     await press();
-    const shoot = async (aim: number) => { _setRollForTests((n, m) => (m === 10 ? aim : n)); await act("co", P.one, SHOT); return (await card()).prev.find((l) => l.t.includes("쏨"))!.t; };
-    expect(await shoot(10)).toContain("급소에 맞음! 최대 피해 · 피해 30");
+    const shoot = async (aim: number) => { _setRollForTests((n, m) => (m === 10 ? aim : n)); await act("co", P.one, SHOT); return (await card()).prev.find((l) => l.t.includes("사격"))!.t; };
+    expect(await shoot(10)).toContain("급소 명중! 최대 피해 · 피해 30");
     expect(await shoot(2)).toContain("빗나감 · 권총 탄환 1발 남음");
     expect(await shoot(5)).toContain("10 + 1D20 (1) · 피해 11");
     expect(await count(P.one, G.ammo)).toBe(0);
     _setRollForTests((n, m) => n * m);
     await act("co", P.one, { t: "gun", foe: null, ammo: null });
-    expect((await card()).prev[0]!.t).toBe("하나 → 곰 · 권총으로 타격 — 2 + 1D4 (4) = 피해 6 · 체력 453 / 500");
+    expect((await card()).prev[0]!.t).toBe("하나 → 곰 · 권총 타격 — 2 + 1D4 (4) = 피해 6 · 체력 453 / 500");
   });
   it("시간 끝: 안 낸 사람은 공격 안 함 / 그대로 받음", async () => {
-    for (const [miss, want] of [["skip", "공격하지 않았어요"], ["hit", "공격을 그대로 받아요"]] as const) {
+    for (const [miss, want] of [["skip", "미제출, 공격 포기"], ["hit", "미제출, 방어 포기"]] as const) {
       await setCombat({ miss });
       await sql`delete from app.w_runs`;
       await press();
@@ -442,7 +442,7 @@ describe("전투 — 진짜 문으로", () => {
       expect(await call("guest", "w_tick", R.open, key())).toEqual(NO);
       await good("co", "w_tick", R.open, key());
       const c = await card();
-      expect([c.round, c.prev.some((l) => l.t.startsWith("두울 — 시간 안에") && l.t.includes(want))]).toEqual([2, true]);
+      expect([c.round, c.prev.some((l) => l.t.startsWith("두울 — 시간 내 ") && l.t.includes(want))]).toEqual([2, true]);
     }
   });
   it("모두 사망: 지면 갈래 · 되살아나지 않아요 / 지면이 비고 '정한 장소에서 깨어남'이면 방째 그곳에서", async () => {
@@ -463,7 +463,7 @@ describe("전투 — 진짜 문으로", () => {
     await act("co", P.one, HIT);
     await act("co2", P.two, HIT);
     expect([await body(P.one), await body(P.two), await hp(P.one), await hp(P.two), (await sql`select place_id from app.w_rooms where id = ${R.open}`)[0]!.place_id]).toEqual(["ok", "ok", 15, 15, "pl-home"]);
-    expect((await texts()).filter((t) => t.includes("깨어났어요"))).toEqual(["하나 · 두울이 쉼터에서 깨어났어요. (체력 15)"]);
+    expect((await texts()).filter((t) => t.includes("의식 회복"))).toEqual(["하나 · 두울 — 쉼터에서 의식 회복 (체력 15)"]);
   });
   it("도주: 성공한 사람만 · 남은 사람이 모두 사망해도 도주 성공자가 있으면 '도주하면'", async () => {
     await setFight([{ n: E.hard, c: "1" }]);
@@ -480,7 +480,7 @@ describe("전투 — 진짜 문으로", () => {
     await act("co", P.one, { t: "item", row: B.band, to: null });
     await act("co2", P.two, { t: "heal", k: "hp", to: P.one, lv: 0 });
     const c = await card();
-    expect(c.prev.map((l) => l.t)).toEqual(expect.arrayContaining([expect.stringMatching(/^하나 — 붕대를 썼어요 · 체력 \+10/), expect.stringMatching(/^\[회복\] 두울 → 하나 · 체력 1단계/)]));
+    expect(c.prev.map((l) => l.t)).toEqual(expect.arrayContaining([expect.stringMatching(/^하나 — 붕대 사용 · 체력 \+10/), expect.stringMatching(/^\[회복\] 두울 → 하나 · 체력 1단계/)]));
     expect(await count(P.one, I.band)).toBe(9);
     await setCombat({ item: false });
     await no(() => act("co", P.one, { t: "item", row: B.band, to: null }), stop("bad_pick"), "아이템을 끈 세계");

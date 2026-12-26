@@ -261,6 +261,8 @@ export type LiveKit = {
 export type BaseKit = { on: boolean; facs: readonly FacilityDef[]; lv: ReadonlyMap<string, number>; camps: ReadonlySet<string>; farmFacs: ReadonlyMap<string, ReadonlySet<FarmKind>>; /** 그 시설이 있어야 되는 레시피가 있는 시설 */ craftFacs: ReadonlySet<string> };
 /** 엔진이 보는 세계 설정(CharRules의 일부) */
 export type EngineRules = {
+  /** 스킬을 쓸 때 세계의 대사(전투의 스킬 카드도 — W8-①-나) */
+  skillSay?: string;
   stats: readonly { id: string; n: string }[];
   traits: readonly { id: string; n: string; e: EffectKey | ""; u: "n" | "p"; v: number }[];
   bars: Record<BarKey, { on: boolean; n: string; start: number; regen?: number }>;

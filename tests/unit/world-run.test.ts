@@ -52,7 +52,7 @@ describe("누르기 · 이야기 블록", () => {
     const b = boardOf();
     const r = press(b, kitOf(), entry([T("t1", "문이 열렸어요."), T("t2", "하나에게만", { to: "presser" })]), "a");
     expect(r).toEqual({ ok: true, run: null });
-    expect(texts(b)).toEqual(['하나가 "문 열기"를 눌렀어요.', "문이 열렸어요.", "[a] 하나에게만"]);
+    expect(texts(b)).toEqual(['하나 — "문 열기" 선택', "문이 열렸어요.", "[a] 하나에게만"]);
     expect(b.out.turned.has("a")).toBe(true);
     expect(b.run).toBeNull();
   });
@@ -97,7 +97,7 @@ describe("누르기 · 이야기 블록", () => {
     press(b, kitOf(), e, "a");
     b.out = newOut();
     press(b, kitOf(), e, "b");
-    expect(texts(b)).toEqual(['두리가 "문 열기"를 눌렀어요.', "늘"]);
+    expect(texts(b)).toEqual(['두리 — "문 열기" 선택', "늘"]);
     expect(keysFor([e], e.blocks, ["a"], "r1", NOW, 1)).toContain("o:t1:r:r1");
   });
   it("모든 대화방 공지는 방 '*'로 나가요", () => {
@@ -224,7 +224,7 @@ describe("판정", () => {
     // 하나 성공 · 두리 실패 → 절반이지 절반 넘지 않아요 → 실패 갈래, 그 갈래의 사람 = 두리
     expect(texts(b)).toEqual(["[b] 실패 갈래"]);
   });
-  it("방에서 정한 사람 — GM이 골라요", () => {
+  it("방에서 정한 사람 — GM의 선택", () => {
     const b = boardOf(["a", "b"]);
     press(b, kitOf(), entry([R({ who: "picked" })]), null);
     expect(answer(b, kitOf([9]), "j1", null, true, { t: "choose", char: "zz" })).toEqual({ ok: false, why: "bad_pick" });
@@ -245,7 +245,7 @@ describe("판정", () => {
     const b = boardOf();
     b.sys = { ...b.sys, battle: false };
     press(b, kitOf(), entry([R({ kind: "flee" }), T("n", "다음")]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 시스템이 꺼져 있어서 판정을 건너뛰었어요", "다음"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 시스템 꺼짐 — 판정 건너뜀", "다음"]);
   });
 });
 
@@ -276,13 +276,13 @@ describe("확률 · 조건 · 끝 · 강제로 끝내기", () => {
     press(b, kitOf(), entry([{ id: "c1", t: "choice", v: { q: "?", opts: [{ t: "가" }, { t: "나" }] } }]), "a");
     b.out = newOut();
     expect(voidRun(b, kitOf(), { gm: true }).ok).toBe(true);
-    expect(texts(b)).toEqual(['GM이 진행 중이던 "문 열기"를 끝냈어요.']);
+    expect(texts(b)).toEqual(['GM — 진행 중이던 "문 열기" 종료']);
     expect(voidRun(b, kitOf(), { gm: true })).toEqual({ ok: false, why: "no_run" });
   });
   it("전투 시스템을 끈 세계의 전투 블록은 지나가요(GM에게만 한 줄 — W8-①부터 블록은 27종 모두 돌아요)", () => {
     const b = boardOf();
     press(b, kitOf(), entry([{ id: "g", t: "battle", v: {} }, T("n", "다음")]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 시스템이 꺼져 있어서 전투를 건너뛰었어요", "다음"]);
+    expect(texts(b).slice(1)).toEqual(["[gm] 시스템 꺼짐 — 전투 건너뜀", "다음"]);
   });
   it("행동 못 함(모든 행동)에 걸리면 못 누르지만 턴은 지나요", () => {
     const b = boardOf();

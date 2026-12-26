@@ -166,7 +166,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(await call("co2", "w_bag", P.one)).toEqual(NONE);
     expect((await good<CharBag>("co", "w_bag", P.one)).pet).toMatchObject({ n: "CANARYPET", hp: 30 });
     // 얻은 줄은 방 모두
-    expect((await texts("guest")).some((t) => t.includes('펫 "떠돌이 개"를 얻었어요'))).toBe(true);
+    expect((await texts("guest")).some((t) => t.includes('펫 "떠돌이 개" 획득'))).toBe(true);
   },
   Y11: async () => {
     const egg = await put(P.one, "이불에 싼 바구니", 2);
@@ -391,7 +391,7 @@ describe("생존 게이지", () => {
     await press("co", "구호 상자를 연다", P.one);
     expect((await state(P.one)).hp, "0인 채로 또").toBe(90);
     const mine = (await texts("co")).filter((t) => t.includes("배고픔"));
-    expect(mine).toEqual(["하나 — 배고픔이 0이 됐어요 · 체력 −5 (95 / 100)", "하나 — 배고픔 0 · 체력 −5 (90 / 100)"]);
+    expect(mine).toEqual(["하나 — 배고픔 0 도달 · 체력 −5 (95 / 100)", "하나 — 배고픔 0 · 체력 −5 (90 / 100)"]);
     expect((await texts("member1")).filter((t) => t.includes("배고픔"))).toEqual(mine);
     for (const who of ["co2", "guest", "owner"] as const) expect((await texts(who)).filter((t) => t.includes("배고픔")), who).toEqual([]);
     // 두울은 자기 턴이 아니라 그대로
@@ -472,7 +472,7 @@ describe("생존 게이지", () => {
     await setG(P.two, "wood", 20);
     expect((await press("co", "한숨 잔다", P.one)).ok).toBe(true);
     expect([await gv(P.one, "wood"), await gv(P.two, "wood"), (await state(P.two)).hp]).toEqual([25, 0, 90]);
-    expect((await texts("member1")).some((t) => t.includes("잠을 자고 회복했어요"))).toBe(false);
+    expect((await texts("member1")).some((t) => t.includes("수면 회복"))).toBe(false);
   });
 });
 
@@ -481,7 +481,7 @@ describe("장면 14 — 펫", () => {
     await dog();
     await crow();
     expect([(await pet())!.pet_id, (await sql`select pet from app.w_claims where character_id = ${P.one}`).length]).toEqual([await petId("dog"), 1]);
-    const line = '하나는 이미 함께하는 펫이 있어서 "까마귀"를 받을 것에 맡아 뒀어요.';
+    const line = '하나 — 이미 함께하는 펫 있음, "까마귀" 받을 것에 보관';
     expect([(await texts("co")).includes(line), (await texts("member1")).includes(line), (await texts("co2")).includes(line)]).toEqual([true, true, false]);
     const c = (await good<CharBag>("co", "w_bag", P.one)).claims[0]!;
     expect([c.n, c.pet]).toEqual(["까마귀", { free: false }]);
@@ -494,7 +494,7 @@ describe("장면 14 — 펫", () => {
   it("소환 판정: 굴린 줄이 뜨고 실패하면 못 얻어요", async () => {
     _setRollForTests((n) => n);
     expect((await crow()).ok).toBe(true);
-    expect([await pet(), (await texts("co2")).some((t) => t.includes('펫 "까마귀"를 얻지 못했어요'))]).toEqual([undefined, true]);
+    expect([await pet(), (await texts("co2")).some((t) => t.includes('펫 "까마귀" 획득 실패'))]).toEqual([undefined, true]);
     _setRollForTests((_n, m) => m);
     expect((await crow()).ok).toBe(true);
     expect((await pet())!.pet_id).toBe(await petId("crow"));
@@ -525,8 +525,8 @@ describe("장면 14 — 펫", () => {
     const jerky = await listOf("item", "육포");
     expect(await good("co", "w_pet_feed", R.open, P.one, jerky, key())).toMatchObject({ res: { win: true } });
     expect((await pet())!.grow).toBe(15);
-    expect((await texts("co2")).filter((t) => t.includes("자랐어요"))).toEqual(['"떠돌이 개"가 어린 개로 자랐어요.']);
-    expect([(await texts("co")).some((t) => t.includes("육포를 줬어요")), (await texts("member1")).some((t) => t.includes("육포를 줬어요")), (await texts("co2")).some((t) => t.includes("육포를 줬어요"))]).toEqual([true, true, false]);
+    expect((await texts("co2")).filter((t) => t.includes("성장 —"))).toEqual(['"떠돌이 개" 성장 — 어린 개']);
+    expect([(await texts("co")).some((t) => t.includes("육포 먹임")), (await texts("member1")).some((t) => t.includes("육포 먹임")), (await texts("co2")).some((t) => t.includes("육포 먹임"))]).toEqual([true, true, false]);
     expect((await face(P.one)).fx.filter((f) => f.id.startsWith("pet:")).map((f) => [f.k, f.amt])).toEqual([["roll_search", 2]]);
     await sql`update app.w_pets set grow = 30`;
     expect((await face(P.one)).fx.filter((f) => f.id.startsWith("pet:")).map((f) => f.k)).toEqual(["roll_search", "stat"]);

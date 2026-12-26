@@ -182,8 +182,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 창고 꺼내기 부탁 카드도 0(다른 참여자에게도)
     await setBox({ take: "gm" });
     expect(await takeOut((await box())[0]!.id, 1)).toEqual(ASKED);
-    for (const who of ["co", "member1"] as const) expect((await texts(who)).at(-1), who).toMatch(/꺼내려고 해요/);
-    for (const who of ["co2", "guest", "owner"] as const) expect(JSON.stringify(await call(who, "w_msgs", R.open, null)), who).not.toMatch(/꺼내려고 해요/);
+    for (const who of ["co", "member1"] as const) expect((await texts(who)).at(-1), who).toMatch(/꺼내기 요청/);
+    for (const who of ["co2", "guest", "owner"] as const) expect(JSON.stringify(await call(who, "w_msgs", R.open, null)), who).not.toMatch(/꺼내기 요청/);
   },
   "Y113-store": async () => {
     const id = await stock("고철", 3);
@@ -203,7 +203,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 장터: 작업대 · 텃밭 · 의무실(화로는 쉼터에만)
     expect(v.facs.map((f) => f.n)).toEqual(["작업대", "텃밭", "의무실"]);
     expect(v.facs[1]).toMatchObject({ cond: "no", need: "" });
-    expect(v.facs[2]).toMatchObject({ cond: "no", need: "작업대 2레벨부터 지을 수 있어요", who: "gm" });
+    expect(v.facs[2]).toMatchObject({ cond: "no", need: "작업대 2레벨부터 건설 가능", who: "gm" });
     expect(JSON.stringify(v)).not.toMatch(/CANARY|화로|작업대 밑을 살핀다|장터 쪽 연기/);
     // "잠김"으로 둔 진입만 알려 줘요
     expect(v.facs[0]!.next).toMatchObject({ lv: 1, news: ["작업대 앞에 앉는다"], items: [{ n: "고철", need: 2 }], coin: 0 });
@@ -216,7 +216,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 지은 줄에도 "숨김" 진입의 이름은 없음
     expect(await build("작업대")).toEqual(OK);
     const all = JSON.stringify([await texts("co"), await texts("co2")]);
-    expect(all).toContain('새 진입 \\"무기를 손질한다\\"가 열렸어요');
+    expect(all).toContain('새 진입 \\"무기를 손질한다\\" 해금');
     expect(all).not.toMatch(/작업대 밑을 살핀다/);
   },
   Y115: async () => {
@@ -255,7 +255,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await no(() => build("의무실", { pay: "box" }), stop("base_pay"), "못 내는 곳");
     await setState(P.one, { money: 9 });
     await no(() => build("작업대"), stop("base_cost"), "돈 모자람");
-    expect((await face("작업대")).pays.map((p) => p.why)).toEqual(["코인이 모자라요 (9/10)", expect.stringContaining("공동 창고에 고철 0/3")]);
+    expect((await face("작업대")).pays.map((p) => p.why)).toEqual(["코인 부족 (9/10)", expect.stringContaining("공동 창고 — 고철 0/3")]);
     await setLv("작업대", "market", 3);
     await no(() => build("작업대"), stop("base_max"), "최대");
     expect(await face("작업대")).toMatchObject({ lv: 3, next: null, pays: [] });
@@ -273,9 +273,9 @@ const PROBES: Record<string, () => Promise<void>> = {
     await call("co", "w_base_build", R.open, P.one, id, "inv", key());
     expect([await lvs(), await countOf(P.one, "고철"), await countOf(P.one, "나무판자"), await money(P.one)]).toEqual([{ "작업대@장터": 3 }, 15, 16, 40]);
     expect((await texts("co2")).slice(-3)).toEqual([
-      '하나가 작업대를 지었어요 · 제작 성공률 +5% · 새 진입 "작업대 앞에 앉는다"가 열렸어요',
-      '하나가 작업대를 2레벨로 올렸어요 · 등급 확률 +5% · 새 진입 "무기를 손질한다"가 열렸어요',
-      "하나가 작업대를 3레벨로 올렸어요 · 등급 확률 +10% · 제작 성공률 +10%",
+      '하나 — 작업대 건설 완료 · 제작 성공률 +5% · 새 진입 "작업대 앞에 앉는다" 해금',
+      '하나 — 작업대 2레벨 달성 · 등급 확률 +5% · 새 진입 "무기를 손질한다" 해금',
+      "하나 — 작업대 3레벨 달성 · 등급 확률 +10% · 제작 성공률 +10%",
     ]);
   },
   Y117: async () => {
@@ -318,7 +318,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     const chips = async () => Object.fromEntries((await good<EntryView>("co", "w_entries", R.open)).chips[P.one]!.map((c) => [c.name, c.lock]));
     await setLv("작업대", "rest", 3);
     const c0 = await chips();
-    expect([c0["작업대 앞에 앉는다"], c0["무기를 손질한다"], "의무실에서 쉰다" in c0, "작업대 밑을 살핀다" in c0]).toEqual(["작업대를 아직 안 지었어요", "제대로 된 작업대가 필요하다.", false, false]);
+    expect([c0["작업대 앞에 앉는다"], c0["무기를 손질한다"], "의무실에서 쉰다" in c0, "작업대 밑을 살핀다" in c0]).toEqual(["작업대 — 아직 짓지 않음", "제대로 된 작업대가 필요하다.", false, false]);
     await no(() => press("co", here, P.one), stop("entry_locked"), "안 지은 시설 진입");
     await no(() => press("co", wp, P.one), stop("entry_locked"), "레벨 조건");
     await no(() => press("co", stash, P.one), NONE, "숨김 조건 = 없는 진입");
@@ -344,7 +344,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 숨긴 시설의 이름은 잠긴 까닭에도 없음
     await setSys({ base: true });
     await sql`update app.w_list_items set hidden = true where id = ${await fac("작업대")}`;
-    expect((await chips())["작업대 앞에 앉는다"]).toBe("지금은 쓸 수 없는 시설이에요");
+    expect((await chips())["작업대 앞에 앉는다"]).toBe("지금은 사용할 수 없는 시설");
   },
   Y119: async () => {
     await put(P.one, "이름표", 1, "b-tag");
@@ -414,7 +414,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(await takeOut(id, 2)).toEqual(OK);
     expect([await countOf(P.one, "고철"), (await box()).map((r) => r.n)]).toEqual([2, [1]]);
     // 줄은 그 사람과 GM에게만 · 기록은 참여자 모두가 창고에서
-    expect([(await texts("co")).at(-1), (await texts("member1")).at(-1)]).toEqual(["하나가 공동 창고에서 고철 2개를 꺼냈어요.", "하나가 공동 창고에서 고철 2개를 꺼냈어요."]);
+    expect([(await texts("co")).at(-1), (await texts("member1")).at(-1)]).toEqual(["하나 — 공동 창고에서 고철 2개 꺼냄", "하나 — 공동 창고에서 고철 2개 꺼냄"]);
     expect(JSON.stringify(await texts("co2"))).not.toContain("공동 창고");
     expect((await sv("co2", P.two)).log.map((l) => [l.who, l.k, l.items])).toEqual([["하나", "take", [{ n: "고철", c: 2 }]]]);
   },
@@ -430,9 +430,9 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect([await countOf(P.one, "천 조각"), await money(P.one), await lvs()]).toEqual([1, 50, { "작업대@장터": 2 }]);
     await no(() => build("의무실"), stop("ask_wait"), "이미 부탁함");
     expect((await face("의무실", "co2", P.two)).ask).toBe("하나");
-    expect((await texts("co2")).at(-1)).toBe("[승인] 하나가 의무실을 지으려고 해요");
+    expect((await texts("co2")).at(-1)).toBe("[승인] 하나 — 의무실 건설 요청");
     // 비용은 GM의 덧칸에만(다른 참여자 · 부탁한 사람의 줄에는 없음)
-    expect(JSON.stringify((await good<MsgPage>("member1", "w_msgs", R.open, null)).lines.at(-1))).toContain("비용: 천 조각 ×1 + 5코인 · 부탁한 캐릭터의 가방에서");
+    expect(JSON.stringify((await good<MsgPage>("member1", "w_msgs", R.open, null)).lines.at(-1))).toContain("비용: 천 조각 ×1 + 5코인 · 요청한 캐릭터의 가방에서");
     for (const who of ["co", "co2"] as const) expect(JSON.stringify((await good<MsgPage>(who, "w_msgs", R.open, null)).lines.at(-1)), who).not.toMatch(/비용/);
     expect((await sql`select count(*)::int as n from app.notifications where kind = 'w_ask' and to_id = ${PERSON_ID.member1!}`)[0]!.n).toBe(1);
     // GM 아닌 사람의 승인 · 거절 · 남의 부탁 취소
@@ -488,7 +488,7 @@ const PROBES: Record<string, () => Promise<void>> = {
   "Y9-store": async () => {
     await put(P.one, "이름표", 1, "b-tag");
     await no(() => putIn("b-tag", 1), stop("item_nogive"), "주고받기를 끈 물건");
-    expect((await sv()).mine[0]).toMatchObject({ n: "이름표", free: 0, why: "주고받을 수 없는 물건이라 넣을 수 없어요" });
+    expect((await sv()).mine[0]).toMatchObject({ n: "이름표", free: 0, why: "양도 불가 물건 — 넣기 불가" });
   },
   R33: async () => {
     // 같은 방

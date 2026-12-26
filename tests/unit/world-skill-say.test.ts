@@ -24,7 +24,7 @@ describe("세계의 스킬 출력 대사", () => {
     expect(skillHead("눈이 내린다. (이름)", "나비", "검")).toBe("눈이 내린다. (이름)");
   });
   it("비우면 처음 글", () => {
-    for (const t of ["", "  "]) expect(skillHead(t, "나비", "봄")).toBe('나비가 스킬 "봄"을 썼어요');
+    for (const t of ["", "  "]) expect(skillHead(t, "나비", "봄")).toBe('나비 — 스킬 "봄" 사용');
   });
   it("세계 규칙의 칸 — 한 줄 · 글자 수의 끝 · 없으면 빈 글", () => {
     expect(RULES_0.skillSay).toBe("");

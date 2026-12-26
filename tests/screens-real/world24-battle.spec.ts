@@ -96,7 +96,7 @@ test("준비: 세계 · 두 캐릭터 · 방 · 연습실 · 총과 탄환 받�
   await expect(log(m.page)).toContainText("연습 권총");
 });
 
-test("총 · 탄환: 설명 · 총기 칸에 끼기 · 탄환만으로는 못 씀", async ({ browser }) => {
+test("총 · 탄환: 설명 · 총기 칸에 장착 · 탄환만으로는 못 씀", async ({ browser }) => {
   const m = await person(browser, M2);
   await open(m.page);
   await findInBag(m.page, slot(m.page, "권총 탄환"));
@@ -104,14 +104,14 @@ test("총 · 탄환: 설명 · 총기 칸에 끼기 · 탄환만으로는 못 �
   const picked = m.page.getByTestId("picked");
   await expect(picked.getByTestId("arms")).toContainText("10 + 1D30 (11 ~ 40)");
   await expect(picked.getByTestId("arms")).toContainText("연습 권총");
-  await expect(picked).toContainText("탄환만으로는 쓸 수 없어요");
+  await expect(picked).toContainText("탄환만으로는 사용 불가");
   await expect(picked.getByTestId("item-go")).toHaveCount(0);
   await shot(m.page, "01-ammo");
   await findInBag(m.page, slot(m.page, "연습 권총"));
   await slot(m.page, "연습 권총").click();
   await expect(picked.getByTestId("arms")).toContainText("권총 탄환 · 관통탄 (지금 8발)");
   await expect(picked.getByTestId("arms")).toContainText("2 + 1D4 · 탄환이 없을 때");
-  await expect(picked.getByTestId("item-go")).toHaveText("총기 칸에 끼기");
+  await expect(picked.getByTestId("item-go")).toHaveText("총기 칸에 장착");
   await shot(m.page, "02-gun");
   await picked.getByTestId("item-go").click();
   const gun = m.page.getByTestId("gear-slot").filter({ hasText: "총기" });
@@ -130,7 +130,7 @@ test("전투: 카드 · 막대 · 행동 줄 — 쏘기 · 대상 · 다시 고�
   for (const p of [m.page, c.page, g.page]) {
     await expect(cards(p)).toHaveCount(1);
     await expect(top(p)).toContainText("[전투] 라운드 1");
-    await expect(top(p).getByTestId("battle-left")).toContainText("낸 사람 0/2");
+    await expect(top(p).getByTestId("battle-left")).toContainText("선택 완료 0/2");
   }
   // GM에게는 행동 줄이 없고(원래 진입 버튼 줄) · 싸우는 두 사람에게는 진입 버튼 줄 대신 행동 줄
   await expect(act(g.page)).toHaveCount(0);
@@ -138,10 +138,10 @@ test("전투: 카드 · 막대 · 행동 줄 — 쏘기 · 대상 · 다시 고�
   await expect(act(c.page)).toBeVisible();
   await expect(bar(m.page)).toHaveCount(0);
   // 이슬: 총을 꼈으니 쏘기가 먼저 — 탄환을 관통탄으로 · 카드의 적을 눌러 대상
-  await expect(act(m.page).getByTestId("battle-how").getByRole("button", { pressed: true })).toContainText("연습 권총으로 쏘기");
-  await expect(act(m.page).getByTestId("battle-how")).toContainText("탄환 8발 있음");
+  await expect(act(m.page).getByTestId("battle-how").getByRole("button", { pressed: true })).toContainText("연습 권총 사격");
+  await expect(act(m.page).getByTestId("battle-how")).toContainText("탄환 8발 보유");
   await act(m.page).getByTestId("battle-ammo").getByRole("button", { name: /관통탄/ }).click();
-  await expect(act(m.page).getByTestId("battle-say")).toContainText("피해 25 + 1D10 (26 ~ 35) · 스탯과 상관없어요 · 쏘면 관통탄 2 → 1발");
+  await expect(act(m.page).getByTestId("battle-say")).toContainText("피해 25 + 1D10 (26 ~ 35) · 스탯 미적용 · 사격 시 관통탄 2 → 1발");
   const foe = cards(m.page).locator('button[data-k="bfo"]').first();
   await foe.click();
   await expect(foe).toHaveAttribute("aria-pressed", "true");
@@ -151,8 +151,8 @@ test("전투: 카드 · 막대 · 행동 줄 — 쏘기 · 대상 · 다시 고�
   await shot(m.page, "04-fight");
   await send(m.page);
   await expect(act(m.page).getByTestId("battle-sent")).toContainText("관통탄 · 대상 비틀거리는 좀비 1");
-  for (const p of [m.page, c.page, g.page]) await expect(cards(p).getByTestId(`battle-ally-${id["이슬"]}`)).toContainText("냈어요");
-  await expect(top(g.page).getByTestId("battle-left")).toContainText("낸 사람 1/2");
+  for (const p of [m.page, c.page, g.page]) await expect(cards(p).getByTestId(`battle-ally-${id["이슬"]}`)).toContainText("선택 완료");
+  await expect(top(g.page).getByTestId("battle-left")).toContainText("선택 완료 1/2");
   await shot(m.page, "05-sent");
   // 결과가 나기 전 — 새벽 · GM이 받은 어디에도 이슬의 행동(고른 탄환)은 없어요
   for (const x of [c, g]) expect(x.w.bodies.join("")).not.toContain('"t":"gun"');
@@ -166,8 +166,8 @@ test("전투: 카드 · 막대 · 행동 줄 — 쏘기 · 대상 · 다시 고�
   await expect(top(m.page).getByTestId("battle-pause")).toHaveCount(0);
   await top(g.page).getByTestId("battle-pause").click();
   await expect(log(c.page)).toContainText("[전투 일시정지]");
-  await expect(top(c.page)).toContainText("멈춤");
-  await expect(act(c.page)).toContainText("GM이 전투를 멈췄어요");
+  await expect(top(c.page)).toContainText("일시정지");
+  await expect(act(c.page)).toContainText("전투 일시정지 중");
   await shot(g.page, "06-pause");
   await top(g.page).getByTestId("battle-pause").click();
   await expect(act(c.page).getByTestId("battle-send")).toBeVisible();
@@ -175,7 +175,7 @@ test("전투: 카드 · 막대 · 행동 줄 — 쏘기 · 대상 · 다시 고�
   await sendLast(c.page);
   for (const p of [m.page, c.page, g.page]) {
     await expect(cards(p)).toHaveCount(2);
-    await expect(cards(p).last().getByTestId("battle-prev")).toContainText(/이슬 → 비틀거리는 좀비 1 · 연습 권총 쏨/);
+    await expect(cards(p).last().getByTestId("battle-prev")).toContainText(/이슬 → 비틀거리는 좀비 1 · 연습 권총 사격/);
     await expect(top(p)).toContainText("라운드 2");
   }
   await expect(act(m.page).getByTestId("battle-ammo").getByRole("button", { name: /권총 탄환/ })).toContainText("5발");
@@ -208,14 +208,14 @@ test("행동 줄의 아이템 · 회복 · 도주, 가방 · 회복 창은 전�
   // 전투 밖 회복 창은 까닭과 함께 막혀요
   await c.page.getByTestId("more").click();
   await c.page.getByTestId("heal-open").click();
-  await expect(c.page.getByTestId("heal-box")).toContainText("행동 줄에서 회복해요");
+  await expect(c.page.getByTestId("heal-box")).toContainText("행동 줄에서 회복");
   await expect(c.page.getByTestId("heal-go")).toBeDisabled();
   await c.page.keyboard.press("Escape");
   await sendLast(c.page);
   await expect(top(c.page)).toContainText("라운드 3");
   // 이제 끝날 때까지 — 이슬은 쏘고 새벽은 공격(도주 탭의 글은 보고만)
   await act(c.page).getByTestId("battle-tab-flee").click();
-  await expect(act(c.page)).toContainText("≥ 9이면 빠져나가요");
+  await expect(act(c.page)).toContainText("≥ 9이면 도주 성공");
   await act(c.page).getByTestId("battle-tab-hit").click();
   for (let i = 0; i < 20 && (await top(m.page).count()); i++) {
     const was = await cards(m.page).count();
@@ -281,7 +281,7 @@ test("꼭 지는 전투 → 정한 장소에서 둘이 같이 깨어남 · 전�
     }
     await expect.poll(async () => (await cards(m.page).count()) > was || (await top(m.page).count()) === 0, { timeout: 20_000 }).toBe(true);
   }
-  await expect(log(m.page)).toContainText("장터에서 깨어났어요");
+  await expect(log(m.page)).toContainText("장터에서 의식 회복");
   await expect(log(c.page)).toContainText("전투 다음 글이에요.");
   await shot(m.page, "14-wake");
   await m.page.getByTestId("more").click();

@@ -134,12 +134,12 @@ test("지도 탭: 위치 줄 · 해금 전 '?' · 핀 없는 장소 0 · 이어�
   await expect(m.page.getByTestId("map")).not.toContainText("폐건물");
   for (const no of ["1층", "2층", "지하"]) await expect(m.page.getByTestId("map")).not.toContainText(no);
   const q = await openRow(m.page, "?");
-  await expect(q).toContainText("아직 알 수 없는 장소예요");
+  await expect(q).toContainText("아직 알 수 없는 장소");
   await expect(q.getByTestId("place-move")).toBeDisabled();
   // 이어지지 않은 곳(격리실)은 막혀요
   const iso = await openRow(m.page, "격리실");
   await expect(iso.getByTestId("place-move")).toBeDisabled();
-  await expect(iso).toContainText("이어지지 않았어요");
+  await expect(iso).toContainText("연결되지 않음");
   await shot(m.page, "02-map-pc");
   // 검문소로 — 확인 창에 같이 가는 캐릭터 · 들어갈 때 지문
   const gate = await openRow(m.page, "검문소");
@@ -149,9 +149,9 @@ test("지도 탭: 위치 줄 · 해금 전 '?' · 핀 없는 장소 0 · 이어�
   await expect(ask).toContainText("새벽");
   await shot(m.page, "03-move-ask");
   await m.page.getByTestId("move-go").click();
-  await expect(m.page.getByTestId("toast")).toContainText("검문소로 옮겼어요");
+  await expect(m.page.getByTestId("toast")).toContainText("검문소로 이동 완료");
   await expect(m.page.getByTestId("room-place")).toHaveText("검문소");
-  await expect(log(m.page)).toContainText("이 방을 검문소로 옮겼어요");
+  await expect(log(m.page)).toContainText("이 방을 검문소로 이동");
   await expect(log(m.page)).toContainText("철조망 너머로 검문관이 손짓한다.");
   // 같은 방의 다른 사람에게도 위치 줄이 바로
   const c = await person(browser, CO);
@@ -192,7 +192,7 @@ test("[이동] 떼어 보내기: 카드에서 고른 캐릭터만 새 방으로 
   await card.getByTestId("send-go").click();
   await expect(card).toHaveAttribute("data-st", "done");
   await expect(card).toContainText("새벽");
-  await expect(log(m.page)).toContainText("새벽이 \"뒷골목\"으로 떠났어요.");
+  await expect(log(m.page)).toContainText("새벽 — \"뒷골목\"으로 출발");
   await shot(m.page, "04b-send-done");
   // 핀 없는 장소(뒷골목)의 방은 거기 캐릭터가 없는 사람에게 안 보여요(Y5) — GM 쪽은 다 봐요
   type V = { rooms: { id: string; name: string; chars: string[]; place: { name: string } | null }[] };
@@ -245,7 +245,7 @@ test("GM 비상구 · 나가는 길 점검: GM은 이어지지 않은 곳으로�
   await shot(g.page, "06-gm-rescue");
   await g.page.getByTestId("move-go").click();
   await expect(g.page.getByTestId("room-place")).toHaveText("격리실");
-  await expect(log(g.page)).toContainText("GM이 이 방을 격리실로 옮겼어요");
+  await expect(log(g.page)).toContainText("GM — 이 방을 격리실로 이동");
   // 플레이어 화면에는 GM 칸이 없어요 · 격리실에서 혼자는 못 나가요 → GM이 다시 꺼내 줘요
   const m = await person(browser, M2);
   await open(m.page);
@@ -267,17 +267,17 @@ test("대화방 지우기 → 휴지통 → 되살리기(완료한 방으로) ·
   await open(m.page, temp);
   await m.page.getByTestId("room-manage").first().click();
   await m.page.getByTestId("mgr-del").click();
-  await expect(m.page.getByTestId("room-mgr")).toContainText("대화방을 지울까요");
+  await expect(m.page.getByTestId("room-mgr")).toContainText("대화방 삭제");
   await shot(m.page, "07-room-del");
   await m.page.getByTestId("mgr-del-yes").click();
-  await expect(m.page.getByTestId("toast")).toContainText("대화방을 휴지통으로 옮겼어요");
+  await expect(m.page.getByTestId("toast")).toContainText("대화방 휴지통으로 이동 완료");
   await expect(m.page.getByTestId("room-list")).not.toContainText("임시 방");
   await m.page.getByTestId("rooms-trash").click();
   const row = m.page.getByTestId("room-trash-row").filter({ hasText: "임시 방" });
   await expect(row).toContainText("30일 남음");
   await shot(m.page, "08-room-trash");
   await row.getByTestId("room-restore").click();
-  await expect(m.page.getByTestId("toast")).toContainText("대화방을 되살렸어요");
+  await expect(m.page.getByTestId("toast")).toContainText("대화방 복원 완료");
   await m.page.keyboard.press("Escape");
   await m.page.getByTestId("rooms-done").click();
   await expect(m.page.getByTestId("room-list")).toContainText("임시 방");
@@ -285,7 +285,7 @@ test("대화방 지우기 → 휴지통 → 되살리기(완료한 방으로) ·
   const c = await person(browser, CO);
   await open(c.page);
   await c.page.getByTestId("rooms-trash").click();
-  await expect(c.page.getByTestId("room-trash")).toContainText("지운 대화방이 없어요");
+  await expect(c.page.getByTestId("room-trash")).toContainText("삭제한 대화방 없음");
   for (const p of [m, c]) expect([...p.w.errors, ...p.w.csp]).toEqual([]);
 });
 

@@ -283,7 +283,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     const [a, b] = await Promise.all([say("co2", R.open, me(P.two), "빠지기 전"), call("member1", "w_room_chars", R.open, { remove: [P.two] }, key())]);
     expect(b!.ok).toBe(true);
     const t = await texts(R.open);
-    expect(a!.ok ? t.indexOf("빠지기 전") < t.findIndex((x) => x.includes("나갔어요")) : JSON.stringify(a) === JSON.stringify(stop("not_in_room"))).toBe(true);
+    expect(a!.ok ? t.indexOf("빠지기 전") < t.findIndex((x) => x.includes("퇴장")) : JSON.stringify(a) === JSON.stringify(stop("not_in_room"))).toBe(true);
     const many = await Promise.all([...Array.from({ length: 5 }, (_, i) => say("co", R.open, me(P.one), `끝 ${i}`)), call("member1", "w_status", W.guest, "live", "done", key()), call("co", "w_leave", W.guest, key())]);
     for (const r of many) expect(["blocked", "forbidden", undefined], JSON.stringify(r)).toContain(r.ok ? undefined : (r as { error: string }).error);
   },
@@ -365,11 +365,11 @@ describe("W2-① — 대화방과 글", () => {
     expect(await make("world_only", { chars: [P.dead] }), "살아 있는 캐릭터가 없는 참여자").toEqual(DENY);
     const a = (await make("co", { name: "비밀 회의", mode: "members", hidden: true, chars: [P.two, P.one] })).data as { id: string };
     expect(await inRoom(a.id)).toEqual([P.two, P.one]);
-    expect((await msgs("co2", a.id)).lines).toMatchObject([{ kind: "sys", by: null, char: null, name: "", text: "하나가 대화방을 만들었어요. (참여자만 · 목록에서 숨김 · 2명)" }]);
+    expect((await msgs("co2", a.id)).lines).toMatchObject([{ kind: "sys", by: null, char: null, name: "", text: "하나 — 대화방 생성 (참여자만 · 목록에서 숨김 · 2명)" }]);
     expect((await play("co2")).rooms.find((r) => r.id === a.id)).toMatchObject({ name: "비밀 회의", mode: "members", hidden: true, by: expect.any(String), by_gm: false, mine: false, manage: false, done_at: null } satisfies Partial<PlayRoom>);
     const b = (await make("member2", { name: "GM 방", hidden: true })).data as { id: string };
     expect(await room(b.id), "'모두' 방은 숨김이 없어요").toMatchObject({ by_gm: true, hidden: false, mode: "all" });
-    expect(await texts(b.id)).toEqual(["GM이 대화방을 만들었어요. (모두 · 0명)"]);
+    expect(await texts(b.id)).toEqual(["GM — 대화방 생성 (모두 · 0명)"]);
   });
 
   it("진행 중인 방의 끝: 동시에 만들어도 넘지 않고 · 완료하면 자리가 나고 · 다시 열기도 세요", async () => {
@@ -387,13 +387,13 @@ describe("W2-① — 대화방과 글", () => {
     expect(await call("co", "w_room_chars", R.duo, { add: [P.two] }, key())).toEqual({ ok: true, data: { n: 2 } });
     expect((await call("co", "w_room_chars", R.duo, { add: [P.two], remove: [] }, key())).ok).toBe(true);
     expect((await call("co", "w_room_chars", R.duo, { remove: [P.dead] }, key())).ok).toBe(true);
-    expect(await texts(R.duo)).toEqual(["CANARY-MT 글", "두울이 대화방에 들어왔어요."]);
+    expect(await texts(R.duo)).toEqual(["CANARY-MT 글", "두울 — 대화방 입장"]);
     expect(await call("co", "w_room_chars", R.duo, { remove: [P.one] }, key())).toEqual(bad("mine"));
     expect(await call("co", "w_room_chars", R.duo, { add: [P.dead] }, key())).toEqual(bad("chars"));
     expect(await call("co", "w_room_chars", R.duo, {}, key())).toEqual(bad("chars"));
     expect(await call("co", "w_room_chars", R.duo, { add: [P.one], remove: [P.one] }, key())).toEqual(bad("chars"));
     expect((await call("member1", "w_room_chars", R.duo, { remove: [P.one, P.two] }, key())).ok, "GM 쪽은 비울 수 있어요").toBe(true);
-    expect((await texts(R.duo)).at(-1)).toBe("하나 · 두울이 대화방에서 나갔어요.");
+    expect((await texts(R.duo)).at(-1)).toBe("하나 · 두울 — 대화방 퇴장");
     // 비공개 방에서 빠진 만든 사람은 그 방을 못 읽어요(계정이 아니라 지금 든 캐릭터로)
     expect(await call("co", "w_msgs", R.duo, null)).toEqual(NONE);
     expect(await call("co", "w_room_name", R.duo, "x", key())).toEqual(NONE);
@@ -458,7 +458,7 @@ describe("W2-① — 대화방과 글", () => {
   it("세계 · 홈에서 나가면: 방에서 빠지고 한 줄 · 만든 방은 GM 쪽이 맡고 · 옛 글의 이름은 남아요", async () => {
     expect((await call("co", "w_leave", W.guest, key())).ok).toBe(true);
     expect(await inRoom(R.open)).toEqual([P.dead, P.two]);
-    expect((await texts(R.open)).at(-1)).toBe("하나가 세계에서 나갔어요.");
+    expect((await texts(R.open)).at(-1)).toBe("하나 — 세계에서 퇴장");
     expect((await texts(R.done)).length, "완료한 방에는 줄이 안 붙어요").toBe(1);
     expect((await room(R.open))!.made_by).toBeNull();
     expect((await room(R.gm))!.made_by).toBe(id("member1"));
@@ -469,7 +469,7 @@ describe("W2-① — 대화방과 글", () => {
     // 나간 사람은 구경꾼의 답
     expect((await play("co")).rooms.map((r) => r.id).sort()).toEqual([R.gm, R.open].sort());
     expect((await call("owner", "member_kick", id("co2"))).ok).toBe(true);
-    expect((await texts(R.open)).at(-1)).toBe("두울이 세계에서 나갔어요.");
+    expect((await texts(R.open)).at(-1)).toBe("두울 — 세계에서 퇴장");
     expect(await inRoom(R.gm)).toEqual([]);
   });
 

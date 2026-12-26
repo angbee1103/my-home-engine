@@ -104,7 +104,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await press("co", dig, P.one)).ok).toBe(true);
     expect((await press("co", dig, P.one)).ok).toBe(true);
     const chip = (await entries("co")).chips[P.one]!.find((c) => c.name === "잔해 뒤지기")!;
-    expect([chip.act, chip.lock]).toEqual([{ k: "explore", n: 1 }, "행동 횟수(탐색)가 없어요"]);
+    expect([chip.act, chip.lock]).toEqual([{ k: "explore", n: 1 }, "행동 횟수(탐색) 없음"]);
     const before = await texts("co", R.open);
     const st = await stateOf(P.one);
     expect(await press("co", dig, P.one)).toEqual(stop("act_none"));
@@ -147,8 +147,8 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(JSON.stringify(r)).not.toContain("explore");
     }
     // 쓴 뒤의 줄은 누른 사람(과 GM 쪽)에게만
-    expect((await texts("co", R.open)).some((t) => t.startsWith("행동 횟수(탐색) 1 썼어요"))).toBe(true);
-    expect((await texts("co2", R.open)).some((t) => t.includes("썼어요 · 남은"))).toBe(false);
+    expect((await texts("co", R.open)).some((t) => t.startsWith("행동 횟수(탐색) 1 사용"))).toBe(true);
+    expect((await texts("co2", R.open)).some((t) => t.includes("사용 · 남은 횟수"))).toBe(false);
     // 진입 줄은 내 캐릭터 것만
     expect(Object.keys((await entries("co2")).chips)).toEqual([P.two]);
     // 지도의 모자란 사람 줄 — 남의 캐릭터는 수 없이 "모자람"만
@@ -192,7 +192,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     const n = (await texts("co", R.open)).length;
     await press("co", await entryOf("밤까지 기다린다"), P.one);
     expect(await tzOf(R.open)).toBe(1);
-    expect((await texts("member1", R.open)).some((t) => t.startsWith("시간대를 바꾸지 않았어요"))).toBe(true);
+    expect((await texts("member1", R.open)).some((t) => t.startsWith("시간대 변경 없음"))).toBe(true);
     expect((await texts("co", R.open)).length).toBe(n + 1); // 누른 줄 하나만
   },
   Y80: async () => {
@@ -241,7 +241,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await stateOf(P.one)).acts).toEqual({});
     expect(await good<{ n: number }>("member1", "w_act_fill", W.guest, key())).toEqual({ n: 0 });
     expect(Number((await sql`select count(*)::int as n from app.w_gm_log where world_id = ${W.guest} and what = 'act_fill'`)[0]!.n)).toBe(2);
-    expect((await texts("co", R.open)).filter((t) => t === "GM이 모든 캐릭터의 행동 횟수를 채웠어요.").length).toBe(1);
+    expect((await texts("co", R.open)).filter((t) => t === "GM — 모든 캐릭터의 행동 횟수 충전").length).toBe(1);
     // 준비 중인 세계 = 거절(세계 줄도 안 바뀜)
     expect((await call("member1", "w_act_fill", W.prep, key())).ok).toBe(false);
   },
@@ -272,8 +272,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await good<ActFillView>("member1", "w_act_view", R.open)).room.map((c) => c.acts[0]!.left)).toEqual([2, 2]);
     // 줄 — 이름만(숫자 0) · 방의 모두가 읽어요
     const got = await texts("co2", R.open);
-    expect(got).toContain("GM이 하나의 행동 횟수를 채웠어요.");
-    expect(got).toContain("GM이 하나 · 두울의 행동 횟수를 채웠어요.");
+    expect(got).toContain("GM — 하나의 행동 횟수 충전");
+    expect(got).toContain("GM — 하나 · 두울의 행동 횟수 충전");
     expect(got.filter((t) => t.startsWith("GM이 ") && /\d/.test(t))).toEqual([]);
     // 사망 · 남의 세계 · 없는 캐릭터 · 틀린 양 = 값이 틀림(아무것도 안 바뀜)
     for (const pick of [{ chars: [P.dead], add: { explore: 1 } }, { chars: [P.shut], add: { explore: 1 } }, { chars: ["p-nobody"], add: { explore: 1 } }, { chars: [P.one], add: { explore: 0 } }, { chars: [P.one], add: { sleep: 1 } }, { chars: [], add: { explore: 1 } }, { chars: [P.one], add: {} }])

@@ -2,7 +2,7 @@
  * 일어나는 일 블록 · 세계 브금의 화면 글(W4-② · 시안 World-Cards "얻기 · 잃기 · 효과" · World-Set 브금 탭 · World-Play 머리줄 소리 창 · 21 문서 3장).
  * 시안에 없어 이 묶음이 정한 글은 D11-W4-2에 적었어요. 조사는 lib/text/josa.ts 하나로만.
  */
-import { josa, withJosa } from "@/lib/text/josa";
+import { josa } from "@/lib/text/josa";
 
 /** 〈블록 "이름"이〉 — 이름이 없으면(옛 백업) 〈블록이〉 */
 const blk = (by: string) => (by ? `블록 "${by}"${josa(by, "이/가")}` : "블록이");
@@ -10,16 +10,16 @@ const blk = (by: string) => (by ? `블록 "${by}"${josa(by, "이/가")}` : "블�
 export const HT = {
   /* 얻기 · 잃기 · 효과 카드 */
   card: {
-    wait: "받을 사람을 정해요",
-    waitLose: "누구에게서 가져갈지 정해요",
-    waitFx: "누구에게 일어날지 정해요",
-    waitTag: "기다려요",
-    pickHint: "방에 있는 누구든 정해요",
-    picked: (n: string) => `${withJosa(n, "이/가")} 정해졌어요`,
-    got: (n: string) => `${withJosa(n, "이/가")} 받았어요`,
-    none: "받은 사람이 없어요",
-    voided: "끝난 진행이에요",
-    noAct: "구경만 할 수 있어요",
+    wait: "받을 사람 선택",
+    waitLose: "잃을 사람 선택",
+    waitFx: "적용 대상 선택",
+    waitTag: "대기 중",
+    pickHint: "방에 있는 누구나 선택 가능",
+    picked: (n: string) => `${n} 선정`,
+    got: (n: string) => `${n} 획득`,
+    none: "받은 사람 없음",
+    voided: "종료된 진행",
+    noAct: "구경 중 — 선택 불가",
     head: { gain: "얻기", lose: "잃기", fx: "효과", quest: "퀘스트", letter: "편지", draw: "뽑기" } as const,
   },
   /* 세계 설정 › 디자인 › 브금(시안 11-1 · 21 문서 3장) */
@@ -45,26 +45,26 @@ export const HT = {
     title: "소리",
     now: "지금 나오는 브금",
     nothing: "브금 없음",
-    loading: "불러오는 중이에요",
+    loading: "불러오는 중",
     /** 어디서 온 브금인지(시안 World-Play 소리 창) — by = 바꾼 진입의 이름 */
     from: {
-      world: () => "세계 브금 · 세계 설정에서 정해요",
+      world: () => "세계 브금 · 세계 설정에서 지정",
       room: (by: string) => `${blk(by)} 바꾼 브금 · 이 대화방만`,
       block: (by: string) => `${blk(by)} 바꾼 브금 · 세계 전체`,
-      off: (by: string) => `${blk(by)} 브금을 껐어요`,
-      none: () => "세계 브금이 없어요",
+      off: (by: string) => `${blk(by)} 브금 끔`,
+      none: () => "세계 브금 없음",
     },
-    mine: "이 기기에서 브금을 껐어요 · 다른 사람에게는 그대로 나와요",
+    mine: "이 기기에서 브금 꺼짐 · 다른 사람에게는 그대로 재생",
     bgmOff: "브금 끄기",
     bgmOn: "브금 켜기",
-    bgmSub: "이 기기에서만 · 다른 사람은 그대로 들어요",
+    bgmSub: "이 기기에서만 적용 · 다른 사람은 그대로",
     sfxOff: "효과음 끄기",
     sfxOn: "효과음 켜기",
     sfxSub: "누를 때 나는 소리(홈 테마의 효과음) · 이 기기에서만",
-    phone: "폰은 화면을 한 번 누른 뒤부터 소리가 나요.",
-    did: { bgmOff: "이 기기에서 브금을 껐어요", bgmOn: "브금을 다시 켰어요", sfxOff: "이 기기에서 효과음을 껐어요", sfxOn: "효과음을 다시 켰어요" },
+    phone: "폰은 화면을 한 번 누른 뒤부터 소리 재생.",
+    did: { bgmOff: "이 기기에서 브금 끔", bgmOn: "브금 켬", sfxOff: "이 기기에서 효과음 끔", sfxOn: "효과음 켬" },
     close: "닫기",
-    waiting: "화면을 한 번 누르면 나와요",
+    waiting: "화면을 한 번 누르면 재생",
   },
   /* 블록 연습실(W4-② 몫) — 버튼 글에 하는 일이 그대로 */
   lab: {

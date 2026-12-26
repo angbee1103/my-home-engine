@@ -107,15 +107,15 @@ test("놀이: MPC 진입 → 카드 · 창이 바로 열림 · 사기(개수 −
   await expect(row).toContainText("합계 30코인");
   await shot(m.page, "01-buy");
   await row.getByTestId("mpc-buy-go").click();
-  await expect(m.page.getByTestId("toast")).toContainText("깨끗한 붕대 ×2 — 샀어요");
+  await expect(m.page.getByTestId("toast")).toContainText("깨끗한 붕대 ×2 — 구매 완료");
   await expect(b.getByTestId("mpc-who")).toContainText("이슬 · 70코인");
-  await expect(log(m.page)).toContainText("이슬이 상인 할머니에게서 깨끗한 붕대 ×2를 샀어요. (−30코인)");
+  await expect(log(m.page)).toContainText("이슬 — 상인 할머니에게서 깨끗한 붕대 ×2 구매 (−30코인)");
   // 사탕을 사서 선물(좋아하는 물건) — 호감도 막대 · 줄은 이슬에게만
   const candy = rowOf(b.getByTestId("mpc-buy"), "사탕");
   await candy.getByTestId("mpc-buy-open").click();
   await candy.getByTestId("mpc-buy-go").click();
   await b.getByTestId("mpc-tab-gift").click();
-  await expect(b).toContainText("물건을 주면 호감도가 올라요");
+  await expect(b).toContainText("물건을 주면 호감도 상승");
   await rowOf(b.getByTestId("mpc-gift"), "사탕").getByRole("button").click();
   await expect(b.getByTestId("mpc-aff")).toContainText("이슬 호감도 10 · 낯섦");
   await expect(log(m.page)).toContainText("좋아하는 물건 · 상인 할머니 호감도 +10 (10) · 이슬");
@@ -137,7 +137,7 @@ test("놀이: MPC 진입 → 카드 · 창이 바로 열림 · 사기(개수 −
   const c = await person(browser, CO);
   await open(c.page);
   await expect(log(c.page)).toContainText("[상점] 상인 할머니의 상점");
-  await expect(log(c.page)).toContainText("이슬이 상인 할머니에게 사탕을 선물했어요.");
+  await expect(log(c.page)).toContainText("이슬 — 상인 할머니에게 사탕 선물");
   await expect(log(c.page)).not.toContainText("호감도");
   await log(c.page).getByTestId("mpc-open").last().click();
   await expect(box(c.page).getByTestId("mpc-aff")).toContainText("새벽 호감도 0");

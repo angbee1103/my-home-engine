@@ -103,7 +103,7 @@ test("GM 창: 제작 효과에는 N턴이 없고 '다음 몇 번'이 있어요 �
   await expect(d.getByTestId("eff-durn")).toHaveValue("1");
   await d.getByTestId("eff-durn").fill("3");
   await d.getByTestId("eff-v").fill("20");
-  await expect(d.getByTestId("skill-sum")).toHaveText("이렇게 돼요: 제작 성공률 +20% · 다음 3번 · 나");
+  await expect(d.getByTestId("skill-sum")).toHaveText("적용 결과: 제작 성공률 +20% · 다음 3번 · 나");
   // 이어지는 효과 두 줄(숫자 + 주사위) · 세 턴 · 두 겹
   await d.getByTestId("eff-k").selectOption("stat");
   await d.getByTestId("eff-durn").fill("3");
@@ -118,7 +118,7 @@ test("GM 창: 제작 효과에는 N턴이 없고 '다음 몇 번'이 있어요 �
   await d.getByTestId("skill-stack").fill("0");
   await expect(d.getByTestId("skill-set-go")).toBeDisabled();
   await d.getByTestId("skill-stack").fill("1");
-  await expect(d.getByTestId("skill-stack-say")).toHaveText("또 써도 겹치지 않고 새것으로 바뀌어요.");
+  await expect(d.getByTestId("skill-stack-say")).toHaveText("중복 사용 시 겹치지 않고 새것으로 교체.");
   await d.getByTestId("skill-stack").fill("2");
   await expect(d.getByTestId("skill-stack-say")).toContainText("2겹까지");
   await d.getByTestId("skill-stack").scrollIntoViewIfNeeded();
@@ -156,7 +156,7 @@ test("스킬을 세 번 써도 두 겹까지 · 1턴 보너스는 그 판정에 
   await pressChip(c.page, "효과 · 함정 기절(1턴)");
   await expect(effects(c.page)).toContainText("행동 못 함 (모든 행동) · 효과 · 함정 기절(1턴) · 1턴");
   await pressChip(c.page, "판정 · 꼭 실패");
-  await expect(c.page.getByTestId("toast")).toContainText("이번 턴은 그냥 지나갔어요");
+  await expect(c.page.getByTestId("toast")).toContainText("이번 턴 넘어감");
   await expect(effects(c.page)).toHaveCount(0);
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });

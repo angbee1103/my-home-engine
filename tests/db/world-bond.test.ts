@@ -292,7 +292,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 쓰면 대화방에 같이 · 바꾸면 옛 그림은 지워져요(캐릭터 사진은 남음)
     await castIt();
     const l = (await msgs("co2")).filter((x) => x.kind === "skill").at(-1)!;
-    expect(l.flow as SkillCard).toEqual({ v: 1, t: "skill", who: { id: P.one, n: "하나" }, name: "빠른 응급처치", pic: "f-one", head: '하나가 스킬 "빠른 응급처치"를 썼어요', say: "", desc: "", fx: ["두울 체력 +10 (60 / 100)"] });
+    expect(l.flow as SkillCard).toEqual({ v: 1, t: "skill", who: { id: P.one, n: "하나" }, name: "빠른 응급처치", pic: "f-one", head: '하나 — 스킬 "빠른 응급처치" 사용', say: "", desc: "", fx: ["두울 체력 +10 (60 / 100)"] });
     await tempPic(sql, "f-face2", PERSON_ID.co!);
     await good("co", "w_char_edit", P.one, { pic: { file: "f-face2" } }, key());
     expect((await pic("co", null)).ok).toBe(true);
@@ -439,7 +439,7 @@ describe("유대", () => {
     await setBond(P.one, P.two, 29);
     await roll();
     expect(await bondDb(P.one, P.two)).toBe(29 + up);
-    expect((await texts("guest")).filter((t) => t.includes("하나 · 두울 유대"))).toEqual([expect.stringMatching(/^하나 · 두울 유대 \+\d+ \(3\d\) · "믿음"이 됐어요 · 협동 스킬 "등 맞대기"가 열렸어요$/)]);
+    expect((await texts("guest")).filter((t) => t.includes("하나 · 두울 유대"))).toEqual([expect.stringMatching(/^하나 · 두울 유대 \+\d+ \(3\d\) · "믿음" 달성 · 협동 스킬 "등 맞대기" 해금$/)]);
   });
   it("[효과: 유대]는 방 사람끼리 · 0 아래로 안 내려감 · 유대 조건은 같은 방 누구와든 · 퀘스트 보상", async () => {
     const names = async () => (await good<EntryView>("co", "w_entries", R.open)).chips[P.one]!;
@@ -451,8 +451,8 @@ describe("유대", () => {
     expect((await names()).find((c) => c.name === "서로의 비밀을 털어놓는다")!.lock).toBeNull();
     for (let i = 0; i < 3; i++) await press("co", "말다툼을 벌인다", P.one);
     expect(await bondDb(P.one, P.two)).toBe(0);
-    expect((await texts("member1")).some((t) => t.includes("바뀐 것이 없었어요")), "이미 0").toBe(true);
-    expect((await texts("co")).some((t) => t.includes("바뀐 것이 없었어요"))).toBe(false);
+    expect((await texts("member1")).some((t) => t.includes("유대 이미 최대치")), "이미 0").toBe(true);
+    expect((await texts("co")).some((t) => t.includes("유대 이미 최대치"))).toBe(false);
     await putAt(R.open, await placeOf("market"));
     await press("co", "함께 하는 청소를 맡는다", P.one);
     await putAt(R.open, await placeOf("rest"));
@@ -463,7 +463,7 @@ describe("유대", () => {
     await setSys({ bond: false });
     await putAt(R.open, await placeOf("rest"));
     await press("co", "모닥불 앞에서 이야기한다", P.one);
-    expect([await bondDb(P.one, P.two), (await texts("member1")).some((t) => t.includes("시스템이 꺼져 있어서 유대를")), (await texts("co")).some((t) => t.includes("꺼져 있어서"))]).toEqual([40, true, false]);
+    expect([await bondDb(P.one, P.two), (await texts("member1")).some((t) => t.includes("시스템 꺼짐 — 유대 건너뜀")), (await texts("co")).some((t) => t.includes("꺼짐"))]).toEqual([40, true, false]);
     expect((await good<PlayView>("co", "w_play", W.guest)).panes.bond).toBe(false);
     await setSys({ bond: true });
     expect((await bv()).others.find((o) => o.id === P.two)!.v).toBe(40);

@@ -54,6 +54,8 @@ export const FAKE_INVITE = { ok: "TKQ7M2XP4R", expired: "EXPRD7K2M4" } as const;
 export const FAKE_POST_PASSWORD = "123456";
 
 export const day = (n: number, hour = 12) => new Date(Date.UTC(2026, 10, 1 + n, hour - 9, 0, 0)).toISOString();
+/** 휴지통에 간 때 — 오늘에서 n일 앞(정해 둔 날짜로 두면 30일 뒤에 정말로 지워질 때가 돼서 시험이 저절로 떨어져요 · 2026-12-26) */
+const trashed = (n: number) => new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 - n * 86_400_000).toISOString();
 
 function members(): MemberRow[] {
   const m = (id: string, login_id: string, nickname: string, role: MemberRow["role"], n: number): MemberRow => ({
@@ -173,7 +175,7 @@ function boards(): BoardRow[] {
     board(BOARDS.todo, "할 일", "todo", 7, { write: "member" }),
     board(BOARDS.session, "세션", "session", 8, { write: "member" }),
     { ...board(BOARDS.link, "바깥 링크", "posting", 9), t: "link", kind: null, list_theme: null, url: "https://example.com", new_tab: true },
-    board(BOARDS.old, "옛 게시판", "posting", 10, { deleted_at: day(25), deleted_by: PEOPLE.owner }),
+    board(BOARDS.old, "옛 게시판", "posting", 10, { deleted_at: trashed(5), deleted_by: PEOPLE.owner }),
     ...f9Boards(board),
   ];
 }
@@ -212,7 +214,7 @@ export function post(s: PostSpec): PostRow {
     data: dataFor(s.kind, s.body),
     created_at: day(s.n),
     updated_at: day(s.n),
-    deleted_at: s.deleted ? day(28) : null,
+    deleted_at: s.deleted ? trashed(2) : null,
     deleted_by: s.deleted ? s.author : null,
   };
 }

@@ -44,9 +44,9 @@ export const TT = {
   /** 진입 줄의 작은 글(시안 "하루 3번 · 행동 횟수(탐색) 1 소모") */
   actTag: (k: ActKind, n: number) => `행동 횟수(${ACT_NAME[k]}) ${n}`,
   /** 막힘(시안 "행동 횟수(탐색)가 없어요" — 조사는 늘 "행동 횟수"에 붙어서 받침이 정해져 있어요) */
-  actNone: (k: ActKind) => `행동 횟수(${ACT_NAME[k]})가 없어요`,
+  actNone: (k: ActKind) => `행동 횟수(${ACT_NAME[k]}) 없음`,
   /** 쓴 뒤 — 누른 사람 · GM 쪽에만(D11-W5-3 9장 5번) */
-  actUsed: (k: ActKind, n: number, left: number, max: number) => `행동 횟수(${ACT_NAME[k]}) ${n} 썼어요 · 남은 ${left} / ${max}`,
+  actUsed: (k: ActKind, n: number, left: number, max: number) => `행동 횟수(${ACT_NAME[k]}) ${n} 사용 · 남은 횟수 ${left} / ${max}`,
   /** 이동 비용(시안 "행동 횟수(탐색) 1") */
   actCost: (k: ActKind) => `행동 횟수(${ACT_NAME[k]})`,
 
@@ -56,22 +56,22 @@ export const TT = {
 
   /* GM 채우기 — GM 모드의 대화창 + 메뉴(D11-W5-3 2장 ④ · 14장) */
   fillMenu: "행동 횟수 채우기",
-  fillMenuSub: "캐릭터를 골라 행동 횟수를 채워요",
+  fillMenuSub: "캐릭터를 골라 행동 횟수 충전",
   fillWho: "누구를",
   fillAll: (n: number) => `세계의 모든 캐릭터 (${n}명)`,
   fillPickAll: "이 방 모두 고르기",
   fillHow: "얼마나",
-  fillHowSub: "하루 끝은 넘지 않아요. 0이면 그 종류는 안 채워요.",
+  fillHowSub: "하루 최대치는 넘지 않음. 0이면 그 종류는 충전 안 함.",
   fillFull: "가득",
   fillGo: "채우기",
-  fillNoKinds: "이 세계에는 셀 행동 횟수가 없어요(모두 무제한이거나 시스템이 꺼져 있어요).",
-  fillNoOne: "채울 캐릭터를 골라 주세요",
-  fillNoAmount: "채울 종류를 하나 이상 정해 주세요",
-  fillNoChars: "이 방에 채울 캐릭터가 없어요",
-  fillDone: (n: number) => `${n}명의 행동 횟수를 채웠어요.`,
-  fillNone: "채울 캐릭터가 없어요(모두 가득이거나 무제한).",
-  fillLine: "GM이 모든 캐릭터의 행동 횟수를 채웠어요.",
-  fillLineSome: (names: string[]) => `GM이 ${names.join(" · ")}의 행동 횟수를 채웠어요.`,
+  fillNoKinds: "이 세계에는 셀 행동 횟수 없음(모두 무제한이거나 시스템 꺼짐).",
+  fillNoOne: "충전할 캐릭터 선택 필요",
+  fillNoAmount: "충전할 종류를 하나 이상 지정",
+  fillNoChars: "이 방에 충전할 캐릭터 없음",
+  fillDone: (n: number) => `${n}명의 행동 횟수 충전 완료.`,
+  fillNone: "충전할 캐릭터 없음(모두 최대치이거나 무제한).",
+  fillLine: "GM — 모든 캐릭터의 행동 횟수 충전",
+  fillLineSome: (names: string[]) => `GM — ${names.join(" · ")}의 행동 횟수 충전`,
 
   /* 장소 효과(장소 카드 · 줄) */
   fxHead: "장소 효과",

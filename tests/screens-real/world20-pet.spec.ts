@@ -130,7 +130,7 @@ test("펫창: 없음 → 얻기 → 이름 짓기 · 버프 줄 사람 · 먹이
   await open(m.page);
   await goPet(m.page);
   const p = pane(m.page);
-  await expect(p.getByTestId("pet-none")).toContainText("이슬은 아직 펫이 없어요");
+  await expect(p.getByTestId("pet-none")).toContainText("이슬 — 함께하는 펫 없음");
   await pressChip(m.page, "떠돌이 개에게 손을 내민다");
   await expect(p.getByTestId("pet-name")).toHaveText("떠돌이 개");
   await expect(p.getByTestId("pet-card")).toContainText("강아지");
@@ -146,21 +146,21 @@ test("펫창: 없음 → 얻기 → 이름 짓기 · 버프 줄 사람 · 먹이
   await expect(m.page.getByTestId("pet-row").filter({ visible: true })).toContainText("눈송이 · 체력 30 / 30");
   // 버프 줄 사람 — 새벽의 상태 칸에 "펫 효과"만
   await p.getByTestId("pet-buff").selectOption({ label: "새벽" });
-  await expect(m.page.getByTestId("toast")).toContainText('이제 "눈송이"가 새벽에게 버프를 줘요');
+  await expect(m.page.getByTestId("toast")).toContainText('"눈송이" 버프 대상 — 새벽');
   await expect(c.page.getByTestId("effects").filter({ visible: true }).first()).toContainText("펫 효과");
   await expect(c.page.getByTestId("effects").filter({ visible: true }).first()).toContainText("펫과 함께 있는 동안");
   await shot(c.page, "05-buff");
   // 먹이
   await p.getByTestId("pet-feed").click();
   await expect(p.getByTestId("pet-card")).toContainText("어린 개");
-  await expect(log(c.page)).toContainText('"눈송이"가 어린 개로 자랐어요.');
-  await expect(log(c.page)).not.toContainText("육포를 줬어요");
+  await expect(log(c.page)).toContainText('"눈송이" 성장 — 어린 개');
+  await expect(log(c.page)).not.toContainText("육포 먹임");
   await shot(m.page, "06-fed");
   // 〈받을 것〉
   // 소환 판정은 진짜 주사위예요(열에 둘은 실패) — 될 때까지 다시 불러요
-  const kept = '이슬은 이미 함께하는 펫이 있어서 "까마귀"를 받을 것에 맡아 뒀어요.';
+  const kept = '이슬 — 이미 함께하는 펫 있음, "까마귀" 받을 것에 보관';
   for (let i = 0; i < 12 && !(await log(m.page).textContent())!.includes(kept); i++) {
-    const miss = log(m.page).getByText('이슬이 펫 "까마귀"를 얻지 못했어요.');
+    const miss = log(m.page).getByText('이슬 — 펫 "까마귀" 획득 실패');
     const was = await miss.count();
     await pressChip(m.page, "까마귀를 부른다");
     await expect.poll(async () => (await miss.count()) > was || (await log(m.page).textContent())!.includes(kept), { timeout: 15_000 }).toBe(true);
@@ -169,14 +169,14 @@ test("펫창: 없음 → 얻기 → 이름 짓기 · 버프 줄 사람 · 먹이
   await m.page.getByTestId("claims-open").click();
   const claim = m.page.getByTestId("claim-list");
   await expect(claim).toContainText("까마귀");
-  await expect(claim).toContainText("지금 펫을 놓아주면 받을 수 있어요.");
+  await expect(claim).toContainText("지금 펫을 놓아주면 받기 가능.");
   await expect(claim.getByTestId("claim-take")).toBeDisabled();
   await shot(m.page, "07-claim");
   await m.page.keyboard.press("Escape");
   await expect(claim).toHaveCount(0);
   // 놓아주기 — 한 번 물어요
   await p.getByTestId("pet-free").click();
-  await expect(p).toContainText('"눈송이"를 놓아줄까요?');
+  await expect(p).toContainText('"눈송이" 놓아주기');
   await shot(m.page, "08-free");
   await p.getByRole("button", { name: "그만두기" }).click();
   await expect(p.getByTestId("pet-name")).toHaveText("눈송이");
@@ -210,11 +210,11 @@ test("턴마다 배고픈 펫: 배고파요 표시 → 떠남(펫창에 한 줄)
     await pressChip(m.page, "구호 상자를 연다");
     await expect(p.getByTestId("pet-card")).not.toHaveText(was!);
   }
-  await expect(p.getByTestId("pet-low")).toHaveText("배고파요");
+  await expect(p.getByTestId("pet-low")).toHaveText("배고픔");
   await expect(m.page.getByTestId("pet-row").filter({ visible: true })).toHaveAttribute("data-low", "1");
   await shot(m.page, "09-low");
   await pressChip(m.page, "구호 상자를 연다");
-  await expect(p.getByTestId("pet-none")).toContainText('"길고양이"가 배고픔을 견디지 못하고 떠났어요');
+  await expect(p.getByTestId("pet-none")).toContainText('"길고양이" — 굶주림으로 떠남');
   await shot(m.page, "10-gone");
   await open(o.page);
   await sysTab(o.page).click();

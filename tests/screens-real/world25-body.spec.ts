@@ -130,10 +130,18 @@ test("전투의 [스킬] 탭: 고르기 · 여러 마리 · 도발 · 낸 뒤에
   for (const b of await act(m.page).getByTestId("battle-foes").getByRole("button").all()) await b.click();
   await expect(act(m.page).getByTestId("battle-skill-say")).toContainText("하루 3회");
   await shot(m.page, "03-skill");
+  // 시스템 › 스킬 창 — 전투 중에는 버튼이 처음부터 막히고 까닭이 보여요
+  await m.page.locator('[data-testid="play-ltab-sys"]:visible, [data-testid="play-tab-sys"]:visible').first().click();
+  await m.page.getByTestId("sys-go-bond").filter({ visible: true }).click();
+  const pane = m.page.getByTestId("bond-pane").filter({ visible: true });
+  await pane.getByTestId("skill-row").filter({ hasText: "돌팔매" }).getByRole("button").first().click();
+  await expect(pane.getByTestId("skill-why").first()).toHaveText("전투 중 — 입력창 위 행동 줄에서 사용");
+  for (const b of await pane.getByTestId("skill-use").all()) await expect(b).toBeDisabled();
+  await shot(m.page, "03b-sys-skill");
   await act(m.page).getByTestId("battle-send").click();
   await expect(act(m.page).getByTestId("battle-sent")).toContainText("스킬 · 돌팔매 · 비틀거리는 좀비 1 · 비틀거리는 좀비 2");
   // 결과가 나기 전 — 새벽이 받은 어디에도 이슬이 낸 스킬은 없어요
-  await expect(cards(c.page).getByTestId(`battle-ally-${id["이슬"]}`)).toContainText("냈어요");
+  await expect(cards(c.page).getByTestId(`battle-ally-${id["이슬"]}`)).toContainText("선택 완료");
   expect(c.w.bodies.join("")).not.toContain('"t":"skill"');
   await act(c.page).getByTestId("battle-tab-skill").click();
   await pick(c.page, "도발");
@@ -144,6 +152,13 @@ test("전투의 [스킬] 탭: 고르기 · 여러 마리 · 도발 · 낸 뒤에
     const prev = cards(p).last().locator('[data-testid="battle-prev"], [data-testid="battle-res"]');
     await expect(prev).toContainText('스킬 "돌팔매"');
     await expect(prev).toContainText('스킬 "도발"');
+    // 연출은 전투 밖에서 쓸 때와 같은 카드로 — 결과가 든 라운드 카드보다 위에
+    await expect(log(p).getByTestId("skill-line")).toHaveCount(2);
+    const order = await log(p).locator('[data-testid="skill-line"], [data-testid="battle-card"]').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.testid));
+    expect(order.slice(-3)).toEqual(["skill-line", "skill-line", "battle-card"]);
+    await log(p).getByTestId("skill-line").first().scrollIntoViewIfNeeded();
+    await p.waitForTimeout(300);
+    await shot(p, p === m.page ? "05b-cards" : "05b-cards-phone");
   }
   await shot(c.page, "05-after-phone");
   // 끝날 때까지 — 도발은 전투당 한 번이라 까닭과 함께 막혀요
@@ -172,7 +187,7 @@ test("사망 → [부활하기](본인) · 한 번 물어요 · 다른 화면에
   await open(c.page);
   await open(g.page);
   await pressChip(c.page, "몸 상태 · 쓰러지기(사망)");
-  await expect(log(m.page)).toContainText(/새벽.*사망했어요/);
+  await expect(log(m.page)).toContainText(/\[사망\] 새벽/);
   const box = c.page.getByTestId("status").getByTestId("revive");
   await expect(box.getByTestId("revive-open")).toBeVisible();
   await shot(c.page, "06-dead");
@@ -181,7 +196,7 @@ test("사망 → [부활하기](본인) · 한 번 물어요 · 다른 화면에
   await shot(c.page, "07-ask");
   await c.page.getByTestId("revive-go").click();
   await expect(box).toHaveCount(0);
-  await expect(log(m.page)).toContainText(/새벽.*부활했어요/);
+  await expect(log(m.page)).toContainText(/새벽 — 부활/);
   // 이제 "GM만" — 본인에게는 버튼 대신 까닭
   await g.page.goto(`/b/${board}/${world}/edit?sec=chr&sub=dead`);
   await g.page.getByTestId("rule-revive").getByRole("button").nth(1).click();

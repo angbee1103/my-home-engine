@@ -6,16 +6,16 @@ const num = (n: number) => n.toLocaleString("ko-KR");
 export const AT = {
   /* 바뀐 것 한 조각("가온 출혈에 걸렸어요") · 대화방 줄 */
   change: (n: string, how: "add" | "up" | "time" | "resist" | "cure", lv: number): string =>
-    how === "add" ? `${n}에 걸렸어요`
-    : how === "up" ? `${withJosa(n, "이/가")} 심해졌어요 (${num(lv)}겹)`
-    : how === "time" ? `${withJosa(n, "이/가")} 길어졌어요`
-    : how === "resist" ? `${withJosa(n, "을/를")} 저항했어요`
-    : `${withJosa(n, "이/가")} 풀렸어요`,
+    how === "add" ? n
+    : how === "up" ? `${n} (${num(lv)}겹)`
+    : how === "time" ? `${n} 지속`
+    : how === "resist" ? `${n} 저항`
+    : `${n} 해제`,
   tick: (n: string, what: string): string => `${n} · ${what}`,
-  over: (list: readonly string[]): string => `${withJosa(list.join(" · "), "이/가")} 풀렸어요`,
+  over: (list: readonly string[]): string => `${list.join(" · ")} 해제`,
   line: (who: string, text: string): string => `${who} — ${text}`,
-  revived: (hp: number): string => `부활했어요 (체력 ${num(hp)})`,
-  sleep: (list: readonly string[]): string => `잠을 자고 회복했어요 — ${list.join(" · ")}`,
+  revived: (hp: number): string => `부활 (체력 ${num(hp)})`,
+  sleep: (list: readonly string[]): string => `수면 회복 — ${list.join(" · ")}`,
 
   /* 상태 칸 */
   title: "상태이상",
@@ -30,16 +30,16 @@ export const AT = {
   revive: {
     self: (hp: number): string => `부활하기 · 체력 ${num(hp)}`,
     gm: (hp: number): string => `부활시키기 · 체력 ${num(hp)}`,
-    askSelf: (n: string): string => `${withJosa(n, "을/를")} 부활시킬까요?`,
-    whom: "누구를 부활시킬까요",
-    askNote: (hp: number): string => `체력 ${withJosa(num(hp), "으로/로")} 이 방에 돌아와요. 물건 · 유대 · 펫은 그대로예요.`,
+    askSelf: (n: string): string => `${n} 부활`,
+    whom: "부활 대상 선택",
+    askNote: (hp: number): string => `체력 ${withJosa(num(hp), "으로/로")} 이 방에 복귀. 물건 · 유대 · 펫은 그대로 유지.`,
     go: "부활하기", stop: "그만두기",
-    line: (n: string, hp: number): string => `${withJosa(n, "이/가")} 부활했어요. (체력 ${num(hp)})`,
-    fail: "부활하지 못했어요",
-    away: "이 캐릭터가 든 방에서 부활할 수 있어요.",
+    line: (n: string, hp: number): string => `${n} — 부활 (체력 ${num(hp)})`,
+    fail: "부활 실패",
+    away: "이 캐릭터가 있는 방에서 부활 가능.",
     newChar: "새 캐릭터 만들기",
-    note: { off: "이 세계는 부활이 없어요.", gm: "부활은 GM이 시켜 줄 수 있어요.", self: "여기서 부활할 수 있어요." } as const,
-    busy: "전투가 끝난 뒤에 눌러 주세요",
+    note: { off: "부활이 없는 세계.", gm: "부활은 GM이 진행.", self: "여기서 부활 가능." } as const,
+    busy: "전투 종료 후 부활 가능",
   },
   /* 세계 설정 › 캐릭터 규칙 */
   set: {

@@ -5,7 +5,7 @@
  * 세계의 대사에는 `(닉네임)` · `(스킬)`을 넣어요 — 쓴 캐릭터와 스킬 이름으로 바뀌고, 바로 뒤의 조사는 받침에 맞춰요.
  * "(닉네임) 이 (스킬)로"처럼 한 칸 띄어 적어도 조사로 봐서 붙여 줘요. 화면(미리 보기)과 서버가 같은 함수를 써요.
  */
-import { josa, withJosa, type JosaPair } from "@/lib/text/josa";
+import { josa, type JosaPair } from "@/lib/text/josa";
 
 export const SAY_WHO = "(닉네임)";
 export const SAY_SKILL = "(스킬)";
@@ -30,9 +30,9 @@ function after(name: string, rest: string): { put: string; skip: number } {
   }
   return { put: "", skip: 0 };
 }
-/** 세계의 대사 + 이름들 → 첫 줄. 비어 있으면 처음 글(`○○이 스킬 "…"을 썼어요`) */
+/** 세계의 대사 + 이름들 → 첫 줄. 비어 있으면 처음 글(`○○ — 스킬 "…" 사용`) */
 export function skillHead(tpl: string, who: string, skill: string): string {
-  if (!tpl.trim()) return `${withJosa(who, "이/가")} 스킬 "${skill}"${josa(skill, "을/를")} 썼어요`;
+  if (!tpl.trim()) return `${who} — 스킬 "${skill}" 사용`;
   let out = "";
   let rest = tpl;
   while (rest) {

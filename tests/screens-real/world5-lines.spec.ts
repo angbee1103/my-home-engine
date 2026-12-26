@@ -262,7 +262,7 @@ test("안 읽은 수 · 고정 · 음소거 · 알림: 다른 방의 새 글이 
   expect(await note.allInnerTexts().then((x) => x.join(" "))).not.toContain("어디야");
   await note.first().click();
   await expect(a.page.getByTestId("room-name")).toHaveText("여관 홀");
-  await expect(msgs(a.page).last()).toContainText("내 캐릭터를 불렀어요");
+  await expect(msgs(a.page).last()).toContainText("내 캐릭터 호출");
   await shot(a.page, "15-called");
   await a.page.waitForTimeout(600);
   await a.page.getByTestId("room").filter({ hasText: "뒷마당" }).click();

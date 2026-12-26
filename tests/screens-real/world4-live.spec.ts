@@ -182,7 +182,7 @@ test("방에서 빠지면 보던 화면이 바로 바뀌고 · 그 뒤의 글은
   await door(a.page, "w_room_name", [open, "꼭대기 방"]);
   await expect(b.page.getByTestId("room-name")).toHaveText("꼭대기 방");
   await door(a.page, "w_room_done", [open, true]);
-  await expect(b.page.getByTestId("closed")).toContainText("완료된 대화방이에요");
+  await expect(b.page.getByTestId("closed")).toContainText("완료된 대화방");
   await expect(b.page.getByTestId("room-fresh")).toBeVisible();
   await door(a.page, "w_room_done", [open, false]);
 });

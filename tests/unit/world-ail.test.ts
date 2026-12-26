@@ -4,6 +4,7 @@ import { readAil } from "@/lib/world/ailments";
 import { COMBAT_SET_0, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
 import { readEnemy } from "@/lib/world/enemies";
+import { settleBattle } from "@/lib/world/engine/battle";
 import { afflict, ailDue, ailFresh, ailUse, takeAil } from "@/lib/world/engine/ail";
 import { useItem as spend } from "@/lib/world/engine/bag";
 import { readEntry } from "@/lib/world/engine/blocks";
@@ -108,7 +109,7 @@ describe("상태이상 — 효과 나는 때", () => {
     const hp: number[] = [];
     for (let i = 0; i < 4; i++) hp.push((s = turnOver(s, k)).bars.hp);
     expect([hp, lv(s)]).toEqual([[96, 92, 88, 88], []]);
-    expect(takeAil(s).text).toBe("출혈 · 체력 −4 (96 / 100) · 출혈 · 체력 −4 (92 / 100) · 출혈 · 체력 −4 (88 / 100) · 출혈이 풀렸어요");
+    expect(takeAil(s).text).toBe("출혈 · 체력 −4 (96 / 100) · 출혈 · 체력 −4 (92 / 100) · 출혈 · 체력 −4 (88 / 100) · 출혈 해제");
   });
   it("걸려 있는 동안: 겹만큼 · 저장하지 않아서 풀리면 바로 없어지고 화면에는 한 줄로만", () => {
     const k = kitOf();
@@ -130,7 +131,7 @@ describe("상태이상 — 효과 나는 때", () => {
     const got = ailFresh(s, kitOf({ flow: NOW + 3 * H }));
     expect(got.bars.hp).toBe(0);
     // 쓰러진 자리에서 멈춰요 — 그 뒤의 "풀렸어요"는 없음
-    expect(got.asay).not.toContain("풀렸어요");
+    expect(got.asay).not.toContain("해제");
   });
 });
 
@@ -152,6 +153,40 @@ const HIT: BattleAct = { t: "hit", foe: null };
 const skill = (id: string, to: string[] = [], foes: string[] = []): BattleAct => ({ t: "skill", id, to, foes });
 
 describe("전투 스킬", () => {
+  it("연출: 쓴 차례대로 스킬 카드(전투 밖과 같은 모양) → 새 라운드 카드 · 결과 줄에는 결과만 · 무효화된 스킬은 카드 없이 줄만", () => {
+    const say = { ...SK("창", [fx("hp", -6, { tg: "foe1" })], { cnt: "bat" }), say: "받아라", desc: "길게 찌른다", pic: "f-1" };
+    const s = start(["zom"], { skills: [say, SK("숨", [fx("hp", 5)])], set: { miss: "skip" } }, ["a", "b"]);
+    const from = s.b.out.lines.length;
+    s.all({ a: skill("창"), b: { t: "flee" } });
+    const out = s.b.out.lines.slice(from);
+    expect(out.map((l) => l.kind)).toEqual(["skill", "battle"]);
+    expect(out[0]).toMatchObject({ scope: "room", by: null, text: '하나 — 스킬 "창" 사용\n"받아라"\n길게 찌른다', card: { t: "skill", who: { id: "a", n: "하나" }, name: "창", pic: "f-1", head: '하나 — 스킬 "창" 사용', say: "받아라", desc: "길게 찌른다", fx: [] } });
+    const line = s.card().prev.find((l) => l.t.includes("스킬"))!;
+    expect(line).toEqual({ t: '하나 — 스킬 "창" · 좀비 체력 −6 (94 / 100)', c: "ok" });
+    // 체력이 가득이라 바뀔 것이 없는 스킬
+    const next = s.b.out.lines.length;
+    s.b.sheets.set("a", { ...s.b.sheets.get("a")!, bars: { hp: 100, pol: 0, men: 100 } });
+    const was = s.b.out.lines.filter((l) => l.kind === "skill").length;
+    s.act("a", skill("창")); // 전투당 1회 — 못 냄
+    s.b.run!.wait = { ...(s.b.run!.wait as object), acts: { a: skill("창") } } as never;
+    settleBattle(s.b, s.k, s.b.run!);
+    expect([s.b.out.lines.slice(next).map((l) => l.kind), s.b.out.lines.filter((l) => l.kind === "skill").length, s.log().split("\n")[0]]).toEqual([["battle"], was, '하나 — 스킬 "창" 무효화.']);
+  });
+  it("마지막 라운드: 스킬을 썼으면 스킬 카드 → 결과 카드(새로) · 안 썼으면 떠 있는 카드에 그대로", () => {
+    const end = (a: BattleAct) => {
+      const s = start(["zom"], { skills: [SK("벼락", [fx("hp", -500, { tg: "foe1" })])], set: { miss: "skip" } });
+      s.b.run!.wait = { ...(s.b.run!.wait as { foes: { hp: number }[] }), foes: (s.b.run!.wait as { foes: { hp: number }[] }).foes.map((f) => ({ ...f, hp: 1 })) } as never;
+      const from = s.b.out.lines.length;
+      s.all({ a });
+      const cards = [...s.b.out.lines.slice(from)].filter((l) => l.kind === "skill" || l.kind === "battle");
+      return { kinds: cards.map((l) => l.kind), over: cards.map((l) => l.card as BattleCard).find((c) => c.t === "battle"), fixes: s.b.out.fixes.map((f) => f.card as BattleCard).filter((c) => c.t === "battle").map((c) => [c.st, c.end]) };
+    };
+    const cast = end(skill("벼락"));
+    expect([cast.kinds, cast.fixes.at(-1), cast.over]).toEqual([["skill", "battle"], ["done", ""], expect.objectContaining({ st: "over", end: "win", prev: [], res: expect.arrayContaining([expect.objectContaining({ t: expect.stringContaining('스킬 "벼락"') })]) })]);
+    const hit = end({ t: "hit", foe: null });
+    expect([hit.kinds, hit.fixes.at(-1)]).toEqual([[], ["over", "win"]]);
+  });
+
   it("적이 대상인 것은 적에게만 — 우리 편은 그대로(Y164) · 적 전체 · 고른 적만", () => {
     const s = start(["zom", "zom"], { skills: [SK("돌", [fx("aoe", 9, { tg: "foes" })]), SK("창", [fx("hp", -6, { tg: "foeN", tgN: 1 }), fx("foe_ail", null, { tg: "foeN", tgN: 1, pick: "bleed" })])], set: { miss: "skip" } }, ["a", "b"]);
     const f = s.card().foes.map((x) => x.id);
@@ -182,18 +217,18 @@ describe("전투 스킬", () => {
     const s = start(["zom"], { skills: [SK("감싸기", [fx("cover", null, { tg: "pick", dur: "turn", durN: 2 })])], roll: (n, m) => (m === 2 ? 2 : m >= 100 ? m : Math.min(3 * n, m)) }, ["a", "b"], { a: { stats: { s1: 9, s2: 4 } } });
     s.all({ a: skill("감싸기", ["b"]), b: HIT });
     expect([s.hp("a"), s.hp("b")]).toEqual([92, 100]);
-    expect(s.log()).toContain("하나가 두리를 대신해서 맞아요");
+    expect(s.log()).toContain("하나가 두리를 대신해서 방어");
   });
   it("대신 맞기도 한 라운드에 세 번까지 — 네 번째는 원래 사람이 맞아요", () => {
     const s = start(["four"], { skills: [SK("감싸기", [fx("cover", null, { tg: "pick", dur: "turn", durN: 2 })])], roll: (n, m) => (m === 2 ? 2 : m >= 100 ? m : Math.min(3 * n, m)) }, ["a", "b"], { a: { stats: { s1: 9, s2: 4 } } });
     s.all({ a: skill("감싸기", ["b"]), b: HIT });
     expect([s.hp("a"), s.hp("b")]).toEqual([76, 90]);
-    expect(s.log().split("대신해서 맞아요").length - 1).toBe(3);
+    expect(s.log().split("대신해서 방어").length - 1).toBe(3);
   });
   it("연속 공격 +2 = 세 번 · 한 번 쓰면 끝 · 회피 100%면 안 맞고 · 받는 피해 줄이기 50%", () => {
     const s = start(["zom"], { skills: [SK("몰아", [fx("multi", 2, { dur: "next", durN: 1 }), fx("dodge", 100, { unit: "p", dur: "turn", durN: 1 })]), SK("버티", [fx("dmg_cut", 50, { unit: "p", dur: "turn", durN: 1 })])], roll: (n, m) => (m === 100 ? 1 : m > 100 ? m : Math.min(3 * n, m)) });
     s.all({ a: skill("몰아") });
-    expect([s.hp("a"), s.log()]).toEqual([100, expect.stringContaining("피했어요")]);
+    expect([s.hp("a"), s.log()]).toEqual([100, expect.stringContaining("회피 성공")]);
     s.all({ a: HIT });
     expect([s.card().foes[0]!.hp, s.hp("a")]).toEqual([70, 90]);
     s.all({ a: HIT });
@@ -256,7 +291,7 @@ describe("부활", () => {
     expect([s.b.sheets.get("b")!.alive, s.card().party.map((p) => p.st)]).toEqual([false, ["think", "dead"]]);
     s.all({ a: { t: "item", row: "b-shot", to: "b" } });
     expect([s.b.sheets.get("b")!.alive, s.hp("b"), s.card().party.map((p) => p.st), s.b.sheets.get("a")!.bag[0]!.n]).toEqual([true, 50, ["think", "think"], 1]);
-    expect(s.log()).toContain("부활했어요 (체력 50)");
+    expect(s.log()).toContain("부활 (체력 50)");
     s.all({ a: HIT, b: HIT });
   });
 });
@@ -269,7 +304,7 @@ describe("펫 · 유대 · 처치", () => {
     expect([s.card().foes[0]!.hp, s.b.sheets.get("a")!.pet!.hp, s.hp("a")]).toEqual([96, 10, 100]);
     s.all({ a: HIT });
     expect([s.b.sheets.get("a")!.pet!.hp, s.card().party[0]!.pet]).toEqual([0, undefined]);
-    expect(s.log()).toContain("까마귀가 쓰러져 떠났어요");
+    expect(s.log()).toContain("까마귀 사망, 전투 이탈");
   });
   it("펫 참여를 끈 세계: 안 때리고 안 맞고 카드에도 없어요", () => {
     const s = start(["zom"], { set: { pet: false } }, ["a"], { a: { pet: crow() } });

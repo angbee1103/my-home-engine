@@ -641,7 +641,7 @@ export class Sim {
       if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
       if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
       if (k.end) this.seen.add(`battle:${k.end}`);
-      for (const [w, r] of [["shot", /쏨/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /사망했어요/], ["fled", /→ 빠져나갔어요/], ["wake", /깨어났어요/], ["heal", /\[회복\]/], ["late", /시간 안에/], ["meet", /마주쳤어요/], ["skill", / — 스킬 "/], ["noskill", /쓸 수 없었어요/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 맞아요/], ["dodge", /피했어요/], ["revive", /부활했어요/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /움직이지 못해요/]] as const)
+      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
     }
     if (c.t === "vote" && c.open === false && (c.picks as unknown[]).length) bad("3-비밀", "익명 투표 카드에 누가 무엇을 골랐는지가 실렸어요");
@@ -713,7 +713,7 @@ export class Sim {
     for (const s of b.sheets.values())
       for (const [id, r] of Object.entries(s.quests ?? {})) {
         const q = this.kitBase.quest?.(id);
-        if (!q) return bad("3-모양", `목록에 없는 퀘스트를 받았어요(${s.id} · ${id})`);
+        if (!q) return bad("3-모양", `목록에 없는 퀘스트 획득(${s.id} · ${id})`);
         if (q.rep === "once" && r.n > 1) bad("3-모양", `한 번짜리 퀘스트를 여러 번 끝냈어요(${s.id} · ${id} · ${r.n})`);
         if (r.prog.some((k) => !q.goals.some((g) => `${g.k}:${g.x}` === k)) || new Set(r.prog).size !== r.prog.length || (r.st !== "got" && r.prog.length)) bad("3-모양", `진행도가 이상해요(${s.id} · ${id} · ${r.st} · ${r.prog.join(",")})`);
         // 같이 하는 표시는 진행 중일 때만(D11-W6-2 11장)

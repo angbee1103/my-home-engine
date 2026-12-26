@@ -7,7 +7,6 @@
  *   화폐 잔액 · 가방 칸 수는 어느 줄에도 안 실어요(주인과 GM 쪽만 — 주인은 상태 칸의 돈에서 봐요 · D11-W4-2 6장 4번 · Y53).
  * - 가방이 가득 차면 엔진이 주는 아이템은 〈받을 것〉에(D6b 18장 ③) — 그 줄은 주인에게만.
  */
-import { withJosa } from "@/lib/text/josa";
 import { BAR, BAG, DAY_EDGE } from "../limits";
 import { applyEffects, bondAmt, effectLater } from "./apply";
 import { bondAll, bondLines, bondOn, bondWith, type BondChange } from "./bond";
@@ -141,7 +140,7 @@ export function happen(h: Hand, kit: Kit, blk: HappenBlock): "pick" | "next" {
       const who = targetsOf(h, blk.v);
       if (who === "pick") {
         if (!h.room().length) {
-          h.note("받을 캐릭터가 없어서 건너뛰었어요");
+          h.note("받을 캐릭터 없음 — 건너뜀");
           return "next";
         }
         return "pick";
@@ -159,7 +158,7 @@ export function doFor(h: Hand, kit: Kit, blk: HappenBlock, who: readonly string[
     // 세계 · 방 범위 플래그를 켜는 효과(장소 열기 · 플래그 켜기)는 받을 캐릭터가 없어도 돌아요(GM이 캐릭터 없이 눌러도 — W5-② 큰 세계 재기에서 찾음)
     const fl = blk.t === "effect" ? blk.v.list.filter((e) => e.k === "place_open" || e.k === "flag_on") : [];
     if (blk.t === "effect" && fl.length) effectBlock(h, kit, { ...blk.v, list: fl }, [], null);
-    if (blk.t !== "effect" || fl.length < blk.v.list.length) h.note("받을 캐릭터가 없어서 건너뛰었어요");
+    if (blk.t !== "effect" || fl.length < blk.v.list.length) h.note("받을 캐릭터 없음 — 건너뜀");
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
   }
@@ -195,13 +194,13 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   if (v.kind === "pet") return petGain(h, kit, v, who, card);
   if (v.kind !== "item" && v.kind !== "coin") {
     // 탐색 표(W5-①) · 정보 · 핸드아웃(W10-①)은 그 묶음에서
-    h.note(`아직 이 세계에서 줄 수 없는 것이라 건너뛰었어요(얻기 · ${v.kind})`);
+    h.note(`아직 지원하지 않는 종류 — 건너뜀(얻기 · ${v.kind})`);
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
   }
   const it = v.kind === "item" ? kit.item(v.name) : null;
   if (v.kind === "item" && !it) {
-    h.note("목록에 없는 아이템이라 건너뛰었어요");
+    h.note("목록에 없는 아이템 — 건너뜀");
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
   }
@@ -219,7 +218,7 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
       const got = grant(h.sheet(id)!, it, n, kit, "block");
       h.setSheet(id, got.s);
       rows.push({ id, n: s.name, t: `${n.toLocaleString("ko-KR")}개` });
-      if (got.kept) h.say(`${s.name}의 가방이 가득 차서 ${withJosa(`${it.n} ${got.kept.toLocaleString("ko-KR")}개`, "을/를")} 받을 것에 맡아 뒀어요.`, [id]);
+      if (got.kept) h.say(`${s.name} — 가방 가득 참, ${it.n} ${got.kept.toLocaleString("ko-KR")}개 받을 것에 보관`, [id]);
     } else {
       const to = Math.min(BAG.moneyMax, s.money + n);
       h.setSheet(id, { ...s, money: to });
@@ -227,7 +226,7 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
     }
   }
   const head = card?.head ?? `[얻기] ${gainLabel(h, kit, v)}`;
-  const text = rows.length === 1 ? `${withJosa(rows[0]!.n, "이/가")} ${withJosa(v.kind === "coin" ? rows[0]!.t : `${it!.n} ${rows[0]!.t}`, "을/를")} 받았어요.` : `${head} — ${rows.map((r) => `${r.n} ${r.t}`).join(" · ")}`;
+  const text = rows.length === 1 ? `${rows[0]!.n} — ${v.kind === "coin" ? rows[0]!.t : `${it!.n} ${rows[0]!.t}`} 획득` : `${head} — ${rows.map((r) => `${r.n} ${r.t}`).join(" · ")}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, text);
 }
 
@@ -253,7 +252,7 @@ function recipeGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: G
   }
   if (!rows.length) return end();
   const head = card?.head ?? `[얻기] ${KT.gain(r.n)}`;
-  h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => withJosa(x.n, "이/가")).join(" · ")} 레시피 ${KT.learn(`"${r.n}"`)}.`);
+  h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => x.n).join(" · ")} — 레시피 ${KT.learn(`"${r.n}"`)}`);
 }
 
 /**
@@ -336,7 +335,7 @@ export function takeItem(s: Sheet, item: string, want: number): { s: Sheet; took
 function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: GiveCard | null): void {
   const it = v.kind === "item" ? kit.item(v.name) : null;
   if (v.kind === "item" && !it) {
-    h.note("목록에 없는 아이템이라 건너뛰었어요");
+    h.note("목록에 없는 아이템 — 건너뜀");
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
   }
@@ -357,8 +356,8 @@ function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: Gi
     if (took) rows.push({ id, n: s.name, t: it ? `${it.n} ${took.toLocaleString("ko-KR")}개` : `${took.toLocaleString("ko-KR")}${h.coin}` });
   }
   if (card) h.card({ ...card, st: "done", cands: [], rows }, card.head);
-  if (!rows.length) return h.note("가진 것이 없어서 아무것도 안 잃었어요");
-  for (const r of rows) h.say(`${withJosa(r.n, "이/가")} ${withJosa(r.t, "을/를")} ${it ? "잃었어요" : "냈어요"}.`);
+  if (!rows.length) return h.note("가진 것 없음 — 잃은 것 없음");
+  for (const r of rows) h.say(`${r.n} — ${r.t} ${it ? "잃음" : "지불"}`);
 }
 
 /* ── 효과 ── */
@@ -370,18 +369,18 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
   for (const raw of v.list) {
     const got = validEffect(raw, { ctx: "reward" }, world);
     if (!got.ok) {
-      h.note(`이 세계에 맞지 않는 효과라 건너뛰었어요(${effectNameOf(raw.k, kit)})`);
+      h.note(`이 세계에 맞지 않는 효과 — 건너뜀(${effectNameOf(raw.k, kit)})`);
       continue;
     }
     // 장소 열기 · 플래그 켜기(W5-② · D11-W5-2 6장 5번) — 플래그를 켜는 일이라 캐릭터의 한 벌이 아니라 플래그로(범위대로)
     if (got.value.k === "place_open" || got.value.k === "flag_on") {
       const flag = got.value.k === "flag_on" ? got.value.pick : (h.placeFlag?.(got.value.pick) ?? null);
-      if (!flag) h.note(`열 것이 없는 장소라 건너뛰었어요(${effectNameOf(raw.k, kit)})`);
+      if (!flag) h.note(`해금할 것이 없는 장소 — 건너뜀(${effectNameOf(raw.k, kit)})`);
       else setFlag(h, flag, true, who);
       continue;
     }
     if (effectLater(got.value)) {
-      h.note(`아직 이 세계에서 걸 수 없는 효과라 건너뛰었어요(${effectNameOf(raw.k, kit)})`);
+      h.note(`아직 지원하지 않는 효과 — 건너뜀(${effectNameOf(raw.k, kit)})`);
       continue;
     }
     // 호감도(W6-①) — 목록에 없는 MPC · 호감도를 끈 세계 · MPC면 안 바뀜(GM 한 줄 — Y91)
@@ -441,8 +440,8 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
   }
   if (card) h.card({ ...card, st: "done", cands: [], rows }, card.head);
   for (const e of bonds) bondEffect(h, kit, e, who);
-  if (!lines.length) return list.length && !fav ? h.note("바뀐 것이 없었어요(효과)") : undefined;
-  h.say(lines.join(" · "));
+  if (!lines.length) return list.length && !fav ? h.note("변화 없음(효과)") : undefined;
+  h.say(rows.length === 1 ? `${rows[0]!.n} — ${rows[0]!.t}` : lines.join(" · "));
 }
 /** 여러 캐릭터의 한 벌을 한꺼번에 고쳐요(유대는 두 사람의 것이 같이 바뀌어서) — 바뀐 사람만 돌려놔요 */
 function withSheets<T>(h: Hand, ids: readonly string[], work: (m: Map<string, Sheet>) => T): T {
@@ -498,12 +497,12 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
 
 function flagBlock(h: Hand, v: FlagV): void {
   const sc = h.flags.scope.get(v.name);
-  if (!sc) return h.note("목록에 없는 플래그라 건너뛰었어요");
+  if (!sc) return h.note("목록에 없는 플래그 — 건너뜀");
   if (sc === "char") {
     // 그 캐릭터만 — 방 잠금 아래에서 그 순간 방에 든 캐릭터로 정해져요(R28)
     const who = targetsOf(h, { who: v.to, tw: v.tw, twn: v.twn });
     const ids = who === "pick" ? [] : who;
-    if (!ids.length) return h.note(`플래그 "${h.flags.names.get(v.name) ?? ""}" — 받을 캐릭터가 없어서 건너뛰었어요`);
+    if (!ids.length) return h.note(`플래그 "${h.flags.names.get(v.name) ?? ""}" — 받을 캐릭터 없음, 건너뜀`);
     return setFlag(h, v.name, v.on, ids);
   }
   setFlag(h, v.name, v.on, []);
@@ -512,7 +511,7 @@ function flagBlock(h: Hand, v: FlagV): void {
 function setFlag(h: Hand, flag: string, on: boolean, chars: readonly string[]): void {
   const sc = h.flags.scope.get(flag);
   const fname = h.flags.names.get(flag) ?? "";
-  if (!sc) return h.note("목록에 없는 플래그라 건너뛰었어요");
+  if (!sc) return h.note("목록에 없는 플래그 — 건너뜀");
   const keys: string[] = [];
   let whom = "";
   if (sc === "world") {
@@ -522,7 +521,7 @@ function setFlag(h: Hand, flag: string, on: boolean, chars: readonly string[]): 
     keys.push(`${flag}@r`);
     whom = "이 대화방";
   } else {
-    if (!chars.length) return h.note(`플래그 "${fname}" — 받을 캐릭터가 없어서 건너뛰었어요`);
+    if (!chars.length) return h.note(`플래그 "${fname}" — 받을 캐릭터 없음, 건너뜀`);
     for (const id of chars) keys.push(`${flag}@${id}`);
     whom = chars.map((id) => name(h, id)).join(" · ");
   }
@@ -533,15 +532,15 @@ function setFlag(h: Hand, flag: string, on: boolean, chars: readonly string[]): 
     h.flags.out.set(k, on);
   }
   const same = on ? was === keys.length : was === 0;
-  h.note(`플래그 "${fname}" ${on ? "켜짐" : "꺼짐"} (${whom})${same ? ` · 이미 ${on ? "켜져" : "꺼져"} 있었어요` : ""}`);
+  h.note(`플래그 "${fname}" ${on ? "켜짐" : "꺼짐"} (${whom})${same ? ` · 이미 ${on ? "켜진" : "꺼진"} 상태` : ""}`);
 }
 
 /* ── 브금 ── */
 
 function bgmBlock(h: Hand, v: BgmV): void {
   const where = v.scope === "world" ? "세계 전체" : "이 대화방";
-  if (v.mode === "set" && !v.yt && !v.list) return h.note("브금 주소가 비어서 건너뛰었어요");
+  if (v.mode === "set" && !v.yt && !v.list) return h.note("브금 주소가 비어 있음 — 건너뜀");
   const set: BgmSet | null = v.mode === "off" ? { off: true, by: h.runName } : v.mode === "world" ? null : { yt: v.yt, list: v.list, title: v.title, by: h.runName };
   h.bgm({ scope: v.scope, v: set, fade: v.fade });
-  h.note(v.mode === "off" ? `브금을 껐어요 (${where})` : v.mode === "world" ? `세계 브금으로 돌아갔어요 (${where})` : `브금을 바꿨어요${v.title ? ` — ${v.title}` : ""} (${where})`);
+  h.note(v.mode === "off" ? `브금 꺼짐 (${where})` : v.mode === "world" ? `세계 브금으로 복귀 (${where})` : `브금 변경${v.title ? ` — ${v.title}` : ""} (${where})`);
 }

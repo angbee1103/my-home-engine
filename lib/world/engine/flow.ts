@@ -15,7 +15,7 @@ import type { DayCard, EndingCard, PauseCard, PuzzleCard, TimerCard, VoteCard } 
 import { TIMER_AFTER, VOTE_PICKED, type Block, type EndingV, type PauseV, type PuzzleV, type TimeV, type TimerV, type VoteV } from "./blocks";
 import { actors, alive, asOf, blockOf, emit, enter, flagOn, gmNote, go, next, sys1, voidRun, type Board, type Run, type RunRes, type Wait } from "./run";
 import type { Change, Kit } from "./types";
-import { josa, withJosa } from "@/lib/text/josa";
+import { josa } from "@/lib/text/josa";
 
 /** 방마다 하나인 제한시간(w_timers 한 줄) — after = "끝나면" 갈래의 사본 · card = 시작 카드의 줄 번호와 겉 */
 export type Timer = {
@@ -47,13 +47,13 @@ function voteCard(b: Board, run: Run, id: string, v: VoteV, w: VoteWait, st: Vot
 export function startVote(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "vote" }>): void {
   const v = blk.v;
   if (!b.sys.vote) {
-    gmNote(b, kit, run, blk.id, "시스템이 꺼져 있어서 투표를 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "시스템 꺼짐 — 투표 건너뜀");
     return next(run);
   }
   // 캐릭터 투표의 후보 = 투표가 시작될 때 방에 든 살아 있는 캐릭터(다른 방에 묶여 있어도 후보는 돼요 — D11-W4-3 6장 16번)
   const cands = v.cand === "chars" ? alive(b).map((c) => ({ id: c.id, n: c.name })) : v.opts.map((t) => ({ id: "", n: t }));
   if (!cands.length) {
-    gmNote(b, kit, run, blk.id, "후보가 없어서 투표를 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "후보 없음 — 투표 건너뜀");
     return next(run);
   }
   const w: VoteWait = { t: "vote", block: blk.id, card: "", ids: cands.map((c) => c.id), names: cands.map((c) => c.n), votes: {}, ends: v.closeBy === "all" ? null : kit.now + v.close * 60_000, round: 1, gm: false, tied: [] };
@@ -127,7 +127,7 @@ export function tallyVote(b: Board, kit: Kit, run: Run, force: boolean): boolean
   w.round++;
   w.ends = v.closeBy === "all" ? null : kit.now + v.close * 60_000;
   b.out.fixes.push({ room: b.room, id: w.card, card: voteCard(b, run, blk.id, v, w, "wait"), text: v.q || "투표" });
-  sys1(b, kit, "room", "동점이라 다시 투표해요.");
+  sys1(b, kit, "room", "동점 — 다시 투표.");
   return true;
 }
 function closeVote(b: Board, kit: Kit, run: Run, win: number[], how: VoteCard["how"]): void {
@@ -164,11 +164,11 @@ function puzzleCard(run: Run, id: string, v: PuzzleV, w: PuzzleWait, st: PuzzleC
 export function startPuzzle(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "puzzle" }>): void {
   const v = blk.v;
   if (!b.sys.puzzle) {
-    gmNote(b, kit, run, blk.id, "시스템이 꺼져 있어서 퍼즐을 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "시스템 꺼짐 — 퍼즐 건너뜀");
     return next(run);
   }
   if (!v.ans.length) {
-    gmNote(b, kit, run, blk.id, "정답이 비어 있어서 퍼즐을 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "정답이 비어 있음 — 퍼즐 건너뜀");
     return next(run);
   }
   const w: PuzzleWait = { t: "puzzle", block: blk.id, card: "", left: v.tries > 0 ? v.tries : null, wrong: 0, last: {} };
@@ -193,7 +193,7 @@ export function guess(b: Board, kit: Kit, run: Run, char: string | null, raw: st
   const n = nameOf(b, char);
   if (blk.v.ans.some((x) => norm(x) === norm(a))) {
     b.out.fixes.push({ room: b.room, id: w.card, card: puzzleCard(run, blk.id, blk.v, w, "ok", { id: char, n }), text: blk.v.q || "퍼즐" });
-    sys1(b, kit, "room", `${withJosa(n, "이/가")} 정답을 맞혔어요!`);
+    sys1(b, kit, "room", `${n} — 정답!`);
     run.wait = null;
     run.bound = [];
     enter(run, "ok");
@@ -202,10 +202,10 @@ export function guess(b: Board, kit: Kit, run: Run, char: string | null, raw: st
   }
   w.wrong++;
   if (w.left !== null) w.left--;
-  sys1(b, kit, "room", `${n}: "${a}" — 틀렸어요${w.left !== null ? ` (남은 ${w.left}번)` : ""}`);
+  sys1(b, kit, "room", `${n}: "${a}" — 오답${w.left !== null ? ` (남은 ${w.left}번)` : ""}`);
   if (w.left === 0) {
     b.out.fixes.push({ room: b.room, id: w.card, card: puzzleCard(run, blk.id, blk.v, w, "fail"), text: blk.v.q || "퍼즐" });
-    sys1(b, kit, "room", "기회를 다 썼어요.");
+    sys1(b, kit, "room", "기회 소진.");
     run.wait = null;
     run.bound = [];
     enter(run, "fail");
@@ -221,13 +221,13 @@ export function guess(b: Board, kit: Kit, run: Run, char: string | null, raw: st
 export function startTimer(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: "timer" }>): void {
   const v: TimerV = blk.v;
   if (!b.sys.timer) {
-    gmNote(b, kit, run, blk.id, "시스템이 꺼져 있어서 제한시간을 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "시스템 꺼짐 — 제한시간 건너뜀");
     return next(run);
   }
   if (b.timer) {
     const old = b.timer.label;
     endTimer(b, kit, "void");
-    gmNote(b, kit, run, blk.id, `앞 제한시간 "${old}"${josa(old, "을/를")} 새 제한시간으로 바꿨어요`);
+    gmNote(b, kit, run, blk.id, `앞 제한시간 "${old}"${josa(old, "을/를")} 새 제한시간으로 교체`);
   }
   const secs = v.min * (v.minU === "s" ? 1 : 60);
   const ends = kit.now + secs * 1000;
@@ -269,17 +269,17 @@ export function settleTimer(b: Board, kit: Kit): boolean {
   if (!t) return false;
   if (stopOn(b, t.stop)) {
     endTimer(b, kit, "stop");
-    sys1(b, kit, "room", `"${t.label}" — 시간이 멈췄어요.`);
+    sys1(b, kit, "room", `"${t.label}" — 제한시간 중단.`);
     return true;
   }
   if (t.ends > kit.now) return false;
   endTimer(b, kit, "end");
-  sys1(b, kit, "room", `"${t.label}" — 시간이 끝났어요.`);
+  sys1(b, kit, "room", `"${t.label}" — 제한시간 종료.`);
   if (!t.after.length) return true;
   if (b.run) {
     const was = b.run.name;
     voidRun(b, kit);
-    sys1(b, kit, "room", `시간이 끝나 "${was}"${josa(was, "이/가")} 멈췄어요.`);
+    sys1(b, kit, "room", `제한시간 종료로 "${was}" 중단.`);
   }
   const presser = t.presser && b.chars.some((c) => c.id === t.presser && c.alive) ? t.presser : null;
   // 일차는 제한시간을 시작한 흐름이 본 것을 들고 가요 — 두 방의 제한시간이 같이 끝나도 일차는 한 번만 올라가요(R7)
@@ -293,14 +293,14 @@ export function tidyTimer(b: Board, kit: Kit): void {
   const t = b.timer;
   if (t && stopOn(b, t.stop)) {
     endTimer(b, kit, "stop");
-    sys1(b, kit, "room", `"${t.label}" — 시간이 멈췄어요.`);
+    sys1(b, kit, "room", `"${t.label}" — 제한시간 중단.`);
   }
 }
 /** GM의 [제한시간 멈추기] — 결과 없이(끝나면 갈래 안 돎 · D11-W4-3 6장 6번) */
 export function stopTimer(b: Board, kit: Kit): RunRes {
   const t = endTimer(b, kit, "void");
   if (!t) return { ok: false, why: "no_run" };
-  sys1(b, kit, "room", `GM이 제한시간 "${t.label}"${josa(t.label, "을/를")} 멈췄어요.`);
+  sys1(b, kit, "room", `GM — 제한시간 "${t.label}" 중단.`);
   return { ok: true };
 }
 /** 제한시간의 겉(그 방을 읽는 사람 — 머리줄 칩 · 막대) */
@@ -326,7 +326,7 @@ export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
       if (texts.length) sys1(b, kit, "room", AT.sleep(texts));
     }
     if (!b.dayRules.tzOn) {
-      gmNote(b, kit, run, blk.id, "시간대를 끈 세계라 건너뛰었어요");
+      gmNote(b, kit, run, blk.id, "시간대를 끈 세계 — 건너뜀");
       return next(run);
     }
     const n = b.dayRules.tzN.length;
@@ -336,13 +336,13 @@ export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
     else {
       const got = tzOf(b.dayRules, v.tod);
       if (got === null) {
-        gmNote(b, kit, run, blk.id, "이 세계에 없는 시간대라 건너뛰었어요");
+        gmNote(b, kit, run, blk.id, "이 세계에 없는 시간대 — 건너뜀");
         return next(run);
       }
       to = got;
     }
     if (to === cur || n < 2) {
-      gmNote(b, kit, run, blk.id, `시간대를 바꾸지 않았어요 — 지금 ${withJosa(tzName(b.dayRules, cur), "이에요/예요")}`);
+      gmNote(b, kit, run, blk.id, `시간대 변경 없음 — 현재 ${tzName(b.dayRules, cur)}`);
       return next(run);
     }
     b.tz = to;
@@ -352,11 +352,11 @@ export function passTime(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t: 
   }
   // 흐름이 본 일차일 때만 하나 올려요(R7 — 두 방이 거의 동시에 눌러도 한 번)
   if (run.day !== b.day) {
-    gmNote(b, kit, run, blk.id, `이미 ${b.day}일차라 일차를 넘기지 않았어요`);
+    gmNote(b, kit, run, blk.id, `이미 ${b.day}일차 — 일차 넘기기 건너뜀`);
     return next(run);
   }
   if (b.day >= FLOW.time.dayMax) {
-    gmNote(b, kit, run, blk.id, "일차가 끝까지 와서 넘기지 않았어요");
+    gmNote(b, kit, run, blk.id, "일차 최대치 — 넘기기 건너뜀");
     return next(run);
   }
   b.day++;
@@ -384,7 +384,7 @@ export function showEnding(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t
   const v: EndingV = blk.v;
   const def = b.endings.get(v.name);
   if (!def) {
-    gmNote(b, kit, run, blk.id, "엔딩 목록에 없는 엔딩이라 건너뛰었어요");
+    gmNote(b, kit, run, blk.id, "엔딩 목록에 없는 엔딩 — 건너뜀");
     return next(run);
   }
   const who = v.to === "room" ? alive(b).map((c) => c.id) : v.to === "presser" ? (asOf(run) ?? (run.presser ? [run.presser] : [])).filter((id) => alive(b).some((c) => c.id === id)) : [];

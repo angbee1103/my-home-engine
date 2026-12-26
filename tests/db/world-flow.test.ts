@@ -149,9 +149,9 @@ const PROBES: Record<string, () => Promise<void>> = {
     const got = await Promise.all([press("co", "e-d", P.one, R.open, 1), press("co2", "e-d", P.two, R.gm, 1)]);
     for (const r of got) expect(r.ok, JSON.stringify(r)).toBe(true);
     expect((await sql`select day from app.w_world_state where world_id = ${W.guest}`)[0]!.day).toBe(2);
-    for (const room of [R.open, R.gm]) expect(await count(room, "2일차가 시작됐어요"), room).toBe(1);
+    for (const room of [R.open, R.gm]) expect(await count(room, "2일차 시작"), room).toBe(1);
     const gm = [...(await texts("member1", R.open)), ...(await texts("member1", R.gm))];
-    expect(gm.filter((t) => t === "이미 2일차라 일차를 넘기지 않았어요").length).toBe(1);
+    expect(gm.filter((t) => t === "이미 2일차 — 일차 넘기기 건너뜀").length).toBe(1);
     // 옛 일차를 보고 누른 것은 넘기지 않아요
     await press("co", "e-d", P.one, R.open, 1);
     expect((await sql`select day from app.w_world_state where world_id = ${W.guest}`)[0]!.day).toBe(2);
@@ -168,13 +168,13 @@ const PROBES: Record<string, () => Promise<void>> = {
     await addEntry("e-p", "퍼즐", [{ id: "z1", t: "puzzle", v: { q: "?", ans: ["정답"], tries: 1 }, br: [{ k: "fail", ch: [T("z1-f", "CANARY-R14P")] }] }]);
     await good("co", "w_press", R.open, "e-p", P.one, 1, key());
     await Promise.all([answer("co", "z1", { t: "guess", a: "가" }, P.one), answer("co2", "z1", { t: "guess", a: "나" }, P.two)]);
-    expect([await count(R.open, "기회를 다 썼어요."), await count(R.open, "CANARY-R14P")]).toEqual([1, 1]);
+    expect([await count(R.open, "기회 소진."), await count(R.open, "CANARY-R14P")]).toEqual([1, 1]);
     // ③ 여러 사람이 한꺼번에 보낸 제한시간 끝
     await addEntry("e-t", "시계", [{ id: "w1", t: "timer", v: { label: "짧은 시계", min: 1, minU: "s" }, br: [{ k: "after", ch: [T("w1-a", "CANARY-R14T")] }] }]);
     await good("co", "w_press", R.open, "e-t", P.one, 1, key());
     await sleep(1100);
     await Promise.all(["co", "co2", "member1"].map((w) => call(w as Person, "w_tick", R.open, key())));
-    expect([await count(R.open, '"짧은 시계" — 시간이 끝났어요.'), await count(R.open, "CANARY-R14T")]).toEqual([1, 1]);
+    expect([await count(R.open, '"짧은 시계" — 제한시간 종료.'), await count(R.open, "CANARY-R14T")]).toEqual([1, 1]);
     expect((await sql`select 1 from app.w_timers`).length).toBe(0);
   },
   Y57: async () => {
@@ -254,7 +254,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // GM이 멈추면 풀려요(참여자는 멈출 수 없어요)
     expect((await call("co", "w_timer_stop", R.secret, key())).ok).toBe(false);
     await good("member1", "w_timer_stop", R.secret, key());
-    expect(await texts("member1", R.secret)).toContain('GM이 제한시간 "탈출"을 멈췄어요.');
+    expect(await texts("member1", R.secret)).toContain('GM — 제한시간 "탈출" 중단.');
     expect((await call("co", "w_item_use", R.open, P.one, B.band, null, key())).ok).toBe(true);
   },
   "Y60-stop": async () => {
@@ -369,7 +369,7 @@ describe("흐름 블록 — 진짜 문으로", () => {
     expect(((await cardOf("co2", "puzzle")).flow as { hint: string | null; left: number }).hint).toBe("1년");
     await good("co2", "w_answer", R.open, "z1", { t: "guess", a: " 3 6 5 " }, P.two, key());
     const t = await texts("guest");
-    expect(t).toEqual(expect.arrayContaining(['하나: "100" — 틀렸어요 (남은 2번)', "두울이 정답을 맞혔어요!", "풀렸어요"]));
+    expect(t).toEqual(expect.arrayContaining(['하나: "100" — 오답 (남은 2번)', "두울 — 정답!", "풀렸어요"]));
   });
 
   it("제한시간: 끝나면 갈래가 기다리던 흐름을 이겨요 · 멈추는 플래그를 켜면 그 거래에서 멈춰요", async () => {
@@ -381,7 +381,7 @@ describe("흐름 블록 — 진짜 문으로", () => {
     expect((await view("co")).timer).toMatchObject({ label: "붕괴" });
     await sleep(1100);
     await good("co2", "w_tick", R.open, key());
-    expect((await texts("co")).slice(-3)).toEqual(['"붕괴" — 시간이 끝났어요.', '시간이 끝나 "탈출"이 멈췄어요.', "천장이 무너졌어요"]);
+    expect((await texts("co")).slice(-3)).toEqual(['"붕괴" — 제한시간 종료.', '제한시간 종료로 "탈출" 중단.', "천장이 무너졌어요"]);
     expect(((await page("co")).lines.find((l) => l.kind === "choice")!.choice!).st).toBe("void");
     // 플래그
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values ('f-s', ${W.guest}, '안전', 'world')`;
@@ -389,7 +389,7 @@ describe("흐름 블록 — 진짜 문으로", () => {
     await addEntry("e-s", "스위치", [{ id: "s1", t: "flag", v: { name: "f-s", on: true } }]);
     await good("co", "w_press", R.open, "e-f", P.one, 1, key());
     await good("co2", "w_press", R.open, "e-s", P.two, 1, key());
-    expect(await texts("co")).toContain('"해독" — 시간이 멈췄어요.');
+    expect(await texts("co")).toContain('"해독" — 제한시간 중단.');
     expect((await sql`select 1 from app.w_timers`).length).toBe(0);
   });
 
@@ -419,7 +419,7 @@ describe("흐름 블록 — 진짜 문으로", () => {
     await sysOn({ vote: false });
     await addEntry("e-v", "투표", [V("v1", {}), T("n", "다음")]);
     await good("co", "w_press", R.open, "e-v", P.one, 1, key());
-    expect((await texts("member1")).slice(-2)).toEqual(["시스템이 꺼져 있어서 투표를 건너뛰었어요", "다음"]);
+    expect((await texts("member1")).slice(-2)).toEqual(["시스템 꺼짐 — 투표 건너뜀", "다음"]);
     expect(await runs()).toBe(0);
   });
 
@@ -436,8 +436,8 @@ describe("흐름 블록 — 진짜 문으로", () => {
       if (await runs()) await good("member1", "w_run_end", R.open, key());
     }
     const all = (await page("member1")).lines.map((l) => l.text);
-    expect(all.some((t) => t.includes("아직 돌릴 수 없는 블록"))).toBe(false);
+    expect(all.some((t) => t.includes("아직 지원하지 않는 블록"))).toBe(false);
     // 연습 진입이 많아져서 첫 쪽에는 안 남을 수 있어요
-    expect((await sql`select 1 from app.w_messages where room_id = ${R.open} and body = '2일차가 시작됐어요'`).length).toBeGreaterThan(0);
+    expect((await sql`select 1 from app.w_messages where room_id = ${R.open} and body = '2일차 시작'`).length).toBeGreaterThan(0);
   });
 });

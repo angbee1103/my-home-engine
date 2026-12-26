@@ -110,7 +110,7 @@ async function money(): Promise<void> {
   ]);
   await good<RunDone>("co", "w_press", R.open, "e-coin", P.one, key());
 }
-const CLAIM = /받을 것에 맡아/;
+const CLAIM = /받을 것에 보관/;
 
 const PROBES: Record<string, () => Promise<void>> = {
   Y53: async () => {
@@ -122,8 +122,8 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(CLAIM.test(seen), `${who} 맡아 둔 줄`).toBe(who === "co" || who === "member1");
     }
     const t = await texts("co2");
-    expect(t).toContain("하나가 20코인을 받았어요.");
-    expect(t).toContain("하나가 40코인을 냈어요.");
+    expect(t).toContain("하나 — 20코인 획득");
+    expect(t).toContain("하나 — 40코인 지불");
     // 가방 칸 수(쓴 칸 / 모든 칸)도 줄에는 없어요
     expect(JSON.stringify(await page("co")).match(/\d+ ?\/ ?10\b/), "가방 칸 수").toBeNull();
   },
@@ -149,11 +149,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     for (const who of peopleOf(line("Y54"))) {
       const seen = JSON.stringify(await call(who, "w_msgs", R.open, null));
       for (const no of line("Y54").leak!) expect(says(seen, no), `${who} ${no}`).toBe(false);
-      expect(seen.includes("건너뛰었어요"), `${who} 건너뛴 까닭`).toBe(false);
+      expect(seen.includes("건너뜀"), `${who} 건너뛴 까닭`).toBe(false);
       expect(JSON.stringify(await inner(who, "select body from app.w_messages")).includes("CANARY-FLAG"), `${who} 표 직접`).toBe(false);
     }
     const g = (await texts("member1")).slice(-3);
-    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "목록 설정에 없는 게시판이라 열지 않고 건너뛰었어요", "목록에 없는 퀘스트라 건너뛰었어요"]);
+    expect(g).toEqual(['플래그 "CANARY-FLAG" 켜짐 (세계 전체)', "목록 설정에 없는 게시판 — 열기 건너뜀", "목록에 없는 퀘스트 — 건너뜀"]);
     expect((await texts("member2")).slice(-3)).toEqual(g);
     if (live) for (const s of await sentAll(sql)) if (!s.topic.endsWith(":g")) expect(JSON.stringify(s.payload).includes("CANARY-FLAG"), s.topic).toBe(false);
   },
@@ -246,7 +246,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       await sql`insert into app.w_room_chars (room_id, character_id, added_at) values (${R.open}, ${P.one}, now()) on conflict do nothing`;
       const [p, out] = await Promise.all([press("co2", "e-on", P.two), call("member1", "w_room_chars", R.open, { remove: [P.one] }, key())]);
       expect([p.ok, out.ok], JSON.stringify([p, out])).toEqual([true, true]);
-      const order = (await sql`select body from app.w_messages where room_id = ${R.open} and (body like '%모두 켜기%' or body like '%나갔어요%') order by seq desc limit 2`).map((r) => r.body as string).reverse();
+      const order = (await sql`select body from app.w_messages where room_id = ${R.open} and (body like '%모두 켜기%' or body like '%퇴장%') order by seq desc limit 2`).map((r) => r.body as string).reverse();
       const pressedFirst = order[0]!.includes("모두 켜기");
       expect(await flags(), `${i}: ${order.join(" → ")}`).toEqual(pressedFirst ? [`f-c@${P.one}`, `f-c@${P.two}`] : [`f-c@${P.two}`]);
     }
@@ -271,7 +271,7 @@ describe("일어나는 일 블록 — 진짜 문으로", () => {
     expect((await state(P.one))!.hp).toBe(45);
     expect((await state(P.two))?.hp ?? 100, "두울은 처음 100에서 +5(끝 100)").toBe(100);
     expect((await state(P.dead))?.hp ?? null, "사망은 안 받아요").not.toBe(105);
-    expect((await texts("guest")).slice(-2)).toEqual(["하나 체력 −10 (40 / 100)", "하나 체력 +5 (45 / 100)"]); // 이미 꽉 찬 두울은 바뀐 것이 없어 줄에서 빠져요
+    expect((await texts("guest")).slice(-2)).toEqual(["하나 — 체력 −10 (40 / 100)", "하나 — 체력 +5 (45 / 100)"]); // 이미 꽉 찬 두울은 바뀐 것이 없어 줄에서 빠져요
   });
 
   it("얻기: 아이템 1d3 · 같은 방 전원 — 카드 하나 · 사람마다 따로 굴려요", async () => {
@@ -295,8 +295,8 @@ describe("일어나는 일 블록 — 진짜 문으로", () => {
     await good<RunDone>("co", "w_press", R.open, "e-l", P.one, key());
     expect((await bagOf(P.one)).map(([i]) => i)).toEqual([I.kit, I.power, I.knife, I.herb]);
     expect((await sql`select id from app.w_effects where character_id = ${P.one} order by id`).map((r) => r.id)).toEqual(["x-odd"]);
-    expect((await texts("co")).slice(-2)).toEqual(["하나가 붕대 10개를 잃었어요.", "하나가 쇠파이프 1개를 잃었어요."]);
-    expect((await texts("member1")).at(-1), "없는 것은 GM에게만").toMatch(/건너뛰었어요|가진 것이 없어/);
+    expect((await texts("co")).slice(-2)).toEqual(["하나 — 붕대 10개 잃음", "하나 — 쇠파이프 1개 잃음"]);
+    expect((await texts("member1")).at(-1), "없는 것은 GM에게만").toMatch(/건너뜀|가진 것 없음/);
   });
 
   it("받을 사람 정하기: 기다리는 카드 · GM이 정해도 돼요 · 강제로 끝내면 '끝난 진행'", async () => {

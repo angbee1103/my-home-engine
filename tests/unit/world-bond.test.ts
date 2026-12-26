@@ -58,8 +58,8 @@ describe("유대", () => {
     const m = map(...["a", "b", "c", "d"].map((x) => sheet(x)));
     const got = bondAll(m, kit, ["a", "b", "c", "d", "a", "zz"], 5);
     expect(got.length).toBe(6);
-    expect(bondLines(got, (x) => x, kit)).toEqual(["a · b · c · d — 서로의 유대가 +5씩 바뀌었어요"]);
-    expect(bondLines(bondAll(map(sheet("a", { bonds: { b: 28 } }), sheet("b", { bonds: { a: 28 } })), kit, ["a", "b"], 5), (x) => x, kit)).toEqual(['a · b 유대 +5 (33) · "믿음"이 됐어요 · 협동 스킬 "등 맞대기"가 열렸어요']);
+    expect(bondLines(got, (x) => x, kit)).toEqual(["a · b · c · d — 서로의 유대 +5"]);
+    expect(bondLines(bondAll(map(sheet("a", { bonds: { b: 28 } }), sheet("b", { bonds: { a: 28 } })), kit, ["a", "b"], 5), (x) => x, kit)).toEqual(['a · b 유대 +5 (33) · "믿음" 달성 · 협동 스킬 "등 맞대기" 해금']);
     const s = sheet("a", { bonds: { b: 12, c: 40 } });
     expect([bondTop(s, ["a", "b"], kit), bondTop(s, ["b", "c"], kit), bondTop(s, ["a"], kit), bondTop(s, [], kit)]).toEqual([12, 40, null, null]);
     // 끈 세계에서는 0이 아니라 "모름" — "N 이하" 조건도 안 맞아요
@@ -173,6 +173,6 @@ describe("뽑기", () => {
     expect(readFlow("vote", card)).toBeNull();
   });
   it("글: 천장 · 확률", () => {
-    expect([UT.draw.left(1, "x"), UT.draw.left(7, "x"), UT.draw.p(0.001), UT.draw.p(5.8)]).toEqual(["다음 한 번은 꼭 나와요 (x)", "천장까지 7번 남았어요 (x)", "0.01% 미만", "5.8%"]);
+    expect([UT.draw.left(1, "x"), UT.draw.left(7, "x"), UT.draw.p(0.001), UT.draw.p(5.8)]).toEqual(["다음 한 번은 확정 (x)", "천장까지 7번 남음 (x)", "0.01% 미만", "5.8%"]);
   });
 });

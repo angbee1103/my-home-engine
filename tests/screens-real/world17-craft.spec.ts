@@ -127,7 +127,7 @@ test("제작창: 목록 → 재료로 찾기 → 만들기(결과 글 · 방 줄
   await dump.getByTestId("craft-make").click();
   await expect(dump.getByTestId("craft-res")).toContainText(/성공|실패/);
   await expect(dump).toContainText("밀가루 4/2");
-  await expect(log(c.page)).toContainText(/이슬이 만두 2개를 만들었어요|이슬의 제작이 실패했어요/);
+  await expect(log(c.page)).toContainText(/이슬 — 만두 2개 제작 완료|이슬 — 제작 실패/);
   await shot(m.page, "03-craft-res");
   // 굴림의 셈은 누른 사람의 창에만
   await expect(log(c.page)).not.toContainText("1D10 (");
@@ -176,7 +176,7 @@ test("걸리는 제작: 만드는 중 → 다 되면 새로 고침 없이 딱지
   await pane(m.page, "craft").getByTestId("craft-tab-job").click();
   await pane(m.page, "craft").getByTestId("craft-take").click();
   await expect(m.page.getByTestId("sys-badge")).toHaveCount(0);
-  await expect(log(m.page)).toContainText("이슬이 말린 버섯 3개를 받았어요");
+  await expect(log(m.page)).toContainText("이슬 — 말린 버섯 3개 수령");
   // 새벽의 주인에게 종 — 누군가 그 세계를 열 때(이슬의 화면을 새로 열어요 · 새벽이 그 세계를 보고 있던 표시가 사라질 만큼 지났어요)
   await expect
     .poll(
@@ -202,7 +202,7 @@ test("키우기창: 심기 → 돌보기 → (시간 당기기) → 거두기 �
   await first.getByTestId("farm-seed").selectOption({ label: await first.getByTestId("farm-seed").locator("option").filter({ hasText: "감자" }).first().innerText() });
   await shot(m.page, "07-farm-empty");
   await first.getByTestId("farm-plant").click();
-  await expect(log(m.page)).toContainText("이슬이 감자를 심었어요");
+  await expect(log(m.page)).toContainText("이슬 — 감자 심음");
   const pot = await rowOf(p, "plot", "감자");
   await expect(pot.getByTestId("farm-reap")).toBeDisabled();
   await pot.getByTestId("farm-care").click();
@@ -211,7 +211,7 @@ test("키우기창: 심기 → 돌보기 → (시간 당기기) → 거두기 �
   await p.getByTestId("farm-tab-ani").click();
   const pen = await rowOf(p, "plot", "1");
   await pen.getByTestId("farm-plant").click();
-  await expect(log(m.page)).toContainText("이슬이 가축 칸에 닭을 넣었어요");
+  await expect(log(m.page)).toContainText("이슬 — 가축 칸에 닭 넣음");
   await open(g.page);
   await door(g.page, "w_lab", [hall, "ripe", null]);
   await open(m.page);
@@ -220,7 +220,7 @@ test("키우기창: 심기 → 돌보기 → (시간 당기기) → 거두기 �
   const ripe = await rowOf(p, "plot", "감자");
   await shot(m.page, "09-farm-ripe");
   await ripe.getByTestId("farm-reap").click();
-  await expect(log(m.page)).toContainText(/이슬이 감자를 거뒀어요 · 감자 ×\d/);
+  await expect(log(m.page)).toContainText(/이슬 — 감자 수확 · 감자 ×\d/);
   await expect(ripe.getByTestId("farm-reap")).toBeDisabled();
   await ripe.getByTestId("farm-clear").click();
   await expect(ripe.getByTestId("farm-clear-go")).toHaveText(/비우기/);

@@ -107,7 +107,7 @@ describe("짓기", () => {
     expect(newEntries(b, kit, entries, "bench", 0, 1)).toEqual(["벌써 열림", "앉기"]);
     const got = doBuild(b, kit, F("bench"), "a", "box", [st("s1", "wood", 3)], entries, say);
     expect([got.lv, got.store.map((r) => r.n), b.sheets.get("a")!.money, b.sheets.get("a")!.bag.map((r) => r.n), facLv(kit, "bench", "market")]).toEqual([2, [1], 5, [5, 5], 2]);
-    expect(b.out.lines.map((l) => [l.scope, l.text])).toEqual([["room", '하나가 작업대를 2레벨로 올렸어요 · grade_prob · 새 진입 "무기 손질"이 열렸어요']]);
+    expect(b.out.lines.map((l) => [l.scope, l.text])).toEqual([["room", '하나 — 작업대 2레벨 달성 · grade_prob · 새 진입 "무기 손질" 해금']]);
     const b2 = boardOf();
     doBuild(b2, kitOf(), F("bench"), "a", "inv", [], [], say);
     expect(b2.sheets.get("a")!.bag.map((r) => [r.item, r.n])).toEqual([["iron", 3], ["wood", 5]]);
@@ -117,7 +117,7 @@ describe("짓기", () => {
     const e = (hide: string, open = "bench") => readEntry({ id: "e1", place_id: "market", name: "앉기", kind: "facility", ord: 0, rev: 1, data: { open, hide, blocks: [{ id: "x", t: "text", v: { body: [{ t: "의자가 삐걱인다." }] } }] } });
     const chip = (k: Kit, x: ReturnType<typeof e>) => chipsFor(boardOf(), k, [x], "a").map((c) => c.lock);
     const built = () => kitOf(baseOf({ "bench@market": 1 }));
-    expect([chip(kitOf(), e("lock")), chip(kitOf(), e("hide")), chip(built(), e("lock")), chip(kitOf(), e("lock", "ghost"))]).toEqual([["작업대를 아직 안 지었어요"], [], [null], ["지금은 쓸 수 없는 시설이에요"]]);
+    expect([chip(kitOf(), e("lock")), chip(kitOf(), e("hide")), chip(built(), e("lock")), chip(kitOf(), e("lock", "ghost"))]).toEqual([["작업대 — 아직 짓지 않음"], [], [null], ["지금은 사용할 수 없는 시설"]]);
     expect(press(boardOf(), kitOf(), e("hide"), "a", null)).toMatchObject({ ok: false, why: "entry_gone" });
     const b = boardOf();
     expect(press(b, built(), e("lock"), "a", null).ok).toBe(true);
@@ -156,7 +156,7 @@ describe("공동 창고 — 가방과 같은 규칙", () => {
 
 describe("글 — 조사 · 쉼표", () => {
   it("이름의 받침에 맞춰 붙어요 · 부탁 · 기록", () => {
-    expect([ET.line.built("하람", "의무실", 1, "", []), ET.ask.head("build", "하나", "텃밭", 2), ET.ask.head("take", "하람", "고철", 3), ET.entry.none("텃밭")]).toEqual(["하람이 의무실을 지었어요", "[승인] 하나가 텃밭을 2레벨로 올리려고 해요", "[승인] 하람이 공동 창고에서 고철 ×3을 꺼내려고 해요", "텃밭을 아직 안 지었어요"]);
-    expect(ET.store.did1("pay", [{ n: "나무", c: 2 }], "화로")).toBe("화로 비용으로 나무 ×2를 썼어요");
+    expect([ET.line.built("하람", "의무실", 1, "", []), ET.ask.head("build", "하나", "텃밭", 2), ET.ask.head("take", "하람", "고철", 3), ET.entry.none("텃밭")]).toEqual(["하람 — 의무실 건설 완료", "[승인] 하나 — 텃밭 2레벨 상승 요청", "[승인] 하람 — 공동 창고에서 고철 ×3 꺼내기 요청", "텃밭 — 아직 짓지 않음"]);
+    expect(ET.store.did1("pay", [{ n: "나무", c: 2 }], "화로")).toBe("화로 비용으로 나무 ×2 사용");
   });
 });

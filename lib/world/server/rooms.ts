@@ -4,7 +4,6 @@ import type { Tx } from "@/lib/server/db";
 import { NOT_FOUND, type DoorCtx } from "@/lib/server/door";
 import type { Fail } from "@/lib/data/types";
 import { isIdLike } from "@/lib/server/ids";
-import { josa } from "@/lib/text/josa";
 import { gmSide, readRoom } from "../can";
 import { memberish } from "@/lib/auth/can";
 import type { CharBody, RoomMode } from "../keys";
@@ -80,8 +79,8 @@ export async function peekRoom(ctx: DoorCtx, id: unknown, known?: RoomLock["w"],
   };
 }
 
-/** "박웅 · 천현월이" — 여러 이름 뒤의 조사는 마지막 이름의 받침으로 */
-export const namesJosa = (names: readonly string[], pair: Parameters<typeof josa>[1]): string => names.join(" · ") + josa(names[names.length - 1] ?? "", pair);
+/** 여러 이름을 한 줄에 */
+export const namesOf = (names: readonly string[]): string => names.join(" · ");
 
 /**
  * 주인이 빠진 캐릭터를 방에서 빼고(진행 중인 방에는 한 줄) · 그 사람이 만든 방은 GM 쪽이 맡게 해요(D6a 10-7).
@@ -99,7 +98,7 @@ export async function leaveRooms(ctx: RegroupCtx & { tx: Tx }, memberId: string,
     const worlds = (await tx`select distinct world_id from app.w_characters where id = any(${charIds as string[]}) order by world_id`) as unknown as Raw[];
     for (const w of worlds) await cut(tx, { world: w.world_id as string });
     await dropRoomNotes(tx, rows.map((r) => r.id as string), [memberId]);
-    for (const r of rows) if (r.done_at === null) await sysLine(tx, r.id as string, now, PT.line.left(namesJosa(r.names as string[], "이/가")));
+    for (const r of rows) if (r.done_at === null) await sysLine(tx, r.id as string, now, PT.line.left(namesOf(r.names as string[])));
     regroupLater(ctx, rows.filter((r) => r.done_at === null).map((r) => r.id as string)); // 기다리던 판정 · 투표를 남은 사람으로 바로 다시 세요
   }
   await tx`update app.w_rooms set made_by = null where made_by = ${memberId} ${world === undefined ? tx`` : tx`and world_id = ${world}`}`;

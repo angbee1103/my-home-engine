@@ -77,7 +77,7 @@ describe("퀘스트 · 교육 · 게시판 읽기(시안 KD.qs · KD.tr 열쇠 �
   it("완수 조건의 글 — 보일 글이 있으면 그대로 · 플래그는 이름을 안 적어요", () => {
     const x = { item: () => "붕대", place: () => "쉼터", stat: () => "힘" };
     const g = (k: string, t = "") => goalText({ k, x: "z", c: 2, t } as never, x);
-    expect([g("give"), g("place"), g("roll"), g("flag"), g("flag", "문 열기")]).toEqual(["붕대 ×2 건네기", "쉼터 가 보기", "힘 판정 성공하기", "이야기를 진행해요", "문 열기"]);
+    expect([g("give"), g("place"), g("roll"), g("flag"), g("flag", "문 열기")]).toEqual(["붕대 ×2 건네기", "쉼터 가 보기", "힘 판정 성공하기", "이야기 진행", "문 열기"]);
   });
 });
 
@@ -156,8 +156,8 @@ describe("받기 · 진행도 · 완료", () => {
     expect([a.money, a.bag.map((x) => [x.item, x.n]), a.bars.hp, a.favor, rowOf(a, "q-band")]).toEqual([130, [["candy", 2]], 60, { doc: 20 }, { ...got(), st: "done", n: 1, day: "r:2026-12-22" }]);
     const t = texts(b);
     expect(t.filter((x) => x.includes("호감도"))).toEqual([expect.stringMatching(/^\[a\] 의사 호감도 \+20 \(20\)/)]);
-    expect(t).toContain('[gm] 하나 — 퀘스트 "붕대 배달"을 이미 받아서 건너뛰었어요');
-    expect(t).toContain('[gm] 하나 — 퀘스트 "순찰"을 받지 않아서 완료 처리를 건너뛰었어요');
+    expect(t).toContain('[gm] 하나 — 퀘스트 "붕대 배달" 이미 보유, 건너뜀');
+    expect(t).toContain('[gm] 하나 — 퀘스트 "순찰" 미보유, 완료 처리 건너뜀');
   });
   it("받을 사람을 정하는 블록이면 기다려요 · 꺼진 시스템 · 없는 퀘스트는 묻지 않고 지나가요", () => {
     const e = entry([{ id: "g", t: "quest", v: { mode: "give", quest: "q-band", to: "picked" } }]);
@@ -167,10 +167,10 @@ describe("받기 · 진행도 · 완료", () => {
     expect(b.out.lines.at(-1)!.card).toMatchObject({ act: "quest", head: "[퀘스트] 붕대 배달", st: "wait" });
     const off = boardOf({}, { sys: { ...readSys(null), quest: false } });
     press(off, kitOf(), e, "a");
-    expect([off.run, texts(off).at(-1)]).toEqual([null, "[gm] 퀘스트 시스템이 꺼져 있어서 건너뛰었어요"]);
+    expect([off.run, texts(off).at(-1)]).toEqual([null, "[gm] 퀘스트 시스템 꺼짐 — 건너뜀"]);
     const none = boardOf();
     press(none, kitOf(), entry([{ id: "g", t: "quest", v: { mode: "give", quest: "nope", to: "picked" } }]), "a");
-    expect([none.run, texts(none).at(-1)]).toEqual([null, "[gm] 목록에 없는 퀘스트라 건너뛰었어요"]);
+    expect([none.run, texts(none).at(-1)]).toEqual([null, "[gm] 목록에 없는 퀘스트 — 건너뜀"]);
   });
   it("보상 물건이 가방에 안 들어가면 받을 것에 · 걸어 둔 교환 · 장착한 것은 건네지지 않아요", () => {
     const kit = kitOf({ rules: { ...RULES, bag: 1 } });
@@ -180,7 +180,7 @@ describe("받기 · 진행도 · 완료", () => {
     finishQuest(b, kit, noRun(q.n, "a", NOW), "", q, ["a"]);
     const a = b.sheets.get("a")!;
     expect([a.bag.map((x) => [x.id, x.n]), a.claims.map((c) => [c.item, c.n, c.src])]).toEqual([[["w", 1], ["r1", 1]], [["candy", 2, "reward"]]]);
-    expect(texts(b)).toContain("[a] 하나의 가방이 가득 차서 사탕 2개를 받을 것에 맡아 뒀어요.");
+    expect(texts(b)).toContain("[a] 하나 — 가방 가득 참, 사탕 2개 받을 것에 보관");
   });
   it("받을 때 이미 그 장소면 바로 채워져요 · 조건 '퀘스트 상태'(안 받음 · 받음 · 완료)", () => {
     const b = boardOf({}, { place: "pl-b" });
@@ -285,7 +285,7 @@ describe("게시판", () => {
     const b = boardOf();
     press(b, kitOf(), entry([{ id: "x", t: "board", v: { board: "bd" } }, { id: "y", t: "board", v: { board: "nope" } }]), "a");
     expect(cards(b, "board")).toEqual([{ v: 1, t: "board", board: "bd", name: "알림판", place: "pl-a", by: "a" }]);
-    expect([b.run, texts(b).at(-1)]).toEqual([null, "[gm] 목록 설정에 없는 게시판이라 열지 않고 건너뛰었어요"]);
+    expect([b.run, texts(b).at(-1)]).toEqual([null, "[gm] 목록 설정에 없는 게시판 — 열기 건너뜀"]);
   });
 });
 
@@ -316,13 +316,13 @@ describe("교육", () => {
     doEdu(b, kitOf(), DOC, T1, "a");
     const a = b.sheets.get("a")!;
     expect([a.stats.s1, a.money, a.acts?.used.train, b.bump.get("t:t1:c:a:r:2026-12-22"), b.counts.get("t:t1:c:a:r:2026-12-22")]).toEqual([5, 90, 1, 0, 1]);
-    expect(texts(b)).toEqual(["하나가 의사에게 교육을 받았어요 · 힘 +2 (−10코인)", "[a] 오늘 남은 횟수 1 / 2번 · 행동 횟수(훈련) 1 썼어요 · 남은 1 / 2"]);
+    expect(texts(b)).toEqual(["하나 — 의사의 교육 완료 · 힘 +2 (−10코인)", "[a] 오늘 남은 횟수 1 / 2번 · 행동 횟수(훈련) 1 사용 · 남은 횟수 1 / 2"]);
     const f = boardOf({ bag: [row("c", "candy", 1)] });
     doEdu(f, kitOf({ roll: () => 1 }), DOC, T2, "a");
     const s = f.sheets.get("a")!;
     expect([s.stats.s1, s.bag, s.acts?.used.train]).toEqual([3, [], 1]);
     expect(cards(f, "judge")).toEqual([expect.objectContaining({ st: "done", res: "fail", label: "힘", dc: 20 })]);
-    expect(texts(f)).toContain('하나가 의사에게 "시험" 교육을 받았지만 이번에는 늘지 않았어요 (사탕 −1)');
+    expect(texts(f)).toContain('하나 — 의사의 "시험" 교육 실패 · 변화 없음 (사탕 −1)');
   });
   it("[교육 열기] 카드 · MPC 진입의 끝에 퀘스트 창(이미 창을 여는 블록이 있으면 안 붙어요)", () => {
     const b = boardOf();

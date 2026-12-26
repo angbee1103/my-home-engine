@@ -88,8 +88,8 @@ test("주기: 고른 물건의 [주기] · [+] 메뉴의 주기 · 교환 — �
   await expect(b.page.getByTestId("give-n")).toContainText("2");
   await shot(b.page, "01-give-form");
   await b.page.getByTestId("give-go").click();
-  await expect(toast(b.page)).toContainText("물결에게 붕대 2개를 건넸어요");
-  for (const p of [a, b, v]) await expect(p.page.getByTestId("log")).toContainText("조약돌이 물결에게 붕대 2개를 건넸어요.");
+  await expect(toast(b.page)).toContainText("물결에게 붕대 2개 전달 완료");
+  for (const p of [a, b, v]) await expect(p.page.getByTestId("log")).toContainText("조약돌 → 물결 — 붕대 2개 전달");
   expect(await count(a.page, "물결", "붕대")).toBe(before + 2);
   // [+] › 주기 · 교환 — 가방 목록부터 · 주고받을 수 없는 물건은 못 골라요
   await b.page.getByTestId("more").click();
@@ -98,7 +98,7 @@ test("주기: 고른 물건의 [주기] · [+] 메뉴의 주기 · 교환 — �
   await shot(b.page, "02-give-list");
   const seal = b.page.getByTestId("give-list").locator("li", { hasText: "입김 확인 도장" });
   for (let i = 0; i < 4 && !(await seal.count()); i++) await b.page.getByTestId("give-box").getByRole("button", { name: "다음 쪽" }).click();
-  await expect(seal).toContainText("주고받을 수 없는 물건이에요");
+  await expect(seal).toContainText("양도 불가 물건");
   await expect(seal.getByRole("button", { name: /주기$/ })).toBeDisabled();
   await b.page.keyboard.press("Escape");
   await expect(b.page.getByTestId("give-box")).not.toBeVisible();
@@ -115,7 +115,7 @@ test("교환: 카드는 두 사람 · GM에게만 · 건 물건은 잠기고 · 
   await b.page.getByTestId("trade-want").fill("맑은 물 하나");
   await shot(b.page, "03-trade-form");
   await b.page.getByTestId("give-go").click();
-  await expect(toast(b.page)).toContainText("물결에게 교환을 신청했어요");
+  await expect(toast(b.page)).toContainText("물결에게 교환 신청");
   for (const p of [g, a, b]) await expect(card(p.page)).toContainText("맑은 물 하나");
   await expect(v.page.getByTestId("log").getByTestId("trade-card")).toHaveCount(0);
   await expect(card(g.page).getByRole("button")).toHaveCount(0);
@@ -124,7 +124,7 @@ test("교환: 카드는 두 사람 · GM에게만 · 건 물건은 잠기고 · 
   await shot(a.page, "04-card-to");
   // 건 쪽의 가방: 잠긴 개수 · 취소 단추(고른 칸이 그대로 열려 있어요 — 다시 누르면 닫혀요)
   await expect(b.page.getByTestId("picked")).toBeVisible();
-  await expect(b.page.getByTestId("held")).toContainText("1개는 교환을 기다리는 중이라 잠겨 있어요");
+  await expect(b.page.getByTestId("held")).toContainText("1개는 교환 대기 중 — 잠김");
   await expect(b.page.getByTestId("held-cancel")).toContainText("물결");
   await shot(b.page, "05-held");
   // 수락 — 맑은 물 1개를 돌려줘요
@@ -133,7 +133,7 @@ test("교환: 카드는 두 사람 · GM에게만 · 건 물건은 잠기고 · 
   await a.page.getByTestId("trade-pick-list").getByRole("radio", { name: /맑은 물/ }).click();
   await shot(a.page, "06-pick");
   await a.page.getByTestId("trade-pick-go").click();
-  await expect(toast(a.page)).toContainText("교환했어요");
+  await expect(toast(a.page)).toContainText("교환 완료");
   for (const p of [g, a, b]) {
     await expect(card(p.page).getByTestId("trade-st")).toHaveText("교환 완료");
     await expect(p.page.getByTestId("log")).toContainText("교환 완료 — 조약돌의 붕대 1개 ↔ 물결의 맑은 물 1개");
@@ -157,7 +157,7 @@ test("받을 것: 가방이 가득일 때 맡아 두고 · 자리를 비우면 [
   await g.page.getByTestId("lab").scrollIntoViewIfNeeded();
   await g.page.getByTestId("lab-claim").click();
   await expect(toast(g.page)).toContainText("받을 것으로");
-  await expect(a.page.getByTestId("log")).toContainText("받을 것에 맡아 뒀어요");
+  await expect(a.page.getByTestId("log")).toContainText("받을 것에 보관");
   await expect(g.page.getByTestId("claims-open")).toBeVisible();
   await expect(a.page.getByTestId("claims-open")).toContainText("받을 것");
   await a.page.getByTestId("claims-open").click();
@@ -167,20 +167,20 @@ test("받을 것: 가방이 가득일 때 맡아 두고 · 자리를 비우면 [
   await shot(a.page, "08-claims");
   // 가득이라 못 받아요 → 돌멩이를 버려 자리를 만들고 받아요
   await row("낡은 열쇠").getByTestId("claim-take").click();
-  await expect(toast(a.page)).toContainText("가방에 자리가 모자라요");
+  await expect(toast(a.page)).toContainText("가방 자리 부족");
   await a.page.keyboard.press("Escape");
   const stones = (await door<{ bag: { id: string; n: string; c: number }[] }>(a.page, "w_bag", [id["물결"]], false)).bag.filter((x) => x.n === "돌멩이").slice(0, 2);
   for (const s of stones) await door(a.page, "w_item_drop", [hall, id["물결"], s.id, 1]);
   await open(a.page);
   await a.page.getByTestId("claims-open").click();
   await row("낡은 열쇠").getByTestId("claim-take").click();
-  await expect(toast(a.page)).toContainText("낡은 열쇠 1개를 받았어요");
+  await expect(toast(a.page)).toContainText("낡은 열쇠 1개 획득");
   await expect(row("낡은 열쇠")).toHaveCount(0);
   // 버리기는 묻고
   await row("돌멩이").getByRole("button", { name: /버리기/ }).click();
   await shot(a.page, "09-claim-drop");
   await a.page.getByTestId("claim-drop-go").click();
-  await expect(toast(a.page)).toContainText("버렸어요");
+  await expect(toast(a.page)).toContainText("버림");
   await expect(row("돌멩이")).toHaveCount(0);
   // GM 쪽은 보기만
   await open(g.page);

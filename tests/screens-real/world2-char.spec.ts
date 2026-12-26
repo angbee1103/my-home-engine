@@ -84,7 +84,7 @@ test("준비: 세계형 켜기 · 게시판 · 세계 · 캐릭터 규칙(승인
   await page.getByTestId("world-start").click();
   await page.getByTestId("admin-ask-ok").click();
   await expect(toast(page)).toContainText("진행 중으로 바꿨어요");
-  await expect(page.getByTestId("world-intro")).toContainText("승인을 기다리는 캐릭터가 없어요");
+  await expect(page.getByTestId("world-intro")).toContainText("승인 대기 중인 캐릭터 없음");
   expect(w.csp).toEqual([]);
   expect(w.errors).toEqual([]);
 });
@@ -92,7 +92,7 @@ test("준비: 세계형 켜기 · 게시판 · 세계 · 캐릭터 규칙(승인
 test("만들기: 주의사항 → 단계 → 저절로 저장 → 새로 고쳐도 이어서 → 승인 신청", async ({ browser }) => {
   const { page, w } = await person(browser, M2);
   await page.goto(`/b/${board}?w=${world}`);
-  await expect(page.getByTestId("world-intro")).toContainText("GM 승인이 필요해요");
+  await expect(page.getByTestId("world-intro")).toContainText("GM 승인이 필요한 세계");
   await shot(page, "05-join");
   await page.getByTestId("world-intro").getByRole("link", { name: "참여하기" }).click();
   const notice = page.getByTestId("world-notice");
@@ -154,13 +154,13 @@ test("만들기: 주의사항 → 단계 → 저절로 저장 → 새로 고쳐�
   await expect(page.getByTestId("char-preview").getByRole("img", { name: "해무 사진" })).toHaveAttribute("style", /background-image/);
   await shot(page, "10-confirm");
   await page.getByTestId("char-submit").click();
-  await expect(toast(page)).toContainText("해무를 만들었어요 · GM 승인을 기다려요");
+  await expect(toast(page)).toContainText("해무 생성 완료 · GM 승인 대기 중");
   await expect(page.getByTestId("char-state")).toContainText("GM 승인 기다림");
   await shot(page, "11-waiting");
   const url = page.url();
   await page.goto(`/b/${board}?w=${world}`);
   await expect(page.getByTestId("world-card")).toContainText("승인 기다림");
-  await expect(page.getByTestId("world-intro")).toContainText("승인을 기다리고 있어요");
+  await expect(page.getByTestId("world-intro")).toContainText("승인 대기 중");
 
   // 남에게는 없는 주소 — 홈 주인에게도 · 받은 답 어디에도 이름이 없어요
   const o = await person(browser, OWNER);
@@ -183,7 +183,7 @@ test("GM: 알림 → 승인 목록 → 이유를 적어 거절 → 고쳐서 다
   await expect(g.page.getByTestId("char-waiting")).toContainText("해무");
   await shot(g.page, "12-gm-tab");
   await g.page.getByTestId("char-waiting").getByRole("link", { name: "보기" }).click();
-  await expect(g.page.getByTestId("char-view")).toContainText("은행잎 님이 참여를 신청했어요");
+  await expect(g.page.getByTestId("char-view")).toContainText("은행잎 님의 참여 신청");
   await g.page.getByTestId("char-tab-stat").click();
   await shot(g.page, "13-gm-view");
   await g.page.getByTestId("char-reject-open").click();
@@ -191,12 +191,12 @@ test("GM: 알림 → 승인 목록 → 이유를 적어 거절 → 고쳐서 다
   await g.page.getByTestId("char-reject-why").fill("이 섬에는 등대지기가 없어요. 배경만 바꿔 주세요");
   await shot(g.page, "14-reject");
   await g.page.getByTestId("char-reject-go").click();
-  await expect(toast(g.page)).toContainText("해무를 거절했어요");
+  await expect(toast(g.page)).toContainText("해무 거절 완료");
 
   const m = await person(browser, M2);
   await m.page.goto("/");
   await m.page.getByRole("button", { name: /^알림/ }).first().click();
-  await expect(m.page.getByTestId("bell-line").filter({ hasText: "거절됐어요" })).toHaveCount(1);
+  await expect(m.page.getByTestId("bell-line").filter({ hasText: "신청 거절" })).toHaveCount(1);
   await m.page.goto(intro("mine"));
   await expect(m.page.getByTestId("my-char")).toContainText("등대지기가 없어요");
   await shot(m.page, "15-rejected");
@@ -208,7 +208,7 @@ test("GM: 알림 → 승인 목록 → 이유를 적어 거절 → 고쳐서 다
   await m.page.getByTestId("char-next").click();
   await m.page.getByTestId("char-step-ok").click();
   await m.page.getByTestId("char-submit").click();
-  await expect(toast(m.page)).toContainText("해무림을 만들었어요");
+  await expect(toast(m.page)).toContainText("해무림 생성 완료");
 
   await g.page.goto(intro("gm"));
   // 스킬 효과를 붙이기 전에는 [승인]이 막혀요(W7-⑤) → [보기]에서 붙이면 열려요
@@ -220,12 +220,12 @@ test("GM: 알림 → 승인 목록 → 이유를 적어 거절 → 고쳐서 다
   await g.page.getByTestId("eff-k").selectOption("hp");
   await g.page.getByTestId("eff-v").fill("5");
   await g.page.getByTestId("skill-set-go").click();
-  await expect(toast(g.page)).toContainText("스킬 효과를 붙였어요");
+  await expect(toast(g.page)).toContainText("스킬 효과 붙이기 완료");
   await g.page.goto(intro("gm"));
   await expect(g.page.getByTestId("char-need")).toHaveCount(0);
   await g.page.getByTestId("char-waiting").getByRole("button", { name: "해무림 승인" }).click();
   await g.page.getByTestId("admin-ask-ok").click();
-  await expect(toast(g.page)).toContainText("해무림을 승인했어요");
+  await expect(toast(g.page)).toContainText("해무림 승인 완료");
   await expect(g.page.getByTestId("char-waiting")).toHaveCount(0);
   await g.page.getByTestId("intro-tab-people").click();
   await expect(g.page.getByTestId("world-intro")).toContainText("해무림");
@@ -238,16 +238,16 @@ test("승인된 캐릭터: 주인은 사진 · 프로필만 고쳐요 · 구경�
   const { page, w } = await person(browser, M2);
   await page.goto(intro("mine"));
   await page.getByTestId("my-char").getByRole("link", { name: "보기" }).click();
-  await expect(page.getByTestId("char-view")).toContainText("이름과 스탯은 바꿀 수 없어요");
+  await expect(page.getByTestId("char-view")).toContainText("이름과 스탯은 변경 불가");
   const url = page.url();
   await page.getByTestId("char-edit").click();
   await page.getByTestId("char-pf-p1").fill("172cm");
   await page.getByTestId("char-edit-save").click();
-  await expect(toast(page)).toContainText("프로필을 고쳤어요");
+  await expect(toast(page)).toContainText("프로필 수정 완료");
   await expect(page.getByTestId("char-view")).toContainText("172cm");
   await shot(page, "18-view");
   await page.getByRole("button", { name: "사진 지우기" }).click();
-  await expect(toast(page)).toContainText("이름 첫 글자로 보여요");
+  await expect(toast(page)).toContainText("이름 첫 글자로 표시");
   await page.getByTestId("char-tab-skill").click();
   // 승인하기 전에 GM이 붙여 둔 효과 · 그림은 주인이 넣어요(W7-⑤)
   await expect(page.getByTestId("skill-view")).toContainText("체력 +5");
@@ -294,7 +294,7 @@ test("세계 전용 멤버가 폰에서: 초대 수락 → 사진 올리기 → 
   await page.getByTestId("world-notice-go").click();
   await page.getByTestId("char-name").fill("해무림");
   await page.getByTestId("char-next").click();
-  await expect(page.getByTestId("char-make")).toContainText("같은 이름의 캐릭터가 있어요");
+  await expect(page.getByTestId("char-make")).toContainText("같은 이름의 캐릭터 있음");
   await page.getByTestId("char-name").fill("길손이");
   await page.getByTestId("char-pic").click();
   const picker = page.locator("dialog[open]");
@@ -331,7 +331,7 @@ test("세계 전용 멤버가 폰에서: 초대 수락 → 사진 올리기 → 
   // 신청 취소 → 초대는 그대로
   await page.getByTestId("char-cancel").click();
   await page.getByTestId("admin-ask-ok").click();
-  await expect(toast(page)).toContainText("참여 신청을 취소했어요");
+  await expect(toast(page)).toContainText("참여 신청 취소 완료");
   await expect(page.getByTestId("world-intro")).toContainText("GM의 초대를 받았어요");
   expect(w.csp).toEqual([]);
   expect(w.errors).toEqual([]);
@@ -342,13 +342,13 @@ test("세계에서 나가기: 표시를 해야 눌려요 · 나가면 캐릭터�
   await page.goto(intro("mine"));
   await page.getByTestId("world-leave").click();
   const ask = page.getByTestId("world-leave-ask");
-  await expect(ask).toContainText("내 캐릭터 해무림이 모두 지워져요");
+  await expect(ask).toContainText("내 캐릭터 해무림 모두 삭제");
   await expect(page.getByTestId("world-leave-go")).toBeDisabled();
   await ask.getByRole("checkbox").check();
   if (process.env.SHOTS) await page.waitForTimeout(500);
   await shot(page, "27-phone-leave");
   await page.getByTestId("world-leave-go").click();
-  await expect(toast(page)).toContainText(`"${worldName}"에서 나갔어요`);
+  await expect(toast(page)).toContainText(`"${worldName}"에서 퇴장 완료`);
   await page.goto(`/b/${board}?w=${world}`);
   await expect(page.getByRole("link", { name: "참여하기" })).toBeVisible();
   await expect(page.getByTestId("world-intro")).toContainText("0 / 10명");

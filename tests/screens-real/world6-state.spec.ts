@@ -133,7 +133,7 @@ test("연습 물건을 받아서 쓰기 · 장착 · 해제 · 버리기 — 보
     await see(p.page, "물결");
     await expect(bar(p.page, "hp")).toHaveAttribute("aria-valuenow", "70");
     await expect(bar(p.page, "pol")).toHaveAttribute("aria-valuenow", "20");
-    await expect(p.page.getByTestId("log")).toContainText("물결이 썩은 만두를 사용했어요. 억지로 삼켰다 · 체력 −30 (70 / 100) · 안개 +20 (20 / 100)");
+    await expect(p.page.getByTestId("log")).toContainText("물결 — 썩은 만두 사용 · 억지로 삼켰다 · 체력 −30 (70 / 100) · 안개 +20 (20 / 100)");
   }
   // 다른 사람에게 쓰기
   await b.page.evaluate(() => 0);
@@ -176,24 +176,24 @@ test("연습 물건을 받아서 쓰기 · 장착 · 해제 · 버리기 — 보
 
   // 버리기 — 개수를 고르고 · 되묻고
   await choose(a.page, "약초");
-  await expect(a.page.getByTestId("picked")).toContainText("직접 쓰지 않고");
+  await expect(a.page.getByTestId("picked")).toContainText("제작하거나 건넬 때");
   await expect(a.page.getByTestId("item-go")).toHaveCount(0);
   await a.page.getByTestId("item-drop").click();
   await a.page.getByRole("button", { name: "하나 늘리기" }).click();
   await shot(a.page, "14-drop");
   await a.page.getByTestId("drop-go").click();
-  await expect(toast(a.page)).toContainText("약초 2개를 버렸어요");
+  await expect(toast(a.page)).toContainText("약초 2개 버림");
   await expect(a.page.getByTestId("bag").getByRole("button", { name: /^약초, 8개/ })).toBeVisible();
   // 다음 쪽의 물건 · 못 버리는 물건
   await choose(a.page, "낡은 열쇠");
-  await expect(a.page.getByTestId("picked")).toContainText("버릴 수 없어요");
+  await expect(a.page.getByTestId("picked")).toContainText("버리기 불가");
   await expect(a.page.getByTestId("item-drop")).toHaveCount(0);
   await shot(a.page, "15-page2");
   // 아직 못 쓰는 것 — 물건은 그대로
   await choose(a.page, "응급처치 교본");
   await a.page.getByTestId("item-go").click();
   // 레시피가 아직 없는 세계라(장소 연습실을 안 엶) 배울 것이 없어요 — 책은 안 사라져요(W7-①)
-  await expect(toast(a.page)).toContainText("바뀌는 것이 없어요");
+  await expect(toast(a.page)).toContainText("변화 없음");
   await expect(slot(a.page, "응급처치 교본")).toBeVisible();
 
   // 구경꾼에게 온 것 전부에 가방 속 · 돈 0
@@ -232,7 +232,7 @@ test("프로필 창: 대화 · 상태 · 목록 · 방 관리의 사진을 누�
   const picker = a.page.locator("dialog[open]").last();
   await picker.locator("input[type=file]").setInputFiles({ name: "wave.png", mimeType: "image/png", buffer: solidPng(900, 1200, [70, 110, 140]) });
   await picker.getByRole("button", { name: "넣기", exact: true }).click();
-  await expect(toast(a.page)).toContainText("사진을 바꿨어요");
+  await expect(toast(a.page)).toContainText("사진 변경 완료");
   await expect(pop(a.page), "사진 창을 닫아도 프로필 창은 그대로").toBeVisible();
   await pop(a.page).getByTestId("char-edit").click();
   await pop(a.page).getByTestId("char-pf-p1").fill("169cm");

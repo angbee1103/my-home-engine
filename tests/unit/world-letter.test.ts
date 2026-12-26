@@ -79,9 +79,9 @@ describe("무전", () => {
     expect([garble("아 네", () => 1), garble("…!", () => 1), garble("도와줘", (_a, m) => m)]).toEqual(["▒ ▒", "…!", "도와▒"]);
   });
   it("글: 까닭 · 닿는 곳 · 설정 요약의 조사", () => {
-    expect(CMT.box.why.comm_item("배터리")).toBe("\"배터리\"가 가방에 있어야 보낼 수 있어요.");
-    expect(CMT.box.why.no_money(5, 2, "코인")).toBe("코인이 모자라요 — 보낼 때마다 5코인, 지금 2코인이에요.");
-    expect([CMT.box.far.comm_noitem("무전기"), CMT.box.who("하나")]).toEqual(["무전기가 없는 방", "하나로 보내요"]);
+    expect(CMT.box.why.comm_item("배터리")).toBe('가방에 "배터리"가 있어야 전송 가능.');
+    expect(CMT.box.why.no_money(5, 2, "코인")).toBe("코인 부족 — 전송할 때마다 5코인, 현재 2코인.");
+    expect([CMT.box.far.comm_noitem("무전기"), CMT.box.who("하나")]).toEqual(["무전기가 없는 방", "하나로 전송"]);
     expect([LT.set.say({ when: "pick", m: 30, att: false }), CMT.set.say(S({ lim: "day", day: 3 }))]).toEqual(["보내는 사람이 정함 · 물건 막음", "무전기 · 언제나 · 하루 3번 · 말풍선"]);
   });
 });

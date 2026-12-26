@@ -183,7 +183,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await setRules({ revive: "gm" });
     expect((await take("g-shot", P.dead)).ok, "GM만인 세계에서도 아이템은 돼요").toBe(true);
     expect([await body(P.dead), await hp(P.dead), await count(P.one, "it-shot")]).toEqual(["ok", 50, 1]);
-    expect((await texts("guest")).at(-1)).toContain("세엣 부활했어요 (체력 50)");
+    expect((await texts("guest")).at(-1)).toContain("세엣 부활 (체력 50)");
   },
   Y159: async () => {
     await no(() => back("co"), stop("late"), "살아 있는 캐릭터");
@@ -200,7 +200,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await no(() => back("co"), stop("revive_busy"), "전투 중");
     await sql`delete from app.w_runs`;
     await good("co", "w_revive", R.open, P.one, "self", key());
-    expect([await body(P.one), await hp(P.one), (await texts("guest")).at(-1)]).toEqual(["ok", 50, "하나가 부활했어요. (체력 50)"]);
+    expect([await body(P.one), await hp(P.one), (await texts("guest")).at(-1)]).toEqual(["ok", 50, "하나 — 부활 (체력 50)"]);
     expect((await good<PlayView>("guest", "w_play", W.guest)).chars.find((c) => c.id === P.one)!.body).toBe("ok");
   },
   Y160: async () => {
@@ -286,9 +286,16 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(seen, who).not.toMatch(/sk-secret|비밀 대사/);
     }
     expect(JSON.stringify(await sentAll(sql))).not.toMatch(/sk-secret/);
+    // 시스템 › 스킬 창에서는 까닭과 함께 막혀요
+    expect((await good<BondView>("co", "w_bond", P.one, R.open)).skill!.list.map((k) => k.why)).toEqual(["in_battle"]);
     expect((await view("co")).battle!.mine[0]).toMatchObject({ act: { t: "skill", id: "sk-secret", foes: ["f1"] }, skills: [{ id: "sk-secret", why: null, foes: 1, eff: "체력 −5 · 적 1마리" }] });
     await act("co2", P.two, HIT);
-    expect((await card("guest")).prev.map((l) => l.t).join("\n")).toContain('하나 — 스킬 "sk-secret" · “비밀 대사”');
+    expect((await card("guest")).prev.map((l) => l.t).join("\n")).toContain('하나 — 스킬 "sk-secret" · ');
+    // 결과가 나면 스킬 카드(대사 · 설명)가 먼저, 결과가 든 라운드 카드가 뒤에 — 결과 줄에는 대사가 없어요
+    const seen = (await msgs("guest")).slice(-2);
+    expect(seen.map((l) => l.kind)).toEqual(["skill", "battle"]);
+    expect(seen[0]!.flow).toMatchObject({ t: "skill", name: "sk-secret", say: "비밀 대사", fx: [] });
+    expect(JSON.stringify(seen[1])).not.toContain("비밀 대사");
   },
   Y166: async () => {
     await petOf(P.one);
@@ -311,7 +318,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect([(await me()).used, (await me()).mine.length]).toEqual([0, 1]);
     const got = await made("다섯");
     expect(got, JSON.stringify(got)).toMatchObject({ ok: true });
-    await no(() => made("여섯"), stop("char_full"), "이미 새로 만들었어요");
+    await no(() => made("여섯"), stop("char_full"), "이미 새로 제작 완료");
     // 부활해서 둘이 되어도 둘 다 그대로 · 더는 못 만들어요
     expect((await back("co")).ok).toBe(true);
     expect((await me()).used).toBe(2);
@@ -332,7 +339,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await addBag(sql, "g-shot", P.two, "it-shot", { n: 1, ord: 20 });
     const all = await Promise.all([back("co"), back("member1", P.one, "gm"), back("co"), call("co2", "w_item_use", R.open, P.two, "g-shot", P.one, key())]);
     expect(all.filter((r) => r.ok).length, JSON.stringify(all)).toBe(1);
-    expect([await body(P.one), await hp(P.one), (await texts()).filter((t) => t.includes("부활했어요")).length]).toEqual(["ok", 50, 1]);
+    expect([await body(P.one), await hp(P.one), (await texts()).filter((t) => t.includes("— 부활")).length]).toEqual(["ok", 50, 1]);
     expect(await count(P.two, "it-shot"), "아이템으로 살린 것이 아니면 그대로").toBe(all[3]!.ok ? 0 : 1);
   },
   R48: async () => {
@@ -360,7 +367,7 @@ describe("정답지 — 세계형 W8-①-나", () => {
 describe("상태이상 — 진짜 문으로", () => {
   it("걸기 → 턴마다 깎임 → 겹 → 붕대로 풀림: 상태 칸 · 대화방 줄 · 스탯", async () => {
     await infect(A.bleed);
-    expect([await ails(), await hp(P.one), (await texts("guest")).at(-1)]).toEqual([[[A.bleed, 1, 3]], 100, "하나 출혈에 걸렸어요"]);
+    expect([await ails(), await hp(P.one), (await texts("guest")).at(-1)]).toEqual([[[A.bleed, 1, 3]], 100, "하나 — 출혈"]);
     await infect(A.bleed);
     // 두 번째 누를 때 한 겹이 깎고(−3) 한 겹 더 · 길이는 처음부터(이 진입에서는 안 줄어요)
     expect([await ails(), await hp(P.one)]).toEqual([[[A.bleed, 2, 3]], 97]);
@@ -372,7 +379,7 @@ describe("상태이상 — 진짜 문으로", () => {
     expect(c.face.ails![0]!.eff).toBe("턴마다 체력 −3");
     await good("co", "w_item_use", R.open, P.one, B.band, P.one, key());
     expect((await ails()).map((a) => a[0])).toEqual([A.bone]);
-    expect((await texts("guest")).at(-1)).toContain("출혈이 풀렸어요");
+    expect((await texts("guest")).at(-1)).toContain("출혈 해제");
   });
   it("실제 시간으로 0이 되면 사망 — 다음에 방을 볼 때 그 자리에서 · 걸려 있던 것은 모두 풀려요", async () => {
     await infect(A.poison);
@@ -381,7 +388,7 @@ describe("상태이상 — 진짜 문으로", () => {
     await sql`update app.w_char_ails set until_at = until_at - interval '65 minutes', tick_at = tick_at - interval '65 minutes', auto_at = auto_at - interval '65 minutes'`;
     expect((await view("co2")).late).toBe(true);
     await good("co2", "w_tick", R.open, key());
-    expect([await body(P.one), await hp(P.one), await ails(), (await texts("guest")).at(-1)]).toEqual(["dead", 0, [], "[사망] 하나가 사망했어요. 이 방의 글은 계속 읽을 수 있어요."]);
+    expect([await body(P.one), await hp(P.one), await ails(), (await texts("guest")).at(-1)]).toEqual(["dead", 0, [], "[사망] 하나 — 이 방의 글은 계속 열람 가능."]);
   });
   it("쉬는 세계에서는 안 깎이고 다시 열면 이어서 · 시스템을 끄면 안 보이고 효과도 멈춤 · 다시 켜면 그때부터", async () => {
     await infect(A.poison);

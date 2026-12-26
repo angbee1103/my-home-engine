@@ -130,12 +130,12 @@ test("투표: 익명은 개수만 · 모두 내면 결과 · 알림 설정 창�
   await expect(card(m.page, "vote-card")).toBeVisible();
   await expect(card(m.page, "vote-card")).toContainText("[투표] 어디로 갈까요?");
   await card(c.page, "vote-card").getByTestId("vote-opt-1").click();
-  await expect(card(m.page, "vote-card").getByTestId("vote-count")).toContainText("1 / 2명 냈어요");
+  await expect(card(m.page, "vote-card").getByTestId("vote-count")).toContainText("1 / 2명 투표 완료");
   await expect(card(g.page, "vote-card")).not.toContainText("새벽");
   await expect(card(c.page, "vote-card").getByTestId("vote-opt-1")).toHaveAttribute("aria-pressed", "true");
   await shot(m.page, "03-vote-wait");
   await card(m.page, "vote-card").getByTestId("vote-opt-1").click();
-  await expect(card(g.page, "vote-card").getByTestId("vote-result")).toHaveText("결과: 옥상 (2표) → 결과 갈래로 이어져요");
+  await expect(card(g.page, "vote-card").getByTestId("vote-result")).toHaveText("결과: 옥상 (2표) → 결과 갈래로 진행");
   await expect(log(c.page)).toContainText("옥상으로 가기로 했어요.");
   await shot(c.page, "04-vote-done");
   // 알림 설정 창의 새 종류(W4-③)
@@ -156,15 +156,15 @@ test("퍼즐: GM에게만 정답 · 틀린 답 줄 · 힌트 · 맞히면 갈래
   await expect(card(m.page, "puzzle-card").getByTestId("puzzle-tag")).toHaveText("남은 기회 3번 (방이 같이)");
   await card(c.page, "puzzle-card").getByTestId("puzzle-input").fill("100");
   await card(c.page, "puzzle-card").getByTestId("puzzle-send").click();
-  await expect(log(m.page)).toContainText('새벽: "100" — 틀렸어요 (남은 2번)');
+  await expect(log(m.page)).toContainText('새벽: "100" — 오답 (남은 2번)');
   await card(m.page, "puzzle-card").getByTestId("puzzle-hint-btn").click();
   await expect(card(m.page, "puzzle-card").getByTestId("puzzle-hint")).toHaveText("1년은 며칠일까요?");
   await shot(m.page, "05-puzzle");
   await card(m.page, "puzzle-card").getByTestId("puzzle-input").fill(" 3 6 5 ");
   await card(m.page, "puzzle-card").getByTestId("puzzle-send").click();
-  await expect(log(c.page)).toContainText("이슬이 정답을 맞혔어요!");
+  await expect(log(c.page)).toContainText("이슬 — 정답!");
   await expect(log(c.page)).toContainText("자물쇠가 풀렸어요.");
-  await expect(card(c.page, "puzzle-card").getByTestId("puzzle-tag")).toHaveText("풀었어요");
+  await expect(card(c.page, "puzzle-card").getByTestId("puzzle-tag")).toHaveText("해결 완료");
   expect([...c.w.errors, ...m.w.errors, ...g.w.errors]).toEqual([]);
 });
 
@@ -175,7 +175,7 @@ test("제한시간: 머리줄 칩 · 10초 전 줄 · 0초에 끝나면 갈래 /
   await open(g.page);
   await pressChip(c.page, "제한시간 · 숨김 10초");
   await expect(m.page.getByTestId("timer-chip")).toContainText(/제한시간 00:\d\d/);
-  await expect(m.page.getByTestId("timer-warn")).toHaveText("제한시간 10초 남았어요.");
+  await expect(m.page.getByTestId("timer-warn")).toHaveText("제한시간 10초 남음.");
   await expect(card(m.page, "timer-card").getByTestId("timer-tag")).toHaveText("도는 중");
   await shot(m.page, "06-timer");
   // 0초 → 화면이 [시간 끝]을 보내고 끝나면 갈래가 돌아요
@@ -190,7 +190,7 @@ test("제한시간: 머리줄 칩 · 10초 전 줄 · 0초에 끝나면 갈래 /
   await expect(card(c.page, "timer-card").getByTestId("timer-gm")).toHaveCount(0);
   await g.page.getByTestId("timer-stop").click();
   await g.page.getByTestId("timer-stop-yes").click();
-  await expect(log(c.page)).toContainText('GM이 제한시간 "해독"을 멈췄어요.');
+  await expect(log(c.page)).toContainText('GM — 제한시간 "해독" 중단.');
   await expect(c.page.getByTestId("timer-chip")).toHaveCount(0);
   expect([...c.w.errors, ...m.w.errors, ...g.w.errors]).toEqual([]);
 });

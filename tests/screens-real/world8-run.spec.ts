@@ -85,7 +85,7 @@ test("블록 연습실: GM의 연습 단추로 열면 입력 칸 위에 연습 �
   const g = await person(browser, GM);
   await open(g.page);
   // 연습 단추를 화면에서 눌러요 — 새로 고치지 않아도 GM의 버튼 줄이 바로 차야 해요(시험용 홈에서 찾은 것 · 2026-12-18)
-  await expect(bar(g.page)).toContainText("지금 이 방에서 누를 수 있는 것이 없어요");
+  await expect(bar(g.page)).toContainText("지금 이 방에서 선택 가능한 것 없음");
   await g.page.getByTestId("lab").scrollIntoViewIfNeeded();
   await g.page.getByTestId("lab-blocks").click();
   await expect(toast(g.page)).toContainText("블록 연습실을 열었어요");
@@ -133,7 +133,7 @@ test("누르기 · 글 · 선택지 카드: 누른 줄 · 굵게와 색 · 잠�
   await open(c.page);
   await open(m.page);
   await pressChip(c.page, "글 · 모두 · 누른 사람만");
-  await expect(log(c.page)).toContainText('새벽이 "글 · 모두 · 누른 사람만"을 눌렀어요.');
+  await expect(log(c.page)).toContainText('새벽 — "글 · 모두 · 누른 사람만" 선택');
   await expect(log(c.page).locator('[data-b="1"][data-c="point"]').last()).toHaveText("당신만");
   await expect(log(m.page)).toContainText("바람이 창문을 두드려요.");
   await expect(log(m.page)).not.toContainText("당신만 들리게");
@@ -147,10 +147,10 @@ test("누르기 · 글 · 선택지 카드: 누른 줄 · 굵게와 색 · 잠�
   // 진행 중인 방에서 다른 진입을 누르면 시안 문구
   await pressChip(m.page, "판정 · 꼭 성공", true);
   await m.page.keyboard.press("Escape");
-  await expect(m.page.getByTestId("toast")).toContainText("진행 중 — 끝나면 누를 수 있어요");
+  await expect(m.page.getByTestId("toast")).toContainText("진행 중 — 종료 후 선택 가능");
   await card(c.page).getByTestId("choice-opt-1").click();
   await expect(log(c.page)).toContainText("오른쪽 계단을 내려갔어요.");
-  await expect(card(m.page).getByTestId("choice-st")).toHaveText("정해졌어요");
+  await expect(card(m.page).getByTestId("choice-st")).toHaveText("결정 완료");
   expect([...c.w.errors, ...m.w.errors, ...c.w.csp]).toEqual([]);
 });
 
@@ -169,7 +169,7 @@ test("판정 카드: 꼭 성공 · 전원 각자(내 [굴리기]) · 숨긴 판�
   await shot(c.page, "04-judge");
   await pressChip(c.page, "판정 · 숨김");
   await expect(log(c.page)).toContainText("어딘가 이상한 기분이 들어요.");
-  await expect(judge(m.page).getByTestId("judge-hidden")).toContainText("결과는 숨겨져 있어요");
+  await expect(judge(m.page).getByTestId("judge-hidden")).toContainText("결과 숨김");
   await expect(log(m.page)).not.toContainText("어딘가 이상한 기분이 들어요.");
   await g.page.reload();
   await linked(g.page);
@@ -188,8 +188,8 @@ test("GM: 진행 중 표시 · [강제로 끝내기] · GM으로 누르기", asy
   await shot(g.page, "06-run-face");
   await g.page.getByTestId("run-end").click();
   await g.page.getByTestId("run-end-yes").click();
-  await expect(log(c.page)).toContainText('GM이 진행 중이던 "선택지 · 다수결 20초(숨김 하나)"를 끝냈어요.');
-  await expect(log(c.page).getByTestId("choice-card").last().getByTestId("choice-st")).toHaveText("끝난 진행이에요");
+  await expect(log(c.page)).toContainText('GM — 진행 중이던 "선택지 · 다수결 20초(숨김 하나)" 종료');
+  await expect(log(c.page).getByTestId("choice-card").last().getByTestId("choice-st")).toHaveText("종료된 진행");
   await pressChip(g.page, "확률 50 · 30 · 나머지");
   await expect(log(g.page)).toContainText("확률");
   await expect(log(c.page)).not.toContainText("확률 ");
@@ -212,7 +212,7 @@ test("한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 · 말하는 이�
   expect(order.lastIndexOf("계속 가요.")).toBeLessThan(order.lastIndexOf("합류했어요."));
   // 누른 줄의 이름 = 입력 칸의 말하는 이
   await expect(c.page.getByTestId("speaker")).toHaveAccessibleName(/새벽/);
-  await expect(log(c.page)).toContainText('새벽이 "갈래 안의 끝 · 합류"를 눌렀어요.');
+  await expect(log(c.page)).toContainText('새벽 — "갈래 안의 끝 · 합류" 선택');
   // 다른 방에 있는 동안 생긴 줄은 돌아왔을 때 기다리지 않고 한 번에
   const m = await person(browser, M2);
   const side = (await door<{ id: string }>(m.page, "w_room_make", [world, { name: "매표소", mode: "all", hidden: false, chars: [id["이슬"]] }])).id;
@@ -222,7 +222,7 @@ test("한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 · 말하는 이�
   await pressChip(c.page, "글 · 모두 · 누른 사람만");
   await expect(log(c.page)).toContainText("바람이 창문을 두드려요.", { timeout: 4000 });
   await m.page.getByTestId("room").filter({ hasText: "대합실" }).click();
-  await expect(log(m.page)).toContainText('새벽이 "글 · 모두 · 누른 사람만"을 눌렀어요.');
+  await expect(log(m.page)).toContainText('새벽 — "글 · 모두 · 누른 사람만" 선택');
   await expect(log(m.page).getByText("바람이 창문을 두드려요.").last()).toBeVisible({ timeout: 300 });
   expect([...c.w.errors, ...c.w.csp, ...m.w.errors]).toEqual([]);
 });

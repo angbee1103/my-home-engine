@@ -646,7 +646,7 @@ describe("편지 — 도착하는 때", () => {
     await setSys({ letter: false });
     const n = (await rows()).length;
     expect((await press("co", await entryOf("아침 소식을 부탁한다"), P.one)).ok).toBe(true);
-    expect([(await rows()).length, (await msgs("member1")).at(-1)!.text]).toEqual([n, "편지 시스템이 꺼져 있어서 편지를 보내지 않고 건너뛰었어요"]);
+    expect([(await rows()).length, (await msgs("member1")).at(-1)!.text]).toEqual([n, "편지 시스템 꺼짐 — 편지 보내기 건너뜀"]);
   });
   it("퀘스트 보상 나중에 편지: 다음 날 아침 9시 · 고른 MPC의 이름으로 · 비우면 퀘스트 이름으로", async () => {
     const quest = (await sql`select id from app.w_list_items where world_id = ${W.guest} and kind = 'quest' and name = '사탕 한 알의 답장'`)[0]!.id as string;
@@ -701,7 +701,7 @@ describe("성장 — 훈련 · 교육의 기록", () => {
     _setRollForTests(() => 1);
     await sql`update app.w_entries set data = jsonb_set(data, '{blocks,0,v,dc}', '30') where id = ${await entryOf("눈썰미를 기른다")}`;
     expect((await press("co", await entryOf("눈썰미를 기른다"), P.one)).ok).toBe(true);
-    expect((await log())[0]).toEqual(["train", "눈썰미를 기른다", "오르지 않았어요", "행동 횟수(훈련) 1"]);
+    expect((await log())[0]).toEqual(["train", "눈썰미를 기른다", "상승 없음", "행동 횟수(훈련) 1"]);
     await press("co", await entryOf("할머니께 안부를 전한다"), P.one);
     expect(await log()).toHaveLength(2);
     const v = await good<GrowthView>("co", "w_growth", P.one, R.open);

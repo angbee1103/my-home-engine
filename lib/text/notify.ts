@@ -52,7 +52,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_vote: "투표",
   w_story: "스토리 진행",
   w_done: "제작 · 수확",
-  w_ask: "승인 부탁",
+  w_ask: "승인 요청",
   w_hand: "편지 · 통신",
   w_pet: "펫",
   w_skill: "스킬",
@@ -90,31 +90,31 @@ export function noteText(n: NotifyItem, today: string): string {
     case "usage_check":
       return "이번 달 사용량을 확인해 주세요";
     case "w_invite":
-      return `세계 "${t}"에 초대받았어요`;
+      return `세계 "${t}" — 초대 도착`;
     case "w_join":
-      return n.what === "rejected" ? `세계 "${t}"의 참여 신청이 거절됐어요 · 이유를 보고 고쳐서 다시 신청할 수 있어요` : `세계 "${t}"의 참여 신청이 승인됐어요`;
+      return n.what === "rejected" ? `세계 "${t}" — 참여 신청 거절 · 이유 확인 후 고쳐서 다시 신청 가능` : `세계 "${t}" — 참여 신청 승인`;
     case "w_char_wait":
-      return n.count > 1 ? `세계 "${t}"에 승인을 기다리는 캐릭터가 ${n.count}명 왔어요` : `세계 "${t}"에 승인을 기다리는 캐릭터가 왔어요`;
+      return n.count > 1 ? `세계 "${t}" — 승인 대기 중인 캐릭터 ${n.count}명` : `세계 "${t}" — 승인 대기 중인 캐릭터 있음`;
     case "w_msg":
-      return n.count > 1 ? `세계 "${t}"에 새 메시지가 ${n.count}개 왔어요` : `세계 "${t}"에 새 메시지가 왔어요`;
+      return n.count > 1 ? `세계 "${t}" — 새 메시지 ${n.count}개` : `세계 "${t}" — 새 메시지`;
     case "w_call":
-      return n.count > 1 ? `세계 "${t}"에서 내 캐릭터를 ${n.count}번 불렀어요` : `세계 "${t}"에서 내 캐릭터를 불렀어요`;
+      return n.count > 1 ? `세계 "${t}" — 내 캐릭터 호출 ${n.count}번` : `세계 "${t}" — 내 캐릭터 호출`;
     case "w_vote":
-      return n.where ? (n.count > 1 ? `세계 "${t}"에서 투표가 ${n.count}번 시작됐어요` : `세계 "${t}"에서 투표가 시작됐어요`) : `세계 "${t}"의 투표가 동점이라 GM이 정해야 해요`;
+      return n.where ? (n.count > 1 ? `세계 "${t}" — 투표 ${n.count}번 시작` : `세계 "${t}" — 투표 시작`) : `세계 "${t}" — 투표 동점, GM의 결정 필요`;
     case "w_story":
-      return n.count > 1 ? `세계 "${t}"의 이야기가 ${n.count}번 진행됐어요` : `세계 "${t}"의 이야기가 진행됐어요`;
+      return n.count > 1 ? `세계 "${t}" — 이야기 진행 ${n.count}번` : `세계 "${t}" — 이야기 진행`;
     case "w_ask":
-      return `세계 "${t}"에 승인을 기다리는 부탁이 있어요`;
+      return `세계 "${t}" — 승인 대기 중인 요청 있음`;
     case "w_pet":
-      return n.count > 1 ? `세계 "${t}"에서 펫을 살펴봐 주세요 (${n.count}번)` : `세계 "${t}"에서 펫을 살펴봐 주세요`;
+      return n.count > 1 ? `세계 "${t}" — 펫 상태 확인 필요 (${n.count}번)` : `세계 "${t}" — 펫 상태 확인 필요`;
     case "w_skill":
-      return `세계 "${t}"에서 내 캐릭터의 스킬 효과를 GM이 정했어요`;
+      return `세계 "${t}" — GM이 내 캐릭터의 스킬 효과 결정`;
     case "w_battle":
-      return `세계 "${t}"에서 전투 행동을 고를 차례예요`;
+      return `세계 "${t}" — 전투 행동을 선택할 차례`;
     case "w_hand":
-      return n.count > 1 ? `세계 "${t}"에 편지 · 무전이 ${n.count}개 왔어요` : `세계 "${t}"에 편지나 무전이 왔어요`;
+      return n.count > 1 ? `세계 "${t}" — 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 편지 또는 무전 도착`;
     case "w_done":
-      return n.count > 1 ? `세계 "${t}"에서 제작 · 수확 ${n.count}개가 다 됐어요` : `세계 "${t}"에서 제작 · 수확이 다 됐어요`;
+      return n.count > 1 ? `세계 "${t}" — 제작 · 수확 ${n.count}개 완료` : `세계 "${t}" — 제작 · 수확 완료`;
   }
 }
 
@@ -215,31 +215,31 @@ export const PUSH_TEXT = {
       case "usage_check":
         return "이번 달 사용량을 확인해 주세요";
       case "w_invite":
-        return "세계에 초대받았어요";
+        return "세계 초대 도착";
       case "w_join":
-        return "세계 참여 신청의 결과가 나왔어요";
+        return "세계 참여 신청 결과 도착";
       case "w_char_wait":
-        return count > 1 ? `승인을 기다리는 캐릭터가 ${count}명 왔어요` : "승인을 기다리는 캐릭터가 왔어요";
+        return count > 1 ? `승인 대기 중인 캐릭터 ${count}명` : "승인 대기 중인 캐릭터 있음";
       case "w_msg":
         return count > 1 ? `새 메시지 ${count}개` : "새 메시지";
       case "w_call":
-        return "내 캐릭터를 불렀어요";
+        return "내 캐릭터 호출";
       case "w_vote":
-        return "투표가 시작됐어요";
+        return "투표 시작";
       case "w_story":
-        return "이야기가 진행됐어요";
+        return "이야기 진행";
       case "w_ask":
-        return "승인을 기다리는 부탁이 있어요";
+        return "승인 대기 중인 요청 있음";
       case "w_pet":
-        return "펫을 살펴봐 주세요";
+        return "펫 상태 확인 필요";
       case "w_skill":
-        return "내 캐릭터의 스킬 효과가 정해졌어요";
+        return "내 캐릭터의 스킬 효과 결정";
       case "w_battle":
-        return "전투 행동을 고를 차례예요";
+        return "전투 행동을 선택할 차례";
       case "w_hand":
-        return count > 1 ? `편지 · 무전이 ${count}개 왔어요` : "편지나 무전이 왔어요";
+        return count > 1 ? `편지 · 무전 ${count}개 도착` : "편지 또는 무전 도착";
       case "w_done":
-        return count > 1 ? `제작 · 수확 ${count}개가 다 됐어요` : "제작 · 수확이 다 됐어요";
+        return count > 1 ? `제작 · 수확 ${count}개 완료` : "제작 · 수확 완료";
     }
   },
   /** 방해 금지 동안 보내지 않고 세어 둔 수(실험 26 — 끝난 뒤 처음 보내는 알림에) */

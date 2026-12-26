@@ -487,7 +487,7 @@ describe("제작 · 키우기 연습실", () => {
     expect([await countOf(P.one, "밀가루"), await countOf(P.one, "버섯"), await countOf(P.one, "씨감자"), await countOf(P.one, "장인의 차")]).toEqual([6, 10, 2, 1]);
     const got = await make("만두 빚기");
     expect((got.data as { res: { win: boolean; text: string } }).res.text).toMatch(/성공 · 훌륭함|성공 · /);
-    expect((await texts("co2")).at(-1)).toMatch(/^하나가 만두 2개를 만들었어요 · /);
+    expect((await texts("co2")).at(-1)).toMatch(/^하나 — 만두 2개 제작 완료 · /);
     await setState(P.one, { hp: 10 });
     const b = (await good<CharBag>("co", "w_bag", P.one)).bag.find((i) => i.n === "만두")!;
     expect((await call("co", "w_item_use", R.open, P.one, b.id, null, key())).ok).toBe(true);
@@ -523,7 +523,7 @@ describe("제작 · 키우기 연습실", () => {
     const p = (await plotsOf())[0]!.id;
     const before = (await texts("co2")).length;
     await plot("care", p);
-    expect([(await texts("co2")).length, (await texts("co")).at(-1), (await texts("member1")).at(-1)]).toEqual([before, "하나가 약초 칸에서 잎 닦기를 했어요.", "하나가 약초 칸에서 잎 닦기를 했어요."]);
+    expect([(await texts("co2")).length, (await texts("co")).at(-1), (await texts("member1")).at(-1)]).toEqual([before, "하나 — 약초 칸 잎 닦기 완료", "하나 — 약초 칸 잎 닦기 완료"]);
     await pass(2);
     _setRollForTests((min) => min);
     expect(await plot("reap", p)).toMatchObject({ ok: true, data: { res: { win: false } } });
@@ -585,7 +585,7 @@ describe("세계 설정 — 제작 · 키우기", () => {
     expect([v.crop.slots, v.ani.slots]).toEqual([1, 4]);
     // 다른 규칙은 그대로
     expect((await rules()).sys).toMatchObject({ craft: true, farm: true });
-    // 칸이 줄어도 심어 둔 것은 거둘 수 있어요
+    // 칸이 줄어도 심어 둔 것은 수확 가능
     await put(P.one, "병아리", 1);
     expect(await plant("닭", 3)).toEqual(OK);
     await setRules({ farm: { crop: 1, ani: 1 } });

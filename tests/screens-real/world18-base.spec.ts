@@ -121,7 +121,7 @@ test("거점창: 못 짓는 까닭 → 자재 챙기기 → 짓기(방 줄 · �
   await expect(pane(m.page, "base").getByTestId("fac")).toHaveCount(3);
   await expect(pane(m.page, "base")).not.toContainText("화로");
   let bench = await facOf(m.page, "작업대");
-  await expect(bench.getByTestId("fac-why")).toHaveText("내 가방에 고철 0/2 — 모자라요");
+  await expect(bench.getByTestId("fac-why")).toHaveText("내 가방 — 고철 0/2 부족");
   await expect(bench.getByTestId("fac-build")).toBeDisabled();
   await expect(bench).toContainText("제작 성공률 +5%");
   await expect(bench).toContainText('새 진입 "작업대 앞에 앉는다"');
@@ -132,16 +132,16 @@ test("거점창: 못 짓는 까닭 → 자재 챙기기 → 짓기(방 줄 · �
   await pressChip(m.page, "건축 자재를 챙긴다");
   await expect(bench.getByTestId("fac-build")).toBeEnabled();
   await bench.getByTestId("fac-build").click();
-  await expect(log(c.page)).toContainText('이슬이 작업대를 지었어요 · 제작 성공률 +5% · 새 진입 "작업대 앞에 앉는다"가 열렸어요');
+  await expect(log(c.page)).toContainText('이슬 — 작업대 건설 완료 · 제작 성공률 +5% · 새 진입 "작업대 앞에 앉는다" 해금');
   await expect(bench).toContainText("1 / 3레벨");
   await expect(bench.getByTestId("fac-build")).toHaveText("2레벨로 올리기");
   await bench.getByTestId("fac-build").click();
   await expect(bench).toContainText("2 / 3레벨");
   await shot(m.page, "03-base-lv2");
-  // 의무실: 조건은 맞고(작업대 2레벨) 재료가 모자라요 · 텃밭도 지을 수 있어요
-  await expect(await facOf(m.page, "의무실")).toContainText("맞아요 · GM 승인");
+  // 의무실: 조건은 맞고(작업대 2레벨) 재료 부족 · 텃밭도 지을 수 있어요
+  await expect(await facOf(m.page, "의무실")).toContainText("충족 · GM 승인");
   await (await facOf(m.page, "텃밭")).getByTestId("fac-build").click();
-  await expect(log(c.page)).toContainText("이슬이 텃밭을 지었어요");
+  await expect(log(c.page)).toContainText("이슬 — 텃밭 건설 완료");
   // 다른 사람의 창도 새로 고침 없이
   await goSys(c.page, "base");
   bench = await facOf(c.page, "작업대");
@@ -154,7 +154,7 @@ test("거점창: 못 짓는 까닭 → 자재 챙기기 → 짓기(방 줄 · �
   await shot(m.page, "04-fac-card");
   await card.getByTestId("base-open").click();
   await expect(pane(m.page, "craft")).toBeVisible();
-  await expect(pane(m.page, "craft")).toContainText("작업대에서 만드는 것만 보고 있어요.");
+  await expect(pane(m.page, "craft")).toContainText("작업대에서 만드는 것만 표시 중.");
   await shot(m.page, "05-craft-fac");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
@@ -165,12 +165,12 @@ test("공동 창고: 넣기(개수) → 다른 사람이 새로 고침 없이 �
   await open(c.page);
   await open(m.page);
   await goSys(c.page, "storage");
-  await expect(pane(c.page, "storage")).toContainText("창고가 비어 있어요.");
+  await expect(pane(c.page, "storage")).toContainText("창고 비어 있음.");
   await goSys(m.page, "storage");
   const p = pane(m.page, "storage");
   await p.getByTestId("store-tab-in").click();
   await cell(m.page, "이름표").click();
-  await expect(p.getByTestId("store-why")).toHaveText("주고받을 수 없는 물건이라 넣을 수 없어요");
+  await expect(p.getByTestId("store-why")).toHaveText("양도 불가 물건 — 넣기 불가");
   await expect(p.getByTestId("store-go")).toBeDisabled();
   await cell(m.page, "나무판자").click();
   await p.getByTestId("store-more").click();
@@ -182,7 +182,7 @@ test("공동 창고: 넣기(개수) → 다른 사람이 새로 고침 없이 �
   await p.getByTestId("store-go").click();
   await expect(p.getByTestId("store-tab-out")).toHaveText("창고 2/50");
   // 줄은 넣은 사람에게만
-  await expect(log(m.page)).toContainText("이슬이 공동 창고에 나무판자 2개를 넣었어요.");
+  await expect(log(m.page)).toContainText("이슬 — 공동 창고에 나무판자 2개 넣음");
   await expect(pane(c.page, "storage").getByTestId("store-tab-out")).toHaveText("창고 2/50");
   await expect(log(c.page)).not.toContainText("공동 창고에");
   await cell(c.page, "나무판자").click();
@@ -190,19 +190,19 @@ test("공동 창고: 넣기(개수) → 다른 사람이 새로 고침 없이 �
   await expect(cell(c.page, "나무판자")).toContainText("×1");
   await expect(cell(m.page, "나무판자")).toContainText("×1", { timeout: 10_000 }).catch(async () => { await p.getByTestId("store-tab-out").click(); await expect(cell(m.page, "나무판자")).toContainText("×1"); });
   await pane(c.page, "storage").getByTestId("store-log-open").click();
-  await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("이슬 · 고철 ×6을 넣었어요");
-  await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("새벽 · 나무판자 ×1을 꺼냈어요");
+  await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("이슬 · 고철 ×6 넣음");
+  await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("새벽 · 나무판자 ×1 꺼냄");
   await shot(c.page, "07-store-log");
   // 비용 내는 곳을 공동 창고로 — 모자란 까닭도 창고 기준
   await goSys(m.page, "base");
   const bench = await facOf(m.page, "작업대");
   await bench.getByTestId("fac-pay-box").click();
-  await expect(bench.getByTestId("fac-why")).toContainText("공동 창고에 나무판자 1/2");
+  await expect(bench.getByTestId("fac-why")).toContainText("공동 창고 — 나무판자 1/2");
   await shot(m.page, "08-pay-box");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
-test("GM 승인: 부탁 카드 → GM에게 비용과 [승인] → 지어짐 / 창고 꺼내기 승인(세계 설정)은 두 쪽에게만 보여요", async ({ browser }) => {
+test("GM 승인: 부탁 카드 → GM에게 비용과 [승인] → 지어짐 / 창고 꺼내기 승인(세계 설정)은 두 쪽에게만 표시", async ({ browser }) => {
   const [g, m, c] = [await person(browser, GM), await person(browser, M2), await person(browser, CO)];
   // 의무실에 드는 천 조각
   await open(m.page);
@@ -211,11 +211,11 @@ test("GM 승인: 부탁 카드 → GM에게 비용과 [승인] → 지어짐 / �
   await open(c.page);
   await goSys(m.page, "base");
   const clinic = await facOf(m.page, "의무실");
-  await expect(clinic.getByTestId("fac-build")).toHaveText("GM에게 부탁하기");
+  await expect(clinic.getByTestId("fac-build")).toHaveText("GM에게 요청하기");
   await clinic.getByTestId("fac-build").click();
-  await expect(clinic.getByTestId("fac-why")).toHaveText("이슬이 부탁해서 GM의 승인을 기다리고 있어요");
+  await expect(clinic.getByTestId("fac-why")).toHaveText("이슬의 요청 — GM 승인 대기 중");
   const mine = log(m.page).getByTestId("ask-card").last();
-  await expect(mine).toContainText("[승인] 이슬이 의무실을 지으려고 해요");
+  await expect(mine).toContainText("[승인] 이슬 — 의무실 건설 요청");
   await expect(mine.getByTestId("ask-cancel")).toBeVisible();
   await expect(log(c.page).getByTestId("ask-card").last()).toBeVisible();
   await expect(log(c.page).getByTestId("ask-ok")).toHaveCount(0);
@@ -232,10 +232,10 @@ test("GM 승인: 부탁 카드 → GM에게 비용과 [승인] → 지어짐 / �
   await card.getByTestId("ask-ok").click();
   await expect(card.getByTestId("ask-st")).toHaveText("승인됨");
   await expect(mine.getByTestId("ask-st")).toHaveText("승인됨");
-  await expect(log(c.page)).toContainText("이슬이 의무실을 지었어요");
+  await expect(log(c.page)).toContainText("이슬 — 의무실 건설 완료");
   await expect(c2.page.locator('[data-testid="entry-chip"]').filter({ hasText: "의무실에서 쉰다" }).first()).toBeAttached();
   await expect(await facOf(c2.page, "의무실")).toContainText("1 / 1레벨");
-  await expect(log(c2.page)).not.toContainText("의무실을 지었어요");
+  await expect(log(c2.page)).not.toContainText("의무실 건설 완료");
   // 세계 설정 › 시스템 › 공동 창고
   await g.page.goto(`/b/${board}/${world}/edit?sec=sys&sub=box`);
   await expect(g.page.getByTestId("set-box-n").locator("input")).toHaveValue("50");
@@ -247,13 +247,13 @@ test("GM 승인: 부탁 카드 → GM에게 비용과 [승인] → 지어짐 / �
   await open(m.page);
   await goSys(m.page, "storage");
   await cell(m.page, "고철").click();
-  await expect(pane(m.page, "storage").getByTestId("store-go")).toHaveText("GM에게 부탁하기");
+  await expect(pane(m.page, "storage").getByTestId("store-go")).toHaveText("GM에게 요청하기");
   await pane(m.page, "storage").getByTestId("store-go").click();
-  await expect(log(m.page).getByTestId("ask-card").last()).toContainText("[승인] 이슬이 공동 창고에서 고철 ×1을 꺼내려고 해요");
+  await expect(log(m.page).getByTestId("ask-card").last()).toContainText("[승인] 이슬 — 공동 창고에서 고철 ×1 꺼내기 요청");
   await log(m.page).getByTestId("ask-cancel").last().click();
   await expect(log(m.page).getByTestId("ask-card").last().getByTestId("ask-st")).toHaveText("취소함");
-  await expect(log(c.page)).not.toContainText("꺼내려고 해요");
-  expect(c.w.bodies.join("")).not.toContain("꺼내려고 해요");
+  await expect(log(c.page)).not.toContainText("꺼내기 요청");
+  expect(c.w.bodies.join("")).not.toContain("꺼내기 요청");
   await door(g.page, "w_save", [world, { boxSet: { from: { n: 50, where: "any", take: "gm" }, to: r.gm_side.boxSet } }]);
   for (const x of [g, m, c, c2]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
@@ -264,7 +264,7 @@ test("베이스캠프마다 따로(장면 15): 쉼터로 옮기면 작업대는 
   await goSys(m.page, "base");
   await go(g.page, "쉼터");
   await expect(pane(m.page, "base").getByTestId("base-place")).toHaveText("쉼터의 시설");
-  await expect(await facOf(m.page, "작업대")).toContainText("아직 안 지었어요");
+  await expect(await facOf(m.page, "작업대")).toContainText("아직 짓지 않음");
   await expect(await facOf(m.page, "화로")).toContainText("공동 창고");
   await goSys(m.page, "storage");
   await expect(pane(m.page, "storage").getByTestId("store-tab-out")).toHaveText("창고 2/50");

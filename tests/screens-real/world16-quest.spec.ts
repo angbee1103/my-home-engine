@@ -174,7 +174,7 @@ test("떠돌이 의사: 퀘스트 탭이 바로 열림 · 붕대 배달(잠금 �
   await expect(edu("응급 처치 요령").getByTestId("edu-go")).toBeDisabled();
   await expect(edu("응급 처치 요령").getByTestId("edu-why")).not.toBeEmpty();
   await edu("체력 단련").getByTestId("edu-go").click();
-  await expect(log(m.page)).toContainText("이슬이 떠돌이 의사에게 교육을 받았어요");
+  await expect(log(m.page)).toContainText("이슬 — 떠돌이 의사의 교육 완료");
   await expect(edu("체력 단련")).toContainText("1");
   await shot(m.page, "05-mpc-edu");
   await m.page.keyboard.press("Escape");
@@ -184,7 +184,7 @@ test("떠돌이 의사: 퀘스트 탭이 바로 열림 · 붕대 배달(잠금 �
   await row.getByTestId("mpc-buy-open").click();
   await row.getByRole("button", { name: "하나 늘리기" }).click();
   await row.getByTestId("mpc-buy-go").click();
-  await expect(m.page.getByTestId("toast")).toContainText("샀어요");
+  await expect(m.page.getByTestId("toast")).toContainText("구매 완료");
   await m.page.keyboard.press("Escape");
   const slot = m.page.getByTestId("bag").getByRole("button", { name: /깨끗한 붕대/ });
   await findInBag(m.page, slot);

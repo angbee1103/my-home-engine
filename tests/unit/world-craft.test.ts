@@ -116,15 +116,15 @@ describe("만들기", () => {
     const res = doCraft(b, kitOf({}, [7, 7000]), R("dump"), "a");
     expect(res).toEqual({ win: true, text: "손재주 3 + 1D10 (7) = 10 ≥ 8 → 성공 · 좋음 (확률표). 김이 난다" });
     expect([count(me(b), "flour"), count(me(b), "mush"), me(b).bag.find((x) => x.item === "dump")]).toEqual([3, 4, expect.objectContaining({ n: 2, grade: 1 })]);
-    expect(texts(b)).toEqual(["하나가 만두 2개를 만들었어요 · 좋음"]);
+    expect(texts(b)).toEqual(["하나 — 만두 2개 제작 완료 · 좋음"]);
   });
   it("실패: 재료가 전부 사라지고 '실패하면 나오는 것'이 나와요 · 재료 보존이 걸리면 전부 지키고 아무것도 안 나와요", () => {
     const b = boardOf({ bag: MATS });
-    expect(doCraft(b, kitOf({}, [1]), R("dump"), "a")).toEqual({ win: false, text: "손재주 3 + 1D10 (1) = 4 < 8 → 실패. 터졌다 재료가 모두 사라졌어요." });
+    expect(doCraft(b, kitOf({}, [1]), R("dump"), "a")).toEqual({ win: false, text: "손재주 3 + 1D10 (1) = 4 < 8 → 실패. 터졌다 재료 모두 소실." });
     expect([count(me(b), "flour"), count(me(b), "mush"), count(me(b), "burnt")]).toEqual([3, 4, 1]);
-    expect(texts(b)).toEqual(["하나의 제작이 실패했어요 · 재료가 모두 사라졌어요 (만두 빚기) · 탄 반죽이 나왔어요"]);
+    expect(texts(b)).toEqual(["하나 — 제작 실패 · 재료 모두 소실 (만두 빚기) · 탄 반죽 획득"]);
     const k = boardOf({ bag: MATS, fx: [fx("mat_keep", 30)] });
-    expect(doCraft(k, kitOf({}, [1, 3000]), R("dump"), "a").text).toContain("재료를 지켰어요");
+    expect(doCraft(k, kitOf({}, [1, 3000]), R("dump"), "a").text).toContain("재료 유지");
     expect([count(me(k), "flour"), count(me(k), "burnt"), me(k).fx]).toEqual([5, 0, []]);
     const n = boardOf({ bag: MATS, fx: [fx("mat_keep", 30)] });
     doCraft(n, kitOf({}, [1, 3001]), R("dump"), "a");
@@ -145,15 +145,15 @@ describe("만들기", () => {
     const kit = kitOf({ rules: { ...RULES, bag: 1 } }, [9, 10_000]);
     doCraft(b, kit, R("soup"), "a");
     expect(me(b).claims).toEqual([expect.objectContaining({ item: "gold", n: 1, grade: null, src: "craft" })]);
-    expect(texts(b)).toEqual(["하나가 금만두를 만들었어요 · 특별", expect.stringMatching(/^\[나\].*받을 것/)]);
+    expect(texts(b)).toEqual(["하나 — 금만두 제작 완료 · 특별", expect.stringMatching(/^\[나\].*받을 것/)]);
   });
   it("시간이 걸리는 제작: 시작할 때 정해지고 · 다 되기 전에는 못 받고 · 받으면 줄이 없어져요 · 결과만 보이는 세계는 셈을 안 보여요", () => {
     const b = boardOf({ bag: MATS }, { roll: { ...ROLL_0, show: "res" } });
     const res = doCraft(b, kitOf({}, [5]), R("dry"), "a");
-    expect(res.text).toBe('성공. 완성까지 30분 — "만드는 중" 탭에서 받아요.');
+    expect(res.text).toBe('성공. 완성까지 30분 — "만드는 중" 탭에서 수령.');
     const [job] = me(b).jobs!;
     expect([job!.ends - NOW, job!.n, count(me(b), "mush")]).toEqual([30 * 60_000, 3, 3]);
-    expect(texts(b)).toEqual(["하나가 말리기 제작을 시작했어요. (30분 걸림)"]);
+    expect(texts(b)).toEqual(["하나 — 말리기 제작 시작 (30분 소요)"]);
     expect(takeJob(me(b), job!.id, kitOf())).toEqual({ ok: false, why: "job_wait" });
     expect(takeJob(me(b), "none", kitOf())).toEqual({ ok: false, why: "job_gone" });
     const later = kitOf({ now: job!.ends });
@@ -172,7 +172,7 @@ describe("만들기", () => {
     expect([why("dump", {}, acts), why("dump", { acts: { used: { craft: 1 }, at: "r:2026-12-23" } }, acts)]).toEqual([null, "act_none"]);
     const b = boardOf({ bag: MATS });
     doCraft(b, kitOf(acts, [1]), R("dump"), "a");
-    expect([me(b).acts?.used.craft, texts(b).at(-1)]).toEqual([1, "[나] 행동 횟수(제작) 1 썼어요 · 남은 0 / 1"]);
+    expect([me(b).acts?.used.craft, texts(b).at(-1)]).toEqual([1, "[나] 행동 횟수(제작) 1 사용 · 남은 횟수 0 / 1"]);
   });
   it("재료: 장착 중 · 교환에 건 것 · 퀘스트가 잠근 것은 안 세요 · 등급이 낮은 것부터 써요", () => {
     const q = readQuest("q", "심부름", { from: "block", goals: [{ k: "give", x: "mush", c: 4 }] });
@@ -200,9 +200,9 @@ describe("레시피 배우기", () => {
     const b = boardOf();
     press(b, kitOf(), e("soup"), "a");
     expect(me(b).know).toEqual(["soup"]);
-    expect(b.out.lines.find((l) => l.kind === "item")).toMatchObject({ text: '하나가 레시피 "수프"를 배웠어요.', card: { act: "gain", rows: [{ n: "하나", t: '레시피 "수프"' }] } });
+    expect(b.out.lines.find((l) => l.kind === "item")).toMatchObject({ text: '하나 — 레시피 "수프" 습득', card: { act: "gain", rows: [{ n: "하나", t: '레시피 "수프"' }] } });
     press(b, kitOf(), e("soup"), "a");
-    expect([b.out.lines.filter((l) => l.kind === "item").length, me(b).know, texts(b).some((t) => t.startsWith("[gm]") && t.includes("이미 알아서"))]).toEqual([1, ["soup"], true]);
+    expect([b.out.lines.filter((l) => l.kind === "item").length, me(b).know, texts(b).some((t) => t.startsWith("[gm]") && t.includes("이미 습득"))]).toEqual([1, ["soup"], true]);
     const off = boardOf({}, { sys: { ...readSys(null), craft: false } });
     press(off, kitOf(), e("soup"), "a");
     press(off, kitOf(), e("none"), "a");
@@ -220,10 +220,10 @@ describe("키우기", () => {
   it("심기 → 단계 → 다 자람: 시간은 단계마다 걸리는 시간의 합 · 씨앗 하나 · 방 줄", () => {
     const b = plant("potato");
     const p = plot(b);
-    expect([p.ends - NOW, count(me(b), "seed"), texts(b)]).toEqual([5 * H, 2, ["하나가 감자를 심었어요."]]);
+    expect([p.ends - NOW, count(me(b), "seed"), texts(b)]).toEqual([5 * H, 2, ["하나 — 감자 심음"]]);
     const at = (h: number) => { const n = plotNow(p, F("potato"), NOW + h * H); return [n.stage, n.next / H, n.ripe]; };
     expect([at(0), at(1.5), at(2), at(4.5), at(5), at(500)]).toEqual([[0, 2, false], [0, 0.5, false], [1, 3, false], [1, 0.5, false], [2, 0, true], [2, 0, true]]);
-    expect(texts(plant("hen"))).toEqual(["하나가 가축 칸에 닭을 넣었어요."]);
+    expect(texts(plant("hen"))).toEqual(["하나 — 가축 칸에 닭 넣음"]);
   });
   it("막는 것: 씨앗 · 없는 칸 · 찬 칸 · 시설 · 숨김 · 행동 횟수 / 작물 칸은 효과까지 · 가축 칸은 따로", () => {
     const s = me(plant("potato"));
@@ -250,13 +250,13 @@ describe("키우기", () => {
     const f = F("potato");
     doCare(b, kitOf(acts), f, plot(b), "a");
     expect([plot(b).care, careWhy(me(b), plot(b), f, kitOf()), careWait(plot(b), f, NOW + H / 2), careWhy(me(b), plot(b), f, kitOf({ now: NOW + H })), careWhy(me(b), plot(b), f, kitOf({ now: NOW + 5 * H }))]).toEqual([1, "farm_wait", H / 2, null, "farm_grown"]);
-    expect(texts(b).at(-2)).toBe("[나] 하나가 감자 칸에서 물 주기를 했어요.");
+    expect(texts(b).at(-2)).toBe("[나] 하나 — 감자 칸 물 주기 완료");
     doCare(b, kitOf({ ...acts, now: NOW + H }), f, plot(b), "a");
     expect([reapWhy(plot(b), f, NOW + 5 * H - 1), reapWhy(plot(b), f, NOW + 5 * H)]).toEqual(["farm_young", null]);
     doReap(b, kitOf({ ...acts, now: NOW + 6 * H }), f, plot(b), "a");
     // 2개 + 돌봄 2번 × 2
     expect([count(me(b), "potato"), plot(b).care, plot(b).careAt, plot(b).got, me(b).acts?.used.farm]).toEqual([6, 0, null, 1, 3]);
-    expect(texts(b).at(-1)).toBe("하나가 감자를 거뒀어요 · 감자 ×6");
+    expect(texts(b).at(-1)).toBe("하나 — 감자 수확 · 감자 ×6");
     // 다시 자람 1번 → 두 번째로 거두면 사라져요
     doReap(b, kitOf({ now: NOW + 20 * H }), f, plot(b), "a");
     expect([count(me(b), "potato"), me(b).farm]).toEqual([8, []]);
@@ -271,14 +271,14 @@ describe("키우기", () => {
     // 3 + 4 = 7 < 10 실패 → 가중치 1(첫째) → 5개의 절반
     const lose = go([4, 1]);
     expect([lose.res.win, lose.res.text, count(me(lose.b), "potato"), me(lose.b).farm]).toEqual([false, "손재주 3 + 1D10 (4) = 7 < 10 → 실패", 2, []]);
-    expect(texts(lose.b).at(-1)).toBe("하나가 약초를 거뒀어요 · 감자 ×2 (판정 실패 · 절반)");
+    expect(texts(lose.b).at(-1)).toBe("하나 — 약초 수확 · 감자 ×2 (판정 실패 · 절반)");
     // 돌봄 한 번(+3)이면 성공
     const win = go([4, 101], {}, 1);
     expect([win.res.win, win.res.text, count(me(win.b), "rare")]).toEqual([true, "손재주 3 + 1D10 (4) + 보너스 3 = 10 ≥ 10 → 성공", 1]);
     const luck = go([1, 1, 101], { fx: [fx("harvest_rate", 100)] });
     expect([luck.res.win, luck.res.text.includes("성공률 효과"), me(luck.b).fx]).toEqual([true, true, []]);
     const none = go([1], {}, 0, { ...f, failY: "none" });
-    expect([count(me(none.b), "potato") + count(me(none.b), "rare"), texts(none.b).at(-1)]).toEqual([0, "하나가 약초를 거뒀지만 얻은 것이 없어요 (판정 실패)"]);
+    expect([count(me(none.b), "potato") + count(me(none.b), "rare"), texts(none.b).at(-1)]).toEqual([0, "하나 — 약초 수확 · 얻은 것 없음 (판정 실패)"]);
     const more = go([10, 1], { fx: [fx("harvest_amt", 4, "n")] });
     expect(count(me(more.b), "potato")).toBe(9);
   });
@@ -290,7 +290,7 @@ describe("키우기", () => {
     expect([me(b).claims.map((c) => [c.item, c.n, c.src]), plot(b).ends - day3, plotNow(plot(b), f, day3 + H)]).toEqual([[["egg", 1, "harvest"]], 12 * H, { ripe: false, stage: 1, next: 11 * H, left: 11 * H, pct: 8, making: true }]);
     expect(reapWhy(plot(b), f, day3)).toBe("farm_young");
     doClear(b, kitOf(), f, plot(b), "a");
-    expect([me(b).farm, texts(b).at(-1), count(me(b), "chick")]).toEqual([[], "[나] 하나가 닭 칸을 비웠어요.", 0]);
+    expect([me(b).farm, texts(b).at(-1), count(me(b), "chick")]).toEqual([[], "[나] 하나 — 닭 칸 비움", 0]);
   });
   it("딱지: 다 된 완성품 · 거둘 칸의 수와 다음에 끝나는 때(끈 시스템은 안 세요)", () => {
     const s = me(plant("potato"));
@@ -305,7 +305,7 @@ describe("키우기", () => {
 describe("글", () => {
   it("남은 시간 · 조사", () => {
     expect([30_000, 60_000, 60_500, 89_000, 90 * 60_000, 60 * 60_000, 26 * H, 0].map(spanText)).toEqual(["1분 안", "1분", "1분", "1분", "1시간 30분", "1시간", "1일 2시간", "곧"]);
-    expect([KT.craft.foundNone("감자"), KT.craft.foundNone("붕")]).toEqual(['"감자"가 들어간 레시피가 없어요.', '"붕"이 들어간 레시피가 없어요.']);
-    expect(KT.gm.had("하나", "수프")).toBe('하나 — 레시피 "수프"를 이미 알아서 건너뛰었어요');
+    expect([KT.craft.foundNone("감자"), KT.craft.foundNone("붕")]).toEqual(['"감자"가 들어간 레시피 없음.', '"붕"이 들어간 레시피 없음.']);
+    expect(KT.gm.had("하나", "수프")).toBe('하나 — 레시피 "수프" 이미 습득, 건너뜀');
   });
 });

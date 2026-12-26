@@ -201,6 +201,6 @@ describe("판에서: [이동]으로 지역을 고르면 처음 장소 · 지도 
     const fx = (pick: string) => ({ id: `e-${pick}`, t: "effect", v: { list: [{ k: "place_open", pick, tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], who: "presser" } });
     press(b, kitOf(), entry([fx("ruin"), fx("yard")]), "a");
     expect(b.out.flags.get("open")).toBe(true);
-    expect(b.out.lines.filter((l) => l.scope === "gm").map((l) => l.text).join(" ")).toContain("열 것이 없는 장소");
+    expect(b.out.lines.filter((l) => l.scope === "gm").map((l) => l.text).join(" ")).toContain("해금할 것이 없는 장소");
   });
 });

@@ -119,14 +119,14 @@ test("GM 창: 말이 안 되는 것은 고르는 칸에 없어요 — %와 적 �
   await k.selectOption("aoe");
   expect(await opts(d, "eff-tg")).toEqual(["foe1", "foeN", "foes"]);
   await d.getByTestId("eff-v").fill("5");
-  await expect(d.getByTestId("skill-set-kind")).toContainText("전투의 행동 줄에서 쓰는 스킬이에요");
+  await expect(d.getByTestId("skill-set-kind")).toContainText("전투의 행동 줄에서 쓰는 스킬");
   // 빼기 + 스탯 — 스탯도 같이 빼요
   await k.selectOption("hp");
   await d.getByTestId("eff-sign").selectOption("-1");
   await d.getByTestId("eff-kind").selectOption("dice");
   await d.getByTestId("eff-v").fill("1");
   await d.getByTestId("eff-stat").selectOption("s1");
-  await expect(d.getByTestId("skill-sum")).toHaveText("이렇게 돼요: 체력 −1d6 − 힘 · 고른 한 명");
+  await expect(d.getByTestId("skill-sum")).toHaveText("적용 결과: 체력 −1d6 − 힘 · 고른 한 명");
   await shot(g.page, "01-minus");
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
 });
@@ -149,13 +149,13 @@ test("GM 창(폰): 고른 여러 명 — 몇 명까지 · 한 명과 못 섞음 
   await two.getByTestId("eff-v").fill("2");
   await two.getByTestId("eff-durn").fill("3");
   await two.getByTestId("eff-tg").selectOption("pick");
-  await expect(d.getByTestId("skill-set-why")).toContainText("섞지 말고");
+  await expect(d.getByTestId("skill-set-why")).toContainText("섞을 수 없고");
   await expect(d.getByTestId("skill-set-go")).toBeDisabled();
   await two.getByTestId("eff-tg").selectOption("picks");
   await expect(d.getByTestId("skill-set-why"), "수가 달라도 안 돼요").toContainText("수를 똑같이");
   await two.getByTestId("eff-tgn").fill("2");
   await expect(d.getByTestId("skill-set-why")).toHaveCount(0);
-  await expect(d.getByTestId("skill-sum")).toHaveText("이렇게 돼요: 체력 +5 · 고른 여러 명 (2명까지) + 힘 +2 · 3턴 동안 · 고른 여러 명 (2명까지)");
+  await expect(d.getByTestId("skill-sum")).toHaveText("적용 결과: 체력 +5 · 고른 여러 명 (2명까지) + 힘 +2 · 3턴 동안 · 고른 여러 명 (2명까지)");
   await two.getByTestId("eff-tgn").scrollIntoViewIfNeeded();
   await shot(g.page, "02-many-phone");
   expect([await fits(g.page), await over(g.page, '[data-testid="skill-set"]'), await small(g.page, '[data-testid="skill-set"]')]).toEqual([true, [], []]);
@@ -179,7 +179,7 @@ test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 이 창에 없는 조각으
   await g.page.getByTestId("skill-edit").click();
   const d = g.page.getByTestId("skill-set");
   await expect(d.getByTestId("eff-stat")).toHaveValue("");
-  await expect(d.getByTestId("eff-rest")).toContainText("이 창에 없는 조각이 더 있어요: +힘");
+  await expect(d.getByTestId("eff-rest")).toContainText("이 창에 없는 조각이 더 있음: +힘");
   await expect(d.getByTestId("skill-sum")).toContainText("체력 −9 + 힘");
   await d.getByTestId("eff-rest-del").click();
   await expect(d.getByTestId("eff-rest")).toHaveCount(0);
@@ -201,11 +201,11 @@ test("쓰는 창: 이름을 눌러 두 명까지 골라 써요 · 한 명만 골
   await expect(p.getByTestId("skill-row")).toHaveCount(2);
   const names = p.getByTestId("skill-to-one");
   await expect(names).toHaveCount(2);
-  await expect(p.getByTestId("skill-to-n")).toHaveText("누구에게 — 2명까지 · 지금 0명");
+  await expect(p.getByTestId("skill-to-n")).toHaveText("사용 대상 — 2명까지 · 지금 0명");
   await expect(p.getByTestId("skill-use")).toBeDisabled();
   await names.filter({ hasText: "새벽" }).click();
   await names.filter({ hasText: "이슬" }).click();
-  await expect(p.getByTestId("skill-to-n")).toHaveText("누구에게 — 2명까지 · 지금 2명");
+  await expect(p.getByTestId("skill-to-n")).toHaveText("사용 대상 — 2명까지 · 지금 2명");
   await shot(m.page, "04-pick");
   await p.getByTestId("skill-use").click();
   await expect(log(m.page).getByTestId("skill-line")).toHaveCount(1);
@@ -213,7 +213,7 @@ test("쓰는 창: 이름을 눌러 두 명까지 골라 써요 · 한 명만 골
   await expect(log(m.page).getByTestId("skill-line").last()).toContainText("새벽 힘 +2 · 3턴 동안");
   // 이슬을 빼고 새벽 한 명만
   await names.filter({ hasText: "이슬" }).click();
-  await expect(p.getByTestId("skill-to-n")).toHaveText("누구에게 — 2명까지 · 지금 1명");
+  await expect(p.getByTestId("skill-to-n")).toHaveText("사용 대상 — 2명까지 · 지금 1명");
   await p.getByTestId("skill-use").click();
   await expect(log(m.page).getByTestId("skill-line")).toHaveCount(2);
   await expect(effects(m.page)).toHaveText("힘 +2 · 둘러앉기 · 3턴");
@@ -226,7 +226,7 @@ test("쓰는 창: 이름을 눌러 두 명까지 골라 써요 · 한 명만 골
   await expect(effects(c.page), "새로 열어도 같아요").toHaveText("힘 +4 · 둘러앉기 ×2 · 3턴");
   // 아직 안 되는 효과가 든 스킬 — [쓰기]가 없고 까닭이 보여요
   await p.getByTestId("skill-row-head").filter({ hasText: "해독 시도" }).click();
-  await expect(p.getByTestId("skill-why")).toContainText("아직 쓸 수 없는 효과가 있어요");
+  await expect(p.getByTestId("skill-why")).toContainText("아직 지원하지 않는 효과");
   await expect(p.getByTestId("skill-use")).toHaveCount(0);
   await shot(m.page, "06-later");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);

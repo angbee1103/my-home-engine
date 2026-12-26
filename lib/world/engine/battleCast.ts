@@ -4,6 +4,7 @@
  */
 import { type BattleAct, type BLine } from "../battleCard";
 import { type SkillDef } from "../skills";
+import { skillHead } from "../skillSay";
 import { FT } from "../textBattle";
 import { amountOf, applyEffects, effectLater } from "./apply";
 import { effectsOf, foeAims, revives, useItem as spend } from "./bag";
@@ -141,7 +142,9 @@ export function skill(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract
     if (d.cnt === "bat") w.used = [...(w.used ?? []), `${id} ${d.id}`];
     const key = skillKey(d, id, { ...kit, today: todayOf(b, kit) });
     if (key) bump(b, key);
-    add(FT.line.skill(nameOf(b, id), d.n, d.say, whatText(b, kit, id, got.changes)), "ok", d.pic ?? undefined);
+    // 연출은 전투 밖에서 쓸 때와 같은 스킬 카드로(결과 카드보다 먼저) · 여기에는 결과만(D11-W8-1b 15장)
+    r.casts.push({ v: 1, t: "skill", who: { id, n: nameOf(b, id) }, name: d.n, pic: d.pic, head: skillHead(kit.rules.skillSay ?? "", nameOf(b, id), d.n), say: d.say, desc: d.desc, fx: [] });
+    add(FT.line.skill(nameOf(b, id), d.n, whatText(b, kit, id, got.changes)), "ok");
     for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), (x) => nameOf(b, x), kit)) add(t, "ok");
   });
 }

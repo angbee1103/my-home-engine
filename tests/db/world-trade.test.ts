@@ -307,7 +307,7 @@ describe("주기 · 교환 — 진짜 문으로", () => {
   it("주기: 같은 방의 살아 있는 다른 캐릭터에게만 · 방 전체에 한 줄", async () => {
     const r = await good<BagDone>("co", "w_give", R.open, P.one, B.band, P.two, 3, key());
     expect([r.bag.bag.find((i) => i.id === B.band)!.c, (await have(P.two))["붕대"]]).toEqual([7, 3]);
-    expect((await page("guest")).lines.at(-1)!.text).toBe("하나가 두울에게 붕대 3개를 건넸어요.");
+    expect((await page("guest")).lines.at(-1)!.text).toBe("하나 → 두울 — 붕대 3개 전달");
     expect(await give("co", 1, B.band, P.dead)).toEqual(stop("target_gone"));
     expect(await give("co", 1, B.band, P.one)).toEqual(stop("target_gone"));
     expect(await give("co", 1, B.band, P.shut), "다른 세계").toEqual(stop("target_gone"));

@@ -169,7 +169,7 @@ describe("쓰는 창 · 겉", () => {
     const list = (await bond()).skill!.list;
     const of = (id: string) => list.find((k) => k.id === id)!;
     expect([of(many).aims, of(many).eff, of(many).why]).toEqual([2, "체력 +10 · 고른 여러 명 (2명까지)", null]);
-    expect([of(soon).kind, of(soon).why, of(soon).when, of(bat).kind, of(bat).why]).toEqual(["later", "skill_later", "아직 못 써요", "bat", "skill_bat"]);
+    expect([of(soon).kind, of(soon).why, of(soon).when, of(bat).kind, of(bat).why]).toEqual(["later", "skill_later", "사용 불가", "bat", "skill_bat"]);
     await no(() => cast(soon, null), stop("skill_later"), "아직 안 됨");
     await no(() => cast(bat, null), stop("skill_bat"), "전투용");
     const v = await good<CharView>("member1", "w_char_get", P.one);

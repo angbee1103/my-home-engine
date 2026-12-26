@@ -210,8 +210,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(await press("co", "e-q", P.one)).toEqual(stop("entry_locked"));
     await good("co", "w_press", R.open, "e-flee", P.one, key());
     const gm = (await page("member1")).lines.slice(-2).map((l) => [l.scope, l.text]);
-    expect(gm).toEqual([["gm", "시스템이 꺼져 있어서 판정을 건너뛰었어요"], ["room", "다음"]]);
-    expect((await page("co")).lines.some((l) => l.text.includes("건너뛰었어요")), "참여자에게는 줄 자체가 없어요").toBe(false);
+    expect(gm).toEqual([["gm", "시스템 꺼짐 — 판정 건너뜀"], ["room", "다음"]]);
+    expect((await page("co")).lines.some((l) => l.text.includes("건너뜀")), "참여자에게는 줄 자체가 없어요").toBe(false);
   },
   R9: async () => {
     // 한 방에서 두 사람이 다른 진입을 동시에
@@ -303,7 +303,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     const r = await good<RunDone>("co", "w_press", R.open, "e-1", P.one, key());
     expect(r).toEqual({ settled: false, run: null });
     const texts = (await page("co")).lines.slice(-3).map((l) => [l.kind, l.text]);
-    expect(texts).toEqual([["sys", '하나가 "창문 보기"를 눌렀어요.'], ["acct", "비가 와요."], ["acct", "당신만 봐요."]]);
+    expect(texts).toEqual([["sys", '하나 — "창문 보기" 선택'], ["acct", "비가 와요."], ["acct", "당신만 봐요."]]);
     expect((await page("co2")).lines.some((l) => l.text === "당신만 봐요."), "누른 사람에게만").toBe(false);
     expect((await view("co")).chips[P.one]![0]).toMatchObject({ left: 1, daily: true });
     await good("co", "w_press", R.open, "e-1", P.one, key());
@@ -375,14 +375,14 @@ describe("블록 엔진 — 진짜 문으로", () => {
   it("GM이 누르면 횟수 · 턴 · 누른 줄이 없고 · [강제로 끝내기]는 결과 없이 끝내요", async () => {
     await addEntry("e-g", "GM의 진입", { cnt: "n", cntN: 1, blocks: [choice("g1")] });
     await good("member1", "w_press", R.open, "e-g", null, key());
-    expect((await page("co")).lines.some((l) => l.text.includes("눌렀어요"))).toBe(false);
+    expect((await page("co")).lines.some((l) => l.text.endsWith("\" 선택"))).toBe(false);
     expect(Number((await sql`select count(*)::int as n from app.w_counters`)[0]!.n)).toBe(0);
-    expect(await answer("co", "g1", { t: "pick", n: 0 }, P.one), "GM이 누른 것은 GM이 골라요").toEqual(stop("not_yours"));
+    expect(await answer("co", "g1", { t: "pick", n: 0 }, P.one), "GM이 누른 것은 GM의 선택").toEqual(stop("not_yours"));
     expect(await call("co", "w_run_end", R.open, key()), "참여자는 못 끝내요").toEqual(NONE);
     await good("member2", "w_run_end", R.open, key());
     const lines = (await page("co")).lines;
     expect(lines.find((l) => l.kind === "choice")!.choice!.st).toBe("void");
-    expect(lines.at(-1)!.text).toBe('GM이 진행 중이던 "GM의 진입"을 끝냈어요.');
+    expect(lines.at(-1)!.text).toBe('GM — 진행 중이던 "GM의 진입" 종료');
     expect(await runs()).toBe(0);
   });
 
@@ -412,7 +412,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     expect((await page("co")).lines.slice(-2).map((l) => l.text)).toEqual(["처음만", "열쇠가 없어요"]);
     await sql`insert into app.w_flag_values (world_id, flag_id, character_id) values (${W.guest}, ${f}, ${P.one})`;
     await good("co", "w_press", R.open, "e-o", P.one, key());
-    expect((await page("co")).lines.slice(-2).map((l) => l.text)).toEqual(['하나가 "문"을 눌렀어요.', "열쇠가 있어요"]);
+    expect((await page("co")).lines.slice(-2).map((l) => l.text)).toEqual(['하나 — "문" 선택', "열쇠가 있어요"]);
     await good("co", "w_leave", W.guest, key());
     expect(Number((await sql`select count(*)::int as n from app.w_flag_values where character_id = ${P.one}`)[0]!.n)).toBe(0);
     expect(Number((await sql`select count(*)::int as n from app.w_counters where character_id = ${P.one}`)[0]!.n)).toBe(0);
@@ -456,7 +456,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
       expect(r.ok, `${c.name} ${JSON.stringify(r)}`).toBe(true);
       if (await runs()) await good("member1", "w_run_end", R.open, key());
     }
-    expect((await page("member1")).lines.some((l) => l.text.includes("아직 돌릴 수 없는 블록"))).toBe(false);
+    expect((await page("member1")).lines.some((l) => l.text.includes("아직 지원하지 않는 블록"))).toBe(false);
   });
 
   it("GM 쪽 버튼 줄: 숨김 진입도 보이고(붙었나 · 숨김 / 잠김만) · 진행 중 표시", async () => {
@@ -488,7 +488,7 @@ describe("기능 테스트 세계 — 장면 6 · 16(진짜 엔진 · 진짜 문
     const v2 = await view("co2");
     expect(v2.chips[P.two]!.map((c) => [c.id, c.left])).toEqual([["e_breath", 3], ["e_pass", 3]]);
     expect(v2.busy).toEqual({ name: "입김 검사" });
-    expect((await page("co")).lines.filter((l) => l.text.endsWith("눌렀어요.")).map((l) => l.text)).toEqual(['하나가 "입김 검사"를 눌렀어요.']);
+    expect((await page("co")).lines.filter((l) => l.text.endsWith("\" 선택")).map((l) => l.text)).toEqual(['하나 — "입김 검사" 선택']);
     await good("co", "w_answer", R.open, "b1", { t: "pick", n: 0 }, P.one, key());
     expect((await press("co2", "e_breath", P.two)).ok).toBe(true);
   });
@@ -510,7 +510,7 @@ describe("기능 테스트 세계 — 장면 6 · 16(진짜 엔진 · 진짜 문
     expect(await press("co", "e_rest", P.one, R.secret)).toEqual(stop("char_busy"));
     await good("co2", "w_press", R.secret, "e_rest", P.two, key());
     // 누른 캐릭터 이름: 두울이 눌렀으면 줄도 두울
-    expect((await page("co2", R.secret)).lines.filter((l) => l.text.endsWith("눌렀어요.")).map((l) => l.text)).toEqual(['두울이 "쉬기"를 눌렀어요.']);
+    expect((await page("co2", R.secret)).lines.filter((l) => l.text.endsWith("\" 선택")).map((l) => l.text)).toEqual(['두울 — "쉬기" 선택']);
     // 끝나면 하나도 다른 방에서 눌려요
     await good("co", "w_answer", R.open, "d1", { t: "pick", n: 1 }, P.one, key());
     expect((await press("co", "e_rest", P.one, R.secret)).ok).toBe(true);

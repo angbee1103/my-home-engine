@@ -167,7 +167,7 @@ test("얻기 카드: 같은 방 전원 · [받을 사람 정하기]는 방의 �
   await shot(c.page, "03-give-done");
   // 화폐: 받은 만큼만(잔액 0)
   await pressChip(c.page, "잃기 · 붕대 99개 · 화폐 30");
-  await expect(log(m.page)).toContainText("새벽이 30코인을 냈어요.");
+  await expect(log(m.page)).toContainText("새벽 — 30코인 지불");
   await expect(log(m.page)).not.toContainText("70코인");
   expect([...c.w.errors, ...c.w.csp, ...m.w.errors]).toEqual([]);
 });
@@ -177,7 +177,7 @@ test("효과 줄은 모두에게 · 플래그 기록과 건너뛴 블록은 GM �
   await open(c.page);
   await open(g.page);
   await pressChip(c.page, "효과 · 누른 사람 체력 −10");
-  await expect(log(c.page)).toContainText(/새벽 체력 −10 \(\d+ \/ 100\)/);
+  await expect(log(c.page)).toContainText(/새벽 (— )?체력 −10 \(\d+ \/ 100\)/);
   await pressChip(c.page, "플래그 · 세계 켜고 끄기");
   await expect(log(g.page)).toContainText('플래그 "연습 플래그" 켜짐 (세계 전체)');
   await c.page.waitForTimeout(800);
@@ -214,7 +214,7 @@ test("소리 버튼 · 실제 플레이어: 세계 브금(한 곡은 끝나면 �
   const before = (await ytLog(m.page)).length;
   await m.page.evaluate(() => (window as unknown as { __ytEnd: () => void }).__ytEnd());
   await expect.poll(async () => (await ytLog(m.page)).slice(before).map((x) => x[0])).toEqual(expect.arrayContaining(["seek", "play"]));
-  await expect(box.getByTestId("world-sound-from")).toHaveText("세계 브금 · 세계 설정에서 정해요");
+  await expect(box.getByTestId("world-sound-from")).toHaveText("세계 브금 · 세계 설정에서 지정");
   await shot(m.page, "05-sound-world");
   await m.page.keyboard.press("Escape");
   await expect(m.page.getByTestId("world-sound-box")).toHaveCount(0);
@@ -245,13 +245,13 @@ test("소리 버튼 · 실제 플레이어: 세계 브금(한 곡은 끝나면 �
   await expect.poll(async () => (await ytNow(m.page)).last, "실제로 멈춰요").toBe("pause");
   box = await sound(m.page);
   await expect(box.getByTestId("world-sound-title")).toHaveText("브금 없음");
-  await expect(box.getByTestId("world-sound-from")).toHaveText('블록 "브금 · 세계 전체 끄기"가 브금을 껐어요');
+  await expect(box.getByTestId("world-sound-from")).toHaveText('블록 "브금 · 세계 전체 끄기"가 브금 끔');
   // 이 기기에서만 끄기
   await box.getByTestId("world-sound-bgm").click();
   await expect(box.getByTestId("world-sound-bgm")).toHaveAttribute("aria-pressed", "true");
   await expect(m.page.getByTestId("world-sound")).toHaveAttribute("data-off", "true");
-  await expect(box.getByTestId("world-sound-from")).toHaveText("이 기기에서 브금을 껐어요 · 다른 사람에게는 그대로 나와요");
-  await expect(m.page.getByTestId("toast")).toContainText("이 기기에서 브금을 껐어요");
+  await expect(box.getByTestId("world-sound-from")).toHaveText("이 기기에서 브금 꺼짐 · 다른 사람에게는 그대로 재생");
+  await expect(m.page.getByTestId("toast")).toContainText("이 기기에서 브금 끔");
   await box.getByTestId("world-sound-bgm").click();
   await pressChip(c.page, "브금 · 세계 브금으로");
   expect([...c.w.errors, ...c.w.csp, ...m.w.errors, ...m.w.csp]).toEqual([]);

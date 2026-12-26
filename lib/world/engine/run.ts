@@ -272,7 +272,7 @@ export function placeTurn(b: Board, kit: Kit, char: string): string {
   const s = b.sheets.get(char);
   if (!p || !s) return "";
   const { list, later } = placeEffects(p, kit, "pturn");
-  if (later) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 이 세계에서 걸 수 없는 장소 효과라 건너뛰었어요(${p.name} · 턴마다)` });
+  if (later) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 지원하지 않는 장소 효과 — 건너뜀(${p.name} · 턴마다)` });
   if (!list.length) return "";
   const got = placeOn(p, list, s, kit);
   if (got.s !== s) b.sheets.set(char, got.s);
@@ -378,7 +378,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
     // 진입을 누른 방이 그 캐릭터의 "지금 있는 방"(D11 6장)
     b.out.at.set(char, b.room);
     placeSeen(b, kit, char);
-    sys1(b, kit, "room", `${n}${josaOf("이/가", n)} "${e.name}"${josaOf("을/를", e.name)} 눌렀어요.`);
+    sys1(b, kit, "room", `${n} — "${e.name}" 선택`);
     // 남은 행동 횟수는 주인 · GM 쪽만 보는 값이라 누른 캐릭터에게만(D11-W5-3 9장 5번 · P5)
     if (used) b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "chars", to: [char], by: null, name: "", text: TT.actUsed(used.k, used.n, used.left, used.max) });
     // 이 장소의 "턴마다" 효과(W5-③-가)
@@ -563,7 +563,7 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return next(run);
     default:
       // 아직 이 엔진이 돌리지 않는 블록 — 아무 일도 안 하고 지나가요(흐름은 안 멈춤 · GM에게만 한 줄 — D6b 8-2)
-      gmNote(b, kit, run, (blk as Block).id, BLOCKS_LATER.includes((blk as Block).t) ? `아직 이 세계에서 돌지 않는 블록이라 건너뛰었어요(${(blk as Block).t})` : `아직 돌릴 수 없는 블록이라 지나갔어요(${(blk as Block).t})`);
+      gmNote(b, kit, run, (blk as Block).id, BLOCKS_LATER.includes((blk as Block).t) ? `아직 지원하지 않는 블록 — 건너뜀(${(blk as Block).t})` : `아직 지원하지 않는 블록 — 지나감(${(blk as Block).t})`);
       return next(run);
   }
 }
@@ -707,7 +707,7 @@ function happenStep(b: Board, kit: Kit, run: Run, blk: HappenBlock): void {
   // 방에서 정한 사람 — 방에 든 누구든(GM도) 이름 단추로 정해요(시안 World-Cards "받을 사람을 정해요")
   const { act, head } = pickHead(h, kit, blk);
   const card: GiveCard = { v: 1, run: run.id, block: blk.id, act, head, rows: [], cands: alive(b).map((c) => ({ id: c.id, n: c.name })), st: "wait" };
-  const line = emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text: `${head} — 받을 사람을 정해요`, card });
+  const line = emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text: `${head} — 받을 사람 선택`, card });
   run.wait = { t: "pick", block: blk.id, card: line.id };
   if (run.presser) run.bound = [run.presser];
   b.out.runChanged = true;
@@ -768,7 +768,7 @@ function aimed(b: Board, run: Run, to: Sees, tw: Tw, twn: string): string[] | nu
 function say(b: Board, kit: Kit, run: Run, v: Speak & { to: Sees; tw: Tw; twn: string }, text: string, rich: Rich[], notice: boolean): void {
   if (!text.trim()) return;
   const sp = speaker(b, v);
-  if (v.who === "mpc" && v.mpc && sp.by !== "mpc") gmNote(b, kit, run, "", "말하는 MPC가 목록에 없어서 시스템 계정으로 보냈어요");
+  if (v.who === "mpc" && v.mpc && sp.by !== "mpc") gmNote(b, kit, run, "", "말하는 MPC가 목록에 없음 — 시스템 계정으로 전송");
   if (notice) {
     emit(b, kit, { room: "*", kind: "acct", scope: "room", to: [], ...sp, text, rich, notice: true });
     // 모든 대화방 공지도 "스토리 진행" 알림(확정 2026-12-19 · D11-W4-3 2장 ④ — W4-③에서 일차 · 엔딩만 넣고 빠뜨린 것 · D11-review-4 3장 ⑧)
@@ -887,7 +887,7 @@ export function cardText(b: Board, kit: Kit, v: RollV, rolls: JRoll[], res: Roll
   const label = statOf(kit, null, v.stat).label;
   const who = rolls.map((r) => r.n).join(" · ") || (st === "wait" ? "" : "");
   const kind = `${label ? `${label} ` : ""}판정`;
-  if (v.hide && st === "done") return `${who}${who ? josaOf("이/가", who) : ""} 판정을 했어요 (결과는 숨겨져 있어요)`;
+  if (v.hide && st === "done") return `${who ? `${who} — ` : ""}판정 (결과 숨김)`;
   if (st !== "done" || res === null) return kind;
   return `${who ? `${who}의 ` : ""}${kind} — ${RES_WORD[res]}`;
 }
@@ -896,7 +896,7 @@ export const RES_WORD: Record<RollRes, string> = { great: "대성공", ok: "성�
 function rollBlock(b: Board, kit: Kit, run: Run, id: string, v: RollV): void {
   // 그 판정의 시스템이 꺼져 있으면 아무 일도 안 하고 지나가요(P15)
   if (!b.sys[ROLL_SYS[v.kind]]) {
-    gmNote(b, kit, run, id, "시스템이 꺼져 있어서 판정을 건너뛰었어요");
+    gmNote(b, kit, run, id, "시스템 꺼짐 — 판정 건너뜀");
     return next(run);
   }
   if (v.who === "presser") {
@@ -1170,7 +1170,7 @@ export function regroup(b: Board, kit: Kit): boolean {
     b.out.fixes.push({ room: b.room, id: w.card, card, gm, text: cardText(b, kit, blk.v, [], null, "wait") });
   } else if (w.t === "pick" && blk && isHappen(blk)) {
     const { act, head } = pickHead(hand(b, kit, run, blk.id), kit, blk);
-    b.out.fixes.push({ room: b.room, id: w.card, card: { v: 1, run: run.id, block: blk.id, act, head, rows: [], cands, st: "wait" }, text: `${head} — 받을 사람을 정해요` });
+    b.out.fixes.push({ room: b.room, id: w.card, card: { v: 1, run: run.id, block: blk.id, act, head, rows: [], cands, st: "wait" }, text: `${head} — 받을 사람 선택` });
   } else if (w.t === "send" && blk?.t === "move") resend(b, run, blk, w.card);
   else return false;
   b.out.runChanged = true;
@@ -1199,7 +1199,7 @@ export function voidRun(b: Board, kit: Kit, by?: { gm: true }): RunRes {
       b.out.fixes.push({ room: b.room, id: w.card, card: { v: 1, run: run.id, block: blk.id, act, head, rows: [], cands: [], st: "void" }, text: head });
     }
   }
-  if (by?.gm) sys1(b, kit, "room", `GM이 진행 중이던 "${run.name}"${josaOf("을/를", run.name)} 끝냈어요.`);
+  if (by?.gm) sys1(b, kit, "room", `GM — 진행 중이던 "${run.name}" 종료`);
   finish(b, kit);
   return { ok: true };
 }

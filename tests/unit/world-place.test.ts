@@ -118,7 +118,7 @@ describe("지도 이동(mapMove)", () => {
     const got = mapMove(b, kitOf(), PLACES[1], LINKS, true, "하나");
     expect(got).toEqual({ ok: true });
     expect(b.place).toBe("bunker");
-    expect(texts(b)).toEqual(["하나가 이 방을 벙커로 옮겼어요. 방의 캐릭터가 같이 왔어요.", "문이 닫힌다."]);
+    expect(texts(b)).toEqual(["하나 — 이 방을 벙커로 이동. 방의 캐릭터 모두 동행.", "문이 닫힌다."]);
     expect(b.out.moves).toEqual([{ t: "room", room: "r1", place: "bunker", first: true }]);
     expect([...b.out.at]).toEqual([["a", "r1"], ["b", "r1"]]);
     expect([...b.out.turned].sort()).toEqual(["a", "b"]);
@@ -130,7 +130,7 @@ describe("[이동] 블록", () => {
     const b = boardOf();
     press(b, kitOf(), entry([M("room", "bunker"), { id: "t", t: "text", v: { body: [{ t: "도착" }] } }]), "a");
     expect(b.place).toBe("bunker");
-    expect(texts(b).slice(1)).toEqual(['이 방이 "벙커"로 옮겨졌어요.', "문이 닫힌다.", "도착"]);
+    expect(texts(b).slice(1)).toEqual(['이 방이 "벙커"로 이동.', "문이 닫힌다.", "도착"]);
     expect(b.out.moves[0]).toMatchObject({ t: "room", place: "bunker" });
     expect(b.run).toBeNull();
   });
@@ -143,8 +143,8 @@ describe("[이동] 블록", () => {
     if (mv.t !== "split") throw new Error();
     expect(b.room).toBe(mv.room);
     expect(b.chars.map((c) => c.id)).toEqual(["a"]);
-    expect(texts(b, "r1").filter((t) => !t.startsWith("[gm]"))).toEqual(['하나가 "흐름"을 눌렀어요.', '하나가 "격리실"로 떠났어요.']);
-    expect(texts(b, mv.room).filter((t) => !t.startsWith("[gm]"))).toEqual(["하나가 격리실에 왔어요.", "혼자다"]);
+    expect(texts(b, "r1").filter((t) => !t.startsWith("[gm]"))).toEqual(['하나 — "흐름" 선택', '하나 — "격리실"로 출발']);
+    expect(texts(b, mv.room).filter((t) => !t.startsWith("[gm]"))).toEqual(["하나 — 격리실 도착", "혼자다"]);
     // 옮기기 전 방의 "방" 플래그 끄기는 그 방 몫으로, 새 방의 켜기는 새 방 몫으로
     expect([...b.out.flags]).toEqual([["pass@r:r1", false], ["pass@r", true]]);
     expect([...b.out.at]).toEqual([["a", mv.room]]);
@@ -161,10 +161,10 @@ describe("[이동] 블록", () => {
     const full = boardOf(["a", "b"], { roomsLeft: 0 });
     press(full, kitOf(), entry([M("presser")]), "a");
     expect(full.out.moves).toEqual([]);
-    expect(texts(full).at(-1)).toBe("[gm] 이 세계에 방을 더 열 수 없어서 [이동]을 하지 않았어요");
+    expect(texts(full).at(-1)).toBe("[gm] 이 세계에 방을 더 열 수 없음 — [이동] 건너뜀");
     const gone = boardOf();
     press(gone, kitOf(), entry([M("room", "nowhere")]), "a");
-    expect(texts(gone).at(-1)).toBe("[gm] 갈 장소가 없어서 [이동]을 건너뛰었어요");
+    expect(texts(gone).at(-1)).toBe("[gm] 이동할 장소 없음 — [이동] 건너뜀");
   });
   it("방에서 정한 사람들: 떼어 보낼 사람 카드 → 고른 사람만 · 아무도 안 고르면 거절 · 다 고르면 방째 · 강제로 끝내면 카드는 끝남", () => {
     const b = boardOf(["a", "b", "c"]);

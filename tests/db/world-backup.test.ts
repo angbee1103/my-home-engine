@@ -639,7 +639,7 @@ describe("홈 백업 — 흐름 블록(W4-③): 일차 · 본 엔딩 · 제한�
     });
   });
 
-  it("지운 메시지(〈삭제된 메시지예요〉)는 지운 표시 그대로 되돌아와요 — 지움 표시를 버려 짝 규칙에 걸리던 고침(12-19 시험용 홈)", async () => {
+  it("지운 메시지(〈삭제된 메시지〉)는 지운 표시 그대로 되돌아와요 — 지움 표시를 버려 짝 규칙에 걸리던 고침(12-19 시험용 홈)", async () => {
     const [m] = await sql`select id from app.w_messages where room_id = ${R.open} and kind = 'chat' order by seq limit 1`;
     await sql`update app.w_messages set body = '', deleted_at = now(), deleted_kind = 'gm' where id = ${m!.id}`;
     const s = await take();
@@ -967,7 +967,7 @@ describe("홈 백업 — 편지 · 훈련 기록(W7-③)", () => {
       ('lt-1', ${W.guest}, 'char', ${P.one}, '하나', ${P.two}, '안부', '잘 지내?\n둘째 줄', ${I.band}, 3, 1, null, now(), 2, now(), null, now(), false, true),
       ('lt-2', ${W.guest}, 'char', ${P.two}, '두울', ${P.one}, '기다림', '밤에 봐', null, null, null, null, now(), 1, null, ${R.open}, null, false, false),
       ('lt-3', ${W.guest}, 'quest', null, '심부름', ${P.one}, '고마워요', '덕분이에요', null, null, null, null, now(), 1, now() + interval '9 hours', null, null, false, false)`;
-    await sql`insert into app.w_growth_log (id, world_id, character_id, at, day, kind, name, res, cost) values ('gl-1', ${W.guest}, ${P.one}, now(), 1, 'train', '달리기', '힘 +1', '행동 횟수(훈련) 1'), ('gl-2', ${W.guest}, ${P.two}, now(), 1, 'edu', '약초', '오르지 않았어요', '')`;
+    await sql`insert into app.w_growth_log (id, world_id, character_id, at, day, kind, name, res, cost) values ('gl-1', ${W.guest}, ${P.one}, now(), 1, 'train', '달리기', '힘 +1', '행동 횟수(훈련) 1'), ('gl-2', ${W.guest}, ${P.two}, now(), 1, 'edu', '약초', '상승 없음', '')`;
   });
   it("편지와 기록이 들어가고 되돌아와요 · 1분 예약의 상태는 안 들어가요 · 손으로 고친 줄은 건너뛰어요", async () => {
     const s = await take();

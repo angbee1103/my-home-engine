@@ -251,8 +251,8 @@ const PROBES: Record<string, () => Promise<void>> = {
       expect(got.some((x) => other.some((k) => x.topic.includes(k)))).toBe(false);
     }
     const lines = (await good<MsgPage>("guest", "w_msgs", R.open, null)).lines.slice(-3).map((m) => m.text);
-    expect(lines[0]).toBe("하나가 붕대를 사용했어요. 붕대를 감았다 · 체력 +10 (60 / 100)");
-    expect(lines[1], "버프의 숫자와 턴은 안 적어요").toBe("하나가 힘의 물약을 사용했어요.");
+    expect(lines[0]).toBe("하나 — 붕대 사용 · 붕대를 감았다 · 체력 +10 (60 / 100)");
+    expect(lines[1], "버프의 숫자와 턴은 안 적어요").toBe("하나 — 힘의 물약 사용");
     expect(lines[2]).toContain("두울의 체력");
   },
   Y50: async () => {
@@ -303,11 +303,11 @@ describe("가방 · 장비 — 진짜 문으로", () => {
     expect(r.bag.bag.find((i) => i.n === "쇠파이프")!.left, "쓰던 2턴 그대로").toBe(2);
     const s1 = (d: BagDone) => d.news.find((n) => n.id === P.one)!.face.stats.s1;
     expect(s1(r)).toBe(8);
-    expect((await lastLine("guest")).text).toBe("하나가 식칼을 장착했어요. (무기 · 쇠파이프는 가방으로)");
+    expect((await lastLine("guest")).text).toBe("하나 — 식칼 장착 (무기 · 쇠파이프는 가방으로)");
     expect((await faceOf("guest", P.one)).worn.map((w) => w.n)).toEqual(["식칼"]);
     const off = await good<BagDone>("co", "w_item_unequip", R.open, P.one, r.bag.worn[0]!.id, key());
     expect([off.bag.worn, s1(off), (await faceOf("guest", P.one)).fx.some((f) => f.ends === "worn")]).toEqual([[], 7, false]);
-    expect((await lastLine("guest")).text).toBe("하나가 식칼을 벗었어요.");
+    expect((await lastLine("guest")).text).toBe("하나 — 식칼 장착 해제");
     // 가방이 가득이면 못 벗어요
     await good("co", "w_item_equip", R.open, P.one, off.bag.bag.find((i) => i.n === "쇠파이프")!.id, null, key());
     for (let i = 0; (await counts(P.one))[0]! < 11; i++) await addBag(sql, `b-full-${i}`, P.one, I.key, { ord: 20 + i });

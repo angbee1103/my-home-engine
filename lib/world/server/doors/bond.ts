@@ -6,7 +6,7 @@ import { bondStageAt } from "../../bonds";
 import { bondOf } from "../../engine/bond";
 import { revives } from "../../engine/bag";
 import { wakeOne } from "../../engine/death";
-import { effOf, skillAims, skillKey, skillWhy, useSkill } from "../../engine/skill";
+import { effOf, skillAims, skillKey, skillWhy, useSkill, type SkillWhy } from "../../engine/skill";
 import { changeText, dayEnd } from "../../engine/happen";
 import { bondLines, type BondChange } from "../../engine/bond";
 import { emit } from "../../engine/run";
@@ -20,7 +20,7 @@ import { skillHead, skillText } from "../../skillSay";
 import { UT } from "../../textBond";
 import { RT } from "../../textRun";
 import type { BondView, MakeDone } from "../../types";
-import { fightingNow } from "../battle";
+import { anyFighting, fightingNow } from "../battle";
 import { done, isFail, peekWorld, refuse, stop, type Raw } from "../common";
 import { peekRoom } from "../rooms";
 import { loadSheets } from "../sheet";
@@ -40,6 +40,11 @@ const pinsOf = (v: unknown, char: string): string[] => {
   return Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : [];
 };
 
+/** 싸우는 동안의 까닭 — "언제나 붙는" · "아직 못 쓰는" 스킬과 전투 밖에서만 쓰는 스킬은 그 까닭 그대로 */
+const fightWhy = (...[d, s, used, kit]: Parameters<typeof skillWhy>): SkillWhy | "in_battle" => {
+  const why = skillWhy(d, s, used, { ...kit, battle: true });
+  return why === "skill_out" || why === "skill_later" || why === "skill_always" || why === "skill_none" ? why : "in_battle";
+};
 export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
   name: "w_bond",
   mode: "read",
@@ -89,11 +94,13 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
     const can = !!here && own && worldCan(v, "bond.act", { ...w.t, done: at!.done, own, in_room: true, body: here.body as CharBody }).result === "ok";
     let skill: BondView["skill"] = null;
     if (see) {
+      // 싸우는 동안에는 여기서 못 써요 — 버튼을 처음부터 막고 까닭을(D11-W8-1b 15장). 막는 것은 쓰기 문이 해요
+      const fight = !!here && (await anyFighting(tx, at!.id, [id]));
       const keys = defs.flatMap((d) => skillKey(d, id, kit) ?? []);
       const cnts = new Map((keys.length ? ((await tx`select k, n from app.w_counters where world_id = ${w.id} and k = any(${keys})`) as unknown as Raw[]) : []).map((r) => [r.k as string, Number(r.n)]));
       const list = defs.map((d) => {
         const used = cnts.get(skillKey(d, id, kit) ?? "") ?? 0;
-        return { ...skillFace(d, kit, l.w.rules, names, used), why: skillWhy(d, s, used, kit), day: d.cnt === "day" };
+        return { ...skillFace(d, kit, l.w.rules, names, used), why: fight ? fightWhy(d, s, used, kit) : skillWhy(d, s, used, kit), day: d.cnt === "day" };
       }).filter((f) => f.kind !== "none");
       const live = (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body !== "dead");
       const bars = live.length && list.some((f) => f.aims) ? new Map(((await tx`select character_id, hp from app.w_char_state where character_id = any(${live.map((x) => x.id)})`) as unknown as Raw[]).map((x) => [x.character_id as string, Number(x.hp)])) : new Map<string, number>();

@@ -64,7 +64,7 @@ describe("생존 게이지의 셈", () => {
     s = turnOver(turnOver(s, kit), kit);
     expect([V(s).food, s.bars.hp]).toEqual([0, 40]);
     const got = takeSay(s);
-    expect([got.text, got.s.gsay]).toEqual(["배고픔이 0이 됐어요 · 체력 −5 (45 / 100) · 배고픔 0 · 체력 −5 (40 / 100)", ""]);
+    expect([got.text, got.s.gsay]).toEqual(["배고픔 0 도달 · 체력 −5 (45 / 100) · 배고픔 0 · 체력 −5 (40 / 100)", ""]);
     // 사망한 캐릭터는 안 줄어요
     expect(turnOver(sheet({ alive: false, gauges: { food: at(20) } }), kit).gauges!.food!.v).toBe(20);
   });
@@ -74,7 +74,7 @@ describe("생존 게이지의 셈", () => {
     expect(liveFresh(s, kitOf())).toBe(s);
     const long = liveFresh(sheet({ gauges: { food: at(20), warm: at(80, 11), mood: at(50), wood: at(25) } }), kitOf());
     // 5번: 80 → 50 → 20 → 0(효과) → 0(또) → 0(또)
-    expect([V(long).warm, long.bars.hp, long.gsay]).toEqual([0, 50 - 21, "체온이 0이 됐어요 · 체력 −21 (29 / 100)"]);
+    expect([V(long).warm, long.bars.hp, long.gsay]).toEqual([0, 50 - 21, "체온 0 도달 · 체력 −21 (29 / 100)"]);
     expect(V(liveFresh(sheet({ gauges: { food: at(20), warm: at(80, 11), mood: at(50), wood: at(25) } }), kitOf({ from: NOW - 2 * H }))).warm).toBe(50);
     // 시계보다 앞선 자리(다른 홈의 백업)는 지금으로
     expect(liveFresh(sheet({ gauges: { food: at(20), warm: at(80, -50), mood: at(50), wood: at(25) } }), kitOf()).gauges!.warm).toEqual({ v: 80, t: NOW, d: 3 });
@@ -197,6 +197,6 @@ describe("펫의 셈", () => {
     expect([news({}), news({ gauges: "x" })]).toEqual([face, face]);
   });
   it("글의 조사 — 받침에 맞게", () => {
-    expect([LV.zero("체온", true, ""), LV.zero("허기", true, ""), LV.line.up("바둑이", "어른"), LV.line.up("돌", "새끼")]).toEqual(["체온이 0이 됐어요", "허기가 0이 됐어요", '"바둑이"가 어른으로 자랐어요.', '"돌"이 새끼로 자랐어요.']);
+    expect([LV.zero("체온", true, ""), LV.zero("허기", true, ""), LV.line.up("바둑이", "어른"), LV.line.up("돌", "새끼")]).toEqual(["체온 0 도달", "허기 0 도달", '"바둑이" 성장 — 어른', '"돌" 성장 — 새끼']);
   });
 });

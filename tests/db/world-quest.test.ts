@@ -172,7 +172,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     }
     // 보일 글이 없는 플래그 조건은 이름 대신 두루뭉술한 글 · 숨긴 퀘스트는 안 보임(번호를 알아도 없는 것과 같은 답)
     await setQuest("연구실 소문", { goals: [{ k: "flag", x: lab }] });
-    expect((await board("labnotice")).quests[0]!.goals[0]!.t).toBe("이야기를 진행해요");
+    expect((await board("labnotice")).quests[0]!.goals[0]!.t).toBe("이야기 진행");
     await sql`update app.w_list_items set hidden = true where id = ${await questOf("연구실 소문")}`;
     expect((await board("labnotice")).quests.map((q) => q.n)).toEqual(["사탕 한 알의 답장"]);
     await still(async () => {

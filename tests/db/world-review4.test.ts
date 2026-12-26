@@ -120,7 +120,7 @@ describe("제한시간의 잠금이 꼭 풀려요", () => {
     const got = await Promise.all([call("co", "w_tick", R.duo, key()), call("co2", "w_tick", R.gm, key())]);
     for (const r of got) expect(r.ok, JSON.stringify(r)).toBe(true);
     expect(await dayNow()).toBe(2);
-    for (const room of [R.duo, R.gm]) expect(await count(room, "2일차가 시작됐어요"), room).toBe(1);
+    for (const room of [R.duo, R.gm]) expect(await count(room, "2일차 시작"), room).toBe(1);
   });
 });
 

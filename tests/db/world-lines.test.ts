@@ -446,7 +446,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(got("co2").map((x) => x.b)).toEqual([expect.stringMatching(/ · 새 메시지$/)]);
     await sent("co", R.open, me(P.one), "@두울 CANARY-P1");
     await sent("co", R.open, me(P.one), "@두울 CANARY-P1");
-    expect(got("co2").map((x) => x.b!.split(" · ").pop())).toEqual(["새 메시지", "내 캐릭터를 불렀어요", "내 캐릭터를 불렀어요"]);
+    expect(got("co2").map((x) => x.b!.split(" · ").pop())).toEqual(["새 메시지", "내 캐릭터 호출", "내 캐릭터 호출"]);
     expect(got("co2")[0]!.u).toContain(`play?r=${R.open}`);
     expect(got("world_only").length, "사망한 캐릭터의 주인도 자기 방의 새 글은 와요").toBe(1);
     expect(got("member1").length, "캐릭터가 없는 GM에게는 안 와요").toBe(0);
