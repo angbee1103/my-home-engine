@@ -67,7 +67,7 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     # 세계형 시험이 묶음마다 늘어요(W1-①에서 DB 시험만 약 5분) → 15분
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
