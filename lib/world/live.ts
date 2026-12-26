@@ -59,7 +59,11 @@ export function readFaces(p: unknown): FaceNews[] {
     // 상태이상(W8-①-나) — 있을 때만
     const text = (v: unknown): v is string => typeof v === "string";
     const ails = Array.isArray(f.ails) ? f.ails.flatMap((a) => (a && text(a.id) && text(a.n) && text(a.mark) && text(a.d) && text(a.eff) && text(a.act) && typeof a.lv === "number" ? [{ id: a.id, n: a.n, mark: a.mark, d: a.d, eff: a.eff, act: a.act, lv: a.lv, left: typeof a.left === "number" ? a.left : null, until: text(a.until) ? a.until : null }] : [])) : [];
-    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null, ...(gauges.length ? { gauges } : {}), ...(ails.length ? { ails } : {}) }, stats: n.stats, traits: n.traits, ...(typeof n.dead === "boolean" ? { dead: n.dead } : {}) }];
+    // 변이 · 광기 증상(W8-②-나) — 있을 때만
+    const m = f.mut;
+    const mut = m && text(m.n) && text(m.until) && text(m.eff) ? { n: m.n, until: m.until, eff: m.eff } : null;
+    const mads = Array.isArray(f.mads) ? f.mads.flatMap((a) => (a && text(a.id) && text(a.n) && text(a.t) && text(a.eff) ? [{ id: a.id, n: a.n, t: a.t, eff: a.eff, left: typeof a.left === "number" ? a.left : null, until: text(a.until) ? a.until : null }] : [])) : [];
+    return [{ id: n.id, face: { bars: f.bars, stats: f.stats, traits: f.traits, worn, fx: f.fx.filter(fxOk), end: typeof f.end === "string" ? f.end : null, ...(gauges.length ? { gauges } : {}), ...(ails.length ? { ails } : {}), ...(mut ? { mut } : {}), ...(mads.length ? { mads } : {}) }, stats: n.stats, traits: n.traits, ...(typeof n.dead === "boolean" ? { dead: n.dead } : {}) }];
   });
 }
 export function readTyping(p: unknown): { c: string; on: boolean } | null {

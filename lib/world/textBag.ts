@@ -27,7 +27,7 @@ export const BT = {
   barOf: (n: string, v: number) => `${n} ${v} / ${BAR.max}`,
   fx: "버프 · 너프",
   fxOff: "조건이 맞을 때만",
-  fxSay: (t: string, from: string, end: string) => `${t} · ${from}${end ? ` · ${end}` : ""}`,
+  fxSay: (t: string, from: string, end: string) => [t, from, end].filter(Boolean).join(" · "),
   /** 겹친 스킬 — "기합 ×3" */
   fxFrom: (from: string, n: number) => (n > 1 ? `${from} ×${num(n)}` : from),
   /** "다음 N번"의 남은 번 */

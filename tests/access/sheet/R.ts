@@ -89,4 +89,8 @@ export const R: Line[] = [
   // ── W8-②-가 추적자(D11-W8-2) — 해 보는 일은 tests/db/world-hunt.test.ts ──
   { id: "R24", who: ["co", "co2"], seat: "in_room", action: "w_press", target: "run:추적자와 진입이 겹침", via: ["api"], expect: "ok", say: "추적자 굴림과 같은 방의 진입 누름이 겹침 — 하나만 열림", since: "W8-2" },
   { id: "R49", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:마지막 도주 판정", via: ["api"], expect: "ok", say: "마지막 도주 판정을 두 기기에서 동시에 · 같은 번호표로 두 번 — 결과 · 벌은 한 번만", since: "W8-2" },
+  // ── W8-②-나 변이 · 광기 · 수치 도달 문구(D11-W8-2) — 해 보는 일은 tests/db/world-body.test.ts ──
+  { id: "R50", who: ["co", "co2"], seat: "in_room", action: "w_item_use", target: "char:변이 풀기와 유예 끝", via: ["api"], expect: "ok", say: "변이 풀기와 유예 끝이 겹침 — 풀렸거나 사망했거나 하나만 · 약은 헛되이 안 줄어듦", since: "W8-2b" },
+  { id: "R51", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:변이 전투의 마지막 대답", via: ["api"], expect: "ok", say: "변이 전투의 마지막 대답을 두 기기에서 동시에 · 신청을 같은 번호표로 두 번 — 전투도 신청도 하나만", since: "W8-2b" },
+  { id: "R52", who: ["co", "co2"], seat: "in_room", action: "w_tick", target: "char:끝에 닿은 것을 두 곳에서 봄", via: ["api"], expect: "ok", say: "끝에 닿은 캐릭터를 두 곳에서 동시에 봄(진입 · 시계 보기 · 세계를 엶) — 변이 · 광기 · 문구는 한 번만", since: "W8-2b" },
 ];

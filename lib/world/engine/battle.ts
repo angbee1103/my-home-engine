@@ -50,7 +50,7 @@ function card(b: Board, kit: Kit, run: Run, w: BattleWait, st: BattleCard["st"],
     v: 1, t: "battle", run: run.id, block: w.block, round: w.round, st, ends: w.ends === null ? null : new Date(w.ends).toISOString(), left: w.left,
     foes: w.foes.map((f) => {
       const c = f.ch ? b.sheets.get(f.ch) : undefined;
-      return { id: f.id, n: f.n, pic: f.d.pic, hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}), ...(c ? { ...faceMore(c, kit), ch: c.id } : {}), ...(f.off ? { off: true as const } : {}) };
+      return { id: f.id, n: f.n, pic: f.d.pic, hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}), ...(c ? { ...faceMore(c, kit), ch: c.id, ...(w.acts[c.id] ? { in: true as const } : {}) } : {}), ...(f.off ? { off: true as const } : {}) };
     }),
     party: w.who.map((id) => {
       const s = b.sheets.get(id);

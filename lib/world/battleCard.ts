@@ -26,7 +26,7 @@ export type BAil = { m: string; n: string; lv: number };
  */
 export type BattleCard = {
   v: 1; t: "battle"; run: string; block: string; round: number; st: "wait" | "pause" | "done" | "over" | "void"; ends: string | null; left: number | null;
-  foes: { id: string; n: string; pic: string | null; hp: number; max: number; atk: string; atkN: number; ails?: BAil[]; fx?: string[]; /** 적 자리에 선 캐릭터(변이 전투 — W8-②-나) · 변이 이름 · 같이 싸우는 펫 · 변이가 풀려 빠짐 */ ch?: string; mut?: string; pet?: { n: string; hp: number; max: number }; off?: true }[];
+  foes: { id: string; n: string; pic: string | null; hp: number; max: number; atk: string; atkN: number; ails?: BAil[]; fx?: string[]; /** 적 자리에 선 캐릭터(변이 전투 — W8-②-나) · 변이 이름 · 같이 싸우는 펫 · 변이가 풀려 빠짐 · in = 그 캐릭터가 행동을 냄(무엇인지는 안 실려요) */ ch?: string; in?: true; mut?: string; pet?: { n: string; hp: number; max: number }; off?: true }[];
   party: { id: string; n: string; st: "think" | "in" | "fled" | "dead" | "gone"; bars: { k: BarKey; n: string; v: number }[]; ails?: BAil[]; pet?: { n: string; hp: number; max: number }; /** 변이했으면 그 이름(W8-②-나) */ mut?: string }[];
   prev: BLine[]; res: BLine[]; end: "" | "win" | "lose" | "flee";
 };
@@ -62,7 +62,7 @@ export function readBattle(c: Raw): BattleCard {
   return {
     v: 1, t: "battle", run: str(c.run, 80), block: str(c.block, 80), round: Math.max(1, num(c.round)), st: one(c.st, ["wait", "pause", "done", "over", "void"] as const, "void"),
     ends: typeof c.ends === "string" ? c.ends : null, left: typeof c.left === "number" ? c.left : null,
-    foes: objs(c.foes, 40).map((f) => ({ id: str(f.id, 20), n: str(f.n, 40), pic: typeof f.pic === "string" ? str(f.pic, 120) : null, hp: num(f.hp), max: Math.max(1, num(f.max)), atk: str(f.atk, 120), atkN: Math.max(1, num(f.atkN)), ...ails(f.ails), ...(Array.isArray(f.fx) && f.fx.length ? { fx: f.fx.slice(0, 30).map((t) => str(t, 80)).filter((t) => t) } : {}), ...(typeof f.ch === "string" ? { ch: str(f.ch, 80) } : {}), ...mutOf(f.mut), ...petOf(f.pet), ...(f.off === true ? { off: true as const } : {}) })),
+    foes: objs(c.foes, 40).map((f) => ({ id: str(f.id, 20), n: str(f.n, 40), pic: typeof f.pic === "string" ? str(f.pic, 120) : null, hp: num(f.hp), max: Math.max(1, num(f.max)), atk: str(f.atk, 120), atkN: Math.max(1, num(f.atkN)), ...ails(f.ails), ...(Array.isArray(f.fx) && f.fx.length ? { fx: f.fx.slice(0, 30).map((t) => str(t, 80)).filter((t) => t) } : {}), ...(typeof f.ch === "string" ? { ch: str(f.ch, 80) } : {}), ...mutOf(f.mut), ...petOf(f.pet), ...(f.in === true ? { in: true as const } : {}), ...(f.off === true ? { off: true as const } : {}) })),
     party: objs(c.party, 60).map((p) => ({ id: str(p.id, 80), n: str(p.n, 40), st: one(p.st, ["think", "in", "fled", "dead", "gone"] as const, "think"), bars: objs(p.bars, 3).filter((x) => (BARS as readonly unknown[]).includes(x.k)).map((x) => ({ k: x.k as BarKey, n: str(x.n, 12), v: num(x.v) })), ...ails(p.ails), ...petOf(p.pet), ...mutOf(p.mut) })),
     prev: lines(c.prev), res: lines(c.res), end: one(c.end, ["", "win", "lose", "flee"] as const, ""),
   };
@@ -100,4 +100,10 @@ export function readBattleAct(raw: unknown): BattleAct | null {
     default:
       return null;
   }
+}
+/** 이 라운드에 행동을 내야 하는 수 · 낸 수(변이 전투면 적 자리의 캐릭터도 — W8-②-나) */
+export function turnsIn(c: Pick<BattleCard, "party" | "foes">): { all: number; done: number } {
+  const party = c.party.filter((p) => p.st === "in" || p.st === "think");
+  const foes = c.foes.filter((f) => f.ch && !f.off && f.hp > 0);
+  return { all: party.length + foes.length, done: party.filter((p) => p.st === "in").length + foes.filter((f) => f.in).length };
 }

@@ -300,3 +300,13 @@ export const HUNT_PARTS: readonly { part: string; bundle: string; key: "enter" |
   { part: "드롭 — 아이템", bundle: "W8-2", key: "dItem" }, { part: "드롭 — 분류에서 하나", bundle: "W8-2", key: "dCat" }, { part: "드롭 — 화폐", bundle: "W8-2", key: "dCoin" }, { part: "드롭 — 확률", bundle: "W8-2", key: "dPct" }, { part: "드롭 — 개수 범위", bundle: "W8-2", key: "dMany" }, { part: "보상 유대", bundle: "W8-2", key: "rewB" },
   { part: "저절로 나타나게 켜고 끄기", bundle: "W8-2", key: "flag" },
 ];
+
+/**
+ * W8-②-나(변이 · 광기 · 수치 도달 문구 — D11-W8-2)의 연습실 몫 — 블록 연습실(lib/world/labMut.ts)에 하나씩 있어야 해요. "멤버끼리 전투"는 대화창의 + 메뉴라 재료가 없어요
+ */
+export const MUT_PARTS: readonly { part: string; bundle: string; key: "end" | "mutE" | "cure" | "delay" | "mHour" | "mCure" | "mTurn" | "mText" | "mNow" | "mStay" | "both" | "up" | "down" | "rNow" | "rStay" | "rText" | "goMut" | "goMad" | "goReach" | "back" }[] = [
+  { part: "끝에 닿으면 변이", bundle: "W8-2b", key: "end" }, { part: "변이한 동안 효과", bundle: "W8-2b", key: "mutE" }, { part: "변이 풀기 아이템", bundle: "W8-2b", key: "cure" }, { part: "유예 늘리기 아이템", bundle: "W8-2b", key: "delay" },
+  { part: "광기 — 실제 N시간", bundle: "W8-2b", key: "mHour" }, { part: "광기 — 풀 때까지", bundle: "W8-2b", key: "mCure" }, { part: "광기 — N턴", bundle: "W8-2b", key: "mTurn" }, { part: "광기 — 효과 없는 글", bundle: "W8-2b", key: "mText" }, { part: "광기 — 한 번 바뀌는 효과", bundle: "W8-2b", key: "mNow" }, { part: "광기 — 이어지는 효과", bundle: "W8-2b", key: "mStay" },
+  { part: "뽑는 때 — 둘 다", bundle: "W8-2b", key: "both" }, { part: "도달 — 올라가서", bundle: "W8-2b", key: "up" }, { part: "도달 — 내려가서", bundle: "W8-2b", key: "down" }, { part: "도달 — 한 번 바뀌는 효과", bundle: "W8-2b", key: "rNow" }, { part: "도달 — 이어지는 효과", bundle: "W8-2b", key: "rStay" }, { part: "도달 — 글만", bundle: "W8-2b", key: "rText" },
+  { part: "변이하게 하는 진입", bundle: "W8-2b", key: "goMut" }, { part: "광기를 부르는 진입", bundle: "W8-2b", key: "goMad" }, { part: "문구를 부르는 진입", bundle: "W8-2b", key: "goReach" }, { part: "되돌리는 진입", bundle: "W8-2b", key: "back" },
+];

@@ -212,7 +212,7 @@ export const mindRowsOf = (p: Palette): { id: string; kind: "madness" | "thresho
   if (!M) return [];
   const it = { cat: "c1", rar: "r1", d: "", say: "", when: "any", stack: 10 };
   return [
-    { id: M.echo, kind: "madness", name: "환청", data: { t: "이름을 불러요", dur: "hour", durN: 1, eff: [ONE("roll_all", -1, { dur: "always" })] } },
+    { id: M.echo, kind: "madness", name: "환청", data: { t: "이름을 불러요", dur: "hour", durN: 1, eff: [ONE("roll_search", -1, { dur: "always" })] } },
     { id: M.fear, kind: "madness", name: "공포", data: { t: "손이 떨려요", dur: "turn", durN: 2, eff: [ONE("hp", -3)] } },
     { id: M.wake, kind: "madness", name: "불면", data: { t: "잠이 안 와요", dur: "cure", eff: [ONE("stat", -1, { pick: p.stat, dur: "always" })] } },
     { id: M.hp30, kind: "threshold", name: "체력 30", data: { bar: "hp", at: 30, dir: "down", t: "숨이 가빠요", eff: [] } },
@@ -518,7 +518,7 @@ export class Sim {
       const pressed = req.t === "press" && req.char === c.id && !was.run && b.run?.presser !== c.id;
       const marks = over?.presser === c.id ? new Set(over.turn ?? []) : pressed ? new Set(x.keys()) : new Set<string>();
       // 전투 중에 사망한 누른 사람은 흐름에서 빠져요(남은 사람이 이어 가요 — W8-①)
-      if (over?.presser === c.id && fought?.out[c.id]) continue;
+      if (over?.presser === c.id && fought && (fought.out[c.id] || !c.alive)) continue;
       // 도주 판정에 실패해 사망한 누른 사람도(W8-②-가)
       if (over?.presser === c.id && was.run?.wait?.t === "hunt" && !c.alive) continue;
       const round = inIt.includes(c.id) ? 1 : 0;

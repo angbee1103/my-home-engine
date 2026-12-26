@@ -2,7 +2,6 @@
 import { withJosa } from "@/lib/text/josa";
 
 const num = (n: number) => n.toLocaleString("ko-KR");
-const H = 3_600_000;
 const M = 60_000;
 /** "5시간 20분" · "40분" · "1분 미만" */
 export const leftOf = (ms: number): string => {
@@ -30,7 +29,7 @@ export const BDT = {
     turn: (n: number) => `${num(n)}턴 남음`, hour: (ms: number) => `${leftOf(ms)} 남음`, cure: (bar: string) => `${bar} 회복 시 해제`,
     reachEnd: "수치가 넘어 있는 동안",
   },
-  whom: "변이를 풀 대상", noMut: "이 방에 변이한 캐릭터 없음",
+  whom: "변이한 캐릭터 선택", noMut: "이 방에 변이한 캐릭터 없음",
   /** 변이한 사람의 이름표(멤버 목록 · 전투 카드) */
   tag: (n: string) => `변이 · ${n}`,
 

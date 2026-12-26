@@ -64,7 +64,7 @@ export function BarEnd({ at, b, f, onChange }: { at: BarKey; b: BarDef; f: World
               const picks = picksOf(e.k, f);
               const u = unitOf(e.k);
               return (
-                <li key={i} data-testid={`rule-mut-eff-${i}`}>
+                <li key={i} className={set.mutRow} data-testid={`rule-mut-eff-${i}`}>
                   <PickName label={T.what(i + 1)} value={e.k} options={options} onPick={(k) => (isEffect(k) ? one(i, start(k, signOf(e), amtOf(e) || 1)) : undefined)} testId="rule-mut-k" />
                   {picks.length ? <PickName label={`${T.what(i + 1)} ${T.target}`} value={e.pick} options={picks} onPick={(pick) => one(i, { ...e, pick })} testId="rule-mut-pick" /> : null}
                   <div className={set.defHead}>

@@ -463,7 +463,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onPhoto={setPhoto}
           onGive={setGive}
           onHeal={v.heals.length ? setHeal : null}
-          onMut={v.fights && !closed && fightable(v, room).some((c) => c.body === "mutated" && (gmOn || c.id === nowKey)) ? () => setMut({ me: gmOn ? null : nowKey }) : null}
+          onMut={v.fights && v.world.status !== "done" && !room.done_at && (gmOn || !closed) && fightable(v, room).some((c) => c.body === "mutated" && (gmOn || c.id === nowKey)) ? () => setMut({ me: gmOn ? null : nowKey }) : null}
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}

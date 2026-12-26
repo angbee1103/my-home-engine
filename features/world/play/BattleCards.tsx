@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Icon } from "@/components/icons/Icon";
-import type { BattleCard, BLine } from "@/lib/world/battleCard";
+import { turnsIn, type BattleCard, type BLine } from "@/lib/world/battleCard";
 import type { Act } from "@/lib/world/engine/run";
 import { FT } from "@/lib/world/textBattle";
 import { BDT } from "@/lib/world/textBody";
@@ -55,8 +55,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
   const bt = who.bt && who.bt.round === c.round && who.bt.block === c.block && live ? who.bt : null;
   const canAim = !!bt?.view.mine.some((m) => !m.out && !m.side); // 변이한 캐릭터는 행동 줄에서 상대를 골라요(W8-②-나)
   const tag = c.st === "wait" ? T.live : c.st === "pause" ? T.paused : c.st === "over" ? `${FT.endOf(c.end ? FT.end[c.end] : "")}` : c.st === "void" ? T.void : T.over;
-  const inN = c.party.filter((p) => p.st === "in").length;
-  const all = c.party.filter((p) => p.st === "in" || p.st === "think").length;
+  const { all, done: inN } = turnsIn(c);
   return (
     <div id={live ? anchor(c) : undefined} className={`${styles.rcard} ${css.card}`} data-k="rcard" data-st={live ? "wait" : c.st} data-testid="battle-card">
       <div className={styles.rhead}>
@@ -79,9 +78,10 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
                 <>
                   {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={16 / 9} className={css.pic} /> : null}
                   <b>{f.n}</b>
-                  {f.mut ? <em data-testid="battle-mut">{BDT.tag(f.mut)}</em> : null}
+                  {f.mut ? <small data-testid="battle-mut">{BDT.tag(f.mut)}</small> : null}
                   <AilMarks list={f.ails ?? []} />
                   <Bar v={f.hp} max={f.max} foe />
+                  {live && f.ch && !dead ? <em>{f.in ? T.st.in : T.st.think}</em> : null}
                   <small>{f.off ? T.st.gone : dead ? T.foeDown : T.hp(f.hp, f.max)}</small>
                   <small>{T.atk(f.atk, f.atkN)}</small>
                   {f.pet ? <small data-testid="battle-pet">{T.pet(f.pet.n, f.pet.hp, f.pet.max)}</small> : null}
@@ -143,7 +143,7 @@ function Top({ c, gm, onTick, onAnswer }: { c: BattleCard; gm: boolean; onTick: 
   const [busy, setBusy] = useState(false);
   const left = useLeftMs(c.ends, onTick) ?? c.left ?? 0;
   const paused = c.st === "pause";
-  const live = c.party.filter((p) => p.st === "in" || p.st === "think");
+  const turns = turnsIn(c);
   const turn = async () => {
     setBusy(true);
     await onAnswer(c.block, { t: "pause", on: !paused }, null);
@@ -156,7 +156,7 @@ function Top({ c, gm, onTick, onAnswer }: { c: BattleCard; gm: boolean; onTick: 
         <b>{FT.head(c.round)}</b>
         <span role="timer" aria-live="off" data-testid="battle-left">
           {paused ? `${T.paused} · ` : ""}
-          {T.left(secs(left))} · {T.inN(live.filter((p) => p.st === "in").length, live.length)}
+          {T.left(secs(left))} · {T.inN(turns.done, turns.all)}
         </span>
       </button>
       {gm ? (

@@ -363,6 +363,12 @@
   margin-bottom: 8px;
 }
 
+/* 변이한 동안 효과 한 줄(W8-②-나) — 고르는 칸 둘과 값 줄 사이 */
+.defs li.mutRow {
+  display: grid;
+  gap: 8px;
+}
+
 .defPair {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

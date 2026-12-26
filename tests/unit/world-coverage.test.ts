@@ -5,6 +5,10 @@ import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
 import { LAB_OPS } from "@/lib/world/lab";
 import { labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
+import { fxWorldOf } from "@/lib/world/engine/fxWorld";
+import { LAB_MAD_SET, labMads, labMutEnd, labMutEntries, labMutMeds, labReaches } from "@/lib/world/labMut";
+import { readMad, readReach } from "@/lib/world/minds";
+import { madUse, mutUse, reachUse } from "@/lib/world/engine/body";
 import { LAB_DROP_FOE, LAB_HUNT_AT, labDropFoe, labHuntEntries, labTrackers } from "@/lib/world/labHunt";
 import { readTracker } from "@/lib/world/trackers";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/lib/world/labBattle";
@@ -17,7 +21,7 @@ import { validEffect } from "@/lib/world/engine/valid";
 import { LISTS_0, checkItem, readItem } from "@/lib/world/items";
 import { ENTRY_LIMITS } from "@/lib/world/limits";
 import { W_DONE, wOrder } from "../access/worldPlan";
-import { AIL_PARTS, BASE_PARTS, BATTLE_PARTS, HUNT_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
+import { AIL_PARTS, BASE_PARTS, BATTLE_PARTS, HUNT_PARTS, MUT_PARTS, BLOCK_BUNDLE, BLOCK_SYS, CRAFT_PARTS, LETTER_PARTS, BOND_PARTS, FX_PARTS, LIVE_PARTS, MPC_PARTS, QUEST_PARTS, SYS_BUNDLE, TIME_PARTS, W3_PARTS } from "../world/coverage";
 import { LAB_BOARDS, LAB_PLACE_ITEMS, labMpcs, labQuests, labTrains } from "@/lib/world/labPlaces";
 import { LAB_CRAFT_ITEMS, labFarms, labRecipes } from "@/lib/world/labCraft";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets } from "@/lib/world/labLive";
@@ -52,7 +56,7 @@ const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
 const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
-const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-"), ...labHuntEntries({ tk: (k) => `tk-${k}`, foe: "en-drop", flag: "f-h" }, "z-")];
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-"), ...labHuntEntries({ tk: (k) => `tk-${k}`, foe: "en-drop", flag: "f-h" }, "z-"), ...labMutEntries((k) => `it-${k}`, "m-")];
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
 
 describe("빠짐 검사", () => {
@@ -123,6 +127,8 @@ describe("빠짐 검사", () => {
     for (const e of read) walk(e.blocks, (b) => void (b.t === "battle" && (used.add("battle"), used.add("heal"))));
     // 상태이상(W8-①-나): [효과] 블록이 목록의 상태이상을 걸어요
     for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "ail_add") && used.add("ailment")));
+    // 정신력 · 광기(W8-②-나): 광기 표가 있고 [효과] 블록이 정신력을 깎아요
+    if (labMads("s1").length) for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "men") && used.add("madness")));
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -366,5 +372,24 @@ describe("빠짐 검사", () => {
       call: calls.length === 3, win: br("win"), lose: br("lose"), flee: br("flee"), dItem: foe.drops.some((d) => d.kind === "item"), dCat: foe.drops.some((d) => d.kind === "cat"), dCoin: foe.drops.some((d) => d.kind === "coin"), dPct: foe.drops.some((d) => d.pct < 100), dMany: foe.drops.some((d) => d.max > d.min), rewB: foe.rewB > 0, flag: flags.length === 2,
     };
     for (const p of HUNT_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W8-②-나: 광기 넷 · 문구 셋 · 약 둘 · 연습 진입 다섯이 온전하고, 할 일마다 하나씩 있어요", () => {
+    const end = labMutEnd("s1");
+    const bars = { ...RULES_0.bars, pol: { ...RULES_0.bars.pol, on: true, ...end }, men: { ...RULES_0.bars.men, on: true } };
+    const w = fxWorldOf({ ...RULES_0, bars });
+    expect(mutUse(bars, w).pol, "변이한 동안 효과가 검사에서 안 떨어져요").toHaveLength(end.mutE.length);
+    const mads = labMads("s1").map((m) => madUse(readMad(`md-${m.key}`, m.name, m.data), w));
+    const reach = labReaches("s1").map((m) => reachUse(readReach(`th-${m.key}`, m.data)!, w));
+    for (const [i, m] of labMads("s1").entries()) expect(mads[i]!.now.length + mads[i]!.stay.length, m.name).toBe((m.data.eff as unknown[]).length);
+    for (const [i, m] of labReaches("s1").entries()) expect(reach[i]!.now.length + reach[i]!.stay.length, m.name).toBe((m.data.eff as unknown[]).length);
+    const meds = labMutMeds().map((m) => readItem(`it-${m.key}`, m.name, m.data, LISTS_0, w, RULES_0.eq));
+    const has: Record<(typeof MUT_PARTS)[number]["key"], boolean> = {
+      end: end.end === "mut" && end.mut !== "", mutE: end.mutE.length > 0, cure: meds.some((m) => m.eff.some((e) => e.k === "mut_cure")), delay: meds.some((m) => m.eff.some((e) => e.k === "mut_delay")),
+      mHour: mads.some((m) => m.dur === "hour"), mCure: mads.some((m) => m.dur === "cure"), mTurn: mads.some((m) => m.dur === "turn"), mText: mads.some((m) => !m.now.length && !m.stay.length), mNow: mads.some((m) => m.now.length > 0), mStay: mads.some((m) => m.stay.length > 0),
+      both: LAB_MAD_SET.when === "both", up: reach.some((r) => r.dir === "up"), down: reach.some((r) => r.dir === "down"), rNow: reach.some((r) => r.now.length > 0), rStay: reach.some((r) => r.stay.length > 0), rText: reach.some((r) => !r.now.length && !r.stay.length),
+      goMut: lab.some((e) => e.name.startsWith("변이 · 오염도")), goMad: lab.some((e) => e.name.startsWith("광기 ·")), goReach: lab.some((e) => e.name.startsWith("수치 도달")), back: lab.some((e) => e.name.startsWith("수치 되돌리기")),
+    };
+    for (const p of MUT_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import type { Tx } from "@/lib/server/db";
 import { newId } from "@/lib/server/ids";
 import { worldNameKey } from "../input";
 import type { LabEntry } from "../labBlocks";
-import { labMads, labMutEnd, labMutEntries, labMutMeds, labReaches, type LabMutMed } from "../labMut";
+import { LAB_MAD_SET, labMads, labMutEnd, labMutEntries, labMutMeds, labReaches, type LabMutMed } from "../labMut";
 import { readRules } from "../rules";
 import type { Raw } from "./common";
 
@@ -17,7 +17,7 @@ export async function labMut(tx: Tx, now: Date, world: string, x: { stat: string
   const { bars } = readRules(raw);
   const lists = (raw.lists as Raw | undefined) ?? {};
   const next = { ...bars, pol: { ...bars.pol, on: true, ...(bars.pol.end === "none" ? labMutEnd(x.stat) : {}) }, men: { ...bars.men, on: true } };
-  await tx`update app.w_world_private set rules = ${tx.json({ ...raw, bars: next, sys: { ...((raw.sys as Raw | undefined) ?? {}), madness: true }, lists: { ...lists, madness: lists.madness ?? { when: "both", n: 30 } } } as never)} where world_id = ${world}`;
+  await tx`update app.w_world_private set rules = ${tx.json({ ...raw, bars: next, sys: { ...((raw.sys as Raw | undefined) ?? {}), madness: true }, lists: { ...lists, madness: lists.madness ?? LAB_MAD_SET } } as never)} where world_id = ${world}`;
   const put = async (kind: "item" | "madness" | "threshold", key: string, name: string, data: Raw, ord: number): Promise<string> => {
     await tx`
       insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)

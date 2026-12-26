@@ -4,6 +4,7 @@ import { _setStorageForTests } from "@/lib/server/storage";
 import { labEntries } from "@/lib/world/labBlocks";
 import { labBattleEntries } from "@/lib/world/labBattle";
 import { labHuntEntries } from "@/lib/world/labHunt";
+import { labMutEntries } from "@/lib/world/labMut";
 import { labAilEntries } from "@/lib/world/labAil";
 import type { EntryView, MsgLine, MsgPage, PlayView, RunDone, WorldDetail } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
@@ -440,7 +441,7 @@ describe("블록 엔진 — 진짜 문으로", () => {
     process.env.WORLD_LAB = "1";
     expect(await call("co", "w_lab", R.open, "blocks", null, key())).toEqual(NONE);
     const n = await good<{ n: number }>("member1", "w_lab", R.open, "blocks", null, key());
-    expect(n.n).toBe(labEntries({ fw: "a", fc: "b" }, "x", "p-").length + labBattleEntries({ foe: () => "f", item: () => "i" }, "p-", "s1").length + labAilEntries({ ail: () => "a", item: () => "i" }, "p-").length + labHuntEntries({ tk: () => "t", foe: "f", flag: "h" }, "p-").length);
+    expect(n.n).toBe(labEntries({ fw: "a", fc: "b" }, "x", "p-").length + labBattleEntries({ foe: () => "f", item: () => "i" }, "p-", "s1").length + labAilEntries({ ail: () => "a", item: () => "i" }, "p-").length + labHuntEntries({ tk: () => "t", foe: "f", flag: "h" }, "p-").length + labMutEntries(() => "i", "p-").length);
     const chips = (await view("co")).chips[P.one]!;
     expect(chips.some((c) => c.name.startsWith("숨김 진입")), "플래그가 꺼져 있으면 숨김").toBe(false);
     expect(chips.find((c) => c.name === "잠긴 진입")!.lock).toBe("캐릭터의 연습 플래그를 켜야 눌러요");

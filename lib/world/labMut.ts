@@ -11,10 +11,12 @@ const fx = (k: string, v: number | null, o: Raw = {}) => ({ k, pick: "", tg: "me
 
 /** 오염도의 끝 — 끝을 아직 "아무 일 없음"으로 둔 세계에만 넣어요 */
 export const labMutEnd = (stat: string) => ({ end: "mut" as const, mut: "그림자 환자", grace: 24, mutE: [fx("atk", 3, { dur: "always" }), fx("stat", -2, { pick: stat, dur: "always" })] });
+/** 광기를 뽑는 때 — 안 정한 세계에만 넣어요 */
+export const LAB_MAD_SET = { when: "both", n: 30 } as const;
 /** 광기 넷 — 실제 시간 · 풀 때까지 · 턴 · 효과 없는 글만 */
 export function labMads(stat: string): { key: string; name: string; data: Raw }[] {
   return [
-    { key: "echo", name: "환청", data: { t: "아무도 없는 복도에서 이름을 부르는 소리가 나요.", dur: "hour", durN: 2, eff: [fx("roll_all", -2, { dur: "always" })] } },
+    { key: "echo", name: "환청", data: { t: "아무도 없는 복도에서 이름을 부르는 소리가 나요.", dur: "hour", durN: 2, eff: [fx("roll_search", -2, { dur: "always" })] } },
     { key: "wake", name: "불면", data: { t: "눈을 감으면 심장 소리가 귀에 닿아요.", dur: "cure", durN: 3, eff: [fx("stat", -1, { pick: stat, dur: "always" })] } },
     { key: "fear", name: "공포", data: { t: "손끝이 떨려서 아무것도 쥘 수 없어요.", dur: "turn", durN: 3, eff: [fx("hp", -2)] } },
     { key: "haze", name: "기억 흐림", data: { t: "방금 지나온 길이 떠오르지 않아요.", dur: "hour", durN: 1, eff: [] } },
@@ -47,6 +49,6 @@ export function labMutEntries(item: (k: LabMutMed) => string, p: string): LabEnt
     { name: "변이 · 치료제와 억제제 받기", kind: "act", data: { blocks: [gain("m3", "serum"), gain("m4", "calm")] } },
     { name: "광기 · 정신력 40 깎기", kind: "act", data: { blocks: [T("m5", "벽 너머에서 누가 웃어요. 정신력이 30 이하로 내려갈 때와 0이 될 때 증상이 나와요."), eff("m6", [fx("men", -40)])] } },
     { name: "수치 도달 · 오염도 25 올리기", kind: "act", data: { blocks: [T("m7", "축축한 공기를 들이마셨어요. 오염도가 처음 50에 닿을 때 한 번 문구가 나와요."), eff("m8", [fx("pol", 25)])] } },
-    { name: "수치 되돌리기 · 오염도 0 · 정신력 100", kind: "act", data: { blocks: [eff("m9", [fx("pol", -100), fx("men", 100)])] } },
+    { name: "수치 되돌리기 · 오염도와 정신력", kind: "act", data: { blocks: [eff("m9", [fx("pol", -100), fx("men", 100)])] } },
   ];
 }
