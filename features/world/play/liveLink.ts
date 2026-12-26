@@ -3,6 +3,8 @@
  * 리액트와 떼어 두었어요(시험: tests/unit/world-link.test.ts). 화면과는 useLive.ts가 이어요.
  *
  * - 붙을 때마다 놓친 글을 한 번 받아요(붙기 전에 올라온 글 — joined).
+ * - 붙은 **뒤에** 출입증을 한 번 더 물어 채널이 그대로인지 봐요(check). 방의 모습이 바뀌면 채널 이름도 바뀌는데, 출입증을 받고 붙는 사이에 바뀌면 그 소식을 못 들은 채
+ *   버려진 채널에 붙어 있게 돼요 — "이어져 있음"인데 출입증을 새로 받을 때까지 아무것도 안 와요(고침 2026-12-26 · D11-W8-2 14장).
  * - 출입증이 끝나기 전에 새로 받아요. 그때 들을 채널이 달라졌으면(누가 빠짐) 끊고 새로 붙어요.
  * - 끊기면 전부 버리고 처음부터(라이브러리의 저절로 잇기는 안 써요 — 출입증이 끝난 채 두드리지 않게). 다시 잇는 횟수에는 끝이 있어요.
  * - 이 홈이 실시간을 안 쓰면(값 없음) 한 번 묻고 끝이에요.
@@ -49,6 +51,7 @@ export function startLink(d: Deps) {
   let pass: On | null = null;
   let turn = 0; // 새로 시작할 때마다 하나씩 — 늦게 온 옛 답을 버려요
   let tries = 0;
+  let shifted = false; // 채널이 바뀌어 새로 붙는 중 — 그사이의 "방 소식"은 못 들어서, 붙은 뒤에 방의 모습을 한 번 더 받아요
   let state: LinkState | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
   let lost: ReturnType<typeof setTimeout> | undefined;
@@ -93,6 +96,11 @@ export function startLink(d: Deps) {
   };
   const renewLater = (p: On) => after(Math.max(5, p.ttl - RT_TOKEN.renewBeforeSec), () => void renew());
 
+  const moved = () => {
+    shifted = true;
+    return connect();
+  };
+
   async function connect(): Promise<void> {
     drop();
     const mine = turn;
@@ -113,6 +121,9 @@ export function startLink(d: Deps) {
           renewLater(p);
           after(30, () => (tries = 0)); // 붙자마자 끊기기를 되풀이하면 횟수를 안 돌려놔요
           d.joined();
+          if (shifted) d.room();
+          shifted = false;
+          void check(true);
         },
         down: () => mine === turn && again(),
         bump: (room) => mine === turn && d.bump(room),
@@ -142,6 +153,23 @@ export function startLink(d: Deps) {
     wire = opened;
   }
 
+  /** 붙는 사이에 채널이 바뀌지 않았나 — 바뀌었으면 새로 붙어요. 붙은 뒤에 바뀌는 것은 "방 소식"으로 들어요(그래서 한 번이면 돼요) */
+  async function check(retry: boolean): Promise<void> {
+    const mine = turn;
+    const r = await d.pass().catch(() => null);
+    if (mine !== turn || !pass) return;
+    if (r === null) return void (retry && after(LIVE.checkSec, () => void check(false)));
+    const p = take(r);
+    if (!p) return;
+    if (p.hear.join() !== pass.hear.join()) return void moved();
+    // 다른 방의 신호 채널도 그사이 바뀌었을 수 있어요
+    const names = (x: On) => x.rooms.map((y) => y.topic).sort().join();
+    if (wire && names(p) !== names(pass)) {
+      pass = p;
+      wire.auth(p);
+    }
+  }
+
   /** 출입증만 새로 — 들을 채널이 그대로면 이어진 채로 바꿔 끼워요 */
   async function renew(): Promise<void> {
     const mine = turn;
@@ -149,7 +177,8 @@ export function startLink(d: Deps) {
     if (mine !== turn) return;
     const p = take(r);
     if (!p || !pass) return;
-    if (!wire || p.hear.join() !== pass.hear.join()) return void connect();
+    if (p.hear.join() !== pass.hear.join()) return void moved();
+    if (!wire) return void connect();
     pass = p;
     wire.auth(p);
     timers.forEach((t) => clearTimeout(t));

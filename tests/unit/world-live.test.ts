@@ -110,7 +110,7 @@ describe("이어져 있기", () => {
   }
 
   it("붙으면 놓친 글 한 번 · 줄과 쓰는 중을 넘기고 · 끝나기 전에 새 출입증으로 갈아 끼워요", async () => {
-    const k = kit([P(), P({ token: "t2", marks: { a: "9" }, touch: "8" })]);
+    const k = kit([P(), P(), P({ token: "t2", marks: { a: "9" }, touch: "8" })]);
     await k.tick();
     k.on().joined();
     k.on().got("line", { l: l("1"), prev: null }, "a");
@@ -151,7 +151,7 @@ describe("이어져 있기", () => {
     expect([b.states, b.asked(), b.log]).toEqual([["wait", "off"], 1, []]);
   });
   it("방 소식: 화면을 새로 · 채널이 바뀌었으면 끊고 새로 붙고 · 빠졌으면 그만", async () => {
-    const k = kit([P(), P({ token: "t2" }), P({ hear: ["w:2:a", "w:2:t"] }), P({ hear: ["w:2:a", "w:2:t"] }), "none"]);
+    const k = kit([P(), P(), P({ token: "t2" }), P({ hear: ["w:2:a", "w:2:t"] }), P({ hear: ["w:2:a", "w:2:t"] }), P({ hear: ["w:2:a", "w:2:t"] }), "none"]);
     await k.tick();
     const first = k.on();
     first.joined();
@@ -166,8 +166,39 @@ describe("이어져 있기", () => {
     k.on().joined();
     k.on().got("room", {}, "a");
     await k.tick();
-    expect(k.log.slice(8)).toEqual(["joined", "room", "close", "gone"]);
+    expect(k.log.slice(8), "새 채널에 붙은 뒤 방의 모습을 한 번 더").toEqual(["joined", "room", "room", "close", "gone"]);
     expect(k.states.at(-1)).toBe("off");
+  });
+  it("붙는 사이에 채널이 또 바뀌면: 붙은 뒤 한 번 더 보고 새 채널로 · 그대로면 이어진 채 · 못 물었으면 한 번만 다시", async () => {
+    const two = { hear: ["w:2:a", "w:2:t"] };
+    const k = kit([P(), P(two), P(two), P(two)]);
+    await k.tick();
+    k.on().joined(); // 옛 채널에 붙음 — 이 채널로는 이제 아무 소식도 안 와요
+    await k.tick();
+    expect(k.log).toEqual(["open", "joined", "close", "open"]);
+    k.on().joined();
+    await k.tick();
+    expect([k.log.slice(4), k.asked(), k.states], "못 들은 방 소식의 몫도 한 번 · 그대로면 더 안 물어요").toEqual([["joined", "room"], 4, ["wait", "on", "wait", "on"]]);
+    k.link.stop();
+    // 다른 방의 신호 채널만 바뀌었으면 끊지 않고 맞춰요
+    const b = kit([P(), P({ token: "t2", rooms: [{ id: "r2", topic: "w:9:b" }] })]);
+    await b.tick();
+    b.on().joined();
+    await b.tick();
+    expect(b.log).toEqual(["open", "joined", "auth t2"]);
+    b.link.stop();
+    const c = kit([P(), "net", P(two)]);
+    await c.tick();
+    c.on().joined();
+    await c.tick(LIVE.checkSec);
+    expect(c.log).toEqual(["open", "joined", "close", "open"]);
+    c.link.stop();
+    // 붙는 사이에 방에서 빠졌으면 그만
+    const e = kit([P(), "none"]);
+    await e.tick();
+    e.on().joined();
+    await e.tick();
+    expect([e.log, e.states.at(-1)]).toEqual([["open", "joined", "close", "gone"], "off"]);
   });
   it("끊기면 점점 길게 다시 잇고 · 잠깐이면 [새 글 보기]가 안 나오고 · 계속 안 되면 멈춰요 · 돌아오면 다시", async () => {
     const k = kit([P()]);
@@ -183,7 +214,7 @@ describe("이어져 있기", () => {
     }
     expect(k.states.slice(4)).toEqual(["wait", "lost"]);
     const n = k.asked();
-    expect(n).toBeLessThanOrEqual(LIVE.retrySec.length + 2);
+    expect(n).toBeLessThanOrEqual(LIVE.retrySec.length + 4); // 붙은 두 번은 채널을 한 번씩 더 봐요
     await k.tick(3600);
     expect(k.asked(), "멈춘 뒤에는 안 두드려요").toBe(n);
     k.link.wake(false);
@@ -198,12 +229,13 @@ describe("이어져 있기", () => {
     await k.tick(LIVE.joinSec + 2);
     expect(k.asked()).toBe(2);
     k.on().joined();
+    expect(k.asked(), "붙은 뒤 한 번 더").toBe(3);
     k.link.sleep();
     await k.tick(3600);
-    expect(k.asked()).toBe(2);
+    expect(k.asked()).toBe(3);
     k.link.wake(false);
     await k.tick();
-    expect(k.asked()).toBe(3);
+    expect(k.asked()).toBe(4);
     k.link.stop();
   });
 });

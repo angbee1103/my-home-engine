@@ -4,7 +4,7 @@
  * DB가 보낸 것(app.w_rt_send → realtime.send 흉내)은 notify로 듣고 그 채널에 나눠 줘요. 진짜 서비스로 하는 시험은 tests/db/live-real.test.ts예요.
  *
  * 환경 값: POSTGRES_URL · REALTIME_SIGNING_KEY(시험용) · FAKE_RT_PORT
- * 시험이 쓰는 문: POST /drop = 모두 끊기 · POST /deaf?on=1 = 나눠 주지 않기(글이 사라진 때) · POST /down?on=1 = 새로 붙지 못하게
+ * 시험이 쓰는 문: POST /drop = 모두 끊기 · POST /deaf?on=1 = 나눠 주지 않기(글이 사라진 때) · POST /down?on=1 = 새로 붙지 못하게 · POST /slow?ms=1500 = 채널에 붙는 답을 그만큼 늦게(붙는 사이에 방이 바뀌는 때 — 0이면 원래대로)
  */
 import { createPublicKey, verify } from "node:crypto";
 import { createServer } from "node:http";
@@ -18,6 +18,7 @@ const PRE = "realtime:";
 const socks = new Set();
 let deaf = false;
 let down = false;
+let slow = 0;
 
 function claimsOf(token) {
   try {
@@ -70,6 +71,7 @@ const http = createServer((q, r) => {
   if (q.method === "POST" && u.pathname === "/drop") socks.forEach((s) => s.terminate());
   if (q.method === "POST" && u.pathname === "/deaf") deaf = u.searchParams.get("on") === "1";
   if (q.method === "POST" && u.pathname === "/down") down = u.searchParams.get("on") === "1";
+  if (q.method === "POST" && u.pathname === "/slow") slow = Math.min(5000, Math.max(0, Number(u.searchParams.get("ms")) || 0));
   r.end(JSON.stringify({ ok: true, socks: socks.size, chans: [...socks].flatMap((s) => [...s.chans.keys()]) }));
 });
 const wss = new WebSocketServer({ noServer: true });
@@ -93,6 +95,7 @@ http.on("upgrade", (q, sock, head) => {
       if (event === "phx_leave") return ws.chans.delete(topic), reply("ok");
       if (event === "phx_join") {
         if (!payload.config?.private) return reply("error", { reason: "PrivateOnly: This project only allows private channels" });
+        if (slow) await new Promise((ok) => setTimeout(ok, slow));
         const c = claimsOf(payload.access_token);
         const can = c && (await may(c, topic.slice(PRE.length)));
         if (!can?.read) return reply("error", { reason: "Unauthorized: You do not have permissions to read from this Channel topic" });

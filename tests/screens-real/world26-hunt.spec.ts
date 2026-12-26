@@ -69,6 +69,12 @@ const goTo = async (page: Page, name: string, gm: boolean) => {
   await door(page, "w_move", [hall, v.list.find((p) => p.name === name)!.id, v.room!.place, ...(gm ? ["gm"] : [])]);
 };
 
+/** 이 방을 마당으로(이미 마당이면 그대로) */
+const toYard = async (page: Page) => {
+  const v = await places(page);
+  if (v.list.find((p) => p.id === v.room!.place)?.name !== "실험 마당") await goTo(page, "실험 마당", true);
+};
+
 test("준비: 세계 · 두 캐릭터 · 방 · 연습실 · 드롭 재료", async ({ browser }) => {
   const o = await person(browser, OWNER);
   await door(o.page, "w_home_set", [{ on: true, makers: "member" }], false);
@@ -206,10 +212,36 @@ test("GM의 〈추적자〉 창 · 위험 지역에 저절로 · 굴림 줄은 G
   for (const x of [m, c, g]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
+test("방이 잇따라 두 번 옮겨져도 소식이 끊기지 않아요(붙는 사이에 채널이 또 바뀜 · 고침 2026-12-26)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const [m, c, g] = [await person(browser, M2), await person(browser, CO), await person(browser, GM)];
+  await toYard(g.page);
+  await open(m.page);
+  // 채널에 붙는 데 1.5초 걸리는 날 — 첫 이동의 소식을 듣고 다시 붙는 동안에 두 번째 이동이 들어가요
+  const slow = (ms: number) => fetch(`${RT}/slow?ms=${ms}`, { method: "POST" });
+  await slow(1500);
+  try {
+    let k = 0;
+    for (const gap of [300, 800, 1300]) {
+      await goTo(g.page, "장터", true);
+      await g.page.waitForTimeout(gap);
+      await goTo(g.page, "실험 마당", true);
+      await m.page.waitForTimeout(5000);
+      const text = `들리나요 ${++k}`;
+      await door(c.page, "w_msg_send", [hall, { t: "char", id: id["새벽"] }, text, {}]);
+      await expect(log(m.page), `두 번째 이동까지 ${gap}ms`).toContainText(text, { timeout: 6_000 });
+      await expect(m.page.getByTestId("room-place"), "머리줄의 장소").toContainText("실험 마당");
+    }
+  } finally {
+    await slow(0);
+  }
+  for (const x of [m, c, g]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
+});
+
 test("테마 넷(PC · 폰): 도주 판정 카드 · 넘침 0 · 누르는 자리", async ({ browser }) => {
   test.setTimeout(300_000);
   const [m, c, g] = [await person(browser, M2), await person(browser, CO, phone), await person(browser, GM)];
-  await goTo(g.page, "실험 마당", true);
+  await toYard(g.page);
   await open(m.page);
   await pressChip(m.page, "추적자 · 도주만(실패하면 격리실로)");
   await rollBtn(m.page).click();

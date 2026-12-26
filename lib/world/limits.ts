@@ -99,7 +99,7 @@ export const MSG_PAGE = { page: 50, after: 100, rounds: 5, focusSec: 5 } as cons
  * - joinSec = 붙기를 기다리는 끝 · gapMs = 앞 글이 빈 줄이 오면 이만큼 기다려 봐요(차례만 바뀌어 온 것이면 서버에 안 물어도 돼요)
  * - oldSec = 붙었을 때 화면의 자료가 이보다 오래됐으면 한 번 새로 받아요(끊긴 동안 · 다른 방에 있던 동안 바뀐 막대와 장착 — W3-①)
  */
-export const LIVE = { hideSec: 20, lostSec: 3, retrySec: [1, 3, 8, 20, 45, 60, 60, 60], joinSec: 10, gapMs: 400, oldSec: 5 } as const;
+export const LIVE = { hideSec: 20, lostSec: 3, retrySec: [1, 3, 8, 20, 45, 60, 60, 60], joinSec: 10, checkSec: 5, gapMs: 400, oldSec: 5 } as const;
 /**
  * "쓰는 중…" — 실시간 메시지는 "보낸 1 + 듣는 사람 수"로 세서(한 달 200만) 글자마다 보내지 않아요.
  * - idleSec = 이만큼 안 쓰면 "멈췄어요"를 보내요 · beatSec = 길게 쓰는 동안 이만큼마다 한 번 더 · showSec = 소식이 끊겨도 이만큼 뒤에는 사라져요(beatSec보다 길게)
