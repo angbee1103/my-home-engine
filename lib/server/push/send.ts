@@ -133,12 +133,15 @@ export async function sendPushes(db: Db, toIds: readonly string[], opts: { origi
   const [home] = (await db`select name from app.home_public limit 1`) as unknown as Raw[];
   const homeName = (home?.name as string | undefined) ?? "";
   const viewers = await viewersOf(db, toIds);
+  // 보내기는 사람마다 따로 기다려요 — 한 사람의 기기가 늦거나 다시 보내는 중이어도 다음 사람의 알림이 밀리지 않게
+  const jobs: Promise<void>[] = [];
   for (const to of new Set(toIds)) {
     const r: PushResult = { to, sent: 0, gone: 0, failed: 0, held: false };
     out.push(r);
     const v = viewers.get(to);
     const started = performance.now();
     const line = (what: string, bad = false) => say(`[push] role=${v?.role ?? "none"} ${what} ms=${Math.round(performance.now() - started)}`, bad);
+    const broke = (err: unknown) => say(`[push] failed ${describeError(err)}`, true);
     const skip = (why: PushSkip) => {
       r.skipped = why;
       line(`skip=${why}`);
@@ -182,20 +185,24 @@ export async function sendPushes(db: Db, toIds: readonly string[], opts: { origi
       if (held > 0) await db`update app.notify_prefs set held = greatest(held - ${held}, 0) where member_id = ${to}`;
       // ④ 글(홈 이름 · 무슨 일만)
       const msg = pushMessage(homeName, { kind: item.kind, count: item.count, pct: item.pct, to: item.to, group: n.group_key }, held);
-      const list = await Promise.all(devices.map(async (d) => ({ d, a: await deliver(d, msg, { key, pub, origin: opts.origin, now }) })));
-      for (const { d, a } of list) {
-        if (isSent(a)) r.sent++;
-        else if (isGone(a)) {
-          // ⑤ 그 기기는 이제 안 받아요 — 줄을 지워요(그 사람 것만)
-          r.gone++;
-          await db`delete from app.push_devices where endpoint = ${d.endpoint} and member_id = ${to}`;
-        } else r.failed++;
-      }
-      line(`devices=${devices.length} sent=${r.sent} gone=${r.gone} failed=${r.failed} ${answersText(list)}`, r.sent < devices.length);
+      const send = async () => {
+        const list = await Promise.all(devices.map(async (d) => ({ d, a: await deliver(d, msg, { key, pub, origin: opts.origin, now }) })));
+        for (const { d, a } of list) {
+          if (isSent(a)) r.sent++;
+          else if (isGone(a)) {
+            // ⑤ 그 기기는 이제 안 받아요 — 줄을 지워요(그 사람 것만)
+            r.gone++;
+            await db`delete from app.push_devices where endpoint = ${d.endpoint} and member_id = ${to}`;
+          } else r.failed++;
+        }
+        line(`devices=${devices.length} sent=${r.sent} gone=${r.gone} failed=${r.failed} ${answersText(list)}`, r.sent < devices.length);
+      };
+      jobs.push(send().catch(broke));
     } catch (err) {
-      say(`[push] failed ${describeError(err)}`, true);
+      broke(err);
     }
   }
+  await Promise.all(jobs);
   return out;
 }
 

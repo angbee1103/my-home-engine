@@ -927,6 +927,23 @@ describe("보낸 결과의 기록 · 다시 보내기(29 문서 4장 1 · 3 · 4
     await clean(lines, a, c);
   });
 
+  it("한 사람의 기기가 답이 없어도 다른 사람의 알림은 바로 가요", async () => {
+    const { d: slow } = await deviceFor("member1");
+    const { d: fast } = await deviceFor("owner");
+    let open!: () => void;
+    const gate = new Promise<void>((ok) => (open = ok));
+    const got: string[] = [];
+    _setPushTransportForTests(async (endpoint) => {
+      if (endpoint === slow.endpoint) await gate;
+      got.push(endpoint);
+      if (endpoint === fast.endpoint) open(); // 주인 것이 먼저 가야 멤버 1의 것이 풀려요(차례로 기다리면 여기서 멈춰요)
+      return { status: 201 };
+    });
+    const r = await sendPushes(sql, [M1, PERSON_ID.owner!], { origin: ORIGIN, log: () => undefined });
+    expect(got).toEqual([fast.endpoint, slow.endpoint]);
+    expect(r.map((x) => [x.to, x.sent])).toEqual([[M1, 1], [PERSON_ID.owner, 1]]);
+  });
+
   it("시험 알림의 답: 없는 기기(410 — 줄도 지움) · 거절 · 못 닿음", async () => {
     const { b, d } = await deviceFor("owner");
     const test = async () => ((await b.call("push_test", d.endpoint)).body as { data: PushTestView }).data;
