@@ -110,7 +110,7 @@ test("세계 설정 › 시간 · 시스템 › 켜기: 표기 미리보기 · N
   await g.page.getByTestId("set-sys-battle").click();
   await g.page.getByTestId("set-sys-grp").getByRole("button", { name: /더 하기/ }).click();
   await expect(g.page.getByTestId("set-sys-timer")).toHaveAttribute("aria-checked", "true");
-  await expect(g.page.getByTestId("set-sys-madness")).toBeDisabled();
+  await expect(g.page.getByTestId("set-sys-madness")).toHaveAttribute("aria-checked", "true"); // 연습실이 정신력과 같이 켜요(W8-②-나) — 정신력을 끈 세계에서 못 켜는 것은 world27이 봐요
   await g.page.getByTestId("set-sys-gauge").click();
   await shot(g.page, "02-set-sys");
   await g.page.getByRole("button", { name: "저장", exact: true }).first().click();

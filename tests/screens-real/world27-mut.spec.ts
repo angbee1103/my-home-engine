@@ -94,6 +94,10 @@ test("준비: 세계 · 두 캐릭터 · 방 · 연습실", async ({ browser }) 
   await door(c.page, "w_char_make", [world, null, char("새벽")]);
   for (const x of (await door<{ chars: { id: string; name: string }[] }>(g.page, "w_play", [world], false)).chars) id[x.name] = x.id;
   hall = (await door<{ id: string }>(m.page, "w_room_make", [world, { name: "물가 방", mode: "all", hidden: false, chars: [id["이슬"], id["새벽"]] }])).id;
+  // 정신력을 끈 세계에서는 광기 시스템을 못 켜요(연습실이 켜기 전에)
+  await g.page.goto(`/b/${board}/${world}/edit?sec=sys&sub=on`);
+  await g.page.getByTestId("set-sys-grp").getByRole("button", { name: /더 하기/ }).click();
+  await expect(g.page.getByTestId("set-sys-madness")).toBeDisabled();
   await door(g.page, "w_lab", [hall, "give", null]);
   await door(g.page, "w_lab", [hall, "blocks", null]);
 });

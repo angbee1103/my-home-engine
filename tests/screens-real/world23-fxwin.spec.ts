@@ -164,8 +164,8 @@ test("GM 창(폰): 고른 여러 명 — 몇 명까지 · 한 명과 못 섞음 
   await g.page.getByTestId("skill-edit").click();
   await expect(g.page.getByTestId("skill-set").getByTestId("eff-tgn").first()).toHaveValue("2");
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
-  // 아직 안 되는 효과가 든 스킬 하나(변이 = W8-②)
-  await door(g.page, "w_skill_set", [id["이슬"], null, { n: "해독 시도", eff: [{ k: "mut_cure", pick: "", tg: "me", parts: [], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 }]);
+  // 아직 안 되는 효과가 든 스킬 하나(펫을 고르는 줄)
+  await door(g.page, "w_skill_set", [id["이슬"], null, { n: "해독 시도", eff: [{ k: "hp", pick: "", tg: "pet", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 }]);
 });
 
 test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 이 창에 없는 조각으로 보이고 뺄 수 있어요 · 이제 못 고르는 값은 보여 주고 까닭을 알려요", async ({ browser }) => {
