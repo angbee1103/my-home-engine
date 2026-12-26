@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons/Icon";
 import { membersOf } from "@/lib/world/bagView";
 import { ROOM_LIMITS, WORLD_FIND } from "@/lib/world/limits";
 import { barsOn } from "@/lib/world/rules";
+import { BDT } from "@/lib/world/textBody";
 import { PT } from "@/lib/world/textPlay";
 import type { PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
 import { FaceButton } from "../char/parts";
@@ -76,7 +77,7 @@ export function Members({ v, room, now, onPick, onFace }: Props) {
 }
 
 function Row({ v, c, on, onPick, onFace }: { v: PlayView; c: PlayChar; on: boolean; onPick: (id: string) => void; onFace: (id: string) => void }) {
-  const tags = [c.mine ? PT.mine : "", PT.bodyTag[c.body]].filter(Boolean);
+  const tags = [c.mine ? PT.mine : "", c.body === "mutated" && c.face.mut ? BDT.tag(c.face.mut.n) : PT.bodyTag[c.body], ...(c.face.mads ?? []).map((m) => m.n)].filter(Boolean);
   const ails = (c.face.ails ?? []).map((a) => ({ m: a.mark, n: a.n, lv: a.lv }));
   return (
     <li className={css.row} data-k="mem" data-on={on ? "1" : undefined} data-testid="member">

@@ -4,22 +4,26 @@
  * - DB에는 세계 안쪽 설정의 규칙 묶음(`w_world_private.rules`)에 적혀요. 없는 칸은 처음 값이에요(빈 세계도 바로 캐릭터를 만들 수 있게).
  * - 주스탯 · 특성 · 프로필 칸에는 **바뀌지 않는 번호(id)**가 있어요. 캐릭터는 이름이 아니라 번호로 점수를 적어서, GM이 이름을 고쳐도 안 끊겨요.
  * - 특성 한 줄에는 효과(e) · 단위(u) · 1점당 값(v)이 같이 있어요(W3-①). 효과가 없는 특성은 e가 빈 글자예요.
- * - 상태(bars) · 시작 아이템과 화폐(items · money) · 가방 칸(bag) · 장비칸(eq)은 W3-①이 더했어요. 저절로 회복(bars의 regen) · 사망과 부활(revive · reviveV · newChar)은 W8-①-나 · 끝에 닿으면은 W8-②.
+ * - 상태(bars) · 시작 아이템과 화폐(items · money) · 가방 칸(bag) · 장비칸(eq)은 W3-①이 더했어요. 저절로 회복(bars의 regen) · 사망과 부활(revive · reviveV · newChar)은 W8-①-나 · 끝에 닿으면(bars의 end · mut · grace · mutE)은 W8-②-나.
  * - 행동 횟수(acts · refill · refillH · refillBase)는 W5-③-가가 더했어요 — 종류는 엔진의 ACTS(조사 · 탐색 · 제작 · 키우기 · 훈련) · 0 = 무제한.
  * - 화면과 서버가 같은 함수를 써요.
  */
 import { lineText } from "./text-clean";
-import { ACTS, TRAIT_EFFECTS, groupOf, unitOf, type EffectKey } from "./engine/effects";
-import { BARS, EQ_KINDS, GUN_SLOT, TRAIT_MODES, type BarKey, type EqKind, type TraitMode } from "./keys";
-import { BAG, BAR, EFFECT, REVIVE, RULE_LIMITS as R, SKILL, TIME } from "./limits";
+import { ACTS, TRAIT_EFFECTS, groupOf, isEffect, unitOf, type EffectKey } from "./engine/effects";
+import type { Effect } from "./engine/types";
+import { BARS, BAR_END, EQ_KINDS, GUN_SLOT, TRAIT_MODES, type BarEnd, type BarKey, type EqKind, type TraitMode } from "./keys";
+import { BAG, BAR, EFFECT, MUT, REVIVE, RULE_LIMITS as R, SKILL, TIME } from "./limits";
 
 export type StatDef = { id: string; n: string; d: string };
 /** e = 효과 종류(빈 글자 = 없음) · u = 숫자 / % · v = 1점당 값 */
 export type TraitDef = { id: string; n: string; d: string; e: EffectKey | ""; u: "n" | "p"; v: number };
 /** ml = 여러 줄 */
 export type PfDef = { id: string; n: string; ml: boolean };
-/** 상태 하나 — 켬 · 표시 이름 · 시작값 · 잠잘 때마다 저절로 회복(★ 시안 `regen` · 0 = 끔 · 오염도는 빼기) */
-export type BarDef = { on: boolean; n: string; start: number; regen: number };
+/**
+ * 상태 하나 — 켬 · 표시 이름 · 시작값 · 잠잘 때마다 저절로 회복(★ 시안 `regen` · 0 = 끔 · 오염도는 빼기) ·
+ * 끝에 닿으면(★ 시안 `end` · `mut` · `grace` · `mutE` — W8-②-나): 사망 / 변이 / 아무 일 없음 · 변이 이름 · 유예 시간 · 변이한 동안 효과. 이 넷은 GM 쪽만 알아요(w_char_rules가 떼고 줘요)
+ */
+export type BarDef = { on: boolean; n: string; start: number; regen: number; end: BarEnd; mut: string; grace: number; mutE: Effect[] };
 /** 시작 아이템 한 줄 — item = 아이템의 번호 */
 export type StartItem = { item: string; n: number };
 /** 장비칸 한 가지 — c = 칸 수 · k = 글형 / 그림형 */
@@ -45,6 +49,7 @@ export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMod
 /** 상태의 원래 이름(설정 화면 · 이름을 비웠을 때) */
 export const BAR_NAME: Record<BarKey, string> = { hp: "체력", pol: "오염도", men: "정신력" };
 
+const END_0: Pick<BarDef, "end" | "mut" | "grace" | "mutE"> = { end: "none", mut: "", grace: MUT.grace0, mutE: [] };
 /** 새 세계의 처음 값(시안 World-Set `W0`) */
 export const RULES_0: CharRules = {
   stats: [
@@ -68,7 +73,8 @@ export const RULES_0: CharRules = {
     { id: "p2", n: "특징", ml: true },
   ],
   // 기획서 "상태스탯 켜기 — 기본 체력만"
-  bars: { hp: { on: true, n: BAR_NAME.hp, start: BAR.max, regen: 0 }, pol: { on: false, n: BAR_NAME.pol, start: BAR.min, regen: 0 }, men: { on: false, n: BAR_NAME.men, start: BAR.max, regen: 0 } },
+  // 끝에 닿으면 — 체력만 사망이고 나머지 둘은 GM이 정하기 전까지 아무 일 없음(이 칸이 없던 세계도 그대로 놀게 — D11-W8-2 3장 5번)
+  bars: { hp: { on: true, n: BAR_NAME.hp, start: BAR.max, regen: 0, ...END_0, end: "death" }, pol: { on: false, n: BAR_NAME.pol, start: BAR.min, regen: 0, ...END_0 }, men: { on: false, n: BAR_NAME.men, start: BAR.max, regen: 0, ...END_0 } },
   items: [],
   money: 0,
   bag: BAG.bag0,
@@ -134,6 +140,18 @@ const withEffect = (r: Record<string, unknown>, id: string, n: string, stored = 
   if ((only === "p" && r.u !== "p") || (only === "N" && r.u !== "n" && !(stored && oldPct({ e, u: r.u as "n" | "p" }))) || (r.u !== "n" && r.u !== "p")) return null;
   return { ...base, e, u: r.u, v: Math.round(r.v * 100) / 100 };
 };
+/** 끝에 닿으면(W8-②-나) — 칸이 없으면 처음 값. 체력에는 "아무 일 없음"이 없어요. 효과는 여기서 모양만 봐요(세계에 맞는지는 저장하는 문 · 쓸 때 엔진이) */
+function readEnd(k: BarKey, b: Record<string, unknown>): Pick<BarDef, "end" | "mut" | "grace" | "mutE"> | null {
+  const end = b.end === undefined ? RULES_0.bars[k].end : b.end;
+  const mut = lineText(b.mut ?? "", MUT.name);
+  const grace = b.grace === undefined ? MUT.grace0 : int(b.grace, MUT.grace.min, MUT.grace.max);
+  const mutE = b.mutE === undefined ? [] : b.mutE;
+  if (!(BAR_END as readonly unknown[]).includes(end) || (k === "hp" && end === "none") || mut === null || grace === null) return null;
+  if (!Array.isArray(mutE) || mutE.length > MUT.eff || !mutE.every((e) => !!e && typeof e === "object" && isEffect((e as { k?: unknown }).k))) return null;
+  return { end: end as BarEnd, mut, grace, mutE: mutE as Effect[] };
+}
+/** 끝에 닿으면 변이인 상태가 하나라도 있나 — 변이 풀기 · 유예 늘리기를 쓸 수 있는 세계 */
+export const mutates = (bars: Record<BarKey, { on: boolean; end?: BarEnd }>): boolean => BARS.some((k) => bars[k].on && bars[k].end === "mut");
 /** 상태 셋 — 켠 것이 하나는 있어야 해요(시안 "하나 남은 상태는 못 꺼요") */
 function readBars(raw: unknown): CharRules["bars"] | null {
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
@@ -145,8 +163,9 @@ function readBars(raw: unknown): CharRules["bars"] | null {
     const start = b && int(b.start, BAR.min, BAR.max);
     // 저절로 회복은 W8-①-나가 더한 칸이라 없으면 끔 — 오염도는 내려가는 것이 회복이라 빼기로 적어요
     const heal = b && (b.regen === undefined || b.regen === 0 ? 0 : int(k === "pol" ? -Number(b.regen) : b.regen, REVIVE.regen.min, REVIVE.regen.max));
-    if (!b || typeof b.on !== "boolean" || n === null || (b.on && !n) || start === null || heal === null) return null;
-    out[k] = { on: b.on, n: n || BAR_NAME[k], start, regen: k === "pol" && heal ? -heal : (heal ?? 0) };
+    const end = b && readEnd(k, b);
+    if (!b || typeof b.on !== "boolean" || n === null || (b.on && !n) || start === null || heal === null || !end || (b.on && end.end === "mut" && !end.mut)) return null;
+    out[k] = { on: b.on, n: n || BAR_NAME[k], start, regen: k === "pol" && heal ? -heal : (heal ?? 0), ...end };
   }
   const on = BARS.filter((k) => out[k].on).map((k) => out[k].n);
   return on.length && !on.some((n, i) => on.findIndex((x) => sameName(x, n)) !== i) ? out : null;

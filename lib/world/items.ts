@@ -7,13 +7,14 @@ import type { Amt, Effect, ItemDef } from "./engine/types";
 import { validEffect, type EffectWorld } from "./engine/valid";
 import { GRADES, ITEM_UNITS, ITEM_WHEN, METHODS, RAR_COLORS, type Method, type RarColor } from "./keys";
 import { BATTLE, BOARDS, HAPPEN, ITEM_LIMITS as L } from "./limits";
+import { MAD_SET_0, readMadSet, type MadSet } from "./minds";
 import { lineText, bodyText } from "./text-clean";
 
 export type CatDef = { id: string; n: string; m: Method; /** 장착 분류의 공격 스탯(주스탯 번호 · 빈 값 = 세계 기본) */ a: string };
 export type RarDef = { id: string; n: string; c: RarColor; w: number };
 /** 게시판(목록 설정 › 퀘스트 — 시안 `boards` · W6-②): m = gm 건 것 모두 / rand 무작위로 바뀜 · c = 한 번에 보이는 수 · h = 바뀌는 시간(실제 시간) */
 export type BoardDef = { id: string; n: string; m: "gm" | "rand"; c: number; h: number };
-export type Lists = { boards: BoardDef[]; cats: CatDef[]; rars: RarDef[]; coin: string; /** MPC 호감도 쓰기(목록 설정 › MPC 공통 — 시안 `CF.mp.loveW` · 처음 값 켬 · W6-①) */ loveW: boolean };
+export type Lists = { boards: BoardDef[]; cats: CatDef[]; rars: RarDef[]; coin: string; /** MPC 호감도 쓰기(목록 설정 › MPC 공통 — 시안 `CF.mp.loveW` · 처음 값 켬 · W6-①) */ loveW: boolean; /** 광기 표를 뽑는 때(★ `madness` — 시안 `CF.md` · W8-②-나) */ madness: MadSet };
 
 /** 기본 세트의 분류 다섯 · 희귀도 넷 · 화폐(시안 `DATA_BASE`) — 목록 설정을 고치는 화면은 W9-② */
 export const LISTS_0: Lists = {
@@ -33,6 +34,7 @@ export const LISTS_0: Lists = {
   ],
   coin: "코인",
   loveW: true,
+  madness: MAD_SET_0,
 };
 
 const ID = /^[a-z][a-z0-9]{0,15}$/;
@@ -69,6 +71,7 @@ export function readLists(raw: unknown): Lists {
     }) ?? LISTS_0.rars,
     coin: lineText(r.coin, L.coin) || LISTS_0.coin,
     loveW: r.loveW !== false,
+    madness: readMadSet(r.madness),
   };
 }
 /** 분류의 쓰는 방식 — 없어진 분류는 "재료"(직접 못 씀)로 쳐요 */

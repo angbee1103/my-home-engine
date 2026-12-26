@@ -18,6 +18,7 @@ import { TimerHead } from "./TimerHead";
 import { BattleTop, liveBattle } from "./BattleCards";
 import { BattleBar } from "./BattleBar";
 import { HealBox } from "./HealBox";
+import { MutBox, fightable } from "./MutBox";
 import { useGmMode } from "./gmMode";
 import { RT } from "@/lib/world/textRun";
 import { EntryBar } from "./EntryBar";
@@ -54,7 +55,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -101,6 +102,8 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [give, setGive] = useState<Voice | null>(null);
   const [radio, setRadio] = useState<Voice | null>(null);
   const [heal, setHeal] = useState<Voice | null>(null);
+  // 변이 전투 창(W8-②-나) — 말하는 이가 변이한 내 캐릭터 · GM 모드면 null인 채로 열어요
+  const [mut, setMut] = useState<{ me: string | null } | null>(null);
   // 전투(W8-①) — 고른 공격 대상(카드와 행동 줄이 같이 봐요) · 내 캐릭터가 여럿일 때 행동을 고르는 캐릭터
   const [aimAt, setAimAt] = useState<{ of: string; id: string | null }>({ of: "", id: null });
   const [fighter, setFighter] = useState<string | null>(null);
@@ -460,6 +463,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onPhoto={setPhoto}
           onGive={setGive}
           onHeal={v.heals.length ? setHeal : null}
+          onMut={v.fights && !closed && fightable(v, room).some((c) => c.body === "mutated" && (gmOn || c.id === nowKey)) ? () => setMut({ me: gmOn ? null : nowKey }) : null}
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
@@ -484,6 +488,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         const ch = v.chars.find((c) => heal.as.t === "char" && c.id === heal.as.id);
         return ch ? <HealBox v={v} room={room} char={ch} fighting={fighters.some((m) => m.id === ch.id)} onClose={() => setHeal(null)} onDone={() => (void fresh(room.id), void onChanged())} /> : null;
       })() : null}
+      {mut ? <MutBox v={v} room={room} me={mut.me ? (v.chars.find((c) => c.id === mut.me) ?? null) : null} onClose={() => setMut(null)} onDone={() => void fresh(room.id)} /> : null}
       {radio && radio.as.t === "char" ? <RadioBox room={room} char={{ id: radio.as.id, name: radio.name }} onClose={() => setRadio(null)} onDone={() => void fresh(room.id)} /> : null}
       {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} onDone={() => void fresh(room.id)} /> : null}
       {board ? <BoardBox room={room} board={board.id} name={board.name} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setBoard(null)} onDone={() => void fresh(room.id)} /> : null}

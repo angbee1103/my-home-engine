@@ -111,7 +111,7 @@ export function checkSkill(raw: unknown, w: EffectWorld, has: { item: (id: strin
 
 /** 지금 세계에서 쓸 수 있는 효과만(그사이 없어진 스탯 · 꺼진 상태는 빠져요) */
 export const skillEffects = (u: Pick<SkillUse, "eff">, w: EffectWorld): Effect[] => u.eff.flatMap((e) => { const got = validEffect(e, { ctx: "skill" }, w); return got.ok ? [got.value] : []; });
-/** 읽는 곳이 아직 없는 효과(M4 · M5 — 지금은 변이 둘 · W8-②) — 눌러도 아무 일이 없고 횟수와 비용만 나가서, 하나라도 있으면 그 스킬은 "아직 안 됨"이에요 */
+/** 읽는 곳이 아직 없는 효과(M4 · M5 — 변이 둘이 W8-②-나에 되면서 지금은 펫을 고르는 줄뿐) — 눌러도 아무 일이 없고 횟수와 비용만 나가서, 하나라도 있으면 그 스킬은 "아직 안 됨"이에요 */
 export const skillLater = (e: Effect): boolean => effectLater(e);
 /** 전투 중에는 할 수 없는 일(제작 · 수확 · 사기 · 뽑기 · 조사 · 탐색 · 행동 횟수)에만 쓰이는 효과 — 이런 것뿐인 스킬을 "전투 중에만"으로 두면 창이 알려 줘요(S3 · 막지는 않아요) */
 export const outOfBattle = (k: EffectKey): boolean => NO_TURN.has(k) || groupOf(k) === "make" || ["roll_search", "roll_explore", "act_max", "act_refill"].includes(k);

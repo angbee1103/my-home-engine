@@ -101,7 +101,7 @@ export const w_room_done = write<[string, boolean], { done: true }>("w_room_done
 
 /* ── 가방 · 장비(W3-①) ── 무엇을 · 누구에게만 보내요(효과의 값 · 주사위 · 남은 개수는 서버가) */
 export const w_bag = remote<(char: string) => Promise<Result<CharBag>>>("w_bag");
-export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; crit: CombatSet["crEff"] }>>>("w_items");
+export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; mut: boolean; crit: CombatSet["crEff"] }>>>("w_items");
 export const w_item_use = write<[string, string, string, string | null], BagDone | null>("w_item_use");
 export const w_item_equip = write<[string, string, string, number | null], BagDone | null>("w_item_equip");
 export const w_item_unequip = write<[string, string, string], BagDone | null>("w_item_unequip");
@@ -139,6 +139,8 @@ export const w_room_restore = write<[string], { done: true }>("w_room_restore");
 export const w_act_fill = write<[string, ActFillPick], { n: number }>("w_act_fill");
 export const w_act_view = remote<(room: string) => Promise<Result<ActFillView>>>("w_act_view");
 export const w_track = remote<(room: string) => Promise<Result<TrackView>>>("w_track");
+/** 변이 전투 열기(W8-②-나) — char = 변이한 내 캐릭터 · 비우면 GM 쪽이 who를 골라 바로 시작 */
+export const w_mut_fight = write<[string, string | null, string | null, string[]], RunDone>("w_mut_fight");
 export const w_track_stop = write<[string, boolean], { off: boolean }>("w_track_stop");
 /** MPC 창 · 상점 · 선물(W6-①) — 방 · MPC · 내 캐릭터. 사기 = 아이템 번호 · 개수 / 팔기 · 선물 = 가방 줄 번호 */
 export const w_mpc = remote<(room: string, mpc: string, char: string | null) => Promise<Result<MpcView>>>("w_mpc");

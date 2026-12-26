@@ -1,5 +1,5 @@
 /** 규칙 엔진이 주고받는 모양(W3-①) — DB의 줄과 화면 사이의 가운데. 시험 플레이(W9-⑤)도 같은 모양을 메모리에 둬요 */
-import type { BarKey, ItemUnit, ItemWhen, Method } from "../keys";
+import type { BarEnd, BarKey, ItemUnit, ItemWhen, Method } from "../keys";
 import type { MpcDef } from "../mpcs";
 import type { QuestDef, TrainDef } from "../quests";
 import type { BoardDef } from "../items";
@@ -7,6 +7,7 @@ import type { CraftSet, FarmDef, FarmKind, FarmSet, RecipeDef } from "../crafts"
 import type { FacilityDef } from "../bases";
 import type { GaugeDef, PetDef } from "../pets";
 import type { AilDef } from "../ailments";
+import type { MadDef, MadSet, ReachDef } from "../minds";
 import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
@@ -140,6 +141,12 @@ export type Sheet = {
   /** 걸린 상태이상(W8-①-나 — 한 가지에 한 줄 · 세계 안을 읽는 사람 모두가 봐요) · 아직 대화방에 못 적은 줄(방 전체에) */
   ails?: readonly AilRow[];
   asay?: string;
+  /** 변이(W8-②-나 — 없으면 null · 모두가 봐요) · 나온 광기 증상(모두가 봐요) · 이미 닿은 수치 도달 문구의 번호(아무에게도 안 가요) */
+  mut?: MutRow | null;
+  mads?: readonly MadRow[];
+  met?: readonly string[];
+  /** 마지막으로 선(끝 · 뽑는 때 · 도달 수치)을 본 때의 막대 — 지금 막대와 견줘 "지나 내려갔나"를 알아요(engine/body.ts). 없으면 지금과 같은 것 */
+  chk?: Readonly<Record<BarKey, number>>;
   /** 유대(W7-⑤ — 상대 → 값 · 두 사람의 값은 늘 같아요 · 세계 안을 읽는 사람 모두가 봐요) */
   bonds?: Readonly<Record<string, number>>;
   /** 뽑기 천장(W7-⑤ — 뽑기 표 → 고른 희귀도 이상이 안 나온 채로 뽑은 수 · 그 캐릭터의 주인 · GM 쪽만) */
@@ -150,6 +157,10 @@ export type Sheet = {
  * 이어지는 효과의 값은 적지 않아요 — 셀 때마다 그 상태이상의 지금 설정으로(D11-W8-1b 4장)
  */
 export type AilRow = { ail: string; n: number; left: number | null; until: number | null; t: number; a: number; at: number };
+/** 변이 하나 — bar = 어느 상태의 끝에 닿아서 · from = 변이한 때 · until = 유예가 끝나는 때(지나면 사망). 때는 세계의 흐르는 시계(쉬는 중이면 멈춤). 이름과 효과는 그 상태의 지금 설정으로 */
+export type MutRow = { bar: BarKey; from: number; until: number };
+/** 나온 광기 증상 하나 — mad = 목록 번호 · left = 남은 턴 · from · until = 나타난 때와 끝나는 때(실제 N시간짜리만) · 둘 다 없으면 풀 때까지 · at = 나타난 차례 */
+export type MadRow = { mad: string; left: number | null; from: number; until: number | null; at: number };
 /** 게이지 하나 — v = 값(0 ~ 100) · t = 실제 시간으로 어디까지 셈했나(세계의 흐르는 시계) · d = 어느 일차 수까지 셈했나 */
 export type GaugeRow = { v: number; t: number; d: number };
 /**
@@ -219,6 +230,8 @@ export type Kit = {
   bond?: BondKit;
   /** 상태이상(W8-①-나 — 없으면 이 세계를 모르는 것 · on이 아니면 시스템을 끈 것). get은 숨긴 것도 알아요(이미 걸린 사람은 끝까지) */
   ails?: AilKit;
+  /** 변이 · 광기 · 수치 도달(W8-②-나 — 없으면 이 세계를 모르는 것) */
+  mind?: MindKit;
   skills?: (char: string) => readonly SkillDef[];
   skillFx?: ReadonlyMap<string, readonly FxRow[]>;
   /** 뽑기 표(W7-⑤ — 실은 것만) · 분류의 아이템(숨긴 것 빼고 · 실은 분류만) · 숨긴 아이템인가 · 희귀도(낮은 것부터) · 분류의 이름 */
@@ -238,12 +251,18 @@ export type Kit = {
    * 전투의 라운드를 푸는 동안만(engine/battle.ts) — dmg = 이번 전투에서 받은 피해 합 · foes = 남은 적 수 · foe = 적이 대상인 효과 하나를 적에게(아군에게는 절대 안 가요 — Y164).
    * foe가 돌려주는 것: 바뀐 것의 글(없으면 아무 일도 없던 것) · 쓴 사람의 새 한 벌(반격을 적 하나에게 몰 때)
    */
-  bat?: { dmg: (char: string) => number; foes: number; foe: (e: Effect, me: Sheet) => { texts: string[]; s?: Sheet } };
+  bat?: { dmg: (char: string) => number; foes: number; foe: (e: Effect, me: Sheet, now: ReadonlyMap<string, Sheet>) => { texts: string[]; s?: Sheet; /** 적이 캐릭터일 때(변이 전투 — W8-②-나) 바뀐 한 벌들 */ put?: [string, Sheet][] } };
 };
 /** 상태이상 하나의 쓰임 — now = 효과 나는 때마다 · stay = 걸려 있는 동안 */
 export type AilUse = AilDef & { now: readonly Effect[]; stay: readonly Effect[] };
 /** curer = 무엇이든 푸는 아이템인가(걸린 것이 없으면 "바뀔 것이 없음"으로 — 헛되이 안 없어지게) */
 export type AilKit = { on: boolean; get: (id: string) => AilUse | undefined; curer?: (it: { id: string; cat: string }) => boolean };
+/** 광기 증상 하나의 쓰임 — now = 나타날 때 한 번 · stay = 증상이 있는 동안 */
+export type MadUse = MadDef & { now: readonly Effect[]; stay: readonly Effect[] };
+/** 수치 도달 문구 하나 — now = 닿을 때 한 번 · stay = 닿은 뒤로 수치가 넘어 있는 동안 */
+export type ReachUse = ReachDef & { now: readonly Effect[]; stay: readonly Effect[] };
+/** 그 세계의 광기 표(on = 시스템을 켰나 · mads = 뽑는 것(숨긴 것 빼고) · get은 숨긴 것도 — 이미 나온 사람은 끝까지) · 뽑는 때 · 수치 도달 문구 · 상태마다 변이한 동안 효과 */
+export type MindKit = { on: boolean; set: MadSet; mads: readonly MadUse[]; get: (id: string) => MadUse | undefined; reach: readonly ReachUse[]; mut: Readonly<Partial<Record<BarKey, readonly Effect[]>>> };
 export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules };
 /** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
 export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };
@@ -268,7 +287,7 @@ export type EngineRules = {
   skillSay?: string;
   stats: readonly { id: string; n: string }[];
   traits: readonly { id: string; n: string; e: EffectKey | ""; u: "n" | "p"; v: number }[];
-  bars: Record<BarKey, { on: boolean; n: string; start: number; regen?: number }>;
+  bars: Record<BarKey, { on: boolean; n: string; start: number; regen?: number; /** 끝에 닿으면(없으면 체력은 사망 · 나머지는 아무 일 없음) · 변이 이름 · 유예 시간 — W8-②-나 */ end?: BarEnd; mut?: string; grace?: number }>;
   /** 부활(W8-①-나) — 켰나 · 부활하면 체력 */
   revive?: "off" | "gm" | "self";
   reviveV?: number;
@@ -299,6 +318,8 @@ export type Change =
   | { t: "ail"; who: string; id: string; n: string; how: "add" | "up" | "time" | "resist" | "cure"; lv: number }
   /** 부활(W8-①-나) */
   | { t: "revive"; who: string; to: number }
+  /** 변이 풀림 · 유예 늘어남(W8-②-나) — n = 변이 이름 · left = 남은 유예(밀리초) */
+  | { t: "mut"; who: string; how: "cure" | "delay"; n: string; left: number }
   /** 적에게 한 일(W8-①-나 — 전투의 라운드 안에서만) */
   | { t: "foe"; who: string; text: string }
   /** 호감도(W6-①) — 그 캐릭터의 주인 · GM 쪽에게만 가는 줄로(Y86). stage = 단계가 바뀌었으면 { 전 이름 · 새 이름 · 올랐나 } */

@@ -2,7 +2,7 @@
 /**
  * 세계 설정 › 캐릭터 규칙의 상태 / 소지 / 시작 아이템과 화폐 / 특성의 효과(W3-① · 시안 11-1 chr — bar · bag · pf · trait). 저장을 눌러야 돼요.
  * 캐릭터가 있는 세계에서 잠기는 칸(상태 켜고 끄기 · 장비칸의 수)은 서버도 같은 함수로 막아요(lib/world/rules.ts lockedChange).
- * 저절로 회복(잠자기마다) · 사망과 부활은 W8-①-나 · "끝에 닿으면"은 W8-②가 더해요.
+ * 저절로 회복(잠자기마다) · 사망과 부활은 W8-①-나 · "끝에 닿으면"(사망 · 변이)은 BarEnd.tsx(W8-②-나).
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
@@ -21,6 +21,7 @@ import type { WorldDetail, WorldFields } from "@/lib/world/types";
 import { CountField } from "../Field";
 import { PickName } from "../PickName";
 import styles from "../world.module.css";
+import { BarEnd } from "./BarEnd";
 import { Segs, Step } from "./parts";
 import set from "./set.module.css";
 import type { WorldDraft } from "./useWorldDraft";
@@ -49,6 +50,7 @@ export function BarSub({ dr, d }: P) {
           <p className={set.lab}>{AT.set.regen}</p>
           <Segs label={AT.set.regen} items={[["off", AT.set.regenOf.off], ["on", AT.set.regenOf.on]] as const} value={b.regen ? "on" : "off"} onPick={(x) => one({ regen: x === "off" ? 0 : b.regen || REVIVE.regen.min * dir })} testId="rule-bar-regen" />
           {b.regen ? <Step label={`${AT.set.regenN} ${dir < 0 ? "−" : "+"}`} value={Math.abs(b.regen)} min={REVIVE.regen.min} max={REVIVE.regen.max} step={REVIVE.regen.step} unit="" onChange={(n) => one({ regen: n * dir })} testId="rule-bar-regen-n" /> : null}
+          <BarEnd at={at} b={b} f={f} onChange={one} />
         </>
       ) : null}
       {errors.bars ? <p className={styles.err}>{errors.bars}</p> : null}

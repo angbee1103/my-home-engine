@@ -1,13 +1,14 @@
 /** 한 벌(Sheet)을 화면으로 나가는 모양으로(W3-①) — 겉(모두) · 안(주인과 GM 쪽). 여기에 없는 칸은 어디로도 안 나가요 */
 import { actsView, type ActKind } from "./engine/acts";
-import { effectsOf, fullLeft, needsTarget, revives, usedSlots } from "./engine/bag";
+import { effectsOf, fullLeft, needsTarget, aimAt, usedSlots } from "./engine/bag";
 import { AIL_FX, ailsOf, curesNow } from "./engine/ail";
+import { MAD_FX, MUT_FX, REACH_FX, madsOf, mutName } from "./engine/body";
 import { alivePet, gaugeFaces, isLow, petName } from "./engine/lively";
 import { effectText } from "./engine/skillText";
 import { AT } from "./textAil";
 import { addedFx, condOk, goodFx, scoreOf, type Outer } from "./engine/sheet";
 import { lockedBy, moveFree } from "./engine/quest";
-import type { BagRow, Kit, Sheet } from "./engine/types";
+import type { BagRow, Effect, Kit, Sheet } from "./engine/types";
 import { ammoOf } from "./engine/gun";
 import { BARS, GUN_SLOT, type BarKey } from "./keys";
 import { FT } from "./textBattle";
@@ -47,9 +48,10 @@ export function outerOf(s: Outer, worn: WornFace[], end: number | null, rules: C
     stats: Object.fromEntries(rules.stats.map((x) => [x.id, scoreOf(s, kit, "stat", x.id)])),
     traits: Object.fromEntries(rules.traits.map((x) => [x.id, scoreOf(s, kit, "trait", x.id)])),
     worn,
-    // 상태이상의 "걸려 있는 동안"은 상태이상 한 줄로 따로 보여요(ailViews)
-    fx: s.fx.filter((f) => !f.id.startsWith(AIL_FX)).map((f): FxView => ({
-      id: f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), ...((f.uses ?? 1) > 1 ? { uses: f.uses! } : {}), ...(casts.has(f.id) ? { cast: casts.get(f.id)! } : {}), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
+    // 상태이상 · 변이 · 광기 증상의 이어지는 효과는 저마다 한 줄로 따로 보여요(ailViews · bodyViews)
+    fx: s.fx.filter((f) => ![AIL_FX, MUT_FX, MAD_FX].some((h) => f.id.startsWith(h))).map((f): FxView => ({
+      // 수치 도달 문구의 목록 번호는 안 내보내요
+      id: f.id.startsWith(REACH_FX) ? `${REACH_FX}${f.k}:${f.pick}` : f.id, k: f.k, pick: f.pick, amt: f.amt, unit: f.unit, from: f.from, ends: f.ends, left: f.left, until: f.until === null ? null : new Date(f.until).toISOString(), ...((f.uses ?? 1) > 1 ? { uses: f.uses! } : {}), ...(casts.has(f.id) ? { cast: casts.get(f.id)! } : {}), good: goodFx(f.k, f.amt), on: condOk(f, s, kit),
     })),
     end: end === null ? null : new Date(end).toISOString(),
   };
@@ -63,6 +65,14 @@ export function ailViews(s: Sheet, kit: Kit, rules: CharRules): AilView[] {
     eff: [...(d.now.length ? [`${AT.how(d)} ${d.now.map((e) => effectText({ ...e, tg: "pet" }, rules, gauge)).join(" · ")}`] : []), ...d.stay.map((e) => effectText({ ...e, tg: "pet" }, rules, gauge))].join(" · "),
   }));
 }
+/** 모두가 보는 변이 · 광기 증상(W8-②-나) */
+export function bodyViews(s: Sheet, kit: Kit, rules: CharRules): Pick<CharFace, "mut" | "mads"> {
+  const lag = kit.now - (kit.live?.flow ?? kit.now);
+  const gauge = (id: string) => kit.live?.gauges.find((g) => g.id === id)?.n ?? "";
+  const say = (list: readonly Effect[]) => list.map((e) => effectText({ ...e, tg: "pet" }, rules, gauge)).join(" · ");
+  const mads = madsOf(s, kit).map(({ r, d }) => ({ id: d.id, n: d.n, t: d.t, left: r.left, until: r.until === null ? null : new Date(r.until + lag).toISOString(), eff: say(d.stay) }));
+  return { ...(s.mut ? { mut: { n: mutName(kit, s.mut.bar), until: new Date(s.mut.until + lag).toISOString(), eff: say(kit.mind?.mut[s.mut.bar] ?? []) } } : {}), ...(mads.length ? { mads } : {}) };
+}
 export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
   const worn = s.bag.flatMap((b) => {
     const it = b.slot === null ? undefined : kit.item(b.item);
@@ -74,7 +84,7 @@ export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
   const face = outerOf(stay.length ? { ...s, fx: [...s.fx, ...stay] } : s, worn, ends.length ? Math.min(...ends) : null, rules, kit.battle, castsOf(s.fx));
   const gauges = gaugeFaces(s, kit);
   const ails = ailViews(s, kit, rules);
-  return { ...face, ...(gauges.length ? { gauges } : {}), ...(ails.length ? { ails } : {}) };
+  return { ...face, ...(gauges.length ? { gauges } : {}), ...(ails.length ? { ails } : {}), ...bodyViews(s, kit, rules) };
 }
 
 function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): BagItem | null {
@@ -85,7 +95,7 @@ function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): Ba
   const q = b.slot === null ? Math.max(0, b.n - held - moveFree(s, b.id, kit)) : 0;
   return {
     id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, when: it.when,
-    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, ...(revives(effectsOf(it, b.grade)) ? { back: true as const } : {}), slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
+    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, ...(aimAt(effectsOf(it, b.grade)) === "down" ? { back: true as const } : aimAt(effectsOf(it, b.grade)) === "mut" ? { mut: true as const } : {}), slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
     held, give: it.give, ...(q > 0 ? { quest: q, questBy: lockedBy(s, b.item, kit) } : { quest: 0, questBy: [] }),
     ...(it.gun ? { gun: { ammo: it.gun.am.flatMap((x) => kit.item(x)?.n ?? []), have: ammoOf(s, it, kit).reduce((n, x) => n + x.c, 0), hit: it.gun.hit } } : {}),
     ...(it.ammo ? { ammo: { dmg: it.ammo.dmg, guns: (kit.guns ?? []).filter((g) => g.gun!.am.includes(it.id) && !kit.hides?.(g.id)).map((g) => g.n) } } : {}),

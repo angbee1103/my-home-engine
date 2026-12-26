@@ -7,8 +7,9 @@ import { type SkillDef } from "../skills";
 import { skillHead } from "../skillSay";
 import { FT } from "../textBattle";
 import { amountOf, applyEffects, effectLater } from "./apply";
-import { effectsOf, foeAims, revives, useItem as spend } from "./bag";
+import { aimAt, aimFits, effectsOf, foeAims, useItem as spend } from "./bag";
 import type { Block } from "./blocks";
+import { onChars } from "./mutBattle";
 import { bondLines, type BondChange } from "./bond";
 import { isFoe } from "./effects";
 import { foeRow, onFoes, type FoeRow } from "./foe";
@@ -23,14 +24,16 @@ import type { TrackerDef } from "../trackers";
 import { validEffect } from "./valid";
 
 /** left = 일시정지한 동안의 남은 시간(밀리초 · 도는 중이면 null) · out = 이 전투에서 빠진 사람(도주 · 사망 · 방을 떠남) */
-export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef };
+export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef; /** 변이 전투면 적 자리에 선 캐릭터(W8-②-나 — foes의 첫 줄이 그 거울이에요) · out = 빠진 까닭(free = 변이가 풀림) */ mut?: { id: string; out?: "fled" | "dead" | "gone" | "free" }; /** 변이한 캐릭터의 쪽에서 본 전투(저장하지 않아요 — mutBattle.ts sideOf) */ side?: true };
 export type Blk = Extract<Block, { t: "battle" }>;
 
 export const nameOf = (b: Board, id: string) => b.chars.find((c) => c.id === id)?.name ?? b.sheets.get(id)?.name ?? "";
 export const set = (kit: Kit) => kit.fight!.set;
 /** 아직 싸우는 사람 */
 export const fighters = (w: BattleWait): string[] => w.who.filter((c) => !w.out[c]);
-export const alive = (w: BattleWait): FoeRow[] => w.foes.filter((f) => f.hp > 0);
+export const alive = (w: BattleWait): FoeRow[] => aliveFoes(w.foes);
+/** 이 라운드에 행동을 내야 하는 사람 — 변이 전투면 변이한 캐릭터도 */
+export const askers = (w: BattleWait): string[] => [...fighters(w), ...(w.mut && !w.mut.out ? [w.mut.id] : [])];
 /** 전투 중의 kit — picks = 그 사람이 고른 적(스킬 · 물건을 쓸 때만 · 안 넘기면 적에게 가는 효과는 아무 일도 없어요) */
 export const inBattle = (kit: Kit, w?: BattleWait, cast?: { b: Board; me: string; picks: readonly string[]; from: string }): Kit => {
   if (!w) return { ...kit, battle: true };
@@ -39,11 +42,13 @@ export const inBattle = (kit: Kit, w?: BattleWait, cast?: { b: Board; me: string
     bat: {
       dmg: (c) => w.taken?.[c] ?? 0,
       get foes() { return alive(w).length; },
-      foe: (e, me) => {
+      foe: (e, me, now) => {
         if (!cast) return { texts: [] };
         const live = alive(w);
         const mine = cast.picks.flatMap((id) => live.find((f) => f.id === id) ?? []);
         const list = e.tg === "foes" ? live : e.tg === "foeN" ? mine.slice(0, e.tgN ?? 1) : mine.slice(0, 1);
+        // 적 자리에 선 캐릭터(변이 전투)에게는 그 진짜 한 벌에(W8-②-나)
+        if (list.some((f) => f.ch)) return onChars(e, me, list, cast.from, k, now);
         return onFoes(e, me, list, cast.from, k, (f, plus) => petHit({ b: cast.b, kit: k, name: (id) => nameOf(cast.b, id) }, cast.me, f, plus));
       },
     },
@@ -83,6 +88,14 @@ export function put(b: Board, id: string, s: Sheet): void {
 
 /** 이 방의 사망한 캐릭터(부활의 대상 — 주인이 있는 것만) */
 export const downs = (b: Board) => b.chars.filter((c) => c.owner !== null && b.sheets.get(c.id)?.alive === false);
+/** 전투에서 그 효과를 고른 사람에게 쓸 수 있나 — 부활은 이 방의 사망한 사람 · 변이 풀기는 이 방의 변이한 사람(적 자리에 선 사람도) · 나머지는 아직 싸우는 사람 */
+export function aimOk(b: Board, w: BattleWait, eff: readonly Effect[], id: string): boolean {
+  const at = aimAt(eff);
+  if (at === "live") return fighters(w).includes(id);
+  // 변이한 캐릭터는 남을 부활시키지 못해요(적 쪽이라 — W8-②-나)
+  if (at === "down" && w.side) return false;
+  return b.chars.some((c) => c.id === id && c.owner !== null) && aimFits(b.sheets.get(id), at);
+}
 /** 그 스킬을 쓴 수 — 전투당 1회는 이 전투의 기다림이 · 나머지는 횟수 기록이 */
 export function usedOf(b: Board, kit: Kit, w: BattleWait, char: string, d: SkillDef): number {
   if (d.cnt === "bat") return w.used?.includes(`${char} ${d.id}`) ? 1 : 0;
@@ -105,7 +118,7 @@ function aimFoes(w: BattleWait, kit: Kit, eff: readonly Effect[], sent: readonly
 function withDowns(r: Round, work: () => void): void {
   const was = new Set(aliveFoes(r.foes).map((f) => f.id));
   work();
-  for (const f of r.foes) if (f.hp === 0 && was.has(f.id)) r.add(FT.line.foeDead(f.n, f.d.dieT), "ok");
+  for (const f of r.foes) if (f.hp === 0 && !f.ch && was.has(f.id)) r.add(FT.line.foeDead(f.n, f.d.dieT), "ok");
 }
 export function item(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract<BattleAct, { t: "item" }>): void {
   const { b, add } = r;
@@ -115,7 +128,7 @@ export function item(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract<
   const eff = it ? effectsOf(it, row.grade) : [];
   const pick = it && eff.some((e) => e.tg === "pick") ? a.to : null;
   // 부활은 지금 사망해 있는 사람에게만 · 나머지는 아직 싸우는 사람에게만(그사이 달라졌으면 못 써요 — 물건은 그대로)
-  if (!it || (pick !== null && (revives(eff) ? !downs(b).some((c) => c.id === pick) : !!w.out[pick]))) return add(FT.line.itemNo(nameOf(b, id), it?.n ?? ""));
+  if (!it || (pick !== null && !aimOk(b, w, eff, pick))) return add(FT.line.itemNo(nameOf(b, id), it?.n ?? ""));
   withDowns(r, () => {
     const kit = inBattle(kit0, w, { b, me: id, picks: aimFoes(w, r.kit, eff, a.foes ?? []), from: it.n });
     const got = spend(b.sheets, { me: id, pick, room: fighters(w) }, a.row, kit, dayEnd(kit.now, kit.dayH));
@@ -132,7 +145,7 @@ export function skill(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract
   const no = () => add(FT.line.skillNo(nameOf(b, id), d?.n ?? ""));
   if (!d) return no();
   const eff = effOf(d, r.kit);
-  const to = a.to.filter((x) => (revives(eff) ? downs(b).some((c) => c.id === x) : fighters(w).includes(x)));
+  const to = a.to.filter((x) => aimOk(b, w, eff, x));
   if (skillAims(eff) && !to.length) return no();
   withDowns(r, () => {
     const kit = inBattle(kit0, w, { b, me: id, picks: aimFoes(w, r.kit, eff, a.foes), from: d.n });

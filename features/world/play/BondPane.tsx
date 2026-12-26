@@ -13,6 +13,7 @@ import { bondStageAt } from "@/lib/world/bonds";
 import { w_bond, w_bond_pin, w_skill_use } from "@/lib/world/data";
 import { SKILL } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
+import { BDT } from "@/lib/world/textBody";
 import { UT as T, whySkill } from "@/lib/world/textBond";
 import { KT } from "@/lib/world/textCraft";
 import type { BondView } from "@/lib/world/types";
@@ -117,12 +118,12 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
   const [sel, setSel] = useState<string[]>([]);
   const act = useMake(onDone);
   // 부활 스킬이면 사망한 사람만 골라요(W8-①-나). 처음에는 나 — 고른 사람이 방을 나가면 다시 나로
-  const list = k.back ? s.downs.map((m) => ({ ...m, hp: null })) : s.mates;
+  const list = k.back ? s.downs.map((m) => ({ ...m, hp: null })) : k.mut ? s.mates.filter((m) => s.muts.some((x) => x.id === m.id)) : s.mates;
   const pick = list.some((m) => m.id === to) ? to : (list.find((m) => m.id === me)?.id ?? list[0]?.id ?? "");
   // 고른 여러 명 — 그사이 방을 나간 사람 · GM이 줄인 수만큼은 빠져요
   const many = k.aims > 1;
   const picks = sel.filter((x) => list.some((m) => m.id === x)).slice(0, k.aims);
-  const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why ? whySkill(k.why, k.day) : k.back && !s.downs.length ? T.why.down : "";
+  const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why ? whySkill(k.why, k.day) : k.back && !s.downs.length ? T.why.down : k.mut && !s.muts.length ? BDT.noMut : "";
   return (
     <>
       <SkillPicView name={k.n} file={k.pic} />

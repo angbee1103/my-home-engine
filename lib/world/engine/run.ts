@@ -32,6 +32,7 @@ import { bondAll, bondLine } from "./bond";
 import { battleAct, settleBattle, startBattle, voidBattle, type BattleWait } from "./battle";
 import { reap } from "./death";
 import { huntAct, huntRoll, settleHunt, voidHunt, type HuntWait } from "./hunt";
+import { mutAskAct, settleMutAsk, voidMutAsk, type MutAsk } from "./mutBattle";
 import { HUNT_0, type Chase, type HuntMark } from "../trackers";
 import type { BattleAct } from "../battleCard";
 import { drawFor, drawOff } from "./drawBlock";
@@ -69,7 +70,9 @@ export type Wait =
   /** 전투(W8-①) — 적 · 낸 행동 · 남은 시간이 모두 여기에(engine/battle.ts) */
   | BattleWait
   /** 추적자의 도주 판정(W8-②-가) — engine/hunt.ts */
-  | HuntWait;
+  | HuntWait
+  /** 변이 전투의 수락(W8-②-나) — engine/mutBattle.ts */
+  | MutAsk;
 /** 판정 한 사람의 굴림(안쪽 — 숫자 전부) */
 export type JRoll = { id: string; n: string; dice: number[]; stat: number; bonus: number; total: number; res: RollRes };
 /** 방에서 도는 진입 흐름(방마다 하나) — snap = 시작할 때의 블록 묶음 사본(D6b 8-2) · bound = 다른 방 행동을 묶은 캐릭터 · rollers = 바로 앞 판정을 굴린 사람 */
@@ -169,7 +172,7 @@ export type Out = {
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -976,7 +979,7 @@ function judged(b: Board, kit: Kit, run: Run, id: string, v: RollV, w: Extract<W
 /* ── 답하기 ── */
 
 /** 기다리는 블록에 답하기 — block = 보고 있던 블록(다르면 늦었어요 · D11-W0-4 4-3) · char = 답하는 내 캐릭터(GM이면 null) */
-export type Act = { t: "pick"; n: number } | { t: "roll" } | { t: "choose"; char: string } | { t: "join" } | { t: "vote"; n: number } | { t: "tie"; n: number } | { t: "guess"; a: string } | { t: "send"; chars: string[] } | { t: "battle"; round: number; a: BattleAct } | { t: "pause"; on: boolean };
+export type Act = { t: "pick"; n: number } | { t: "roll" } | { t: "choose"; char: string } | { t: "join" } | { t: "vote"; n: number } | { t: "tie"; n: number } | { t: "guess"; a: string } | { t: "send"; chars: string[] } | { t: "battle"; round: number; a: BattleAct } | { t: "pause"; on: boolean } | { t: "yes"; on: boolean } | { t: "drop" };
 export function answer(b: Board, kit: Kit, block: string, char: string | null, gm: boolean, act: Act): RunRes {
   const run = b.run;
   if (!run?.wait) return { ok: false, why: "no_run" };
@@ -986,6 +989,7 @@ export function answer(b: Board, kit: Kit, block: string, char: string | null, g
   if (char && (!me || !me.alive)) return { ok: false, why: me ? "char_dead" : "not_in_room" };
   if (w.t === "battle") return act.t === "battle" ? battleAct(b, kit, run, char, gm, act.round, act.a) : act.t === "pause" ? battleAct(b, kit, run, char, gm && char === null, w.round, act) : { ok: false, why: "bad_pick" };
   if (w.t === "hunt") return huntAct(b, kit, run, char, act);
+  if (w.t === "mutask") return mutAskAct(b, kit, run, char, act);
   if (w.t === "vote") {
     if (act.t === "tie") return gm ? gmVote(b, kit, run, act.n) : { ok: false, why: "not_yours" };
     return act.t === "vote" ? castVote(b, kit, run, char, act.n) : { ok: false, why: "bad_pick" };
@@ -1131,6 +1135,7 @@ function settleRun(b: Board, kit: Kit): boolean {
   // 전투는 누른 사람이 사망해도 남은 사람으로 이어져요(W8-①)
   if (run.wait.t === "battle") return settleBattle(b, kit, run);
   if (run.wait.t === "hunt") return settleHunt(b, kit, run);
+  if (run.wait.t === "mutask") return settleMutAsk(b, kit, run);
   if (run.presser) {
     const c = b.chars.find((x) => x.id === run.presser);
     if (!c || !c.alive) {
@@ -1207,6 +1212,7 @@ export function voidRun(b: Board, kit: Kit, by?: { gm: true }): RunRes {
     }
     if (w.t === "battle") voidBattle(b, kit, run);
     if (w.t === "hunt") voidHunt(b, kit, run);
+    if (w.t === "mutask") voidMutAsk(b, kit, run);
     if (w.t === "vote" || w.t === "puzzle") {
       const [fix] = voidFlowCard(b, run, w);
       if (fix) b.out.fixes.push({ ...fix, room: b.room });

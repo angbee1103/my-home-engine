@@ -22,6 +22,8 @@ import { combatSetOf, healSetOf } from "../battleSet";
 import { GUN_EQ } from "../bag";
 import { enemiesOf, saveBody } from "./battle";
 import { ailDefs, ailKit, ailRow, saveAils, seenOf } from "./ails";
+import { bodyCols, bodyMoved, mindKit } from "./body";
+import { chkIn, madsIn, metIn, mutOf } from "../mindRows";
 import { clockOf, gaugeUses, gaugesOf, petLines, savePet, type PetLine } from "./lively";
 import { placesById } from "./places";
 import { readMpc } from "../mpcs";
@@ -66,8 +68,8 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden, owner_char from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy', 'ailment')
-         and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or kind = 'ailment' or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy', 'ailment', 'madness', 'threshold')
+         and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or kind in ('ailment', 'madness', 'threshold') or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
               or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
               or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
        order by ord, name, id`,
@@ -144,6 +146,8 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       ails: ailKit(ails, sys.ailment, seen),
+      // 변이 · 광기 · 수치 도달(W8-②-나)
+      mind: mindKit(lq, rules, lists.madness, sys.madness, seen),
       enemy: (id) => foes.get(id), guns, catA: (cat) => lists.cats.find((c) => c.id === cat)?.a ?? "",
       fight: { set: combatSetOf(raw), heal: healSetOf(raw), healOn: sys.heal, roll: readRoll(raw) },
       today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
@@ -159,7 +163,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   const [w, ...rows] = await Promise.all([
     worldKit(tx, world, now, list, extra),
     tx`select id, name, owner_id, body, stats, traits from app.w_characters where world_id = ${world} and state = 'ok' and id = any(${list}) order by id`,
-    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say, ail_say from app.w_char_state where character_id = any(${list})`,
+    tx`select character_id, hp, pol, men, money, acts, acts_at, place_at, at_room, gauges, gauge_say, ail_say, mut, mads, met, bars_at from app.w_char_state where character_id = any(${list})`,
     tx`select id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord from app.w_inventory where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, k, pick, amt, unit, cond, cond_p, cond_v, ctx, from_name, ref_id, ends, left_n, until_at, uses_n, day_n, ord from app.w_effects where character_id = any(${list}) order by ord, id`,
     tx`select id, character_id, item_id, grade, n, src, ord, pet from app.w_claims where character_id = any(${list}) order by ord, id`,
@@ -186,9 +190,10 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
   for (const c of chars) {
     const id = c.id as string;
     const s = states.find((x) => x.character_id === id);
+    const bars = s ? { hp: Number(s.hp), pol: Number(s.pol), men: Number(s.men) } : bars0(w.rules);
     before.set(id, {
       id, name: c.name as string, alive: c.owner_id !== null && (c.body as CharBody) !== "dead", stats: statsOf(c.stats, w.rules), traits: traitsOf(c.traits, w.rules),
-      bars: s ? { hp: Number(s.hp), pol: Number(s.pol), men: Number(s.men) } : bars0(w.rules), money: Number(s?.money ?? 0),
+      bars, mut: mutOf(s?.mut), mads: madsIn(s?.mads), met: metIn(s?.met), chk: chkIn(s?.bars_at, bars), money: Number(s?.money ?? 0),
       bag: bags.filter((b) => b.character_id === id).map((b): BagRow => ({
         id: b.id as string, item: b.item_id as string, grade: num(b.grade), n: Number(b.n), left: num(b.left_n), until: ms(b.until_at), slot: (b.slot as string | null) ?? null, at: Number(b.slot_at), ord: Number(b.ord),
       })),
@@ -308,15 +313,17 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     const was = before.get(id);
     if (was === s) continue;
     moved.push(id);
-    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "")) {
+    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "") || bodyMoved(was, s)) {
       const acts = s.acts?.used ?? {};
       const actsAt = s.acts?.at || null;
       const pat = s.pat ?? null;
+      const bd = bodyCols(s);
       await tx`
-        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, ail_say, updated_at)
-        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${s.asay ?? ""}, ${now}::timestamptz)
+        insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, ail_say, mut, mads, met, bars_at, updated_at)
+        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${s.asay ?? ""}, ${bd.mut ? tx.json(bd.mut as never) : null}, ${tx.json(bd.mads as never)}, ${tx.json(bd.met as never)}, ${bd.at ? tx.json(bd.at as never) : null}, ${now}::timestamptz)
         on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
-          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, ail_say = excluded.ail_say, updated_at = excluded.updated_at`;
+          acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, ail_say = excluded.ail_say,
+          mut = excluded.mut, mads = excluded.mads, met = excluded.met, bars_at = excluded.bars_at, updated_at = excluded.updated_at`;
     }
     await saveBody(tx, was, s, now);
     if (was && (!same(was.stats, s.stats) || !same(was.traits, s.traits)))
@@ -458,6 +465,8 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`delete from app.w_char_ails where character_id = any(${[...ids]})`; // 상태이상(W8-①-나)
   await tx`delete from app.w_inventory where character_id = any(${[...ids]})`;
   await tx`delete from app.w_char_state where character_id = any(${[...ids]})`;
+  // 변이(W8-②-나) — 몸 상태도 같이(사망은 그대로 남아요)
+  await tx`update app.w_characters set body = 'ok' where id = any(${[...ids]}) and body = 'mutated'`;
   // 호감도(W6-①)도 같은 길 — 이름만 남는 캐릭터에게 남지 않게
   await tx`delete from app.w_favor where character_id = any(${[...ids]})`;
   // 퀘스트(W6-②) — 그 캐릭터 것 · 그 캐릭터가 보낸 초대(받은 사람의 줄에서 초대만 비워요)

@@ -4,7 +4,7 @@ import { isIdLike } from "@/lib/server/ids";
 import { worldCan } from "../../can";
 import { bondStageAt } from "../../bonds";
 import { bondOf } from "../../engine/bond";
-import { revives } from "../../engine/bag";
+import { aimAt, aimFits } from "../../engine/bag";
 import { wakeOne } from "../../engine/death";
 import { effOf, skillAims, skillKey, skillWhy, useSkill, type SkillWhy } from "../../engine/skill";
 import { changeText, dayEnd } from "../../engine/happen";
@@ -104,7 +104,7 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
       }).filter((f) => f.kind !== "none");
       const live = (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body !== "dead");
       const bars = live.length && list.some((f) => f.aims) ? new Map(((await tx`select character_id, hp from app.w_char_state where character_id = any(${live.map((x) => x.id)})`) as unknown as Raw[]).map((x) => [x.character_id as string, Number(x.hp)])) : new Map<string, number>();
-      skill = { on: l.w.rules.skill, wait: l.w.rules.skill && !list.length && !!c.skill_req, list, mates: live.map((x) => ({ id: x.id, n: x.name, hp: bars.get(x.id) ?? l.w.rules.bars.hp.start })), downs: (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body === "dead").map((x) => ({ id: x.id, n: x.name })), hpName: l.w.rules.bars.hp.on ? l.w.rules.bars.hp.n : "" };
+      skill = { on: l.w.rules.skill, wait: l.w.rules.skill && !list.length && !!c.skill_req, list, mates: live.map((x) => ({ id: x.id, n: x.name, hp: bars.get(x.id) ?? l.w.rules.bars.hp.start })), downs: (at && here ? at.chars : []).filter((x) => x.owner !== null && x.body === "dead").map((x) => ({ id: x.id, n: x.name })), muts: live.filter((x) => x.body === "mutated").map((x) => ({ id: x.id, n: x.name })), hpName: l.w.rules.bars.hp.on ? l.w.rules.bars.hp.n : "" };
     }
     const known = new Set(others.map((o) => o.id));
     return done({
@@ -174,8 +174,9 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | string[]
         const aims = skillAims(eff);
         const to = input.to === null ? [] : Array.isArray(input.to) ? input.to : [input.to];
         if (to.length > Math.max(1, aims) || (Array.isArray(input.to) && aims < 2)) return stop("target_many");
-        // 부활 스킬은 같은 방의 사망한 사람만 · 나머지는 살아 있는 사람만(Y10)
-        const can = revives(eff) ? x.b.chars.filter((c) => !c.alive && c.owner !== null).map((c) => c.id) : room;
+        // 부활 스킬은 같은 방의 사망한 사람만 · 변이를 푸는 스킬은 같은 방의 변이한 사람만 · 나머지는 살아 있는 사람만(Y10)
+        const at = aimAt(eff);
+        const can = at === "live" ? room : x.b.chars.filter((c) => c.owner !== null && aimFits(x.b.sheets.get(c.id), at)).map((c) => c.id);
         if (to.some((id) => !can.includes(id))) return stop("target_gone");
         if (fightingNow(x.b, to)) return stop("in_battle");
         const key = skillKey(d, me, { ...kit, today: todayOf(x.b, kit) });

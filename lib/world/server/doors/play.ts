@@ -29,6 +29,7 @@ import { readDayRules, tzFit, tzName } from "../../day";
 import { stayFaces } from "../stay";
 import { liveFaces } from "../lively";
 import { ailFaces } from "../ails";
+import { bodyFaces } from "../body";
 import { castFaces, skillFaces } from "../skills";
 import { memberish } from "@/lib/auth/can";
 import { prepPlaces } from "../places";
@@ -69,6 +70,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.live = await liveFaces(ctx.tx, w.id, ctx.now);
     // 상태이상(W8-①-나)도 — 이름 · 겹 · 남은 길이 · 푸는 행동(푸는 아이템은 안 실어요 — Y162)
     keep.ails = await ailFaces(ctx.tx, w.id, ctx.now);
+    // 변이 · 광기 증상(W8-②-나)도 — 이름 · 남은 유예와 길이(닿은 수치 · 광기 표는 안 실어요 — Y173)
+    keep.body = await bodyFaces(ctx.tx, w.id, ctx.now);
     // 늘 붙어 있는 스킬(W7-⑤)도
     keep.skill = await skillFaces(ctx.tx, w.id);
     // 겹친 스킬을 한 줄로 묶을 수 있게(W7-⑦)
@@ -80,6 +83,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     // 회복(W8-① — + 메뉴) · 총이 있는 세계에만 총기 칸(있나 없나 하나뿐)
     // 부활(W8-①-나) — 버튼을 그릴지 정하는 셋뿐
     keep.revive = ((r) => ({ mode: r.revive, hp: r.reviveV, fresh: r.newChar }))(readRules(raw));
+    keep.fights = on.battle && readRules(raw).bars.hp.on;
     keep.heals = healOpts(healSetOf(raw), readRules(raw), on.heal, false);
     const arms = readLists(raw.lists).cats.filter((c) => c.m === "gun").map((c) => c.id);
     keep.gun = arms.length > 0 && (await ctx.tx`select 1 from app.w_list_items where world_id = ${w.id} and kind = 'item' and data ->> 'cat' = any(${arms}) and data ? 'gun' limit 1`).length > 0;
@@ -93,6 +97,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const lively = (ctx.pre.live ?? {}) as Awaited<ReturnType<typeof liveFaces>>;
     const skill = (ctx.pre.skill ?? {}) as Awaited<ReturnType<typeof skillFaces>>;
     const ailing = (ctx.pre.ails ?? {}) as Awaited<ReturnType<typeof ailFaces>>;
+    const bodies = (ctx.pre.body ?? {}) as Awaited<ReturnType<typeof bodyFaces>>;
     const casts = (ctx.pre.casts ?? {}) as Awaited<ReturnType<typeof castFaces>>;
     const w = await peekWorld(ctx, input.id);
     if (isFail(w)) return w;
@@ -105,8 +110,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       if (!f) return NO_FACE;
       const bars = barsOr0({ hp: f.hp as number | null, pol: f.pol as number | null, men: f.men as number | null }, rules);
       const lv = lively[id];
-      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? []), ...(ailing[id]?.fx ?? []), ...(skill[id] ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false, new Map(casts[id] ?? []));
-      return { ...got, ...(lv?.gauges?.length ? { gauges: lv.gauges } : {}), ...(ailing[id]?.ails.length ? { ails: ailing[id].ails } : {}) };
+      const got = outerOf({ stats, traits, bars, fx: [...(f.fx as Outer["fx"]), ...(stay[id] ?? []), ...(lv?.fx ?? []), ...(ailing[id]?.fx ?? []), ...(bodies[id]?.fx ?? []), ...(skill[id] ?? [])] }, f.worn as WornFace[], f.ends_at ? new Date(String(iso(f.ends_at))).getTime() : null, rules, false, new Map(casts[id] ?? []));
+      return { ...got, ...(lv?.gauges?.length ? { gauges: lv.gauges } : {}), ...(ailing[id]?.ails.length ? { ails: ailing[id].ails } : {}), ...(bodies[id]?.mut ? { mut: bodies[id].mut } : {}), ...(bodies[id]?.mads ? { mads: bodies[id].mads } : {}) };
     };
     const chars = ((await tx`
       select id, name, pic, owner_id, body, stats, traits from app.w_characters where world_id = ${w.id} and state = 'ok' order by approved_at, id`) as unknown as Raw[]).map(
@@ -146,6 +151,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
       revive: (ctx.pre.revive as PlayView["revive"] | undefined) ?? { mode: "off", hp: 50, fresh: false },
+      ...(ctx.pre.fights === true ? { fights: true } : {}),
       heals: gm || chars.some((c) => c.mine) ? ((ctx.pre.heals as PlayView["heals"] | undefined) ?? []) : [],
       joined: chars.some((c) => c.mine),
       rules,

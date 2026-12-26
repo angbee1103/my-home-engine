@@ -55,7 +55,7 @@ export function placeOn(p: PlaceDef, list: readonly Effect[], s: Sheet, kit: Kit
 export function mergeText(all: readonly Change[], kit: Kit): string {
   const merged = new Map<string, Change>();
   for (const c of all) {
-    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : c.t === "ail" ? `ail:${c.id}:${c.how}` : c.t === "revive" ? "revive" : c.t === "foe" ? `foe:${c.text}` : `fx:${c.k}:${c.row.pick}`;
+    const key = c.t === "bar" ? `bar:${c.k}` : c.t === "act" ? `act:${c.k}` : c.t === "score" ? `score:${c.k}:${c.id}` : c.t === "favor" ? `favor:${c.mpc}` : c.t === "bond" ? `bond:${c.mate}` : c.t === "recipe" ? `recipe:${c.id}` : c.t === "gauge" ? `gauge:${c.id}` : c.t === "pet" ? `pet:${c.id}` : c.t === "ail" ? `ail:${c.id}:${c.how}` : c.t === "revive" ? "revive" : c.t === "mut" ? `mut:${c.how}` : c.t === "foe" ? `foe:${c.text}` : `fx:${c.k}:${c.row.pick}`;
     const was = merged.get(key);
     merged.set(key, was && ((was.t === "bar" && c.t === "bar") || (was.t === "gauge" && c.t === "gauge")) ? { ...c, by: was.by + c.by } : c);
   }

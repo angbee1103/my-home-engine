@@ -6,7 +6,9 @@ import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/s
 import { isIdLike } from "@/lib/server/ids";
 import { bagOf, faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
-import { dropItem, effectsOf, equipItem, revives, unequipItem, useItem } from "../../engine/bag";
+import { aimAt, aimFits, dropItem, effectsOf, equipItem, unequipItem, useItem } from "../../engine/bag";
+import { dies } from "../../engine/body";
+import { BDT } from "../../textBody";
 import { stunned } from "../../engine/sheet";
 import { syncPets, takeSay, turnOver } from "../../engine/lively";
 import { LV } from "../../textPet";
@@ -20,7 +22,7 @@ import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { readLists } from "../../items";
 import { readSys } from "../../rollRules";
-import { readRules } from "../../rules";
+import { mutates, readRules } from "../../rules";
 import { combatSetOf, type CombatSet } from "../../battleSet";
 import { BT } from "../../textBag";
 import type { BagDone, CharBag, FaceNews, ItemPick } from "../../types";
@@ -65,7 +67,7 @@ export const w_bag = defineDoor<{ char: unknown }, CharBag>({
 });
 
 /** (GM 쪽) 세계 설정 · 스킬 효과 붙이기 창에서 고르는 아이템 · 생존 게이지 · 상태이상(그 시스템을 켠 세계만 — W7-⑤) — 번호 · 이름 · 분류뿐. 그 사람으로 내려가서 읽어요(남에게는 DB에서 이미 0줄) */
-export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; crit: CombatSet["crEff"] }>({
+export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; mut: boolean; crit: CombatSet["crEff"] }>({
   name: "w_items",
   mode: "read",
   open: "signed_in",
@@ -80,7 +82,7 @@ export const w_items = defineDoor<{ id: unknown }, { items: ItemPick[]; coin: st
     const rows = (await tx`select id, name, data ->> 'cat' as cat from app.w_list_items where world_id = ${w.id} and kind = 'item' and not hidden order by ord, name, id`) as unknown as Raw[];
     const gauges = readSys(p?.sys).gauge ? ((await tx`select id, name from app.w_list_items where world_id = ${w.id} and kind = 'gauge' and not hidden order by ord, name, id`) as unknown as Raw[]) : [];
     const ails = readSys(p?.sys).ailment ? ((await tx`select id, name from app.w_list_items where world_id = ${w.id} and kind = 'ailment' and not hidden order by ord, name, id`) as unknown as Raw[]) : null;
-    return done({ ails: ails && ails.map((g) => ({ id: g.id as string, n: g.name as string })), revive: readRules(p?.rules).revive !== "off", crit: combatSetOf(p?.rules).crEff, gauges: gauges.map((g) => ({ id: g.id as string, n: g.name as string })), items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
+    return done({ ails: ails && ails.map((g) => ({ id: g.id as string, n: g.name as string })), revive: readRules(p?.rules).revive !== "off", mut: mutates(readRules(p?.rules).bars), crit: combatSetOf(p?.rules).crEff, gauges: gauges.map((g) => ({ id: g.id as string, n: g.name as string })), items: rows.map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "" })), coin: lists.coin });
   },
 });
 
@@ -185,9 +187,10 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         const it = b && l.w.kit.item(b.item);
         // 안 고르는 물건에 대상을 보낸 것은 무시해요. 고른 사람이 그사이 빠졌거나 사망했으면 막아요
         const pick = it && b && effectsOf(it, b.grade).some((e) => e.tg === "pick") ? input.to : null;
-        // 부활이 든 물건은 같은 방의 사망한 캐릭터에게만(Y10 — W8-①-나)
-        const back = !!it && !!b && revives(effectsOf(it, b.grade));
-        if (pick !== null && !(back ? r.chars.some((c) => c.id === pick && c.owner !== null && c.body === "dead" && l.now.has(c.id)) : room.includes(pick))) return stop("target_gone");
+        // 부활이 든 물건은 같은 방의 사망한 캐릭터에게만(Y10 — W8-①-나) · 변이를 푸는 물건은 같은 방의 변이한 캐릭터에게만(유예가 끝난 사람은 이미 사망한 사람 — W8-②-나 · R50)
+        const at = it && b ? aimAt(effectsOf(it, b.grade)) : "live";
+        const s0 = pick === null ? undefined : l.now.get(pick);
+        if (pick !== null && !(at === "live" ? room.includes(pick) : r.chars.some((c) => c.id === pick && c.owner !== null) && aimFits(s0, at) && !dies(s0!, l.w.kit))) return stop("target_gone");
         const got = useItem(l.now, { me, pick, room }, String(input.row), l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
         if (!got.ok) return stop(got.why);
         const name = (id: string) => got.all.get(id)!.name;
@@ -224,7 +227,7 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
 });
 
 const barSays = (changes: readonly Change[], me: string, name: (id: string) => string, bar: (k: "hp" | "pol" | "men") => string): string[] =>
-  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : c.t === "ail" || c.t === "revive" ? [`${c.who === me ? "" : `${name(c.who)} `}${c.t === "ail" ? AT.change(c.n, c.how, c.lv) : AT.revived(c.to)}`] : []));
+  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : c.t === "ail" || c.t === "revive" || c.t === "mut" ? [`${c.who === me ? "" : `${name(c.who)} `}${c.t === "ail" ? AT.change(c.n, c.how, c.lv) : c.t === "mut" ? (c.how === "cure" ? BDT.cured(c.n) : BDT.delayed(c.left)) : AT.revived(c.to)}`] : []));
 
 /** 장착 — at = 다 찬 장비칸에서 몇 번째 것과 바꿀지(안 적으면 첫 칸) */
 export const w_item_equip = defineDoor<In & { at: number | null }, BagDone>({

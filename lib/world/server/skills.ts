@@ -2,7 +2,7 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { ACTS } from "../engine/effects";
 import { effOf, skillAims, skillRows } from "../engine/skill";
-import { revives } from "../engine/bag";
+import { aimAt, revives } from "../engine/bag";
 import { ailDefs, ailKit, seenOf } from "./ails";
 import type { AilKit } from "../engine/types";
 import { bars0 } from "../engine/sheet";
@@ -62,7 +62,7 @@ export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & 
   const kind = skillKind(d, eff);
   return {
     id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge, names.ail)).join(" · "), when: kind === "use" && d.use === "out" ? UT.when.out : UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff),
+    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}),
   };
 }
 export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };

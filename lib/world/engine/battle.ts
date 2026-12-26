@@ -19,9 +19,9 @@ import { FT } from "../textBattle";
 import { HT } from "../textHunt";
 import { LV } from "../textPet";
 import { ailsOf, takeAil } from "./ail";
-import { effectsOf, flagItem, foeAims, needsTarget, revives, useWhy as usableWhy } from "./bag";
+import { aimAt, aimFits, effectsOf, flagItem, foeAims, needsTarget, revives, useWhy as usableWhy } from "./bag";
 import { bondAll, bondHeal, bondLine, bondLines } from "./bond";
-import { deadLines, fallOne, falls, reap, wakeOne } from "./death";
+import { deadLines, fallOne, falls, reap, rise, wakeOne } from "./death";
 import { foeAils, foeEnd, foeFxText, foeMarks, foeStunned, type FoeRow } from "./foe";
 import { rollAmt } from "./happen";
 import { oneOfCat } from "./gacha";
@@ -38,14 +38,20 @@ import { effOf, skillAims, skillWhy } from "./skill";
 import { counters, foeHits, foeTimes, petIn, petTurn, strike, weaponOf, type Add, type Round } from "./strike";
 import { grant } from "./trade";
 import type { Effect, ItemDef, Kit, Sheet } from "./types";
-import { alive, downs, fighters, foeFx, foeOn, inBattle, item, nameOf, put, set, skill, special, usedOf, type BattleWait, type Blk } from "./battleCast";
+import { mirror, mutTurn, sideOf } from "./mutBattle";
+import { mutName } from "./body";
+import { BDT } from "../textBody";
+import { aimOk, alive, askers, downs, fighters, foeFx, foeOn, inBattle, item, nameOf, put, set, skill, special, usedOf, type BattleWait, type Blk } from "./battleCast";
 
 /* ── 카드 ── */
 
 function card(b: Board, kit: Kit, run: Run, w: BattleWait, st: BattleCard["st"], prev: BLine[], res: BLine[], end: BattleCard["end"] = ""): BattleCard {
   return {
     v: 1, t: "battle", run: run.id, block: w.block, round: w.round, st, ends: w.ends === null ? null : new Date(w.ends).toISOString(), left: w.left,
-    foes: w.foes.map((f) => ({ id: f.id, n: f.n, pic: f.d.pic, hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}) })),
+    foes: w.foes.map((f) => {
+      const c = f.ch ? b.sheets.get(f.ch) : undefined;
+      return { id: f.id, n: f.n, pic: f.d.pic, hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}), ...(c ? { ...faceMore(c, kit), ch: c.id } : {}), ...(f.off ? { off: true as const } : {}) };
+    }),
     party: w.who.map((id) => {
       const s = b.sheets.get(id);
       return { id, n: nameOf(b, id), st: w.out[id] ?? (w.acts[id] ? "in" : "think"), bars: s ? BARS.filter((k) => kit.rules.bars[k].on).map((k) => ({ k, n: kit.rules.bars[k].n, v: s.bars[k] })) : [], ...faceMore(s, kit) };
@@ -53,17 +59,17 @@ function card(b: Board, kit: Kit, run: Run, w: BattleWait, st: BattleCard["st"],
     prev, res, end,
   };
 }
-/** 카드의 상태이상 표시 · 같이 싸우는 펫(W8-①-나) */
-function faceMore(s: Sheet | undefined, kit: Kit): Pick<BattleCard["party"][number], "ails" | "pet"> {
+/** 카드의 상태이상 표시 · 같이 싸우는 펫(W8-①-나) · 변이 이름(W8-②-나) */
+function faceMore(s: Sheet | undefined, kit: Kit): Pick<BattleCard["party"][number], "ails" | "pet" | "mut"> {
   const list = s ? ailsOf(s, kit).map(({ r, d }) => ({ m: d.mark, n: d.n, lv: r.n })) : [];
   const pet = petIn(s, kit);
-  return { ...(list.length ? { ails: list } : {}), ...(pet ? { pet } : {}) };
+  return { ...(list.length ? { ails: list } : {}), ...(pet ? { pet } : {}), ...(s?.mut ? { mut: mutName(kit, s.mut.bar) } : {}) };
 }
 /** 줄의 글 — 적의 이름과 수("좀비 ×2 · 거인" · 쓰러진 것도 그대로) */
 const textOf = (w: BattleWait) => FT.text(w.round, FT.foes([...new Set(w.foes.map((f) => f.d.n))].map((n) => ({ n, c: w.foes.filter((f) => f.d.n === n).length }))));
 function fix(b: Board, kit: Kit, run: Run, w: BattleWait, st: BattleCard["st"], o: { res?: BLine[]; end?: BattleCard["end"] } = {}): void {
   // 도주 · 사망한 사람은 다른 방에서 움직일 수 있게 풀려요(D6b 8-3)
-  run.bound = fighters(w);
+  run.bound = askers(w);
   b.out.fixes.push({ room: b.room, id: w.card, card: card(b, kit, run, w, st, w.prev, o.res ?? [], o.end), text: textOf(w) });
   b.out.runChanged = true;
 }
@@ -110,19 +116,23 @@ export function startBattle(b: Board, kit: Kit, run: Run, blk: Blk): void {
   }
   for (const d of new Map(foes.map((f) => [f.d.id, f.d])).values()) say(d.inT);
   const w: BattleWait = { t: "battle", block: blk.id, card: "", round: 1, foes, who, acts: {}, out: {}, ends: kit.now + set(kit).turn * 60_000, left: null, prev: [], ...(tk ? { tk } : {}) };
-  const prev = meet(b, kit, w);
+  w.prev = meet(b, kit, w);
+  openBattle(b, kit, run, w);
+}
+/** 첫 라운드 카드를 띄워요 — [전투] 블록 · 추적자 · 변이 전투(mutBattle.ts)가 같이 써요 */
+export function openBattle(b: Board, kit: Kit, run: Run, w: BattleWait): void {
   run.wait = w;
-  run.bound = [...who];
+  run.bound = [...askers(w)];
   b.out.runChanged = true;
   if (reap(b, kit)) mark(b, w);
-  if (!fighters(w).length) {
-    w.card = emit(b, kit, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit, run, w, "wait", prev, []) }).id;
-    return close(b, kit, run, w, blk, prev);
+  w.card = emit(b, kit, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit, run, w, "wait", w.prev, []) }).id;
+  if (!fighters(w).length || !alive(w).length) {
+    const prev = w.prev;
+    w.prev = [];
+    return close(b, kit, run, w, blockOf(run, w.block) as Blk | undefined, prev);
   }
-  w.prev = prev;
-  w.card = emit(b, kit, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit, run, w, "wait", prev, []) }).id;
-  run.bound = fighters(w);
-  b.out.notes.push({ kind: tk ? "w_tracker" : "w_battle", to: "room", chars: fighters(w) });
+  run.bound = askers(w);
+  b.out.notes.push({ kind: w.tk ? "w_tracker" : "w_battle", to: "room", chars: askers(w) });
 }
 /** 마주칠 때 효과 — "처음 볼 때만"이면 캐릭터마다 한 번(횟수 기록) */
 function meet(b: Board, kit: Kit, w: BattleWait): BLine[] {
@@ -152,6 +162,7 @@ function rejoin(b: Board, w: BattleWait): string[] {
 /** 판의 사람과 전투의 사람을 맞춰요 — 바뀌었으면 true */
 function mark(b: Board, w: BattleWait): boolean {
   let any = rejoin(b, w).length > 0;
+  any = mirror(b, w).moved || any;
   for (const id of fighters(w)) {
     const c = b.chars.find((x) => x.id === id);
     if (c?.alive && b.sheets.get(id)?.alive) continue;
@@ -167,14 +178,16 @@ function mark(b: Board, w: BattleWait): boolean {
 export function battleAct(b: Board, kit: Kit, run: Run, char: string | null, gm: boolean, round: number, act: BattleAct | { t: "pause"; on: boolean }): RunRes {
   const w = run.wait as BattleWait;
   if (act.t === "pause") return gm ? pauseBattle(b, kit, run, act.on) : { ok: false, why: "not_yours" };
-  if (!char || !fighters(w).includes(char)) return { ok: false, why: "not_yours" };
+  if (!char || !askers(w).includes(char)) return { ok: false, why: "not_yours" };
   if (w.round !== round) return { ok: false, why: "late" };
   if (w.left !== null) return { ok: false, why: "paused" };
-  const why = actWhy(b, inBattle(kit, w), w, b.sheets.get(char)!, act);
+  // 변이한 캐릭터는 상대편 캐릭터들을 적으로 봐요(W8-②-나)
+  const at = w.mut?.id === char ? sideOf(b, inBattle(kit, w), w) : w;
+  const why = actWhy(b, inBattle(kit, at), at, b.sheets.get(char)!, act);
   if (why) return { ok: false, why };
   w.acts[char] = act;
   b.out.runChanged = true;
-  if (fighters(w).every((c) => w.acts[c])) resolve(b, kit, run, false);
+  if (askers(w).every((c) => w.acts[c])) resolve(b, kit, run, false);
   else fix(b, kit, run, w, "wait");
   return { ok: true };
 }
@@ -182,8 +195,8 @@ export function battleAct(b: Board, kit: Kit, run: Run, char: string | null, gm:
 function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad_pick" | "item_gone" | "item_no" | "skill_no" | null {
   if ((a.t === "hit" || a.t === "gun") && a.foe !== null && !alive(w).some((f) => f.id === a.foe)) return "bad_pick";
   const here = (id: string) => fighters(w).includes(id);
-  /** 부활이면 이 방의 사망한 사람 · 아니면 같이 싸우는 사람 */
-  const who = (id: string, eff: readonly Effect[]) => (revives(eff) ? downs(b).some((c) => c.id === id) : here(id));
+  /** 부활이면 이 방의 사망한 사람 · 변이 풀기면 이 방의 변이한 사람 · 아니면 같이 싸우는 사람 */
+  const who = (id: string, eff: readonly Effect[]) => aimOk(b, w, eff, id);
   const live = (ids: readonly string[], max: number) => ids.length <= max && ids.every((id) => alive(w).some((f) => f.id === id));
   switch (a.t) {
     case "hit":
@@ -232,7 +245,7 @@ function pauseBattle(b: Board, kit: Kit, run: Run, on: boolean): RunRes {
     w.left = null;
     sys1(b, kit, "room", FT.pause.off);
     // 멈춘 사이 안 낸 사람이 빠져서 다 낸 셈이면 바로 결과
-    if (fighters(w).every((c) => w.acts[c])) return resolve(b, kit, run, false), { ok: true };
+    if (askers(w).every((c) => w.acts[c])) return resolve(b, kit, run, false), { ok: true };
   }
   fix(b, kit, run, w, on ? "pause" : "wait");
   return { ok: true };
@@ -241,6 +254,9 @@ function pauseBattle(b: Board, kit: Kit, run: Run, on: boolean): RunRes {
 export function settleBattle(b: Board, kit: Kit, run: Run): boolean {
   const w = run.wait as BattleWait;
   const moved = mark(b, w);
+  // 변이 전투에서 그 캐릭터가 방을 떠났으면 결과 없이 · 사망했거나 변이가 풀렸으면 그대로 끝나요(W8-②-나)
+  if (w.mut?.out === "gone") return void voidRun(b, kit), true;
+  if (w.mut?.out && fighters(w).length) return close(b, kit, run, w, blockOf(run, w.block) as Blk | undefined, []), true;
   if (!fighters(w).length) {
     // 모두 방을 떠났으면(도주 · 사망 없이) 결과 없이 끝나요
     if (Object.values(w.out).every((x) => x === "gone")) return void voidRun(b, kit), true;
@@ -249,7 +265,7 @@ export function settleBattle(b: Board, kit: Kit, run: Run): boolean {
   }
   if (w.left === null) {
     if (w.ends !== null && w.ends <= kit.now) return resolve(b, kit, run, true), true;
-    if (fighters(w).every((c) => w.acts[c])) return resolve(b, kit, run, false), true;
+    if (askers(w).every((c) => w.acts[c])) return resolve(b, kit, run, false), true;
   }
   if (moved) fix(b, kit, run, w, w.left === null ? "wait" : "pause");
   return moved;
@@ -262,7 +278,7 @@ export function voidBattle(b: Board, kit: Kit, run: Run): void {
   if (w.tk) huntEnd(b, kit, w.tk, "void");
 }
 const over = (b: Board, w: BattleWait): void => {
-  for (const id of w.who) {
+  for (const id of [...w.who, ...(w.mut ? [w.mut.id] : [])]) {
     const s = b.sheets.get(id);
     let t = s && endOf(s, "bat");
     // 적 하나에게 몰기로 한 반격은 그 적이 없으면 뜻이 없어요
@@ -281,19 +297,25 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   const L: BLine[] = [];
   const add: Add = (t, c) => void L.push({ t, ...(c ? { c } : {}) });
   const turn = fighters(w);
+  const mu = w.mut && !w.mut.out ? w.mut.id : null;
   w.taken ??= {};
   const r: Round = { b, kit, foes: w.foes, full: set(kit).log === "full", add, hits: new Map(), got: new Map(), back: new Set(), casts: [], taken: w.taken, put: (id, s) => put(b, id, s), name: (id) => nameOf(b, id), fighters: () => fighters(w) };
   // 이 라운드의 턴에 줄어들 것 — 전투의 "N턴" = 그 효과가 쓰이는 차례 N번(D11-W8-1b 12장): 내 행동에 쓰이는 것은 내 차례 바로 앞에, 맞을 때 쓰이는 것(도발 · 방어 …)은 적의 차례 바로 앞에 걸려 있던 것만 줄어요
-  const marks = new Map(turn.map((id) => [id, turnMarks(b.sheets.get(id)!)]));
+  const marks = new Map([...turn, ...(mu ? [mu] : [])].map((id) => [id, turnMarks(b.sheets.get(id)!)]));
   const foeM = new Map(w.foes.map((f) => [f.id, foeMarks(f, kit, "start")]));
-  const late = new Set(timeout ? turn.filter((c) => !w.acts[c]) : []);
+  const late = new Set(timeout ? [...marks.keys()].filter((c) => !w.acts[c]) : []);
+  r.late = late;
   const blk = blockOf(run, w.block) as Blk | undefined;
   // 체력 0 = 그 자리에서 사망(같은 라운드에 부활시킬 수 있게 바로) · 방의 사망 줄은 카드 뒤에
   const fallNow = () => {
-    for (const id of fighters(w)) if (fallOne(b, kit, id)) {
-      w.out[id] = "dead";
+    for (const id of askers(w)) {
+      const got = fallOne(b, kit, id);
+      for (const t of got.lines) add(t, "wn"); // 변이 · 광기 증상 · 수치 도달 문구(W8-②-나)
+      if (!got.died) continue;
+      if (id !== mu) w.out[id] = "dead";
       add(FT.line.dead(nameOf(b, id)), "wn");
     }
+    if (mu && mirror(b, w).freed) add(BDT.fight.freed(nameOf(b, mu)), "ok");
   };
   const backNow = () => { for (const id of rejoin(b, w)) r.back.add(id); };
   for (const id of turn) {
@@ -325,6 +347,16 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   for (const id of turn) marks.set(id, [...marks.get(id)!.filter((m) => !b.sheets.get(id)!.fx.some((f) => f.id === m && GUARDS.has(f.k))), ...b.sheets.get(id)!.fx.flatMap((f) => (f.ends === "turn" && GUARDS.has(f.k) ? [f.id] : []))]);
   for (const f of w.foes) foeM.get(f.id)!.push(...foeMarks(f, kit, "turn"));
   for (const f of alive(w)) {
+    if (f.ch) {
+      // 변이한 캐릭터의 차례 — 맞을 때 쓰이는 것은 라운드의 처음부터, 내 행동에 쓰이는 것은 지금부터 세요(우리 편과 거꾸로)
+      const s = b.sheets.get(f.ch)!;
+      const guard = new Set(s.fx.flatMap((x) => (GUARDS.has(x.k) ? [x.id] : [])));
+      marks.set(f.ch, [...marks.get(f.ch)!.filter((m) => guard.has(m)), ...turnMarks(s).filter((m) => !guard.has(m))]);
+      if (mutTurn(r, kit0, w, dcOf(w, blk))) { w.mut!.out = "fled"; f.off = true; }
+      backNow();
+      fallNow();
+      continue;
+    }
     if (foeStunned(f, kit)) { add(FT.foe.stun(f.n)); continue; }
     const say = f.d.atkT.length ? f.d.atkT[kit.roll(1, f.d.atkT.length) - 1]! : "";
     for (let i = 0; i < foeTimes(f, kit); i++) {
@@ -335,14 +367,16 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
     fallNow();
   }
   counters(r);
+  if (mu && !w.mut!.out) counters({ ...r, foes: sideOf(b, kit, w).foes, as: w.foes[0]!.id, fighters: () => [mu] });
+  if (mu) fallNow();
   // 라운드의 끝 — 적에게 걸린 것 → 우리 편의 한 턴(상태이상 → 게이지 → 펫의 배고픔 → 장소 "턴마다" → 남은 턴)
   for (const f of w.foes) {
     const was = f.hp;
     if (was > 0) for (const t of foeEnd(f, kit, foeM.get(f.id) ?? [])) add(t);
     if (was > 0 && f.hp === 0) add(FT.line.foeDead(f.n, f.d.dieT), "ok");
   }
-  for (const id of turn) {
-    if (w.out[id] === "dead" || r.back.has(id)) continue;
+  for (const id of [...turn, ...(mu ? [mu] : [])]) {
+    if (w.out[id] === "dead" || r.back.has(id) || !b.sheets.get(id)!.alive) continue;
     const m = marks.get(id)!;
     let s = turnStart(b.sheets.get(id)!, kit, m);
     if (!falls(s, kit)) {
@@ -370,8 +404,8 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   w.prev = L;
   w.card = emit(b, kit0, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit0, run, w, "wait", L, []) }).id;
   b.out.runChanged = true;
-  run.bound = fighters(w);
-  b.out.notes.push({ kind: "w_battle", to: "room", chars: fighters(w) });
+  run.bound = askers(w);
+  b.out.notes.push({ kind: "w_battle", to: "room", chars: askers(w) });
 }
 
 /** 도주 판정의 스탯 · 성공수치 — 추적자와의 전투면 그 추적자의 것으로(D11 10장) */
@@ -394,7 +428,7 @@ export function flee(b: Board, kit: Kit, by: { stat: string; dc: number }, id: s
 
 /** 이기면 / 지면 / 도주하면 — 남은 사람이 없을 때 도주에 성공한 사람이 하나라도 있으면 "도주하면"(확정 2026-12-25 · D11-W8-1 1장 ⑨) */
 function close(b: Board, kit: Kit, run: Run, w: BattleWait, blk: Blk | undefined, L: BLine[], fresh = false): void {
-  const k = !alive(w).length ? "win" : Object.values(w.out).includes("fled") ? "flee" : "lose";
+  const k = w.mut?.out === "fled" ? "flee" : !alive(w).length ? "win" : Object.values(w.out).includes("fled") ? "flee" : "lose";
   w.ends = null;
   L.push(...rewards(b, kit, w, k));
   if (fresh) w.card = emit(b, kit, { room: b.room, kind: "battle", scope: "room", to: [], by: null, name: "", text: textOf(w), card: card(b, kit, run, w, "over", [], L, k) }).id;
@@ -427,7 +461,7 @@ function rewards(b: Board, kit: Kit, w: BattleWait, k: "win" | "lose" | "flee"):
   if (up && who.length > 1) for (const c of bondAll(b.sheets, kit, who, up)) if (c.stage || c.open.length) out.push({ t: bondLine(c, (id) => nameOf(b, id), kit), c: "ok" });
   if (k !== "win") return out;
   const kills = new Map<string, number>();
-  for (const f of w.foes) kills.set(f.d.id, (kills.get(f.d.id) ?? 0) + 1);
+  for (const f of w.foes) if (!f.ch) kills.set(f.d.id, (kills.get(f.d.id) ?? 0) + 1);
   for (const id of who) {
     const s = b.sheets.get(id)!;
     const grew = set(kit).pet ? withPet(s, kit) : null;
@@ -477,7 +511,7 @@ function wake(b: Board, kit: Kit, run: Run, w: BattleWait): void {
   const { wipeHp, wipeTo } = set(kit);
   for (const id of ids) {
     const s = b.sheets.get(id)!;
-    put(b, id, { ...s, alive: true, bars: { ...s.bars, hp: wipeHp } });
+    put(b, id, rise(s, kit, wipeHp));
     wakeOne(b, id);
   }
   // 지역을 골랐으면 그 처음 장소로([이동]과 같게)
@@ -485,7 +519,8 @@ function wake(b: Board, kit: Kit, run: Run, w: BattleWait): void {
   const to = got?.isArea ? startOf(got, b.places) : got;
   if (!to) gmNote(b, kit, run, w.block, FT.gm.wipe);
   sys1(b, kit, "room", FT.wake(ids.map((id) => nameOf(b, id)).join(" · "), to?.name ?? "", wipeHp));
-  if (to && b.place !== to.id) moveChars(b, kit, run, w.block, to, b.chars.filter((c) => c.alive).map((c) => c.id));
+  // 변이 전투는 이 방의 몇 명만 싸운 것이라, 쓰러진 사람만 그곳으로 옮겨요(W8-②-나)
+  if (to && b.place !== to.id) moveChars(b, kit, run, w.block, to, w.mut ? ids : b.chars.filter((c) => c.alive).map((c) => c.id));
   if (w.tk?.fail === "ail") punish(b, kit, run, w.block, w.tk, ids); // 피해는 이미 쓰러진 것으로 셈해요
 }
 
@@ -500,11 +535,15 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
   const c = combatStats(kit);
   const blk = blockOf(run, w.block) as Blk | undefined;
   const die = dieOf(b.roll, "battle", null);
+  // 변이한 캐릭터의 행동 줄에는 상대편 캐릭터들이 적으로 나와요(W8-②-나)
+  const side = w.mut && chars.includes(w.mut.id) ? sideOf(b, kit, w) : null;
+  const muts = b.chars.filter((x) => x.owner !== null && aimFits(b.sheets.get(x.id), "mut")).map((x) => ({ id: x.id, n: x.name }));
   return {
-    card: w.card, block: w.block, round: w.round, paused: w.left !== null, foes: alive(w).map((f) => ({ id: f.id, n: f.n })), who: fighters(w).map((id) => ({ id, n: nameOf(b, id) })), downs: downs(b).map((c) => ({ id: c.id, n: c.name })),
-    mine: w.who.filter((id) => chars.includes(id)).flatMap((id): BattleMine[] => {
+    card: w.card, block: w.block, round: w.round, paused: w.left !== null, foes: alive(w).map((f) => ({ id: f.id, n: f.n })), who: fighters(w).map((id) => ({ id, n: nameOf(b, id) })), downs: downs(b).map((c) => ({ id: c.id, n: c.name })), ...(muts.length ? { muts } : {}),
+    mine: [...w.who, ...(w.mut ? [w.mut.id] : [])].filter((id) => chars.includes(id)).flatMap((id): BattleMine[] => {
       const s = b.sheets.get(id);
       if (!s) return [];
+      const mu = id === w.mut?.id;
       const arm = weaponOf(s, kit);
       const st = c.stat(arm?.a || set(kit).atk);
       const atk = sumOf(s, kit, "atk");
@@ -514,16 +553,16 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
       const p = String(Math.round(pct * 10) / 10);
       const cr = set(kit).crHow === "pct" ? FT.act.crit.pct(p) : pct > 0 ? FT.act.crit.both(p) : FT.act.crit.range;
       return [{
-        id, n: s.name, act: w.acts[id] ?? null, out: w.out[id] ?? null, weapon: arm?.n ?? "",
+        id, n: s.name, act: w.acts[id] ?? null, out: (mu ? (w.mut!.out === "free" ? "gone" : w.mut!.out) : w.out[id]) ?? null, ...(mu && side ? { side: { foes: side.foes.map((f) => ({ id: f.id, n: f.n })), who: [{ id, n: s.name }] } } : {}), weapon: arm?.n ?? "",
         atk: `${st.n} ${scoreOf(s, kit, st.k, st.id)} + ${dieText(die)}${atk.n ? ` ${atk.n > 0 ? "+" : "−"} ${Math.abs(atk.n)}` : ""}${atk.p ? ` (${atk.p > 0 ? "+" : "−"}${Math.abs(atk.p)}%)` : ""}`, crit: cr,
         gun: gun ? { n: gun.n, hit: gun.gun!.hit, ammo: ammoOf(s, gun, kit).map((x) => ({ id: x.it.id, n: x.it.n, c: x.c, dmg: x.it.ammo!.dmg })) } : null,
-        items: set(kit).item ? s.bag.flatMap((r) => { const it = r.slot === null ? kit.item(r.item) : undefined; return it && !flagItem(it, r.grade) && usableWhy(s, r.id, kit) === null ? [{ row: r.id, n: it.n, c: r.n - (s.held[r.id] ?? 0), aim: needsTarget(it, r.grade), ...(revives(effectsOf(it, r.grade)) ? { back: true } : {}), ...(foeAims(effectsOf(it, r.grade)) ? { foes: foeAims(effectsOf(it, r.grade)) } : {}) }] : []; }) : null,
+        items: set(kit).item ? s.bag.flatMap((r) => { const it = r.slot === null ? kit.item(r.item) : undefined; return it && !flagItem(it, r.grade) && usableWhy(s, r.id, kit) === null ? [{ row: r.id, n: it.n, c: r.n - (s.held[r.id] ?? 0), aim: needsTarget(it, r.grade), ...(revives(effectsOf(it, r.grade)) ? { back: true } : {}), ...(aimAt(effectsOf(it, r.grade)) === "mut" ? { mut: true as const } : {}), ...(foeAims(effectsOf(it, r.grade)) ? { foes: foeAims(effectsOf(it, r.grade)) } : {}) }] : []; }) : null,
         skills: (kit.skills?.(id) ?? []).flatMap((d) => {
           const eff = effOf(d, kit);
           // 늘 붙어 있는 것 · 효과를 아직 안 붙인 것은 누를 것이 없어서 빼요
           if (!eff.length || staysOn(eff)) return [];
           const used = usedOf(b, kit, w, id, d);
-          return [{ id: d.id, n: d.n, aims: skillAims(eff), back: revives(eff), foes: foeAims(eff), why: skillWhy(d, s, used, kit), used, pic: d.pic }];
+          return [{ id: d.id, n: d.n, aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}), foes: foeAims(eff), why: skillWhy(d, s, used, kit), used, pic: d.pic }];
         }),
         heals: healsNow(kit).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, kit, h.statK, h.stat), dice: h.dice })),
         flee: { stat: fst.n, sv: scoreOf(s, kit, fst.k, fst.id) + sumOf(s, kit, "roll_flee").n + sumOf(s, kit, "roll_stat", fst.id).n, die: dieText(dieOf(b.roll, "flee", null)), dc: dcOf(w, blk).dc },

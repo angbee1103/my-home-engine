@@ -412,6 +412,14 @@ export const BATTLE = {
   turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6, multi: 5, taken: 1_000_000,
   drops: 10, dropN: { min: 1, max: 99 }, dropCoin: { min: 1, max: 99_999 }, dropPct: { min: 1, max: 100 }, rewB: { min: 0, max: 100 },
 } as const;
+/**
+ * 변이(W8-②-나 · 시안 World-Set `bars.mut` `grace` `mutE` · D11-W8-2 1-3) — name = 변이 이름 · grace(grace0) = 유예 시간 · eff = 변이한 동안 효과 줄 · flee = 변이 전투에서 도주 성공수치
+ */
+export const MUT = { name: 12, grace: { min: 1, max: 72 }, grace0: 24, eff: 6, flee: 8 } as const;
+/** 광기 표(시안 `KD.md`) — name 증상 이름 · t 글 · durN(durN0) 지속 · eff 효과 줄 · n(n0) = "정신력이 N 이하로" · each = 한 캐릭터에게 나온 증상 수(안전 끝) · steps = 한 번에 이어서 보는 끝(증상이 정신력을 또 깎는 것) */
+export const MAD = { name: 12, t: 160, durN: { min: 1, max: 999 }, durN0: 3, eff: 6, n: { min: 1, max: 99 }, n0: 30, each: 30, steps: 10 } as const;
+/** 수치 도달 문구(시안 `KD.rh`) — t 문구 · at 수치 · eff 효과 줄 · max = 한 세계의 줄 수(시안 1000) */
+export const REACH = { t: 120, at: { min: 0, max: 100 }, eff: 6, max: 1000 } as const;
 /** 추적자(W8-②-가 · D11 10장 · 시안 `KD.tk`) — pct 확률 · places 나타날 장소 수 · conds 조건 줄 · rv 도주 성공수치 · chase 쫓아오기 N번 · rest = 끝난 방이 쉬는 굴림 수(D11의 `TRACKER_REST`) */
 export const TRACK = { name: 20, text: 80, pct: { min: 1, max: 100 }, pct0: 10, places: 30, conds: 6, rv: { min: 1, max: 100 }, rv0: 12, chase: { min: 1, max: 20 }, chase0: 3, rest: 1 } as const;
 /** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */

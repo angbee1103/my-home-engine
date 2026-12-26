@@ -14,7 +14,7 @@ import { amountOf } from "./apply";
 import { fxLine } from "./happenText";
 import type { AilRow, Effect, FxRow, Kit, Sheet } from "./types";
 
-export type FoeRow = { id: string; n: string; hp: number; d: EnemyDef; /** 걸린 효과 · 상태이상(W8-①-나 — 앞에서 시작한 전투에는 없어요) */ fx?: FxRow[]; ails?: AilRow[] };
+export type FoeRow = { id: string; n: string; hp: number; d: EnemyDef; /** 걸린 효과 · 상태이상(W8-①-나 — 앞에서 시작한 전투에는 없어요) */ fx?: FxRow[]; ails?: AilRow[]; /** 적 자리에 선 캐릭터(변이 전투 — W8-②-나 · mutBattle.ts). 체력 · 걸린 것은 그 캐릭터의 진짜 한 벌에 있고, 여기 hp는 거울이에요 */ ch?: string; /** 그 캐릭터가 변이에서 풀려 적이 아니게 됨 */ off?: true };
 
 /** 적에게 이어지는 것으로 걸 수 있는 효과 */
 const STAY: ReadonlySet<string> = new Set(["atk", "def", "dodge", "dmg_cut", "multi", "stun", "foe_atk_down"]);

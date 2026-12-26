@@ -4,6 +4,7 @@ import { LV } from "./textPet";
 import { UT } from "./textBond";
 import { BAG } from "./limits";
 import { BT } from "./textBag";
+import { BDT } from "./textBody";
 import { goodFx } from "./engine/sheet";
 import type { BagItem, CharBag, FaceNews, FxView, PlayChar, PlayRoom, PlayView } from "./types";
 
@@ -27,6 +28,7 @@ export function fxEnd(f: Pick<FxView, "ends" | "left" | "until" | "uses"> & { id
   // 저장하지 않고 셀 때만 더하는 것(W7-④) — 펫과 함께 있는 동안 · 게이지가 0인 동안
   if (f.id?.startsWith("pet:")) return LV.end.pet;
   if (f.id?.startsWith("gz:")) return LV.end.gauge;
+  if (f.id?.startsWith("rch:")) return BDT.box.reachEnd;
   // 늘 붙어 있는 스킬(W7-⑤)
   if (f.id?.startsWith("sk:")) return UT.when.always;
   if (f.ends === "turn") return BT.left("turn", f.left ?? 1);
@@ -64,7 +66,7 @@ export function fxLineEnd(l: Pick<FxLine, "all">, now: number): string {
 }
 /** 이 세계에서 다음에 저절로 끝나는 때(밀리초) — 그때 화면의 자료를 한 번 새로 받아요 */
 export function nextEnd(chars: readonly PlayChar[]): number | null {
-  const all = chars.flatMap((c) => [...(c.face.end ? [Date.parse(c.face.end)] : []), ...(c.face.ails ?? []).flatMap((a) => (a.until ? [Date.parse(a.until)] : []))]);
+  const all = chars.flatMap((c) => [...(c.face.end ? [Date.parse(c.face.end)] : []), ...[...(c.face.ails ?? []), ...(c.face.mads ?? []), ...(c.face.mut ? [c.face.mut] : [])].flatMap((a) => (a.until ? [Date.parse(a.until)] : []))]);
   return all.length ? Math.min(...all) : null;
 }
 
@@ -103,5 +105,5 @@ export function doingOf(v: PlayView, room: PlayRoom | null, c: PlayChar, i: BagI
 /** 실시간 · 내 행동으로 바뀐 겉을 얹은 캐릭터들 */
 export const withFaces = (chars: readonly PlayChar[], news: ReadonlyMap<string, FaceNews>): PlayChar[] =>
   news.size ? chars.map((c) => (news.has(c.id) ? { ...c, ...bodyOf(c, news.get(c.id)!), face: news.get(c.id)!.face, stats: news.get(c.id)!.stats, traits: news.get(c.id)!.traits } : c)) : [...chars];
-/** 사망 · 부활(W8-①-나) — 소식에 몸 상태가 있을 때만 바꿔요 */
-const bodyOf = (c: PlayChar, n: FaceNews): Partial<PlayChar> => (n.dead === undefined || n.dead === (c.body === "dead") ? {} : { body: n.dead ? "dead" : "ok" });
+/** 사망 · 부활(W8-①-나) · 변이(W8-②-나) — 소식에 몸 상태가 있을 때만 바꿔요 */
+const bodyOf = (c: PlayChar, n: FaceNews): Partial<PlayChar> => { const body = n.dead ? "dead" : n.face.mut ? "mutated" : "ok"; return n.dead === undefined || body === c.body ? {} : { body }; };

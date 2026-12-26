@@ -65,6 +65,12 @@ export const needsTarget = (it: ItemDef, grade: number | null): boolean => effec
 
 /** 부활이 든 효과인가 — 그러면 고를 사람이 **사망한 캐릭터**예요(산 사람은 못 골라요 — D11 8-2 · Y10) */
 export const revives = (eff: readonly Pick<Effect, "k">[]): boolean => eff.some((e) => e.k === "revive");
+/** 변이 풀기 · 유예 늘리기를 고른 사람에게 거는 효과가 든 것인가(W8-②-나) — 그러면 고를 사람이 **변이한 캐릭터**예요(부활이 같이 들었으면 부활이 먼저). 나에게만 거는 것은 고를 사람이 없어요 */
+export const curesMut = (eff: readonly Pick<Effect, "k" | "tg">[]): boolean => !revives(eff) && eff.some((e) => (e.k === "mut_cure" || e.k === "mut_delay") && (e.tg === "pick" || e.tg === "picks"));
+/** 고를 사람이 누구여야 하나 — 살아 있는 사람 · 사망한 사람 · 변이한 사람(가방의 문 · 스킬 · 전투가 같은 답) */
+export type AimAt = "live" | "down" | "mut";
+export const aimAt = (eff: readonly Pick<Effect, "k" | "tg">[]): AimAt => (revives(eff) ? "down" : curesMut(eff) ? "mut" : "live");
+export const aimFits = (s: Pick<Sheet, "alive" | "mut"> | undefined, at: AimAt): boolean => !!s && (at === "down" ? !s.alive : s.alive && (at === "live" || !!s.mut));
 /** 고를 적의 수 — 0 안 고름(적이 대상이 아님 · 적 전체) · 1 적 1마리(안 고르면 무작위) · 2 이상 그 수까지 */
 export const foeAims = (eff: readonly Pick<Effect, "tg" | "tgN">[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "foeN" ? (e.tgN ?? 1) : e.tg === "foe1" ? 1 : 0), 0);
 /** 지금 이 물건을 못 쓰는 까닭(누구에게 · 바뀔 것이 있나는 빼고) — 가방의 문과 전투의 행동이 같은 답 */
@@ -192,7 +198,7 @@ export function dropItem(s: Sheet, row: string, n: number, kit: Kit): No | { ok:
 /** 승인되는 순간의 처음 상태 — 시작값 · 시작 화폐 · 시작 아이템(지워진 아이템은 건너뛰어요) */
 export function begin(s: Pick<Sheet, "id" | "name" | "stats" | "traits">, kit: Kit): Sheet {
   // 네 칸만 이어받아요 — 호감도 · 퀘스트 · 배운 레시피 · 심은 것은 처음 상태에 없어요([처음 상태로]가 되살리지 않게 · W7-①)
-  let out: Sheet = { id: s.id, name: s.name, stats: s.stats, traits: s.traits, alive: true, bars: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [], ...(kit.live ? { gauges: gauges0(kit), pet: null } : {}) };
+  let out: Sheet = { id: s.id, name: s.name, stats: s.stats, traits: s.traits, alive: true, bars: bars0(kit.rules), chk: bars0(kit.rules), money: kit.rules.money, bag: [], fx: [], held: {}, claims: [], ...(kit.live ? { gauges: gauges0(kit), pet: null } : {}) };
   for (const x of kit.rules.items) {
     const it = kit.item(x.item);
     if (it) out = giveItem(out, it, x.n, kit, "force").s;

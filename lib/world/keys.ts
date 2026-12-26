@@ -51,7 +51,7 @@ export type WorldPalette = (typeof WORLD_PALETTES)[number];
 /** 신청 상태: 승인 기다림 / 거절됨 / 승인됨(만드는 중은 다른 표) */
 export const CHAR_STATES = ["wait", "rejected", "ok"] as const;
 export type CharState = (typeof CHAR_STATES)[number];
-/** 몸 상태: 살아 있음 / 사망 / 변이(바뀌는 것은 W8부터 — 지금은 늘 ok) */
+/** 몸 상태: 살아 있음 / 사망(W8-①) / 변이(W8-②-나 — 살아 있는 사람처럼 다 돼요) */
 export const CHAR_BODY = ["ok", "dead", "mutated"] as const;
 export type CharBody = (typeof CHAR_BODY)[number];
 /** 특성 시작 포인트: 없음(전부 1) / 플레이어가 나눔 */
@@ -71,10 +71,10 @@ export const SPEAKERS = ["char", "acct", "mpc", "name", "gm"] as const;
 export type SpeakerKind = (typeof SPEAKERS)[number];
 /**
  * 메시지 종류(글자 값 — 늘어나요): 대화 · 시스템 계정 글(지문) · 시스템 줄 · 주사위. 모르는 종류는 화면이 글만 보여 줘요.
- * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②) · 시설 `base` · GM 승인을 기다리는 부탁 `ask`(W7-②) · 편지 `letter` · 무전 `radio`(W7-③) · 뽑기 `gacha` · 스킬을 씀 `skill`(W7-⑤)
+ * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②) · 시설 `base` · GM 승인을 기다리는 부탁 `ask`(W7-②) · 편지 `letter` · 무전 `radio`(W7-③) · 뽑기 `gacha` · 스킬을 씀 `skill`(W7-⑤) · 전투 `battle` · 추적자 `hunt`(W8) · 변이 전투 신청 `mutask`(W8-②-나)
  */
 export const MSG_KINDS = ["chat", "acct", "sys", "dice"] as const;
-export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill", "battle", "hunt"] as const;
+export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill", "battle", "hunt", "mutask"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
 /** 보이는 범위: 방 전체 / 고른 캐릭터에게만 / GM만 */
 export const MSG_SCOPES = ["room", "chars", "gm"] as const;
@@ -101,6 +101,9 @@ export type GmLogWhat = (typeof GM_LOG)[number];
 /** 상태 셋: 체력 / 오염도 / 정신력(화면 이름은 세계마다 바꿈) */
 export const BARS = ["hp", "pol", "men"] as const;
 export type BarKey = (typeof BARS)[number];
+/** 상태의 끝에 닿으면(★ 시안 `end` · "아무 일 없음"은 D11-W8-2 2장 ③): 사망 / 변이 / 아무 일 없음(체력에는 못 골라요 — 체력 0은 늘 사망이나 변이) */
+export const BAR_END = ["death", "mut", "none"] as const;
+export type BarEnd = (typeof BAR_END)[number];
 /** 목록 항목의 종류(표 하나 + 종류마다 내용 묶음) — 지금 쓰는 것은 아이템뿐이고, 나머지 스무 가지는 그 묶음이 화면과 같이 더해요 */
 export const LIST_KINDS = [
   "item", "recipe", "explore", "gacha", "enemy", "tracker", "mpc", "quest", "training", "bond_stage", "skill",

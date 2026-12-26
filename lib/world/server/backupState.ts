@@ -1,8 +1,9 @@
 import "server-only";
 import { isEffect } from "../engine/effects";
 import { worldNameKey } from "../input";
-import { LIST_KINDS } from "../keys";
-import { AIL, BAG, BAR, BASE, BOND, EFFECT, FAVOR, GAUGE, PET } from "../limits";
+import { BARS, LIST_KINDS } from "../keys";
+import { mutOf, madsIn, metIn } from "../mindRows";
+import { AIL, BAG, BAR, BASE, BOND, EFFECT, FAVOR, GAUGE, MAD, PET, REACH } from "../limits";
 import { bodyText, lineText } from "../text-clean";
 import type { Raw } from "./common";
 
@@ -49,7 +50,10 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     okId(r.character_id) && okId(r.world_id) && bar(r.hp) && bar(r.pol) && bar(r.men) && int(r.money, 0, BAG.moneyMax) &&
     (r.acts === undefined || actsOk(r.acts)) && (r.acts_at === undefined || r.acts_at === null || (typeof r.acts_at === "string" && r.acts_at.length >= 1 && r.acts_at.length <= 40)) &&
     (r.gauges === undefined || gaugesOk(r.gauges)) && (r.gauge_say === undefined || (typeof r.gauge_say === "string" && [...r.gauge_say].length <= 1000 && bodyText(r.gauge_say, 1000) !== null)) &&
-    (r.ail_say === undefined || (typeof r.ail_say === "string" && [...r.ail_say].length <= 1000 && bodyText(r.ail_say, 1000) !== null)),
+    (r.ail_say === undefined || (typeof r.ail_say === "string" && [...r.ail_say].length <= 1000 && bodyText(r.ail_say, 1000) !== null)) &&
+    // 변이 · 광기 증상 · 이미 닿은 수치 · 마지막으로 본 막대(W8-②-나 · 0047의 검사와 같은 끝 — 옛 백업에는 칸이 없어요)
+    orNull(r.mut, (x) => mutOf(x) !== null) && (r.mads === undefined || (Array.isArray(r.mads) && r.mads.length <= MAD.each && madsIn(r.mads).length === r.mads.length)) &&
+    (r.met === undefined || (Array.isArray(r.met) && r.met.length <= REACH.max && metIn(r.met).length === r.met.length)) && orNull(r.bars_at, (x) => !!x && typeof x === "object" && BARS.every((k) => bar((x as Raw)[k]))),
   w_inventory: (r) =>
     okId(r.id) && okId(r.world_id) && okId(r.character_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) &&
     orNull(r.slot, (x) => typeof x === "string" && /^[a-z][a-z0-9]{0,15}$/.test(x)) && int(r.slot_at ?? 0, 0, 9) && orNull(r.until_at, isTime) && (r.slot ? r.n === 1 : !r.until_at),
@@ -130,7 +134,11 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
   });
   const worn = new Map(bag.filter((r) => r.slot).map((r) => [r.id as string, r.character_id as string]));
   return {
-    w_list_items: list, w_char_state: rows.w_char_state.filter(mine), w_inventory: bag,
+    w_list_items: list, w_char_state: rows.w_char_state.filter(mine).map((r) => ({
+      ...r,
+      // 같은 세계의 광기 표 · 수치 도달 문구만(W8-②-나)
+      ...(Array.isArray(r.mads) ? { mads: r.mads.filter((x: Raw) => kindOf.get(x.mad as string) === `${r.world_id}\u0000madness`) } : {}), ...(Array.isArray(r.met) ? { met: r.met.filter((x: unknown) => kindOf.get(x as string) === `${r.world_id}\u0000threshold`) } : {}),
+    })), w_inventory: bag,
     // 장착한 동안의 효과는 그 장비가 같이 들어올 때만
     w_effects: rows.w_effects.filter((r) => mine(r) && (r.ends !== "worn" || worn.get(r.ref_id as string) === r.character_id)),
     // 받을 것은 주인이 이어진 캐릭터의 것 · 같은 세계의 아이템만(가방과 같은 규칙)

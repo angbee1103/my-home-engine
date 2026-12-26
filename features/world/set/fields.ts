@@ -19,6 +19,9 @@ import { CT, TRAIT_MODE_NAME } from "@/lib/world/textChar";
 import type { WorldDetail, WorldFieldKey, WorldFields } from "@/lib/world/types";
 import { PLT } from "@/lib/world/textPlace";
 import { ACTS } from "@/lib/world/engine/effects";
+import { fxWorldOf } from "@/lib/world/engine/fxWorld";
+import { validEffect } from "@/lib/world/engine/valid";
+import { BDT } from "@/lib/world/textBody";
 import { CRAFT_SET_0, FARM_SET_0, checkCraftSet } from "@/lib/world/crafts";
 import { shopOf } from "@/lib/world/items";
 import { KT } from "@/lib/world/textCraft";
@@ -110,7 +113,7 @@ export function say(key: WorldFieldKey, v: unknown): string {
     case "trN":
       return `${Number(v)}${CT.set.point}`;
     case "bars":
-      return short(BARS.map((k) => (v as WorldFields["bars"])[k]).filter((b) => b.on).map((b) => `${b.n} ${b.start}${b.regen ? ` (${AT.set.regenN} ${b.regen < 0 ? "−" : "+"}${Math.abs(b.regen)})` : ""}`).join(" · "));
+      return short(BARS.map((k) => (v as WorldFields["bars"])[k]).filter((b) => b.on).map((b) => `${b.n} ${b.start}${b.regen ? ` (${AT.set.regenN} ${b.regen < 0 ? "−" : "+"}${Math.abs(b.regen)})` : ""} (${BDT.set.say(b.end === "mut" ? `${BDT.set.of.mut} ${b.mut} ${b.grace}${BDT.set.hour}` : BDT.set.of[b.end])})`).join(" · "));
     case "items":
       return (v as WorldFields["items"]).length ? BT.count((v as WorldFields["items"]).reduce((n, x) => n + x.n, 0)) : WT.set.none;
     case "eq":
@@ -219,7 +222,10 @@ export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Pa
   if (out.traits && f.traits.some(oldPct)) out.traits = BT.set.trait.pct;
   else if (out.traits && f.traits.every((t) => t.n.trim()) && f.traits.some((t) => t.e && !(t.v > 0))) out.traits = BT.set.trait.err;
   else if (out.traits) out.traits = CT.set.trait.err;
-  if (out.bars) out.bars = BT.set.bar.err;
+  const noMut = out.bars ? BARS.map((k) => f.bars[k]).find((b) => b.on && b.end === "mut" && !b.mut.trim()) : undefined;
+  if (out.bars) out.bars = noMut ? BDT.set.nameErr(noMut.n) : BT.set.bar.err;
+  // 변이한 동안 효과 — 서버와 같은 검사(고른 스탯을 그사이 뺀 것 등 · W8-②-나)
+  else if (edits.bars && BARS.some((k) => f.bars[k].on && f.bars[k].end === "mut" && f.bars[k].mutE.some((e) => !validEffect(e, { ctx: "mut", save: true }, fxWorldOf(f)).ok))) out.bars = BDT.set.effErr;
   if (out.eq) out.eq = BT.set.bag.err;
   if (out.items) out.items = BT.set.start.err;
   if (out.tzN) out.tzN = TT.set.tzErr;

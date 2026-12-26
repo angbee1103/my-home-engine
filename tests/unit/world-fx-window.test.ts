@@ -175,10 +175,12 @@ describe("스킬의 갈래(M4 · M5 · S3)", () => {
   const kind = (eff: object[], cnt = "inf") => skillKind({ cnt: cnt as "inf", use: "any" }, eff as Effect[]);
   it("읽는 곳이 아직 없는 효과가 하나라도 있으면 '아직 안 됨' — 전투용과 갈라요", () => {
     for (const k of SKILL_KEYS) {
-      const want = ["mut_cure", "mut_delay"].includes(k); // 변이는 W8-②부터 · 전투용은 W8-①-나부터 돼요
-      expect(skillLater(base(k) as Effect), k).toBe(want);
-      expect(kind([base("hp"), base(k)]), k).toBe(want ? "later" : FOE_ONLY.has(k) ? "bat" : "use");
+      // 전투용은 W8-①-나 · 변이 둘은 W8-②-나부터 돼요 — 이제 종류로는 안 되는 것이 없어요
+      expect(skillLater(base(k) as Effect), k).toBe(false);
+      expect(kind([base("hp"), base(k)]), k).toBe(FOE_ONLY.has(k) ? "bat" : "use");
     }
+    // 펫을 고르는 줄은 아직
+    expect(kind([base("hp"), base("hp", { tg: "pet" })])).toBe("later");
     expect([kind([base("hp", { tg: "foe1" })]), kind([base("stun", { pick: "battle" })]), kind([base("stun")]), kind([base("hp")], "bat"), kind([base("hp", { cond: "inBat" })]), kind([base("stat", { dur: "bat" })])]).toEqual(["bat", "use", "use", "bat", "bat", "use"]);
     const d = readSkill("k", "부활", { eff: [base("revive", { tg: "pick" })], cnt: "world" }, "a");
     // 부활(W8-①-나) — 끈 세계에서는 없는 스킬과 같고, 켠 세계에서는 사망한 사람에게만

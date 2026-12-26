@@ -132,7 +132,7 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
   if (k === "ail_add" && at.self !== undefined && pick === at.self) why.add("self_ail");
 
   const tg = (TARGETS as readonly unknown[]).includes(r.tg) ? (r.tg as Effect["tg"]) : null;
-  if (!tg || (ctx === "place" && tg !== "room") || (ctx === "equip" && tg !== "me") || (isFoe(tg) && !["item", "skill", "pet", "enemy"].includes(ctx))) why.add("target");
+  if (!tg || (ctx === "place" && tg !== "room") || ((ctx === "equip" || ctx === "mut") && tg !== "me") || (isFoe(tg) && !["item", "skill", "pet", "enemy"].includes(ctx))) why.add("target");
   else {
     if (isFoe(tg) && ctx === "item" && at.when !== "bat") why.add("foe_when");
     if (k === "revive" && tg === "me") why.add("self_revive");

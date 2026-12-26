@@ -17,7 +17,7 @@ import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
-import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -59,6 +59,8 @@ const PAL: Palette = {
   // 적 둘 · 총 · 탄환 둘(W8-①) — 진짜 목록 줄
   fight: { weak: "en-fz-weak", hard: "en-fz-hard", ghost: "en-none", gun: "it-fz-gun", ammo: "it-fz-ammo", other: "it-fz-ammo2" },
   // 상태이상 셋 · 부활약 · 폭탄(W8-①-나) — 진짜 목록 줄 · 스킬은 하나와 두울에게
+  // 광기 셋 · 도달 문구 셋 · 변이 약 둘(W8-②-나) — 진짜 목록 줄
+  mind: { echo: "md-fz-echo", wake: "md-fz-wake", fear: "md-fz-fear", pol50: "th-fz-pol", men50: "th-fz-men", hp30: "th-fz-hp", cure: "it-fz-cure", delay: "it-fz-delay" },
   body: { bleed: "ai-fz-bleed", bone: "ai-fz-bone", daze: "ai-fz-daze", ghost: "ai-none", shot: "it-fz-shot", bomb: "it-fz-bomb" },
 };
 const OWNER: Record<string, Person> = { [P.one]: "co", [P.two]: "co2", [P.dead]: "world_only" };
@@ -99,7 +101,7 @@ async function setup(seed: number): Promise<void> {
   // 분류 전체에서 뽑는 표(W7-⑤)는 시험 자료의 물건도 정당하게 뽑아요 — 이름에 든 가방 표식을 걷어요(겉의 비밀 검사가 새는 것으로 잘못 보지 않게)
   await sql`update app.w_list_items set name = replace(name, 'CANARY-BAG ', ''), name_key = replace(name_key, 'canary-bag', '') where id = ${I.kit}`;
   const w = makeWorld(seed);
-  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body }, skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body, madness: w.mind }, skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
   for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
   await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
@@ -119,16 +121,26 @@ async function setup(seed: number): Promise<void> {
   for (const x of fightRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   for (const x of huntRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, 'tracker', ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   const [ru] = await sql`select rules -> 'lists' as lists from app.w_world_private where world_id = ${W.guest}`;
-  const lists = { ...(ru!.lists as object), cats: [...readLists(ru!.lists).cats, ...FIGHT_LISTS.cats.filter((c) => c.m === "gun" || c.m === "ammo")] };
+  const lists = { ...(ru!.lists as object), cats: [...readLists(ru!.lists).cats, ...FIGHT_LISTS.cats.filter((c) => c.m === "gun" || c.m === "ammo")], madness: madSetOf(w) };
   await sql`update app.w_world_private set rules = rules || ${sql.json({ lists, combat: fightSetOf(PAL, w.fight), ...(({ revive, reviveV }) => ({ revive, reviveV }))(bodyRulesOf(w)) } as never)} where world_id = ${W.guest}`;
   // 저절로 회복 — 체력 칸 하나만
   await sql`update app.w_world_private set rules = jsonb_set(rules, '{bars}', coalesce(rules -> 'bars', '{}'::jsonb) || jsonb_build_object('hp', coalesce(rules #> '{bars,hp}', ${sql.json({ on: true, n: "체력", start: 100 })}) || '{"regen": 10}'::jsonb)) where world_id = ${W.guest}`;
-  for (const x of bodyRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
+  // 끝에 닿으면(W8-②-나) — 세 상태의 끝 · 오염도와 정신력 켜기
+  await sql`update app.w_world_private set rules = rules || ${sql.json({ bars: bodyRulesOf(w, PAL.stat).bars } as never)} where world_id = ${W.guest}`;
+  for (const x of [...bodyRowsOf(PAL), ...mindRowsOf(PAL)]) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   for (const c of [P.one, P.two]) for (const [i, x] of skillRowsOf(PAL).entries()) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data, owner_char, ord) values (${`sk-${x.key}-${c}`}, ${W.guest}, 'skill', ${x.name}, ${x.name}, ${sql.json(x.data as never)}, ${c}, ${i})`;
   for (const [i, c] of [P.one, P.two].entries())
     if (seed % 3 > i)
       for (const g of gunBag(c, seed % 2 ? 5 : 1, PAL))
         await sql`insert into app.w_inventory (id, world_id, character_id, item_id, grade, n, left_n, until_at, slot, slot_at, ord) values (${g.id}, ${W.guest}, ${c}, ${g.item}, null, ${g.n}, null, null, ${g.slot}, 0, ${g.ord + 100})`;
+  // 오염도의 끝이 "변이"이고 전투를 켠 세계는 하나가 이미 변이한 채로(변이 전투가 밟히게 — W8-②-나)
+  if (w.mind && w.ends.pol === "mut" && w.sys.battle) {
+    const t = Date.now();
+    await sql`update app.w_char_state set pol = 100, mut = ${sql.json({ bar: "pol", from: t, until: t + 3_600_000 } as never)} where character_id = ${P.one}`;
+    await sql`update app.w_characters set body = 'mutated' where id = ${P.one}`;
+  }
+  // 두울은 정신력이 낮은 채로(광기가 자주 뽑히게)
+  if (w.mind) await sql`update app.w_char_state set men = 40 where character_id = ${P.two}`;
   // 절반은 하나가 두 퀘스트를 이미 받은 채로(완료 처리 · 진행도 · 물건 잠금이 밟히게)
   if (seed % 2) await sql`insert into app.w_quests (world_id, character_id, quest_id, st, got_at) values (${W.guest}, ${P.one}, ${q.on}, 'got', now()), (${W.guest}, ${P.one}, ${q.hard}, 'got', now())`;
   // 넷에 하나는 두울과 같이(D11-W6-2 11장 — 물건을 합쳐 세고 같이 끝나요)
@@ -162,7 +174,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -175,6 +187,12 @@ async function passTime(ms: number): Promise<void> {
     if (d.wait?.last) for (const c of Object.keys(d.wait.last)) d.wait.last[c]! -= ms;
     await sql`update app.w_runs set data = ${sql.json(d as never)}, deadline = deadline - ${ms} * interval '1 millisecond' where room_id = ${run.room_id as string}`;
   }
+  // 변이의 유예 · 실제 시간인 증상(W8-②-나)
+  for (const c of await sql`select character_id, mut, mads from app.w_char_state where mut is not null or mads <> '[]'::jsonb`) {
+    const mut = c.mut as { from: number; until: number } | null;
+    const mads = (c.mads as { from: number; until: number | null }[]).map((m) => ({ ...m, from: m.from - ms, until: m.until === null ? null : m.until - ms }));
+    await sql`update app.w_char_state set mut = ${mut ? sql.json({ ...mut, from: mut.from - ms, until: mut.until - ms } as never) : null}, mads = ${sql.json(mads as never)} where character_id = ${c.character_id as string}`;
+  }
   for (const tm of await sql`select room_id, data from app.w_timers`) {
     const d = tm.data as { ends: number };
     d.ends -= ms;
@@ -186,12 +204,13 @@ async function passTime(ms: number): Promise<void> {
 async function door(req: Req, room: string = R.open, one = true): Promise<Res> {
   const who = (char: string | null): Person => (char === null ? "member1" : (OWNER[char] ?? "co"));
   // 시계 보기는 참여자가(갈라진 새 방 · 하나가 떠난 방은 핀 없는 장소에 있을 수 있어서 — 볼 수 있는 GM이) · one = 하나가 그 방에 있나
-  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : as(req.t === "tick" && room === R.open && one ? "co" : "member1"));
+  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : req.t === "mut" && !req.gm ? as(who(req.me)) : as(req.t === "tick" && room === R.open && one ? "co" : "member1"));
   const r =
     req.t === "press" ? await b.call("w_press", room, ENTRY, req.char, req.day, key())
     : req.t === "answer" ? await b.call("w_answer", room, req.block, req.act, req.char, key())
     : req.t === "tick" ? await b.call("w_tick", room, key())
     : req.t === "end" ? await b.call("w_run_end", room, key())
+    : req.t === "mut" ? await b.call("w_mut_fight", room, req.gm ? null : req.me, req.gm ? req.me : null, req.to, key())
     : await b.call("w_timer_stop", room, key());
   const body = r.body as { ok?: boolean; error?: string; reason?: string; data?: { settled?: boolean } };
   if (r.status !== 200 && body.error === "server") return { ok: false, why: `서버 오류(${r.status})` };
@@ -212,6 +231,7 @@ function digest(b: Board): Rec {
     : w.t === "battle" ? { t: w.t, block: b.run?.entry === ENTRY ? w.block : "auto", round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
     // 저절로 나타난 추적자의 블록 번호는 두 판이 달라요
     : w.t === "hunt" ? { t: w.t, tk: w.tk.id, need: w.need, got: w.got, out: w.out }
+    : w.t === "mutask" ? { t: w.t, me: w.me, need: w.need, got: w.got, timed: w.ends !== null }
     : { t: w.t, block: w.block, left: w.left, wrong: w.wrong, guessed: Object.keys(w.last).sort() };
   return {
     day: b.day, hunt: b.hunt,
@@ -226,6 +246,7 @@ function digest(b: Board): Rec {
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left, f.uses ?? null])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
       know: [...(s.know ?? [])].sort(),
+      mut: s.mut?.bar ?? null, mads: sorted((s.mads ?? []).map((m) => [m.mad, m.left, m.until !== null])), met: [...(s.met ?? [])].sort(),
       ails: sorted((s.ails ?? []).map((a) => [a.ail, a.n, a.left])), gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,
       bonds: sorted(Object.entries(s.bonds ?? {}).filter(([, n]) => n)), pity: sorted(Object.entries(s.pity ?? {}).filter(([, n]) => n)),
     })),

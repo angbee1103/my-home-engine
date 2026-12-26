@@ -70,6 +70,8 @@ export type Palette = {
   hunt?: { run: string; fight: string; drag: string };
   /** 상태이상 · 부활(W8-①-나) — bleed = 턴마다 깎이고 겹치는 것 · bone = 풀 때까지 스탯이 내려가는 것 · daze = 행동 못 함 · ghost = 목록에 없는 번호 / shot = 부활약 · bomb = 적 전체에게 던지는 것. 없으면 상태이상을 안 걸어요 */
   body?: { bleed: string; bone: string; daze: string; ghost: string; shot: string; bomb: string };
+  /** 광기 · 도달 문구 · 변이 약(W8-②-나) — echo = 실제 1시간 · wake = 풀 때까지 스탯이 내려감 · fear = 2턴 · 나올 때 체력이 깎임 / pol50 · men50 · hp30 = 도달 문구 / cure · delay = 변이를 푸는 · 늦추는 약. 없으면 오염도 · 정신력을 안 건드려요 */
+  mind?: { echo: string; wake: string; fear: string; pol50: string; men50: string; hp30: string; cure: string; delay: string };
   /** 시설(W7-②) — on = 판의 방(베이스캠프)에 2레벨 · far = 다른 베이스캠프에만 지은 것 · off = 안 지은 것 · hidden = 지었지만 숨긴 것 · ghost = 목록에 없는 번호. 없으면 조건 "시설 레벨"과 시설 진입을 안 만들어요 */
   fac?: { on: string; far: string; off: string; hidden: string; ghost: string };
 };
@@ -84,6 +86,7 @@ export const PALETTE_MEM: Palette = {
   hunt: { run: "tk-run", fight: "tk-fight", drag: "tk-drag" },
   fight: { weak: "en-weak", hard: "en-hard", ghost: "en-none", gun: "it-gun", ammo: "it-ammo", other: "it-ammo2" },
   body: { bleed: "ai-bleed", bone: "ai-bone", daze: "ai-daze", ghost: "ai-none", shot: "it-shot", bomb: "it-bomb" },
+  mind: { echo: "md-echo", wake: "md-wake", fear: "md-fear", pol50: "th-pol", men50: "th-men", hp30: "th-hp", cure: "it-cure", delay: "it-delay" },
   fac: { on: "fc-on", far: "fc-far", off: "fc-off", hidden: "fc-hid", ghost: "fc-none" },
 };
 
@@ -154,6 +157,10 @@ const fx = (c: Ctx): Raw => {
   // 상태이상 걸기 · 풀기 · 저항(W8-①-나 — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
   if (c.p.body && c.seq % 10 === 2) return { ...base, k: "ail_add", pick: [c.p.body.bleed, c.p.body.bone, c.p.body.bleed, c.p.body.daze, c.p.body.ghost][(c.seq / 10 | 0) % 5], tg: c.seq % 4 ? "me" : "room", parts: [] };
   if (c.p.body && c.seq % 23 === 7) return { ...base, k: "ail_cure", pick: c.seq % 2 ? c.p.body.bleed : c.p.body.bone, parts: [] };
+  // 오염도 · 정신력(W8-②-나) — 끝(변이 · 사망)과 광기 · 도달 문구의 수치를 지나게 크게 · 가끔 되돌리고 · 변이를 풀거나 늦춰요
+  if (c.p.mind && c.seq % 7 === 3) return { ...base, k: "pol", tg: c.seq % 3 ? "me" : "room", parts: [{ sign: c.seq % 5 ? 1 : -1, kind: "num", v: [60, 100, 35][c.seq % 3] }] };
+  if (c.p.mind && c.seq % 7 === 5) return { ...base, k: "men", tg: c.seq % 3 ? "me" : "room", parts: [{ sign: c.seq % 6 ? -1 : 1, kind: "num", v: [45, 80, 100][c.seq % 3] }] };
+  if (c.p.mind && c.seq % 17 === 11) return c.seq % 2 ? { ...base, k: "mut_cure", parts: [] } : { ...base, k: "mut_delay", parts: [{ sign: 1, kind: "num", v: 3 }] };
   // 효과 규칙(W7-⑥) — 1턴 판정 보너스 · "다음 2번" 스탯 판정 · "다음 스토리까지"
   if (c.seq % 13 === 2) return { ...base, k: "roll_search", parts: [{ sign: 1, kind: "num", v: 3 }], dur: "turn", durN: 1 + (c.seq % 2) };
   if (c.seq % 13 === 6) return { ...base, k: "roll_stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "next", durN: 2 };

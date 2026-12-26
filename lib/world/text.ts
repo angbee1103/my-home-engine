@@ -124,6 +124,8 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   pet_fight: "전투 가능한 펫 필요",
   revive_off: "지금은 부활 불가",
   revive_busy: "전투 종료 후 부활 가능",
+  battle_off: "전투를 쓰지 않는 세계",
+  mut_none: "이 방에 있는 변이한 캐릭터만 가능",
   skill_cnt: "횟수 소진",
   skill_cost: "비용 부족",
   skill_need: "스킬 효과를 붙여야 승인 가능",

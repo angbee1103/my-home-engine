@@ -97,7 +97,7 @@ export const cleanRoomRow = (r: Raw): Raw => ({ ...r, name: roomName(r.name) });
  * 이 홈이 만든 백업 — 다른 칸은 그대로 믿고, 기다리던 카드만 끝난 모습으로(걸려 있던 교환 · 승인 부탁(W7-②) · 도는 흐름 · 제한시간은 백업에 없어요).
  * 흐름 블록의 카드(투표 · 퍼즐 · 제한시간 — W4-③)도 같이: 빠져 있어서, 되돌린 뒤에 누를 수 없는 투표 · 퍼즐 카드와 "도는 중"인 제한시간 카드가 열린 채 남았어요(D11-review-4 3장 ⑨)
  */
-const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask", "battle", "hunt"];
+const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask", "battle", "hunt", "mutask"];
 export const voidWaiting = (r: Raw): Raw =>
   r.deleted_at ? r : r.kind === "trade" ? { ...r, card: restTrade(r.card) } : WAITING_CARDS.includes(r.kind) ? { ...r, card: cleanRunCard(r.kind, r.card) } : r;
 export const cleanMsgRow = (r: Raw): Raw => ({
@@ -285,7 +285,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   for (const t of [...PLAY_TABLES].reverse()) await tx`delete from ${tx(`app.${t}`)}`;
   for (const t of PLAY_TABLES) await put(t, plan[t], "none");
   // 생존 게이지 · 펫의 배고픔은 들여놓은 때부터 세요(백업을 만든 뒤의 며칠 치가 한꺼번에 깎이지 않게 — W7-④)
-  await restartClock(tx, [...ids], new Date());
+  await restartClock(tx, [...ids], new Date(), { all: true });
   // 만들던 캐릭터는 백업에 없어서 그대로 둬요(사라진 세계의 것은 세계 줄과 같이 지워졌어요) — 고치던 캐릭터가 없어진 것만 정리
   await tx`delete from app.w_char_drafts d where d.redo_of <> '' and not exists (select 1 from app.w_characters c where c.id = d.redo_of and c.state = 'rejected' and c.owner_id = d.member_id)`;
 }
@@ -374,6 +374,6 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_room_marks", plan.w_room_marks.filter((x) => inWorld(x) && rooms.has(x.room_id as string)), "nothing");
   // 본 엔딩(W4-③) — 이번에 들인 캐릭터 · 엔딩 목록만
   await put("w_endings", plan.w_endings.filter((x) => inWorld(x) && own.has(x.character_id as string) && items.has(x.ending_id as string)).map((x) => ({ ...x, room_id: x.room_id && rooms.has(x.room_id as string) ? x.room_id : null })), "nothing");
-  await restartClock(tx, [...ids], new Date()); // 생존 게이지 · 펫은 들여놓은 때부터(W7-④)
+  await restartClock(tx, [...ids], new Date(), { all: true }); // 생존 게이지 · 펫은 들여놓은 때부터(W7-④)
   return ids;
 }

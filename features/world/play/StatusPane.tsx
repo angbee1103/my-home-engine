@@ -22,6 +22,7 @@ import styles from "./play.module.css";
 import { useBag } from "./useBag";
 import { ActBox } from "./ActBox";
 import { AilBox, ReviveBox } from "./AilBox";
+import { BodyBox } from "./BodyBox";
 import { useGmOn } from "./gmMode";
 import { useNow } from "./useNow";
 
@@ -80,6 +81,7 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
           </div>
           <ReviveBox v={v} room={room} c={c} gm={gmOn} onDone={() => void reload()} />
           <Gauges key={c.id} v={v} c={c} />
+          <BodyBox c={c} men={v.rules.bars.men.n} now={now} />
           <AilBox c={c} bag={see ? bag : null} now={now} />
           {see && bag?.pet ? (
             <p className={bagCss.petRow} data-low={bag.pet.low ? "1" : undefined} data-testid="pet-row">

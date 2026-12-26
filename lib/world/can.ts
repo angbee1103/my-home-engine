@@ -131,6 +131,7 @@ export type WorldReason =
   | "battle_paused" /** GM이 전투를 멈춤 */
   | "item_no" /** 전투에서 못 쓰는 물건 */
   | "revive_off" | "revive_busy" /** 부활을 끈 세계 · 그 방이 전투 중(Y160 — W8-①-나) */
+  | "battle_off" | "mut_none" /** 전투(체력)를 끈 세계 · 이 방에 있는 변이한 캐릭터가 아님(Y171 — W8-②-나) */
   | BagWhy; /** 가방 · 장비 · 효과의 까닭(엔진이 정해요 — lib/world/engine/types.ts) */
 export type WorldAnswer = { result: "ok" } | { result: "hidden" } | { result: "blocked"; reason: WorldReason };
 const OK: WorldAnswer = { result: "ok" };

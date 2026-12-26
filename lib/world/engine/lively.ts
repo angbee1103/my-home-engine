@@ -19,6 +19,7 @@ import type { Change, ClaimRow, Effect, FxRow, GaugeRow, GaugeUse, ItemDef, Kit,
 import { validEffect, type EffectWorld } from "./valid";
 import { fxWorld } from "./fxWorld";
 import { ailFresh, ailTurn } from "./ail";
+import { madFresh } from "./body";
 
 const H = 3_600_000;
 type No = Pick<Kit, "live">;
@@ -112,7 +113,7 @@ export function splitZero(raw: readonly unknown[], w: EffectWorld): { now: Effec
 export function liveFresh(s0: Sheet, kit: Kit): Sheet {
   const L = kit.live;
   if (!L) return s0;
-  let s = ailFresh(s0, kit); // 상태이상(W8-①-나)
+  let s = madFresh(ailFresh(s0, kit), kit); // 상태이상(W8-①-나) · 광기 증상(W8-②-나)
   for (const g of L.gauges) {
     const had = s.gauges?.[g.id];
     if (!had) {

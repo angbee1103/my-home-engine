@@ -14,7 +14,7 @@ import { UT } from "../../textBond";
 import { skillFace } from "../skills";
 import { namesIn } from "./sysDoor";
 import { battleMine } from "../../engine/battle";
-import { falls } from "../../engine/death";
+import { bodyDue } from "../../engine/body";
 import { invitesOf } from "../questView";
 import { loadBoard, lockRun, needsNotice, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
@@ -45,7 +45,7 @@ const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(W
 
 type As = { as: "gm" } | { as: "char"; id: string };
 /** 누구로 하나 — 캐릭터 번호면 그 방에 든 살아 있는 내 캐릭터(남의 캐릭터 = 없는 캐릭터) · 비우면 GM 쪽 */
-function whoOf(ctx: DoorCtx, r: RoomLock, char: string | null, act: "entry.press" | "run.answer"): As | Fail {
+export function whoOf(ctx: DoorCtx, r: RoomLock, char: string | null, act: "entry.press" | "run.answer"): As | Fail {
   const v = ctx.viewer;
   const base = { ...r.w.t, done: r.done };
   if (char === null) {
@@ -59,7 +59,7 @@ function whoOf(ctx: DoorCtx, r: RoomLock, char: string | null, act: "entry.press
 }
 
 /** 볼 때 계산 → 밀린 것이 있었으면 그것만 적고 끝(settled) · 없으면 일 */
-async function withBoard(ctx: DoorCtx, room: unknown, entry: string | null, gate: (r: RoomLock) => As | Fail | null, work: (x: Loaded2, who: As | null) => Fail | RunDone): Promise<Fail | { ok: true; data: RunDone }> {
+export async function withBoard(ctx: DoorCtx, room: unknown, entry: string | null, gate: (r: RoomLock) => As | Fail | null, work: (x: Loaded2, who: As | null) => Fail | RunDone): Promise<Fail | { ok: true; data: RunDone }> {
   if (!isIdLike(room)) return NOT_FOUND;
   const notice = await needsNotice(ctx.tx, room, entry);
   const r = await lockRun(ctx, room, notice);
@@ -127,9 +127,9 @@ export const w_entries = defineDoor<{ room: unknown }, EntryView>({
       votes: myVotes(x.b, mine.map((c) => c.id)),
       invs: x.b.sys.quest ? Object.fromEntries(mine.map((c): [string, number] => [c.id, invitesOf(x.b.sheets.get(c.id), kit).length]).filter(([, n]) => n > 0)) : {},
       due: Object.fromEntries(due.map((d) => ({ ...d, letter: mail.get(d.id) ?? 0 })).filter((d) => d.craft + d.farm + d.letter > 0).map((d) => [d.id, { craft: d.craft, farm: d.farm, letter: d.letter }])),
-      // 전투(W8-①) — 내 캐릭터의 행동 줄(고른 행동 · 총과 탄환 · 쓸 물건)은 여기로만 가요(P4) · late = 밀린 사망이 있음(화면이 볼 때 계산을 불러요)
+      // 전투(W8-①) — 내 캐릭터의 행동 줄(고른 행동 · 총과 탄환 · 쓸 물건)은 여기로만 가요(P4) · late = 밀린 사망 · 변이 · 증상이 있음(화면이 볼 때 계산을 불러요)
       battle: await withSkillText(ctx, x, battleMine(x.b, kit, mine.map((c) => c.id))),
-      late: !r.done && x.b.chars.some((c) => { const s = x.b.sheets.get(c.id); return !!s && falls(s, kit); }),
+      late: !r.done && x.b.chars.some((c) => { const s = x.b.sheets.get(c.id); return !!s && bodyDue(s, kit); }),
       dueNext: nexts.length ? new Date(Math.min(...nexts)).toISOString() : null,
     });
   },
@@ -158,7 +158,7 @@ export const w_press = defineDoor<{ room: unknown; entry: string; char: string |
     { keep: false }),
 });
 
-const ACTS = ["pick", "roll", "choose", "join", "vote", "tie", "guess", "send", "battle", "pause"] as const;
+const ACTS = ["pick", "roll", "choose", "join", "vote", "tie", "guess", "send", "battle", "pause", "yes", "drop"] as const;
 function readAct(raw: unknown): Act | null {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (!(ACTS as readonly unknown[]).includes(o.t)) return null;
@@ -175,7 +175,9 @@ function readAct(raw: unknown): Act | null {
     return a && typeof o.round === "number" && Number.isInteger(o.round) && o.round >= 1 ? { t: "battle", round: o.round, a } : null;
   }
   if (o.t === "pause") return typeof o.on === "boolean" ? { t: "pause", on: o.on } : null;
-  return { t: o.t as "roll" | "join" };
+  // 변이 전투의 [수락] · [거절](W8-②-나)
+  if (o.t === "yes") return typeof o.on === "boolean" ? { t: "yes", on: o.on } : null;
+  return { t: o.t as "roll" | "join" | "drop" };
 }
 /** 기다리는 블록에 답하기 — block = 보고 있던 블록(그사이 지나갔으면 late) · char = 답하는 내 캐릭터(GM 쪽은 비움) */
 export const w_answer = defineDoor<{ room: unknown; block: string; act: Act; char: string | null; key: unknown }, RunDone>({

@@ -358,6 +358,8 @@ export type PlayView = {
   /** 지금 전투 밖에서 회복할 수 있는 것(+ 메뉴 — W8-①). 껐으면 빈 목록 */
   heals: HealOpt[];
   /** 부활(W8-①-나) — mode = 부활 버튼(끔 · GM만 · 본인도) · hp = 부활하면 체력 · fresh = 사망한 뒤 새 캐릭터를 만들 수 있나 */
+  /** 변이 전투를 열 수 있는 세계인가(전투와 체력을 켬 — W8-②-나) */
+  fights?: boolean;
   revive: { mode: CharRules["revive"]; hp: number; fresh: boolean };
 };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
@@ -408,7 +410,11 @@ export type NewRoom = { name: string; mode: RoomMode; hidden: boolean; chars: st
  * 세계 안을 읽는 사람 모두가 보는 겉: 켠 상태의 막대 · **걸린 효과까지 더한** 지금 스탯과 특성 · 장착한 것의 이름과 그림 · 걸린 효과(수치 · 남은 길이까지).
  * **가방 · 화폐 · 장비의 남은 횟수는 여기에 없어요**(P5). end = 시간으로 끝나는 것 가운데 가장 빠른 때(화면이 그때 한 번 새로 받아요)
  */
-export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null; /** 생존 게이지(W7-④ — 켠 세계만 · 체력처럼 모두가 봐요) */ gauges?: { id: string; n: string; v: number }[]; /** 걸린 상태이상(W8-①-나 — 모두가 봐요) */ ails?: AilView[] };
+export type CharFace = { bars: Partial<Record<BarKey, number>>; stats: Scores; traits: Scores; worn: WornFace[]; fx: FxView[]; end: string | null; /** 생존 게이지(W7-④ — 켠 세계만 · 체력처럼 모두가 봐요) */ gauges?: { id: string; n: string; v: number }[]; /** 걸린 상태이상(W8-①-나 — 모두가 봐요) */ ails?: AilView[]; /** 변이 · 나온 광기 증상(W8-②-나 — 모두가 봐요) */ mut?: MutView; mads?: MadView[] };
+/** 변이 — n 변이 이름 · until 유예가 끝나는 때(진짜 시각 — 세계가 쉬는 중이면 그만큼 뒤로) · eff 변이한 동안 효과의 글 */
+export type MutView = { n: string; until: string; eff: string };
+/** 광기 증상 하나 — t 글 · left 남은 턴 · until 끝나는 때(둘 다 없으면 정신력이 돌아올 때까지) · eff 증상이 있는 동안 효과의 글 */
+export type MadView = { id: string; n: string; t: string; left: number | null; until: string | null; eff: string };
 /** 상태이상 하나 — mark 표시 글자 · lv 겹 · left 남은 턴 · until 끝나는 때 · eff 효과의 글("턴마다 체력 −2") · act 푸는 행동(보여 주는 글). 푸는 아이템은 여기에 없어요(가진 사람의 가방에서만 — Y162) */
 export type AilView = { id: string; n: string; mark: string; d: string; lv: number; left: number | null; until: string | null; eff: string; act: string };
 export type WornFace = { slot: string; at: number; n: string; pic: string | null };
@@ -443,7 +449,7 @@ export type MyTrade = { id: string; row: string; c: number; to: string; room: st
 /** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
 export type BagItem = {
   id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; d: string;
-  when: ItemWhen; aim: boolean; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
+  when: ItemWhen; aim: boolean; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; /** 변이를 푸는 약 — 변이한 사람을 골라요(W8-②-나) */ mut?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
   /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
   held: number; give: boolean;
   /** 퀘스트가 잠근 만큼(버리기 · 주기 · 교환 · 팔기 · 선물에서만 빠져요 — W6-②) · 그 퀘스트의 이름 */
@@ -671,7 +677,7 @@ export type PetView = {
 /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
 
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
-export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number; /** 사망한 사람을 고르나(부활) */ back: boolean };
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number; /** 사망한 사람을 고르나(부활) */ back: boolean; /** 변이한 사람을 고르나(변이 풀기 · 유예 늘리기 — W8-②-나) */ mut?: true };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
 export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number; /** 쓰는 때(W8-①-나 — 없으면 언제나) */ use?: SkillWhen };
 /**
@@ -684,7 +690,7 @@ export type BondView = {
   set: { name: string; max: number; upChk: number; upBat: number; upHeal: number }; stages: { n: string; at: number; d: string }[];
   others: { id: string; n: string; v: number; stage: string; open: number[] }[]; pins: string[];
   coops: { n: string; d: string; ppl: "2" | "3"; bond: number; eff: string; cnt: string; cost: string }[]; coopFrom: number | null;
-  skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; /** 이 방의 사망한 캐릭터(부활 스킬의 대상) */ downs: { id: string; n: string }[]; hpName: string } | null;
+  skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; /** 이 방의 사망한 캐릭터(부활 스킬의 대상) */ downs: { id: string; n: string }[]; /** 이 방의 변이한 캐릭터(변이를 푸는 스킬의 대상 — W8-②-나) */ muts: { id: string; n: string }[]; hpName: string } | null;
 };
 /** 뽑기 카드에서 그 사람 몫 — left = 천장까지 남은 수(천장이 없으면 null) · have = 가진 화폐 · 아이템의 글 · why = 못 뽑는 까닭 */
 export type DrawLook = { rows: { id: string; n: string; mine: boolean; left: number | null; have: string; why: WorldReason | null }[] };

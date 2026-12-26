@@ -116,10 +116,11 @@ export function cleanRunCard(kind: unknown, card: unknown): unknown {
     const c = readFlow(kind, card);
     return c && c.t === "send" ? { ...c, st: c.st === "wait" ? "void" : c.st } : null;
   }
-  // 전투 · 도주 판정(W8-① · W8-②-가): 진행 중이던 카드는 "중단"으로(도는 흐름은 백업에 없어요 — 안 그러면 누를 수 없는 전투가 진행 중으로 남아요)
-  if (kind === "battle" || kind === "hunt") {
+  // 전투 · 도주 판정 · 변이 전투 신청(W8-① · W8-②): 진행 중이던 카드는 "중단"으로(도는 흐름은 백업에 없어요 — 안 그러면 누를 수 없는 전투가 진행 중으로 남아요)
+  if (kind === "battle" || kind === "hunt" || kind === "mutask") {
     const c = readFlow(kind, card);
     if (c?.t === "battle") return { ...c, st: c.st === "wait" || c.st === "pause" ? "void" : c.st, ends: null, left: null };
+    if (c?.t === "mutask") return { ...c, st: c.st === "wait" ? "void" : c.st, ends: null };
     return c?.t === "hunt" ? { ...c, st: c.st === "wait" ? "void" : c.st, ends: null } : null;
   }
   // GM의 승인을 기다리던 부탁(W7-②): 부탁 표는 백업에 없어서 무효

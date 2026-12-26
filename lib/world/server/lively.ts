@@ -8,6 +8,7 @@ import type { FxRow, GaugeRow, GaugeUse, Kit, PetRow, Sheet } from "../engine/ty
 import type { EffectWorld } from "../engine/valid";
 import { ailDue, ailUse } from "../engine/ail";
 import { ailDefs, ailRow, seenOf } from "./ails";
+import { madDueIn, restartBody } from "./body";
 import { GAUGE, WAKE } from "../limits";
 import { readGauge, readPet, type PetDef } from "../pets";
 import { readRules } from "../rules";
@@ -57,7 +58,7 @@ export async function turnClock(tx: Tx, world: string, to: string, now: Date): P
  * 지금부터 다시 세요 — 게이지 · 펫 · 상태이상 시스템을 다시 켬 · 백업을 들여놓음(며칠 치가 한꺼번에 깎이지 않게). 값은 그대로 두고 "어디까지 셈했나"만 지금으로 옮겨요.
  * 세계의 시계는 안 건드려요(장소 효과의 머문 시간은 그대로 흘러요). 캐릭터를 번호 차례로 잠그고 고쳐요
  */
-export async function restartClock(tx: Tx, worlds: readonly string[], now: Date): Promise<void> {
+export async function restartClock(tx: Tx, worlds: readonly string[], now: Date, o: { /** 백업을 들여놓음 — 변이의 유예도(W8-②-나) */ all?: boolean } = {}): Promise<void> {
   for (const world of [...worlds].sort()) {
     const c = await readClock(tx, world, now);
     await tx`select id from app.w_characters where world_id = ${world} order by id for update`;
@@ -70,6 +71,7 @@ export async function restartClock(tx: Tx, worlds: readonly string[], now: Date)
     // 상태이상(W8-①-나) — 남은 시간은 그대로 두고 셈하던 자리만 지금으로
     await tx`
       update app.w_char_ails set until_at = until_at + (${new Date(c.flow)}::timestamptz - greatest(tick_at, auto_at)), tick_at = ${new Date(c.flow)}::timestamptz, auto_at = ${new Date(c.flow)}::timestamptz where world_id = ${world}`;
+    await restartBody(tx, world, c.flow, o.all === true);
     // 옛 백업의 "다음 스토리까지"에는 일차 수가 없어요 — 지금부터 다음 일차까지로(W7-⑥)
     await tx`update app.w_effects set day_n = ${c.dayN}::integer where world_id = ${world} and ends = 'story' and day_n is null`;
   }
@@ -170,6 +172,7 @@ export async function tickWorld(tx: Tx, world: string, now: Date): Promise<void>
       over.push(...[...new Set(held.filter((h) => ailDue([ailRow(h)], (id) => use.get(id), clock.flow)).map((h) => h.character_id as string))].filter((id) => !over.includes(id)).slice(0, WAKE.each));
     }
   }
+  if (sys.madness) over.push(...(await madDueIn(tx, world, clock.flow)).filter((id) => !over.includes(id)).slice(0, WAKE.each)); // 실제 시간이 다 된 광기 증상(W8-②-나)
   if (!sys.gauge && !sys.pet) return sendFaces(tx, (await catchUp(tx, world, over, now)).news);
   const defs = (await tx`select id, name, kind, data from app.w_list_items where world_id = ${world} and kind in ('gauge', 'pet') and (kind = 'pet' or not hidden) order by ord, name, id`) as unknown as Raw[];
   const gauges = sys.gauge ? defs.filter((d) => d.kind === "gauge").slice(0, GAUGE.max).map((d) => readGauge(d.id as string, d.name as string, d.data)) : [];

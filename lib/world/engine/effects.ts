@@ -133,8 +133,8 @@ export type PartKind = (typeof PART_KINDS)[number];
 export const PART_WHO = ["me", "tg", "sum", "hi"] as const;
 export type PartWho = (typeof PART_WHO)[number];
 
-/** 놓이는 곳: 쓰는 아이템 / 퀘스트 보상 / 스킬 / 펫 / 적 / 특성 / 장착 아이템 / 시설 / 상태이상 / 광기 / 게이지 0 / 수치 도달 / 장소 */
-export const EFFECT_CTX = ["item", "reward", "skill", "pet", "enemy", "trait", "equip", "fac", "ail", "mad", "gauge", "reach", "place"] as const;
+/** 놓이는 곳: 쓰는 아이템 / 퀘스트 보상 / 스킬 / 펫 / 적 / 특성 / 장착 아이템 / 시설 / 상태이상 / 광기 / 게이지 0 / 수치 도달 / 장소 / 변이한 동안(W8-②-나) */
+export const EFFECT_CTX = ["item", "reward", "skill", "pet", "enemy", "trait", "equip", "fac", "ail", "mad", "gauge", "reach", "place", "mut"] as const;
 export type EffectCtx = (typeof EFFECT_CTX)[number];
 
 /**
@@ -150,7 +150,7 @@ export function durationsOf(ctx: EffectCtx, k: EffectKey): DurKey[] {
   const cls = classOf(k);
   const stay = cls === "single" ? [] : (["always"] as DurKey[]);
   if (ctx === "place") return cls === "one" ? ["enter", "pturn", "phour"] : stay;
-  if (ctx === "equip" || ctx === "fac" || ctx === "trait") return cls === "one" || cls === "single" || cls === "state" ? [] : ["always"];
+  if (ctx === "equip" || ctx === "fac" || ctx === "trait" || ctx === "mut") return cls === "one" || cls === "single" || cls === "state" ? [] : ["always"];
   if (ctx === "ail" || ctx === "mad" || ctx === "gauge" || ctx === "reach") return cls === "one" ? ["now"] : stay;
   if (cls === "one") return ["now"];
   if (cls === "single") return ["next"];

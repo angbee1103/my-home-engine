@@ -163,8 +163,8 @@ describe("쓰는 창 · 겉", () => {
   it("창에는 몇 명까지 고르는지 · 아직 안 되는 효과가 든 스킬은 까닭과 함께 못 쓰고 횟수와 비용도 그대로", async () => {
     const many = await put({ ...RAW, cost: "none" });
     const soon = await put({ ...RAW, n: "강타", eff: [eff("hp", 5), eff("atk", 5, { dur: "turn", durN: 2 })], cost: "none" });
-    // 아직 안 되는 효과 — 변이(W8-②)뿐이라 창에서는 못 고르고, 저장된 줄에만 있을 수 있어요
-    await sql`update app.w_list_items set data = jsonb_set(data, '{eff,1}', ${sql.json(eff("mut_cure", 0, { parts: [] }) as never)}) where id = ${soon}`;
+    // 아직 안 되는 효과 — 펫을 고르는 줄뿐이라 창에서는 못 고르고, 저장된 줄에만 있을 수 있어요
+    await sql`update app.w_list_items set data = jsonb_set(data, '{eff,1}', ${sql.json(eff("hp", 5, { tg: "pet" }) as never)}) where id = ${soon}`;
     const bat = await put({ ...RAW, n: "결전", eff: [eff("hp", 5)], cnt: "bat", cost: "none" });
     const list = (await bond()).skill!.list;
     const of = (id: string) => list.find((k) => k.id === id)!;

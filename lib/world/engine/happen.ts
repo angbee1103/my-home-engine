@@ -11,6 +11,7 @@ import { BAR, BAG, DAY_EDGE } from "../limits";
 import { applyEffects, bondAmt, effectLater } from "./apply";
 import { bondAll, bondLines, bondOn, bondWith, type BondChange } from "./bond";
 import { AT } from "../textAil";
+import { BDT } from "../textBody";
 import { UT } from "../textBond";
 import { learn } from "./know";
 import { givePet, petName } from "./lively";
@@ -478,6 +479,7 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
       if (c.t === "bond") return ""; // 두 사람의 일이라 따로 한 줄(bondLine — W7-⑤)
       if (c.t === "ail") return AT.change(c.n, c.how, c.lv);
       if (c.t === "revive") return AT.revived(c.to);
+      if (c.t === "mut") return c.how === "cure" ? BDT.cured(c.n) : BDT.delayed(c.left);
       if (c.t === "foe") return c.text;
       if (c.t === "recipe") return KT.learn(c.n);
       if (c.t === "gauge") return `${c.n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;

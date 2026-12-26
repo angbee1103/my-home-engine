@@ -91,7 +91,7 @@ export function SkillSetDialog({ c, raw, onClose }: { c: CharView; raw: SkillRaw
   const [dirty, setDirty] = useState(false);
   const put = (i: number, o: Partial<Line>) => (setDirty(true), setEff((a) => a.map((x, j) => (j === i ? { ...x, ...o } : x))));
   const set = (o: Partial<typeof use>) => (setDirty(true), setUse((x) => ({ ...x, ...o })));
-  const w: EffectWorld = { stats: c.rules.stats, traits: c.rules.traits, bars: c.rules.bars, has: { gauge: (id) => gauges.some((g) => g.id === id), ail: (id) => ails.some((a) => a.id === id) }, ...(got && { revive: got.revive, crit: got.crit, ails: got.ails !== null }) };
+  const w: EffectWorld = { stats: c.rules.stats, traits: c.rules.traits, bars: c.rules.bars, has: { gauge: (id) => gauges.some((g) => g.id === id), ail: (id) => ails.some((a) => a.id === id) }, ...(got && { revive: got.revive, mutates: got.mut, crit: got.crit, ails: got.ails !== null }) };
   const keys = EFFECT_KEYS.filter((k) => skillFits(k) && !effectOff(k, w) && durationsOf("skill", k).length && (groupOf(k) !== "live" || pickOf(k) !== "gauge" || gauges.length) && (pickOf(k) !== "ail" || ails.length));
   // 효과를 바꾸면 그 효과에 맞는 처음 값으로
   const kindTo = (i: number, k: string) => {

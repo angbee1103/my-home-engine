@@ -13,6 +13,7 @@ import { Icon } from "@/components/icons/Icon";
 import type { BattleCard, BLine } from "@/lib/world/battleCard";
 import type { Act } from "@/lib/world/engine/run";
 import { FT } from "@/lib/world/textBattle";
+import { BDT } from "@/lib/world/textBody";
 import type { MsgLine, PlayRoom } from "@/lib/world/types";
 import type { CardWho } from "./RunCards";
 import { useLeftMs } from "./FlowCards";
@@ -52,7 +53,7 @@ const Bar = ({ v, max, foe }: { v: number; max: number; foe?: boolean }) => (
 export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
   const live = c.st === "wait" || c.st === "pause";
   const bt = who.bt && who.bt.round === c.round && who.bt.block === c.block && live ? who.bt : null;
-  const canAim = !!bt?.view.mine.some((m) => !m.out);
+  const canAim = !!bt?.view.mine.some((m) => !m.out && !m.side); // 변이한 캐릭터는 행동 줄에서 상대를 골라요(W8-②-나)
   const tag = c.st === "wait" ? T.live : c.st === "pause" ? T.paused : c.st === "over" ? `${FT.endOf(c.end ? FT.end[c.end] : "")}` : c.st === "void" ? T.void : T.over;
   const inN = c.party.filter((p) => p.st === "in").length;
   const all = c.party.filter((p) => p.st === "in" || p.st === "think").length;
@@ -72,16 +73,18 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
           {canAim ? <p className={styles.rmu}>{T.hint}</p> : null}
           <div className={css.grid} role="group" aria-label={T.foe}>
             {c.foes.map((f) => {
-              const dead = f.hp <= 0;
+              const dead = f.hp <= 0 || f.off === true;
               const on = bt?.aim === f.id;
               const body = (
                 <>
                   {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={16 / 9} className={css.pic} /> : null}
                   <b>{f.n}</b>
+                  {f.mut ? <em data-testid="battle-mut">{BDT.tag(f.mut)}</em> : null}
                   <AilMarks list={f.ails ?? []} />
                   <Bar v={f.hp} max={f.max} foe />
-                  <small>{dead ? T.foeDown : T.hp(f.hp, f.max)}</small>
+                  <small>{f.off ? T.st.gone : dead ? T.foeDown : T.hp(f.hp, f.max)}</small>
                   <small>{T.atk(f.atk, f.atkN)}</small>
+                  {f.pet ? <small data-testid="battle-pet">{T.pet(f.pet.n, f.pet.hp, f.pet.max)}</small> : null}
                   {f.fx?.map((t, i) => <small key={i}>{t}</small>)}
                 </>
               );
@@ -90,7 +93,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
                   {body}
                 </button>
               ) : (
-                <div key={f.id} className={css.foe} data-k="bfo" data-dead={dead ? "1" : undefined} data-testid={`battle-foe-${f.id}`}>
+                <div key={f.id} className={css.foe} data-k="bfo" data-dead={dead ? "1" : undefined} data-me={who.mine.some((m) => m.id === f.ch) ? "1" : undefined} data-testid={`battle-foe-${f.id}`}>
                   {body}
                 </div>
               );
@@ -100,6 +103,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
             {c.party.map((p) => (
               <div key={p.id} className={css.ally} data-k="bpa" data-st={p.st} data-me={who.mine.some((m) => m.id === p.id) ? "1" : undefined} data-testid={`battle-ally-${p.id}`}>
                 <b>{p.n}</b>
+                {p.mut ? <small>{BDT.tag(p.mut)}</small> : null}
                 <AilMarks list={p.ails ?? []} />
                 {p.bars.map((b) => (
                   <span key={b.k}>

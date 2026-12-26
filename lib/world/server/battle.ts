@@ -2,7 +2,8 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
 import { fighting, type Board, type Run } from "../engine/run";
-import { falls, die } from "../engine/death";
+import { die } from "../engine/death";
+import { bodyStep } from "../engine/body";
 import type { Kit, Sheet } from "../engine/types";
 import { combatSetOf } from "../battleSet";
 import { readEnemy, type EnemyDef } from "../enemies";
@@ -40,20 +41,24 @@ export async function anyFighting(tx: Tx, room: string, chars: readonly string[]
 }
 export const fightingNow = (b: Board, chars: readonly string[]): boolean => { const l = fighting(b.run); return chars.some((c) => l.includes(c)); };
 
-/** 가방 · 상태창의 문에서 체력이 0이 된 캐릭터 — 그 자리에서 사망 · 방에 한 줄(판이 있는 문은 엔진이 해요) */
+/** 가방 · 상태창의 문에서 막대가 바뀐 캐릭터의 몸 상태 — 닿은 수치의 문구 · 광기 증상 · 변이(W8-②-나) · 사망. 방에 한 줄씩(판이 있는 문은 엔진이 해요) */
 export async function fallIn(ctx: DoorCtx, room: { id: string; chars: readonly string[] } | undefined, after: Map<string, Sheet>, kit: Kit): Promise<void> {
   if (!room) return;
   for (const [id, s] of after) {
-    if (!room.chars.includes(id) || !falls(s, kit)) continue;
-    after.set(id, die(s));
+    if (!room.chars.includes(id) || !s.alive) continue;
+    const got = bodyStep(s, kit);
+    if (got.s !== s) after.set(id, got.s);
+    for (const text of got.lines) await addLine(ctx.tx, room.id, ctx.now, { kind: "sys", by: null, text, scope: "room", to: [] });
+    if (!got.died) continue;
+    after.set(id, die(got.s));
     await addLine(ctx.tx, room.id, ctx.now, { kind: "sys", by: null, text: FT.dead(s.name), scope: "room", to: [] });
   }
 }
 /** 몸 상태가 바뀐 것만 적어요 — 사망하면 걸어 둔 교환 · 부탁은 저절로 취소(D6b 18장) */
 export async function saveBody(tx: Tx, was: Sheet | undefined, s: Sheet, now: Date): Promise<void> {
-  if (!was || was.alive === s.alive) return;
-  await tx`update app.w_characters set body = ${s.alive ? "ok" : "dead"}, updated_at = ${now}::timestamptz where id = ${s.id} and owner_id is not null`;
-  if (!s.alive) await voidWaits(tx, { chars: [s.id] }, now);
+  if (!was || (was.alive === s.alive && !was.mut === !s.mut)) return;
+  await tx`update app.w_characters set body = ${!s.alive ? "dead" : s.mut ? "mutated" : "ok"}, updated_at = ${now}::timestamptz where id = ${s.id} and owner_id is not null`;
+  if (!s.alive && was.alive) await voidWaits(tx, { chars: [s.id] }, now);
 }
 
 /** 라운드가 끝나기 2분 전 — 시간이 그보다 짧거나 멈춰 있으면 없어요 */

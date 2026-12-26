@@ -3,6 +3,7 @@ import { RULE_LIMITS } from "../limits";
 import type { BarKey } from "../keys";
 import { ALL_GAUGES, classOf, isFoe, slowPct, unitOf, type EffectCtx, type EffectKey } from "./effects";
 import { afflict, cureAil } from "./ail";
+import { cureMut, delayMut } from "./body";
 import { revive } from "./death";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
@@ -12,11 +13,11 @@ import { moveFavor } from "./mpc";
 import { bondAll, bondOf, bondOn, bondWith } from "./bond";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
-/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤ · 상태이상 둘 · 부활 = W8-①-나) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond", "ail_add", "ail_cure", "revive"];
+/** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤ · 상태이상 둘 · 부활 = W8-①-나 · 변이 둘 = W8-②-나) */
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond", "ail_add", "ail_cure", "revive", "mut_cure", "mut_delay"];
 /** 적에게만 되는 한 번짜리(전투의 라운드 안에서 — engine/foe.ts) */
 const FOE_NOW: readonly EffectKey[] = ["hp", "aoe", "foe_ail", "pet_atk"];
-/** 아직 이 엔진이 못 하는 효과 — 변이 둘(W8-②) · 정보 · 핸드아웃(W10-①) · 대상 "펫". 적이 대상인 것은 전투 안에서만 되고, 그 밖의 자리에서는 아무에게도 안 가요 */
+/** 아직 이 엔진이 못 하는 효과 — 정보 · 핸드아웃(W10-①) · 대상 "펫". 적이 대상인 것은 전투 안에서만 되고, 그 밖의 자리에서는 아무에게도 안 가요 */
 export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !(isFoe(e.tg) ? FOE_NOW : NOW_OK).includes(e.k)) || e.tg === "pet";
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
@@ -102,7 +103,8 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
       // 적에게(W8-①-나) — 전투의 라운드 안에서만. 쓰는 사람의 조건을 지금 봐요
       const me = now.get(cast.me);
       if (!kit.bat || !me?.alive || !condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
-      const got = kit.bat.foe(e, me);
+      const got = kit.bat.foe(e, me, now);
+      for (const [id, s] of got.put ?? []) now.set(id, s);
       if (got.s) now.set(cast.me, got.s);
       changes.push(...got.texts.map((text): Change => ({ t: "foe", who: cast.me, text })));
       continue;
@@ -139,6 +141,14 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
           if (!got) continue;
           now.set(id, got.s);
           changes.push(got.ch);
+          continue;
+        }
+        if (e.k === "mut_cure" || e.k === "mut_delay") {
+          // 변이 풀기 · 유예 늘리기(W8-②-나) — 변이하지 않은 사람 · 유예가 끝난 사람이면 바뀐 것 없음
+          const got = e.k === "mut_cure" ? cureMut(t, kit) : delayMut(t, kit, amt);
+          if (!got) continue;
+          now.set(id, got.s);
+          changes.push(...got.ch);
           continue;
         }
         if (e.k === "favor") {

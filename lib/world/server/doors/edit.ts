@@ -14,7 +14,9 @@ import { worldCan } from "../../can";
 import { designDefault, readDesign } from "../../design";
 import { readIntroFit, readPicFit } from "../../fit";
 import { FIELD_KEYS, checkField, readSysPic, sameValue, worldName, worldNameKey, worldOne } from "../../input";
-import { WORLD_APPROVE_0, WORLD_STATUS, type WorldStatus } from "../../keys";
+import { fxWorldOf } from "../../engine/fxWorld";
+import { validEffect } from "../../engine/valid";
+import { BARS, WORLD_APPROVE_0, WORLD_STATUS, type WorldStatus } from "../../keys";
 import { WORLD_LIMITS } from "../../limits";
 import type { WorldFieldKey, WorldFields, WorldSaved } from "../../types";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw, type WorldLine } from "../common";
@@ -202,6 +204,8 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
         if (!rulesFit(after)) return invalid("total");
         if (chars.any && lockedChange(before, after)) return stop("rules_locked");
         if (rules.includes("bag") && bagShort(after.bag, await bagHeld(tx, w.id))) return stop("bag_held");
+        // 변이한 동안 효과(W8-②-나) — 이 세계에 맞는 것만(스킬 · 아이템의 효과와 같은 검사)
+        if (rules.includes("bars") && BARS.some((k) => after.bars[k].on && after.bars[k].end === "mut" && after.bars[k].mutE.some((e) => !validEffect(e, { ctx: "mut", save: true }, fxWorldOf(after)).ok))) return invalid("bars");
         // 시작 아이템은 이 세계의 아이템만(숨긴 것도 이미 고른 것은 그대로 둘 수 있어요)
         if (rules.includes("items") && after.items.length) {
           const have = (await tx`select id from app.w_list_items where world_id = ${w.id} and kind = 'item' and id = any(${after.items.map((x) => x.item)})`) as unknown as Raw[];
@@ -284,7 +288,7 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 생존 게이지 · 펫 · 상태이상을 다시 켰으면 지금부터 세요 — 꺼 둔 며칠 치가 한꺼번에 깎이지 않게(W7-④)
       if (change.includes("sys")) {
         const [was, now] = [readSys(obj(p?.rules).sys), readSys(next.sys)];
-        if ((now.gauge && !was.gauge) || (now.pet && !was.pet) || (now.ailment && !was.ailment)) await restartClock(tx, [w.id], ctx.now);
+        if ((now.gauge && !was.gauge) || (now.pet && !was.pet) || (now.ailment && !was.ailment) || (now.madness && !was.madness)) await restartClock(tx, [w.id], ctx.now);
       }
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);

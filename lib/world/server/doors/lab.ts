@@ -30,6 +30,7 @@ import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
 import { labBody } from "../labBody";
+import { labMut } from "../labMut";
 import { labHunt, tieHunt } from "../labHunt";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
@@ -154,13 +155,15 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       for (const [id, s] of l.now) {
         if (op === "turn") after.set(id, turnOver(s, l.w.kit));
         else if (op === "hour")
-          after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })), ...(s.ails ? { ails: s.ails.map((a) => ({ ...a, until: a.until === null ? null : a.until - HOUR, t: a.t - HOUR, a: a.a - HOUR })) } : {}) }, now.getTime()));
+          after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })), ...(s.ails ? { ails: s.ails.map((a) => ({ ...a, until: a.until === null ? null : a.until - HOUR, t: a.t - HOUR, a: a.a - HOUR })) } : {}),
+            // 변이의 유예 · 실제 N시간인 광기 증상(W8-②-나)
+            ...(s.mut ? { mut: { ...s.mut, from: s.mut.from - HOUR, until: s.mut.until - HOUR } } : {}), ...(s.mads ? { mads: s.mads.map((m) => ({ ...m, from: m.from - HOUR, until: m.until === null ? null : m.until - HOUR })) } : {}) }, now.getTime()));
         else after.set(id, begin(s, l.w.kit));
       }
       if (op === "reset") {
         await dropStates(tx, ids, now);
         // 사망한 캐릭터도 처음 상태로
-        await tx`update app.w_characters set body = 'ok' where id = any(${ids}) and body = 'dead'`;
+        await tx`update app.w_characters set body = 'ok' where id = any(${ids}) and body in ('dead', 'mutated')`;
         // 이 방의 제한시간도(W4-③ — 시계는 방마다 하나) · 시작 카드는 "끝난 진행"으로(카드만 "도는 중"으로 남지 않게 — D11-review-4 3장 ⑥)
         await voidTimers(tx, { room: r.id }, now);
       }
@@ -260,7 +263,7 @@ async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", cha
   // 상태이상 · 부활 · 전투 스킬(W8-①-나)
   const body = await labBody(tx, now, world, room, { stat, gauze: fight.item("gauze") });
   // 추적자 · 드롭(W8-②-가)
-  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...body, ...(await labHunt(tx, now, world, { stat, gauze: fight.item("gauze") }))];
+  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...body, ...(await labHunt(tx, now, world, { stat, gauze: fight.item("gauze") })), ...(await labMut(tx, now, world, { stat }))]; // 끝은 변이 · 광기 · 도달(W8-②-나)
   for (const [i, e] of list.entries())
     await tx`
       insert into app.w_entries (id, world_id, place_id, name, kind, ord, data, created_at, updated_at)
