@@ -150,6 +150,8 @@ async function setup(seed: number): Promise<void> {
   await sql`insert into app.w_room_marks (room_id, world_id, visited) values (${R.open}, ${W.guest}, ${[pl.here]}) on conflict (room_id) do update set visited = excluded.visited`;
   const flow = makeFlow(seed, { palette: PAL, minSecs: MIN_SECS });
   await sql`insert into app.w_entries (id, world_id, place_id, name, kind, ord, data) values (${ENTRY}, ${W.guest}, null, '무작위', 'act', 1, ${sql.json(flow.data as never)})`;
+  // 지금 있는 방 = 이 방 — 하나는 다른 방(r-duo)에도 들어 있는데 메모리 판은 그 방을 몰라요. 정해 두지 않으면 같이 하는 퀘스트의 줄이 "가장 나중에 들어간 방"으로 가요(씨앗 9177)
+  await sql`update app.w_char_state set at_room = ${R.open} where character_id in (select character_id from app.w_room_chars where room_id = ${R.open}) and at_room is null`;
 }
 
 /** 그 방의 판을 진짜 싣는 함수로(잠그지 않고) — 메모리 판의 처음 모습 · 요청마다 견줄 모습 */
