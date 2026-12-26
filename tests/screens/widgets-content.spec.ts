@@ -202,6 +202,40 @@ test.describe("D-day(PC)", () => {
   });
 });
 
+/** 디데이 숫자가 한 줄이고 자기 칸 안에 있나 — 넘친 것의 글을 돌려줘요 */
+const badNums = (page: Page) =>
+  page.locator(DDAY).evaluate((w) =>
+    [...w.querySelectorAll<HTMLElement>('[data-testid="dday-num"]')].flatMap((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top / 10)));
+      const cell = e.closest<HTMLElement>("[data-cell]")!;
+      const css = getComputedStyle(cell);
+      const right = cell.getBoundingClientRect().right - parseFloat(css.paddingRight);
+      const lines = e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight);
+      return lines > 1.5 || tops.size > 2 || r.getBoundingClientRect().right > right + 1 ? [`${e.textContent} ${Math.round(r.getBoundingClientRect().right - right)} ${lines.toFixed(1)}줄`] : [];
+    }),
+  );
+/** 2035년으로 — 디데이가 모두 네 자리가 돼요 */
+const FAR = new Date("2035-02-01T03:00:00Z");
+
+test("디데이 숫자가 네 자리여도 한 줄 — 모양 셋(PC) · 쌓인 모바일", async ({ page }, info) => {
+  await page.clock.setFixedTime(FAR);
+  await page.goto("/");
+  await become(page, "주인");
+  const d = page.locator(DDAY);
+  await expect(d.getByTestId("dday-num").first()).toHaveText(/^\d{4}$/);
+  expect(await badNums(page)).toEqual([]);
+  if (info.project.name !== "pc") return;
+  await openDrawer(page);
+  await openCfg(page, DDAY, "레이아웃·크기");
+  for (const name of ["세로 목록", "한 장씩"]) {
+    await page.getByRole("radio", { name }).click();
+    await expect(d.getByTestId("dday-num").first()).toContainText(/\d{4}/);
+    expect(await badNums(page), name).toEqual([]);
+  }
+});
+
 test.describe("모바일 홈", () => {
   test.beforeEach(({}, info) => mobileOnly(info));
 

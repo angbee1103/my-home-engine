@@ -44,6 +44,8 @@ textarea.ti {
   line-height: 0.86;
   font-variant-numeric: tabular-nums;
   display: block;
+  /* 숫자는 줄을 안 바꿔요 — 길어지면(네 자리 · "일째") 아래의 min()으로 칸에 맞게 작아져요. --em = 글의 폭(DdayBody) */
+  white-space: nowrap;
 }
 
 .pre,
@@ -185,7 +187,7 @@ textarea.ti {
 }
 
 .wb[data-narrow="1"] .rnum {
-  font-size: 34cqw;
+  font-size: min(34cqw, 84cqw / var(--em, 1.8));
 }
 
 .wb[data-narrow="1"] .rw .nm {
@@ -213,7 +215,7 @@ textarea.ti {
 }
 
 .rnum {
-  font-size: 13.6cqw;
+  font-size: min(13.6cqw, 24.5cqw / var(--em, 1.8));
   margin-top: 1.2cqw;
 }
 
@@ -285,7 +287,7 @@ textarea.ti {
 .lnum {
   font-weight: 300;
   letter-spacing: -0.055em;
-  font-size: 21cqw;
+  font-size: min(21cqw, 78cqw / var(--em, 1.8));
   line-height: 0.9;
   margin-top: 5cqw;
 }
@@ -426,7 +428,7 @@ textarea.ti {
 }
 
 .pnum {
-  font-size: 30cqw;
+  font-size: min(30cqw, 54cqw / var(--em, 1.8));
 }
 
 /* 좁은 위젯(모바일 홈의 반 칸 등) — 추가 단추는 + 그림만(이름은 화면 읽기 도구에) */
