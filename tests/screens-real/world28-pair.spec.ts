@@ -14,7 +14,6 @@ const GM = "chestnut";
 const M2 = "ginkgo";
 const CO = "acorn";
 const phone = { width: 390, height: 844 };
-const RT = `http://127.0.0.1:${process.env.FAKE_RT_PORT ?? 54399}`;
 const LOOKS = [["modern", "light"], ["sf", "teal"], ["gothic", "wine"], ["retro", "beige"]] as const;
 const shot = async (page: Page, name: string) => {
   if (!process.env.SHOTS) return;
