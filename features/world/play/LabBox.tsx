@@ -6,6 +6,7 @@ import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { bgmSource } from "@/lib/media/youtube";
 import { w_lab, w_lab_bgm } from "@/lib/world/data";
+import { LAB_MAD_PICKS, type LabMadPick } from "@/lib/world/labMut";
 import { HAPPEN } from "@/lib/world/limits";
 import { HT } from "@/lib/world/textHappen";
 import { whyText } from "@/lib/world/text";
@@ -38,11 +39,20 @@ export function LabBox({ world, room, c, onDone }: { world: string; room: PlayRo
     // 연습 진입 · 플래그 · 가방이 바뀌면 진입 버튼 줄도 새로 받아요(연습 단추는 대화 줄을 안 남겨서 줄 모양으로는 못 알아채요)
     await Promise.all([onDone(), qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && (q.queryKey[2] === "w_entries" || q.queryKey[2] === "w_places" || q.queryKey[2] === "w_craft" || q.queryKey[2] === "w_farm" || q.queryKey[2] === "w_base" || q.queryKey[2] === "w_store" || q.queryKey[2] === "w_pet") }).catch(() => undefined)]);
     setBusy(false);
-    toast.show(r?.ok ? L.did[op] : whyText(r && !r.ok ? r.reason : undefined, BT.fail));
+    toast.show(r?.ok ? (op === "turn" || op === "hour" || op === "reset" || op === "claim" ? L.toOne(c.name, L.did[op]) : L.did[op]) : whyText(r && !r.ok ? r.reason : undefined, BT.fail));
+  };
+  // [광기 증상 고르기] — 넷 가운데 무작위라 보고 싶은 증상이 안 나올 때(W8-②-나 확인 2026-12-27)
+  const pickMad = async (k: LabMadPick) => {
+    setBusy(true);
+    const r = await w_lab(room.id, "mad", k).catch(() => null);
+    await onDone();
+    setBusy(false);
+    toast.show(!r?.ok ? whyText(r && !r.ok ? r.reason : undefined, BT.fail) : !r.data.n ? L.mad.none : k === "any" ? L.mad.any : L.mad.did(L.mad.pick[k]));
   };
   return (
     <section className={bagCss.lab} data-testid="lab" aria-label={L.head}>
       <p>{L.head}</p>
+      <p data-testid="lab-who">{L.who(c.name)}</p>
       {ask ? (
         <>
           <p>{L.resetAsk(c.name)}</p>
@@ -86,6 +96,14 @@ export function LabBox({ world, room, c, onDone }: { world: string; room: PlayRo
           </Button>
         </div>
       )}
+      <p>{L.mad.head}</p>
+      <div className={bagCss.acts}>
+        {LAB_MAD_PICKS.map((k) => (
+          <Button key={k} data-k="btn" disabled={busy} onClick={() => void pickMad(k)} data-testid={`lab-mad-${k}`}>
+            {L.mad.pick[k]}
+          </Button>
+        ))}
+      </div>
       <label className={bagCss.labSong}>
         <span>{HT.lab.song}</span>
         <input

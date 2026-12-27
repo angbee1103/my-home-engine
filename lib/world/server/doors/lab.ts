@@ -30,7 +30,8 @@ import { lockInOrder } from "../once";
 import { lockRoom } from "../rooms";
 import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../labBlocks";
 import { labBody } from "../labBody";
-import { labMut } from "../labMut";
+import { labMadPick, labMut } from "../labMut";
+import { isMadPick, madReady } from "../../labMut";
 import { labHunt, tieHunt } from "../labHunt";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
@@ -44,6 +45,7 @@ import { dropStates, loadSheets, saveSheets } from "../sheet";
 /**
  * 시스템 연습실의 버튼(W3-① · 28 문서 8-2) — **시험용 홈의 GM 쪽만**. 진짜 홈에서는 이 문이 없는 것과 같은 답이에요(labOn).
  * give = 연습 물건을 세계에 넣고(한 번) 이 방의 캐릭터 모두에게 한 벌씩 / turn · hour = 한 턴 · 한 시간 보내기 / reset = 처음 상태로
+ * mad = 광기 고르기(W8-②-나 확인): 셋째 칸의 증상만 뽑히게 하고, 이 방 모두의 증상을 비우고 정신력을 뽑는 수치 바로 위로
  * claim = 그 캐릭터의 가방 빈칸을 돌멩이로 채우고 보상을 엔진처럼 줘요(못 들어간 것은 〈받을 것〉 · 그 캐릭터에게만 한 줄 — W3-②)
  * blocks = 블록 연습실 열기(W4-①): 연습 플래그 둘 · 연습 진입을 그 세계에 놓아요(다시 누르면 연습 진입만 새로) / flag = 연습 플래그 켜기 · 끄기(세계 것 + 그 캐릭터 것)
  */
@@ -86,7 +88,7 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
   input: (args) => {
     // 큰 세계 재기의 300곳 판은 셋째 칸에 LAB_BIG_300_ARG(W5-③-나)
     const char = args[2] ?? null;
-    return (OPS as readonly unknown[]).includes(args[1]) && (char === null || isIdLike(char) || (args[1] === "bigworld" && char === LAB_BIG_300_ARG)) ? { ok: true, value: { room: args[0], op: args[1] as LabOp, char, key: args[3] } } : { ok: false, fail: invalid("op") };
+    return (OPS as readonly unknown[]).includes(args[1]) && (char === null || isIdLike(char) || (args[1] === "bigworld" && char === LAB_BIG_300_ARG)) && (args[1] !== "mad" || isMadPick(char)) ? { ok: true, value: { room: args[0], op: args[1] as LabOp, char, key: args[3] } } : { ok: false, fail: invalid("op") };
   },
   run: async (ctx, { room, op, char, key }) => {
     if (!labOn()) return NOT_FOUND;
@@ -103,12 +105,14 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
         return done({ n });
       }
       if (op === "bigworld") return done({ n: await labBigOp(ctx, r.w.id, r.id, char === LAB_BIG_300_ARG) });
-      const ids = r.chars.filter((c) => c.owner !== null && (op === "give" ? c.body !== "dead" : c.id === char)).map((c) => c.id);
+      const ids = r.chars.filter((c) => c.owner !== null && (op === "give" || op === "mad" ? c.body !== "dead" : c.id === char)).map((c) => c.id);
       if (!ids.length) return done({ n: 0 });
       await lockInOrder(tx, { chars: ids });
       const items = op === "give" || op === "claim" ? await fill(ctx, r.w.id) : [];
+      if (op === "mad" && !(await labMadPick(tx, now, r.w.id, isMadPick(char) ? char : "any"))) return done({ n: 0 });
       const l = await loadSheets(tx, r.w.id, ids, now);
       const after = new Map<string, Sheet>(l.now);
+      if (op === "mad" && !l.w.kit.mind?.on) return done({ n: 0 });
       if (op === "give") {
         // 방금 넣은 물건은 아직 아무도 안 가져서 따로 읽어요
         const rows = (await tx`select id, name, data from app.w_list_items where id = any(${items.map((x) => x.id)})`) as unknown as Raw[];
@@ -154,6 +158,10 @@ export const w_lab = defineDoor<{ room: unknown; op: LabOp; char: string | null;
       }
       for (const [id, s] of l.now) {
         if (op === "turn") after.set(id, turnOver(s, l.w.kit));
+        else if (op === "mad") {
+          const bars = { ...s.bars, men: madReady(l.w.kit.mind!.set) };
+          after.set(id, { ...s, bars, chk: bars, mads: [] });
+        }
         else if (op === "hour")
           after.set(id, tidy({ ...s, bag: s.bag.map((b) => ({ ...b, until: b.until === null ? null : b.until - HOUR })), fx: s.fx.map((f) => ({ ...f, until: f.until === null ? null : f.until - HOUR })), ...(s.ails ? { ails: s.ails.map((a) => ({ ...a, until: a.until === null ? null : a.until - HOUR, t: a.t - HOUR, a: a.a - HOUR })) } : {}),
             // 변이의 유예 · 실제 N시간인 광기 증상(W8-②-나)

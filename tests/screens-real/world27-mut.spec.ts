@@ -207,6 +207,22 @@ test("광기: 정신력이 30 이하로 내려가면 증상 · 정신력 50 문�
   await pressChip(c.page, "수치 되돌리기");
   await reset(g.page, "새벽");
   await expect(status(c.page).getByTestId("mads")).toHaveCount(0);
+  // 연습 칸에서 증상 고르기 → 한 번 누르면 그 증상만 → 한 시간 보내기로 줄고 사라짐
+  await open(g.page);
+  await status(g.page).getByTestId("lab-mad-echo").click();
+  await expect(g.page.getByText("이제 〈환청 · 2시간〉만 나와요", { exact: false })).toBeVisible();
+  await status(g.page).getByTestId("lab-mad-echo").scrollIntoViewIfNeeded();
+  await shot(g.page, "04-mad-pick");
+  await pressChip(c.page, "광기 · 정신력 40 깎기");
+  await expect(status(c.page).getByTestId("mads")).toContainText(/환청.*(2시간|1시간 5\d분) 남음/s);
+  await status(g.page).getByTestId("member").filter({ hasText: "새벽" }).getByTestId("member-go").click();
+  await expect(status(g.page).getByTestId("lab-who")).toContainText("지금 보고 있는 새벽에게만");
+  await status(g.page).getByTestId("lab-hour").click();
+  await expect(g.page.getByText("새벽 — 한 시간이 지났어요")).toBeVisible();
+  await expect(status(c.page).getByTestId("mads")).toContainText(/(1시간|5\d분) 남음/);
+  await status(g.page).getByTestId("lab-mad-any").click();
+  await expect(status(c.page).getByTestId("mads")).toHaveCount(0);
+  await reset(g.page, "새벽");
   for (const x of [m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 

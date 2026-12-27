@@ -3,7 +3,7 @@ import type { Tx } from "@/lib/server/db";
 import { newId } from "@/lib/server/ids";
 import { worldNameKey } from "../input";
 import type { LabEntry } from "../labBlocks";
-import { LAB_MAD_SET, labMads, labMutEnd, labMutEntries, labMutMeds, labReaches, type LabMutMed } from "../labMut";
+import { LAB_MAD_SET, type LabMadPick, labMads, labMutEnd, labMutEntries, labMutMeds, labReaches, type LabMutMed } from "../labMut";
 import { readRules } from "../rules";
 import type { Raw } from "./common";
 
@@ -30,4 +30,13 @@ export async function labMut(tx: Tx, now: Date, world: string, x: { stat: string
   const meds = new Map<LabMutMed, string>();
   for (const [i, m] of labMutMeds().entries()) meds.set(m.key, await put("item", m.key, m.name, m.data, 230 + i));
   return labMutEntries((k) => meds.get(k) ?? "", `${newId().slice(0, 8)}-`);
+}
+
+/** [광기 고르기] — 연습 광기 넷 가운데 고른 것만 뽑히게 나머지를 숨겨요(any = 넷 다). 놓인 연습 광기의 수를 돌려줘요(0 = 아직 [블록 연습실 열기] 전) */
+export async function labMadPick(tx: Tx, now: Date, world: string, pick: LabMadPick): Promise<number> {
+  const keys = labMads("s1").map((m) => m.key);
+  const rows = await tx`
+    update app.w_list_items set hidden = (${pick} <> 'any' and data ->> 'lab_key' <> ${pick}), updated_at = ${now}::timestamptz
+     where world_id = ${world} and kind = 'madness' and owner_char is null and data ->> 'lab_key' = any(${keys}) returning id`;
+  return rows.length;
 }

@@ -464,7 +464,7 @@ export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간�
 /** (GM) 세계 설정에서 고르는 아이템 한 줄 */
 export type ItemPick = { id: string; n: string; cat: string };
 /** places = 장소 연습실 열기(W5-①) */
-export type LabOp = "give" | "turn" | "hour" | "reset" | "claim" | "blocks" | "flag" | "places" | "bigworld" | "ripe";
+export type LabOp = "give" | "turn" | "hour" | "reset" | "claim" | "blocks" | "flag" | "places" | "bigworld" | "ripe" | "mad";
 
 /**
  * 방의 진입 버튼 줄(W4-① · w_entries) — chips = 내 캐릭터마다 누를 수 있는 겉(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구뿐 — P2) ·

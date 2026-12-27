@@ -22,6 +22,12 @@ export function labMads(stat: string): { key: string; name: string; data: Raw }[
     { key: "haze", name: "기억 흐림", data: { t: "방금 지나온 길이 떠오르지 않아요.", dur: "hour", durN: 1, eff: [] } },
   ];
 }
+/** [광기 고르기](확인에서 더함 2026-12-27) — 넷 가운데 하나만 나오게 · any = 다시 무작위. w_lab의 셋째 칸에 그대로 실어요 */
+export const LAB_MAD_PICKS = ["any", "echo", "haze", "fear", "wake"] as const;
+export type LabMadPick = (typeof LAB_MAD_PICKS)[number];
+export const isMadPick = (x: unknown): x is LabMadPick => (LAB_MAD_PICKS as readonly unknown[]).includes(x);
+/** 〈광기 · 정신력 40 깎기〉 한 번에 증상이 딱 하나 나오는 정신력 — 뽑는 수치 바로 위로(0에는 안 닿게 · "0이 될 때"만인 세계는 한 번에 0) */
+export const madReady = (set: { when: string; n: number }): number => (set.when === "zero" ? 40 : Math.min(100, set.n + 30));
 /** 도달 문구 셋 — 이어지는 효과 · 글만 · 한 번 바뀌는 효과 */
 export function labReaches(stat: string): { key: string; name: string; data: Raw & { bar: BarKey } }[] {
   return [

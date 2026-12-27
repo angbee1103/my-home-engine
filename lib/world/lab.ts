@@ -12,7 +12,7 @@ const num = (v: number): Part => ({ sign: v < 0 ? -1 : 1, kind: "num", v: Math.a
 const eff = (k: EffectKey, parts: Part[], o: Partial<Effect> = {}): Effect => ({ k, pick: "", tg: "me", parts, min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
 export type LabItem = { n: string; give: number; data: Record<string, unknown> };
 /** 연습 단추(서버 문 w_lab의 op) — 빠짐 검사가 이 목록을 봐요 */
-export const LAB_OPS = ["give", "turn", "hour", "reset", "claim", "blocks", "flag", "places", "bigworld", "ripe"] as const satisfies readonly LabOp[];
+export const LAB_OPS = ["give", "turn", "hour", "reset", "claim", "blocks", "flag", "places", "bigworld", "ripe", "mad"] as const satisfies readonly LabOp[];
 /** 효과 "레시피 배우기"가 든 연습 책의 이름 — 장소 연습실의 레시피를 가리키게 이어요(W7-①) */
 export const LAB_BOOK = "응급처치 교본";
 /** 연습 화폐 · 연습용 그림형 장비칸의 이름 */

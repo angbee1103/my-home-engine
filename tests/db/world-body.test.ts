@@ -587,6 +587,27 @@ describe("연습실", () => {
     await good("member1", "w_lab", R.open, "reset", P.one, key());
     const s = await state(P.one);
     expect([await body(P.one), s.mut, s.mads, s.met, s.pol, s.men]).toEqual(["ok", null, [], [], 0, 100]);
+    // 광기 고르기 — 고른 것만 · 한 번 눌러 하나씩 · 한 시간 보내기로 줄고 사라짐 · any면 다시 넷
+    const ids = Object.fromEntries((await sql`select id, data ->> 'lab_key' as k from app.w_list_items where world_id = ${W.guest} and kind = 'madness'`).map((x) => [x.k as string, x.id as string]));
+    for (const k of ["fear", "wake", "haze", "echo"]) {
+      expect((await good<{ n: number }>("member1", "w_lab", R.open, "mad", k, key())).n).toBeGreaterThan(0);
+      expect([(await state(P.one)).mads, (await state(P.one)).men], k).toEqual([[], 60]);
+      const lines = (await texts("guest")).filter((t) => t.startsWith("[광기]")).length;
+      await press("광기 · 정신력 40");
+      expect([(await state(P.one)).mads.map((m) => m.mad), (await texts("guest")).filter((t) => t.startsWith("[광기]")).length - lines], k).toEqual([[ids[k]], 1]);
+    }
+    const hours = async () => (await state(P.one)).mads.map((m) => Math.round((m.until! - Date.now()) / H));
+    expect(await hours()).toEqual([2]);
+    await good("member1", "w_lab", R.open, "hour", P.one, key());
+    expect(await hours()).toEqual([1]);
+    await good("member1", "w_lab", R.open, "hour", P.one, key());
+    expect((await play()).face.mads ?? []).toEqual([]);
+    await good("member1", "w_lab", R.open, "mad", "any", key());
+    expect((await sql`select count(*)::int as n from app.w_list_items where world_id = ${W.guest} and kind = 'madness' and hidden`)[0]!.n).toBe(0);
+    for (const bad of ["no-such", null, P.one]) expect((await call("member1", "w_lab", R.open, "mad", bad, key())).ok, String(bad)).toBe(false);
+    for (const who of ["co", "guest"]) expect((await call(who as never, "w_lab", R.open, "mad", "echo", key())).ok, who).toBe(false);
+    await sql`delete from app.w_list_items where world_id = ${W.guest} and kind = 'madness'`;
+    expect((await good<{ n: number }>("member1", "w_lab", R.open, "mad", "echo", key())).n, "연습실을 열기 전").toBe(0);
     delete process.env.WORLD_LAB;
   });
 });
