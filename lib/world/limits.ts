@@ -423,4 +423,6 @@ export const REACH = { t: 120, at: { min: 0, max: 100 }, eff: 6, max: 1000 } as 
 /** 추적자(W8-②-가 · D11 10장 · 시안 `KD.tk`) — pct 확률 · places 나타날 장소 수 · conds 조건 줄 · rv 도주 성공수치 · chase 쫓아오기 N번 · rest = 끝난 방이 쉬는 굴림 수(D11의 `TRACKER_REST`) */
 export const TRACK = { name: 20, text: 80, pct: { min: 1, max: 100 }, pct0: 10, places: 30, conds: 6, rv: { min: 1, max: 100 }, rv0: 12, chase: { min: 1, max: 20 }, chase0: 3, rest: 1 } as const;
 /** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */
+/** 페어(W8-③-가) — n = 한 사람의 페어 수(세계 설정) · n0 = 처음 값 */
+export const PAIR = { n: { min: 1, max: 3 }, n0: 2 } as const;
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;

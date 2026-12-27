@@ -2,7 +2,7 @@
 /**
  * 멤버 목록(시안 10-9 "같이 노는 캐릭터") — 접었다 펴요. [이 방] / [세계 전체]로 나눠 보고 쪽을 넘겨요(사람이 많아도 길어지지 않게 · 확정 2026-12-18).
  * 한 줄: 사진(누르면 프로필 창) · 이름 · 작은 막대 · 작은 주스탯. 줄을 누르면 위의 상태가 그 캐릭터로 바뀌어요.
- * 자료는 화면이 이미 가진 것(w_play)만 써요. 줄 오른쪽 끝은 페어 버튼(W8-③)의 자리예요.
+ * 자료는 화면이 이미 가진 것(w_play)만 써요. 페어(W8-③-가)의 신청 · 대답 · 풀기도 여기서 해요(PairBar.tsx).
  */
 import { useState } from "react";
 import { Pager } from "@/components/common/list/Pager";
@@ -18,11 +18,19 @@ import world from "../world.module.css";
 import { AilMarks } from "./AilMarks";
 import bagCss from "./bag.module.css";
 import { membersFolded, saveFolded } from "./draft";
+import { useGmOn } from "./gmMode";
 import css from "./members.module.css";
+import { PairButtons, PairHead, pairTag } from "./PairBar";
 import styles from "./play.module.css";
 
-type Props = { v: PlayView; room: PlayRoom | null; now: string; onPick: (id: string) => void; onFace: (id: string) => void };
-export function Members({ v, room, now, onPick, onFace }: Props) {
+type Props = { reload: () => Promise<void>; v: PlayView; room: PlayRoom | null; now: string; onPick: (id: string) => void; onFace: (id: string) => void };
+export function Members({ v, room, now, onPick, onFace, reload }: Props) {
+  // 누구의 페어로 하나 — 위에서 보고 있는 내 캐릭터 · 남을 보고 있으면 마지막에 보던 내 캐릭터(없으면 첫 캐릭터)
+  const gmOn = useGmOn(v.gm);
+  const [lastMine, setLastMine] = useState(now);
+  if (now !== lastMine && v.chars.some((c) => c.id === now && c.mine)) setLastMine(now);
+  const mine = v.chars.filter((c) => c.mine && !c.gone && c.body !== "dead");
+  const me = v.pair && !gmOn && v.world.status !== "done" ? (mine.find((c) => c.id === lastMine) ?? mine[0] ?? null) : null;
   const [open, setOpen] = useState(() => !membersFolded());
   const [pick, setWhere] = useState<"room" | "world">("room");
   const [q, setQ] = useState("");
@@ -63,9 +71,10 @@ export function Members({ v, room, now, onPick, onFace }: Props) {
           {size[where] > ROOM_LIMITS.pick ? (
             <input className={`${world.input} ${css.find}`} value={q} maxLength={WORLD_FIND.q} placeholder={PT.findPh} aria-label={PT.findMember} onChange={(e) => (setQ(e.target.value), setAt(1))} />
           ) : null}
+          {me ? <PairHead v={v} me={me} /> : null}
           <ul className={css.list}>
             {list.slice((page - 1) * ROOM_LIMITS.pick, page * ROOM_LIMITS.pick).map((c) => (
-              <Row key={c.id} v={v} c={c} on={c.id === now} onPick={onPick} onFace={onFace} />
+              <Row key={c.id} v={v} c={c} on={c.id === now} onPick={onPick} onFace={onFace} me={me && me.id !== c.id && !c.gone ? me : null} reload={reload} />
             ))}
           </ul>
           {!list.length ? <p className={world.small}>{q ? PT.findNoneMember : PT.noOne}</p> : null}
@@ -76,8 +85,8 @@ export function Members({ v, room, now, onPick, onFace }: Props) {
   );
 }
 
-function Row({ v, c, on, onPick, onFace }: { v: PlayView; c: PlayChar; on: boolean; onPick: (id: string) => void; onFace: (id: string) => void }) {
-  const tags = [c.mine ? PT.mine : "", c.body === "mutated" && c.face.mut ? BDT.tag(c.face.mut.n) : PT.bodyTag[c.body], ...(c.face.mads ?? []).map((m) => m.n)].filter(Boolean);
+function Row({ v, c, on, onPick, onFace, me, reload }: { me: PlayChar | null; reload: () => Promise<void>; v: PlayView; c: PlayChar; on: boolean; onPick: (id: string) => void; onFace: (id: string) => void }) {
+  const tags = [c.mine ? PT.mine : "", c.body === "mutated" && c.face.mut ? BDT.tag(c.face.mut.n) : PT.bodyTag[c.body], ...(c.face.mads ?? []).map((m) => m.n), pairTag(v, c)].filter(Boolean);
   const ails = (c.face.ails ?? []).map((a) => ({ m: a.mark, n: a.n, lv: a.lv }));
   return (
     <li className={css.row} data-k="mem" data-on={on ? "1" : undefined} data-testid="member">
@@ -108,6 +117,7 @@ function Row({ v, c, on, onPick, onFace }: { v: PlayView; c: PlayChar; on: boole
           ))}
         </span>
       </button>
+      {me ? <PairButtons v={v} me={me} c={c} onDone={reload} /> : null}
     </li>
   );
 }

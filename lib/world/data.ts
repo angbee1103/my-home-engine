@@ -4,13 +4,14 @@
  * 세계형 화면이 부르는 문(브라우저 쪽) — 코어의 자료의 문(lib/data/index.ts)과 같은 길(POST /api/door/…)이고, 세계 문만 따로 모아 둬요(떼어 낼 수 있게).
  * 쓰는 문은 부를 때마다 **요청 번호표**를 새로 만들어 맨 뒤에 붙여요 — 끊겨서 같은 요청이 두 번 닿아도 서버가 한 번만 해요(lib/world/server/once.ts).
  */
+import type { PairAct } from "./pairs";
 import { remote } from "@/lib/data/server/remote";
 import type { Result } from "@/lib/data/types";
 import type { ImageRef } from "@/lib/media/refs";
 import type { QuestBoardView, QuestDone, QuestsView, BagDone, CharBag, MpcDone, MpcView, CharDesk, CharDraft, CharMade, CharSaved, CharView, InvitePerson, ItemPick, LabOp, LinkLook, LinkUsed, LivePass, LiveProbe, MsgPage, MsgSent, MyWorld, NewRoom, PlacesView, PlayPrefs, PlayView, PrefPatch, SendMore, SpeakAs, WorldLink, OwnerWorld, PickMember, WorldDetail, WorldHome, WorldList, WorldPatch, WorldSaved } from "./types";
 import type { DiceAsk } from "./dice";
 import type { Act } from "./engine/run";
-import type { AskDone, BaseView, CraftView, FarmView, MakeDone, StoreView } from "./types";
+import type { AskDone, BaseView, CraftView, FarmView, MakeDone, PairDone, StoreView } from "./types";
 import type { CombatSet } from "./battleSet";
 import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
@@ -208,6 +209,8 @@ export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Pro
 /** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
 /** 전투 밖 회복(W8-①) — [방, 내 캐릭터, 무엇을, 누구를, 단계(0부터)] */
 export const w_heal = write<[string, string, BarKey, string, number], MakeDone>("w_heal");
+/** 페어(W8-③-가) — [내 캐릭터, 상대, 무엇을(ask 신청 · yes 수락 · no 거절 · cancel 신청 취소 · end 풀기)] */
+export const w_pair = write<[string, string, PairAct], PairDone>("w_pair");
 /** 부활 버튼(W8-①-나) — [방, 누구를, gm = GM 쪽이 / self = 본인이] */
 export const w_revive = write<[string, string, "gm" | "self"], MakeDone>("w_revive");
 export const w_skill_use = write<[string, string, string, string | string[] | null], MakeDone>("w_skill_use");

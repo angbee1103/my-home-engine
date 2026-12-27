@@ -2,7 +2,7 @@
 /**
  * 세계 설정 › 시스템 › 전투 · 회복 · 판정의 전투 크리티컬(W8-① · 시안 World-Set "전투" "회복" "전투 크리티컬" · D11 2장 ① · D11-W8-1). 저장을 눌러야 돼요(다른 칸과 같은 저장 줄).
  * - 전투: 전투 중 아이템 · 공격과 방어 스탯 · 턴 제한시간 · 시간 안에 안 내면 · 전멸하면(정한 장소에서 깨어남이면 그 장소와 체력) · 결과 줄. 펫 참여(W8-①-나).
- * - 회복: 켠 상태마다 누가 · 언제 · 회복 스탯 · 단계 주사위(1 ~ 5단계). "페어만"은 페어가 생기는 W8-③이 더해요.
+ * - 회복: 켠 상태마다 누가 · 언제 · 회복 스탯 · 단계 주사위(1 ~ 5단계). "페어만"은 W8-③-가부터.
  */
 import { useState } from "react";
 import { Toggle } from "@/features/admin/home/parts";
@@ -13,6 +13,7 @@ import { BARS, type BarKey } from "@/lib/world/keys";
 import { BATTLE, HEAL } from "@/lib/world/limits";
 import { FT } from "@/lib/world/textBattle";
 import type { WorldDetail } from "@/lib/world/types";
+import { PRT } from "@/lib/world/textPair";
 import { PickName } from "../PickName";
 import styles from "../world.module.css";
 import { Segs, Step } from "./parts";
@@ -99,6 +100,7 @@ export function HealSub({ dr }: { dr: WorldDraft }) {
       <Segs label={S.which} items={on.map((b) => [b, f.bars[b].n] as const)} value={k} onPick={setCur} testId="set-heal-bar" />
       <p className={set.lab}>{S.healOn(f.bars[k].n)}</p>
       <Segs label={S.healOn(f.bars[k].n)} items={segs(HEAL_WHO, S.whoOf)} value={x.who} onPick={(who) => up({ who })} testId="set-heal-who" />
+      {x.who === "pair" ? <p className={styles.small}>{f.sys.pair ? PRT.set.healPair : PRT.set.healOff}</p> : null}
       {x.who !== "off" ? (
         <>
           <p className={set.lab}>{S.where}</p>

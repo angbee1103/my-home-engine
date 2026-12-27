@@ -119,7 +119,7 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
           <Effects v={v} c={c} now={now} />
           <Gear v={v} c={c} room={room} api={{ ...api, bag }} now={now} />
           {see ? <Bag v={v} c={c} room={room} api={{ ...api, bag }} now={now} page={page} onPage={setPage} pick={pick} onPick={setPick} onNews={onNews} /> : null}
-          <Members v={v} room={room} now={c.id} onPick={turnTo} onFace={onFace} />
+          <Members v={v} room={room} now={c.id} onPick={turnTo} onFace={onFace} reload={reload} />
           {v.lab && gmOn && room?.chars.includes(c.id) && !room.done_at && v.world.status !== "done" ? <LabBox world={v.world.id} room={room} c={c} onDone={reload} /> : null}
         </div>
       ) : (

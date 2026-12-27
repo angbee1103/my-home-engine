@@ -2,6 +2,8 @@ import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/live
 import { dayOver } from "@/lib/world/engine/sheet";
 import { readGauge, readPet } from "@/lib/world/pets";
 import { BOND_0, readStage, sortStages } from "@/lib/world/bonds";
+import { linked } from "@/lib/world/pairs";
+import { isPair } from "@/lib/world/engine/bond";
 import { readCoop, readSkill } from "@/lib/world/skills";
 import { readAil } from "@/lib/world/ailments";
 import { battleMine } from "@/lib/world/engine/battle";
@@ -11,7 +13,7 @@ import type { EffectWorld } from "@/lib/world/engine/valid";
 import { ailKit } from "@/lib/world/server/ails";
 import { AT } from "@/lib/world/textAil";
 import { readGacha } from "@/lib/world/gacha";
-import { COMBAT_SET_0, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
+import { COMBAT_SET_0, HEAL_SET_0, type CombatSet, type HealSet } from "@/lib/world/battleSet";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
 import { reap } from "@/lib/world/engine/death";
 import { ammoOf, gunOf } from "@/lib/world/engine/gun";
@@ -100,6 +102,11 @@ export type SimWorld = {
   madWhen: "below" | "zero" | "both";
   /** 처음부터 변이한 채로 시작하는 캐릭터(오염도의 끝이 "변이"인 세계만 — 변이 전투가 자주 밟히게) */
   muts: string[];
+  /** W8-③-가: 페어 시스템을 켰나 · 협동 스킬은 누구와 · 첫 두 사람이 페어인가 · 체력 회복을 "페어만"으로 */
+  pair: boolean;
+  pairCoop: "pair" | "all";
+  paired: boolean;
+  healPair: boolean;
 };
 
 /** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
@@ -118,6 +125,7 @@ export function makeWorld(seed: number): SimWorld {
     guns: Object.fromEntries(chars.filter(() => on(0.4)).map((c) => [c.id, r.pick([0, 1, 5])])),
     body: on(0.85), revive: on(0.7), crow: chars.filter(() => on(0.25)).map((c) => c.id), hurt: chars.filter(() => on(0.25)).map((c) => c.id),
     mind: on(0.8), ends: { hp: r.pick(["death", "death", "mut"]), pol: r.pick(["mut", "mut", "mut", "death", "none"]), men: r.pick(["none", "none", "mut", "death"]) }, madWhen: r.pick(["below", "zero", "both"]), muts: chars.filter(() => on(0.35)).map((c) => c.id),
+    pair: on(0.8), pairCoop: r.pick(["pair", "all"]), paired: on(0.7), healPair: on(0.3),
   };
 }
 
@@ -162,9 +170,11 @@ export const fightSetOf = (p: Palette, x: Partial<CombatSet>): CombatSet => ({ .
 /** 장소 효과 한 줄(대상은 그 장소에 있는 사람) */
 const FX = (k: string, v: number, dur: string) => ({ k, pick: "", tg: "room", parts: [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur, cond: "none" });
 const ITEM = (id: string): ItemDef => ({ id, n: "붕대", cat: "c1", rar: "r1", pic: null, d: "", say: "", eff: [], effG: null, when: "any", slot: "", left: 5, unit: "turn", stack: 10, noSell: false, buy: null, sell: null, give: true });
+/** 회복 설정 — 가끔 체력은 "페어만"(W8-③-가) */
+export const healOf = (w: SimWorld): HealSet => (w.healPair ? { ...HEAL_SET_0, hp: { ...HEAL_SET_0.hp, who: "pair" } } : HEAL_SET_0);
 function fightKitOf(p: Palette, world: SimWorld): Partial<Kit> {
   const foes = new Map(fightRowsOf(p).filter((r) => r.kind === "enemy").map((r) => [r.id, readEnemy(r.id, r.name, r.data)]));
-  return { trackers: huntRowsOf(p).map((r) => readTracker(r.id, r.name, r.data)), enemy: (id) => foes.get(id), catA: () => "", fight: { set: fightSetOf(p, world.fight), heal: HEAL_SET_0, healOn: world.sys.heal === true, roll: ROLL_0 } };
+  return { trackers: huntRowsOf(p).map((r) => readTracker(r.id, r.name, r.data)), enemy: (id) => foes.get(id), catA: () => "", fight: { set: fightSetOf(p, world.fight), heal: healOf(world), healOn: world.sys.heal === true, roll: ROLL_0 } };
 }
 const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   id: c.id, name: c.name, alive: c.alive, stats: { [p.stat]: 3 }, traits: {}, bars: { hp: c.hp, pol: 0, men: 100 }, chk: { hp: c.hp, pol: 0, men: 100 }, money: c.money,
@@ -248,6 +258,7 @@ export function liveKitOf(p: Palette, rules: Kit["rules"]): NonNullable<Kit["liv
   return { gauges: rows.filter((r) => r.kind === "gauge").map((r) => { const g = readGauge(r.id, r.name, r.data); return { ...g, ...splitZero(g.zeroE, seen) }; }), petOn: true, pet: (id) => pets.get(id), flow: NOW0, dayN: 0, from: 0, mates: new Map(), far: [], petFx: new Map() };
 }
 
+const COOP_FX = { pick: "", tg: "me", min: null, max: null, unit: "n", dur: "now", cond: "none" };
 /** 뽑기 표 셋 · 유대 단계 둘 · 협동 스킬 하나 · 귀한 아이템의 목록 줄(W7-⑤) — 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
 export const bondRowsOf = (p: Palette): { id: string; kind: "gacha" | "bond_stage" | "coop_skill" | "item"; name: string; hidden: boolean; data: Record<string, unknown> }[] => {
   const B = p.bond;
@@ -261,6 +272,10 @@ export const bondRowsOf = (p: Palette): { id: string; kind: "gacha" | "bond_stag
     { id: "bs-fz-1", kind: "bond_stage", name: "낯섦", hidden: false, data: { at: 0 } },
     { id: "bs-fz-2", kind: "bond_stage", name: "믿음", hidden: false, data: { at: 30 } },
     { id: "cp-fz-1", kind: "coop_skill", name: "등 맞대기", hidden: false, data: { bond: 40, eff: [], cnt: "bat" } },
+    // 협동 스킬 셋(W8-③-가) — 두 명 · 비용과 유대 조각 / 두 명 · 이어지는 효과(대상 "나" = 모두) / 세 명 이상 · 스탯 합
+    { id: "cp-fz-2", kind: "coop_skill", name: "겹친 숨", hidden: false, data: { bond: 0, ppl: "2", eff: [{ ...COOP_FX, k: "aoe", tg: "foes", parts: [{ sign: 1, kind: "num", v: 3 }, { sign: 1, kind: "bond", v: 0 }] }], cnt: "bat", cost: "bar", costB: "hp", costN: 10 } },
+    { id: "cp-fz-3", kind: "coop_skill", name: "발맞춤", hidden: false, data: { bond: 0, ppl: "2", eff: [{ ...COOP_FX, k: "atk", parts: [{ sign: 1, kind: "num", v: 2 }], dur: "turn", durN: 2 }], cnt: "day", cntN: 2, cost: "none" } },
+    { id: "cp-fz-4", kind: "coop_skill", name: "둥글게 모여", hidden: false, data: { bond: 0, ppl: "3", eff: [{ ...COOP_FX, k: "hp", parts: [{ sign: 1, kind: "stat", v: p.stat, who: "sum" }] }], cnt: "inf", cost: "none" } },
   ];
 };
 function bondKitOf(p: Palette, on: boolean, item: ItemDef): Partial<Kit> {
@@ -381,6 +396,7 @@ export class Sim {
       recipe: (id) => recipes.find((r) => r.id === id),
       ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
       ...fightKitOf(p, world), ...body.kit,
+      pair: { on: world.pair, set: { n: 2, coop: world.pairCoop }, of: new Map(world.paired && world.chars.length > 1 ? [["c1", new Set(["c2"])], ["c2", new Set(["c1"])]] : []) },
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
@@ -717,7 +733,7 @@ export class Sim {
       if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet", "mut"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
       if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
       if (k.end) this.seen.add(`battle:${k.end}`);
-      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/]] as const)
+      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/], ["coop", / — 협동 스킬 "[^"]*" · /], ["coopNo", / — 협동 스킬 "[^"]*" 불발/], ["coop3", /^\S+ · \S+ · \S+.* — 협동 스킬 "둥글게 모여" · /]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
       if (k.res.some((l) => / 획득$/.test(l.t))) this.seen.add("battle:drop");
     }
@@ -1040,7 +1056,7 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
         const pool: BattleAct[] = [{ t: "hit", foe }, { t: "hit", foe }];
         if (gun) pool.push(...[1, 2, 3].map((): BattleAct => ({ t: "gun", foe, ammo: am[0]?.it.id ?? null })));
         if (band && kit.fight!.set.item) pool.push({ t: "item", row: band.id, to: null });
-        if (kit.fight!.healOn && r.chance(0.5)) pool.push({ t: "heal", k: "hp", to: r.pick(mates), lv: r.int(0, 2) });
+        if (kit.fight!.healOn && r.chance(0.5)) { const to = r.pick(mates); if (!kit.fight!.heal.hp.who.startsWith("pair") || !kit.pair?.on || isPair(kit, c, to)) pool.push({ t: "heal", k: "hp", to, lv: r.int(0, 2) }); }
         // 스킬 · 부활약 · 폭탄(W8-①-나) — 지금 쓸 수 있는 것만 · 가끔은 덜 골라요
         const downs = b.chars.filter((x) => x.owner !== null && !x.alive && b.sheets.has(x.id)).map((x) => x.id);
         const mine = battleMine(b, kit, [c])?.mine[0];
@@ -1050,6 +1066,14 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
           const from = r.int(0, foes.length - 1);
           const at = [...foes.slice(from), ...foes.slice(0, from)].slice(0, k.foes > 1 ? r.int(1, k.foes) : k.foes && r.chance(0.6) ? 1 : 0);
           pool.push({ t: "skill", id: k.id, to, foes: at });
+        }
+        // 협동 스킬(W8-③-가) — 누가 먼저 냈으면 대개 같이 · 아니면 같이 쓸 사람을 골라서
+        const call = mine?.calls[0];
+        if (call && r.chance(0.85) && !mine?.coops.find((k) => k.id === call.id)?.why) return req(c, { t: "battle", round: w.round, a: { t: "coop", id: call.id, with: call.with, to: [], foes: [] } });
+        for (const k of mine?.coops ?? []) {
+          if (k.why) continue;
+          const team = k.ppl === "2" ? [r.pick(k.near)] : k.near;
+          if (linked([c, ...team], k.links)) for (let i = 0; i < 3; i++) pool.push({ t: "coop", id: k.id, with: team, to: [], foes: [] });
         }
         for (const i of mine?.items ?? []) {
           const row = s.bag.find((x) => x.id === i.row);

@@ -105,6 +105,7 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_growth_log", readers: "그 캐릭터의 주인 · GM 쪽(문으로만 · 성장창 · W7-③)", direct: false, inner: false, since: "W7-3" },
   { name: "app.w_pets", readers: "그 캐릭터의 주인 · GM 쪽(문으로만 · 펫창 · W7-④)", direct: false, inner: false, since: "W7-4" },
   { name: "app.w_bonds", readers: "세계 안을 읽는 사람 모두(유대는 모두가 보는 값 — D11 5장 · W7-⑤)", direct: false, inner: true, since: "W7-5" },
+  { name: "app.w_pairs", readers: "맺은 페어 = 세계 안을 읽는 사람 모두 / 기다리는 신청 = 그 두 캐릭터의 주인만(GM 쪽도 0줄 · W8-③-가)", direct: false, inner: true, since: "W8-3" },
   { name: "app.w_gacha_pity", readers: "그 캐릭터의 주인 · GM 쪽(문으로만 · 뽑기 카드의 남은 수 · W7-⑤)", direct: false, inner: false, since: "W7-5" },
   { name: "app.w_char_ails", readers: "세계 안을 읽는 사람(이름 · 겹 · 남은 길이 — 문으로만 · 푸는 아이템의 이름은 주인 · GM 쪽에게 가진 것만 · W8-①-나)", direct: false, inner: false, since: "W8-1b" },
   { name: "app.w_wake", readers: "아무도(1분 예약의 상태 한 줄 — 서버만 · 겉은 제어판의 점검 줄로 · W7-③)", direct: false, inner: false, since: "W7-3" },

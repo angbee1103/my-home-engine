@@ -17,7 +17,7 @@ import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
-import { Broken, FIGHT_LISTS, Sim, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Broken, FIGHT_LISTS, Sim, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -101,10 +101,12 @@ async function setup(seed: number): Promise<void> {
   // 분류 전체에서 뽑는 표(W7-⑤)는 시험 자료의 물건도 정당하게 뽑아요 — 이름에 든 가방 표식을 걷어요(겉의 비밀 검사가 새는 것으로 잘못 보지 않게)
   await sql`update app.w_list_items set name = replace(name, 'CANARY-BAG ', ''), name_key = replace(name_key, 'canary-bag', '') where id = ${I.kit}`;
   const w = makeWorld(seed);
-  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body, madness: w.mind }, skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body, madness: w.mind, pair: w.pair }, pair: { n: 2, coop: w.pairCoop }, heal: healOf(w), skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
   for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
   await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
+  // 페어(W8-③-가) — 하나와 두울
+  if (w.paired) await sql`insert into app.w_pairs (world_id, a, b, from_char, at) values (${W.guest}, ${P.one < P.two ? P.one : P.two}, ${P.one < P.two ? P.two : P.one}, ${P.one}, now())`;
   const q = PAL.quest!;
   const hp5 = { k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" };
   for (const [id, name, data] of [
@@ -174,7 +176,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 

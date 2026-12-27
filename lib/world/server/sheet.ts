@@ -19,6 +19,7 @@ import { baseKit } from "./base";
 import { liveFresh, syncPets } from "../engine/lively";
 import { readPet } from "../pets";
 import { combatSetOf, healSetOf } from "../battleSet";
+import { pairSetOf } from "../pairs";
 import { GUN_EQ } from "../bag";
 import { enemiesOf, saveBody } from "./battle";
 import { ailDefs, ailKit, ailRow, saveAils, seenOf } from "./ails";
@@ -144,6 +145,8 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       live: { gauges: sys.gauge ? gaugeUses(lq.filter((r) => r.kind === "gauge"), seen) : [], petOn: sys.pet, pet: (id) => pets.get(id), ...clockOf(ws, now), mates: new Map(), far: [], petFx: new Map() },
       // 스킬은 "유대 · 스킬" 시스템과 세계 설정의 "스킬"을 둘 다 켠 세계에서만(W7-⑤)
       bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
+      // 페어(W8-③-가) — 맺은 줄은 캐릭터를 실을 때(loadSheets) 채워요
+      pair: { on: sys.pair, set: pairSetOf(raw), of: new Map() },
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       ails: ailKit(ails, sys.ailment, seen),
       // 변이 · 광기 · 수치 도달(W8-②-나)
@@ -181,11 +184,15 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     petLines(tx, { chars: list }),
     // 유대 · 뽑기 천장(W7-⑤)
     tx`select a, b, n from app.w_bonds where a = any(${list}) or b = any(${list})`,
+    // 맺은 페어(W8-③-가 — 회복 "페어만" · 협동 스킬 "페어끼리만")
+    tx`select a, b from app.w_pairs where at is not null and (a = any(${list}) or b = any(${list}))`,
     tx`select character_id, table_id, n from app.w_gacha_pity where character_id = any(${list})`,
     // 걸린 상태이상(W8-①-나)
     tx`select character_id, ail_id, n, left_n, until_at, tick_at, auto_at, ord from app.w_char_ails where character_id = any(${list}) order by ord, ail_id`,
   ]);
-  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets, bonds, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets, bonds, pairs, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[], Raw[]];
+  for (const p of pairs)
+    for (const [x, y] of [[p.a, p.b], [p.b, p.a]] as [string, string][]) w.kit.pair!.of.set(x, new Set([...(w.kit.pair!.of.get(x) ?? []), y]));
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
@@ -481,6 +488,7 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`update app.w_pets set buff_to = null where buff_to = any(${[...ids]})`;
   // 유대 · 뽑기 천장(W7-⑤) — 상대의 값도 같은 줄이라 같이 사라져요 · 고정해 둔 목록에서도 빼요
   await tx`delete from app.w_bonds where a = any(${[...ids]}) or b = any(${[...ids]})`;
+  await tx`delete from app.w_pairs where a = any(${[...ids]}) or b = any(${[...ids]})`; // 페어 · 기다리는 신청(W8-③-가)
   await tx`delete from app.w_gacha_pity where character_id = any(${[...ids]})`;
   await tx`update app.w_prefs set bond_pins = bond_pins - ${[...ids]}::text[] where bond_pins ?| ${[...ids]}::text[]`;
   // 편지 · 훈련 기록(W7-③) — 오는 중이던 편지의 물건은 보낸 사람에게

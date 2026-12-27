@@ -2,6 +2,7 @@
  * 세계 쪽 값 검사(화면과 서버가 같은 함수) — 화면의 칸 길이만 믿지 않아요(D7 L7).
  * 통과하면 다듬은 값, 아니면 null. 글 칸은 글자로만 다뤄요(서식 · 링크 없음).
  */
+import { checkPairSet } from "./pairs";
 import { checkCraftSet, checkFarmSet } from "./crafts";
 import { checkBoxSet } from "./bases";
 import { checkLetterSet } from "./letters";
@@ -75,6 +76,8 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
   // 세계 설정 › 시스템 › 전투 · 회복(W8-①)
   if (key === "combatSet") return wrap(checkCombatSet(raw));
   if (key === "healSet") return wrap(checkHealSet(raw));
+  // 세계 설정 › 시스템 › 페어(W8-③-가)
+  if (key === "pairSet") return wrap(checkPairSet(raw));
   if (key === "commSet") {
     const got = checkCommSet(raw);
     return got.ok ? { value: got.value as WorldFields[K] } : null;
@@ -178,7 +181,7 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
   "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
-  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet", "pairSet",
 ];
 
 /** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */

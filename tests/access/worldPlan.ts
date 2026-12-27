@@ -15,7 +15,7 @@ import type { TablePlan } from "./types";
 export type WPlanLine = readonly [id: string, bundle: string, say: string];
 
 /** 끝난 세계형 묶음 — 이 묶음의 줄은 정답지에 모두 있어야 해요 */
-export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b"];
+export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b", "W8-3"];
 
 /** 묶음 이름의 차례(늦지 않게 켰나를 볼 때) — "W4-2" → 4.2 · 둘로 나눈 묶음의 뒤쪽은 b(W8-①-나 = "W8-1b" → 8.15) */
 export function wOrder(bundle: string): number {
@@ -385,6 +385,15 @@ export const W_LINE_PLAN: readonly WPlanLine[] = [
   ["R50", "W8-2b", "변이 풀기와 유예 끝이 겹침 — 풀렸거나 사망했거나 하나만 · 약은 헛되이 안 줄어듦"],
   ["R51", "W8-2b", "변이 전투의 마지막 대답을 두 기기에서 동시에 · 신청을 같은 번호표로 두 번 — 전투도 신청도 하나만"],
   ["R52", "W8-2b", "끝에 닿은 캐릭터를 두 곳에서 동시에 봄(진입 · 시계 보기 · 세계를 엶) — 변이 · 광기 · 문구는 한 번만"],
+  // ── W8-③-가 페어 · 협동 스킬(D11-W8-3) ──
+  ["Y175", "W8-3", "페어 신청 · 수락 · 거절 · 취소 · 풀기: 남의 캐릭터로 · 자기 자신과 · 다른 세계의 캐릭터 · 사망한 캐릭터와 · 없는 신청에 대답 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 거절 · 그대로"],
+  ["Y176", "W8-3", "페어 칸이 찬 채로 신청 · 수락 / 전투 중인 캐릭터와 신청 · 수락 · 풀기 / 페어를 끈 세계 · 완결한 세계 = 막힘 · 그대로(전투 중에도 거절 · 신청 취소는 됨)"],
+  ["Y177", "W8-3", "남이 보낸 페어 신청 = 다른 참여자 · 구경꾼 · GM 쪽 · GM이 아닌 홈 주인에게 0(표 · 플레이 화면 · 실시간 · 백업 파일)"],
+  ["Y178", "W8-3", "\"페어만\"으로 정한 회복을 페어가 아닌 사람 · 나 자신에게(전투 밖 · 전투의 행동 줄) = 거절 · 그대로"],
+  ["Y179", "W8-3", "협동 스킬: 유대가 모자란 사람 · 페어가 아닌 사람(페어끼리만인 세계) · 이 전투에 없는 사람 · 나 혼자 · 사람 수가 안 맞음 · 횟수와 비용 모자람 · 변이한 캐릭터 = 거절 / 전투 밖 = 쓸 길이 없음"],
+  ["Y180", "W8-3", "결과가 나기 전에 누가 어느 협동 스킬을 냈는지 = 같이 쓰기로 고른 상대에게만(다른 참여자 · 구경꾼 · GM 쪽 = 카드 · 행동 줄 · 글 어디에도 0)"],
+  ["R53", "W8-3", "한 칸 남은 사람에게 온 페어 신청 둘을 동시에 수락 · 수락과 신청 취소가 겹침 — 하나만"],
+  ["R54", "W8-3", "협동 스킬의 마지막 제출을 두 기기에서 동시에 · 같은 번호표로 두 번 — 효과 · 비용 · 횟수는 한 번만"],
   // ── W7-⑦ 효과 창과 조합(D11-W7-5 12-7 ⑨ · D11-W7-7) ──
   ["Y145", "W7-7", "스킬 쓰기의 고른 여러 명: 다른 방 캐릭터 · 사망자 · 같은 번호 두 번 · 정한 수를 넘게 · 여러 명 스킬이 아닌데 목록 · 남의 스킬 = 거절 · 횟수와 비용 그대로"],
   ["Y146", "W7-7", "스킬 효과 붙이기: 말이 안 되는 조합(적에게 못 거는 효과 + 적 · 적에게만 되는 효과 + 나나 아군 · 빼기가 안 먹는 효과의 빼기 · 판정 보너스의 % · 말하기 막기 · 늘 붙는 효과의 주사위) · 스탯과 특성의 \"계속\" · 고르는 대상 섞기 · 사람 수가 범위 밖 · 겹 수가 범위 밖 / 주인 · 다른 참여자 · 구경꾼이 보냄 = 거절 · 그대로 / 같은 효과 줄 둘은 됨"],
@@ -456,10 +465,10 @@ export const W_TABLE_PLAN: TablePlan[] = [
   { name: "w_asks", bundle: "W7-2", readers: "부탁한 캐릭터의 주인 · GM 쪽(승인을 기다리는 부탁 — 기다리는 동안에만 · 겉은 카드로 · D11-W7-2 2장 ②)", read: "server", backup: "out", trash: false },
   { name: "w_shop_stock", bundle: "W6-1", readers: "상점 창을 연 사람 · GM 쪽", read: "server", backup: "in", trash: false },
   // ── 놀이 — 사람끼리 ──
-  { name: "w_pairs", bundle: "W8-3", readers: "세계 안을 읽는 사람", read: "inner", backup: "in", trash: false },
+  { name: "w_pairs", bundle: "W8-3", readers: "세계 안을 읽는 사람(맺은 것) · 두 캐릭터의 주인(기다리는 신청)", read: "inner", backup: "in", trash: false },
   { name: "w_bonds", bundle: "W7-5", readers: "세계 안을 읽는 사람", read: "inner", backup: "in", trash: false },
   { name: "w_trades", bundle: "W3-2", readers: "두 사람과 GM 쪽", read: "server", backup: "out", trash: false },
-  { name: "w_spar_offers", bundle: "W8-3", readers: "방 전체", read: "server", backup: "out", trash: false },
+  { name: "w_spar_offers", bundle: "W8-3b", readers: "방 전체", read: "server", backup: "out", trash: false },
   { name: "w_letters", bundle: "W7-3", readers: "받는 사람(도착한 것만) · 보낸 사람 · GM 쪽", read: "server", backup: "in", trash: false },
   { name: "w_growth_log", bundle: "W7-3", readers: "주인 · GM 쪽(훈련 · 교육 기록)", read: "server", backup: "in", trash: false },
   { name: "w_wake", bundle: "W7-3", readers: "아무도(1분 예약의 상태 한 줄 — 서버만 · 겉은 제어판의 점검 줄)", read: "server", backup: "out", trash: false },

@@ -7,6 +7,7 @@ import type {
   BoardKind,
   CoBackupWhat,
   WorldJoinWhat,
+  WorldPairWhat,
   NotifyKind,
   NotifyKindOptional,
   Role,
@@ -386,7 +387,7 @@ export type NotifyItem = {
   where: string | null;
   who: string | null;
   whom: string | null;
-  what: CoBackupWhat | WorldJoinWhat | null;
+  what: CoBackupWhat | WorldJoinWhat | WorldPairWhat | null;
   pct: number | null;
   to: NotifyTarget | null;
 };

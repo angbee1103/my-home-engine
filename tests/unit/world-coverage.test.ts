@@ -129,6 +129,8 @@ describe("빠짐 검사", () => {
     for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "ail_add") && used.add("ailment")));
     // 정신력 · 광기(W8-②-나): 광기 표가 있고 [효과] 블록이 정신력을 깎아요
     if (labMads("s1").length) for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "men") && used.add("madness")));
+    // 페어(W8-③-가): 표 하나와 멤버 목록의 단추뿐이라 연습실 재료가 따로 없어요 — "페어끼리만"인 세계에서 쓰는 협동 스킬이 있으면 돼요
+    if (coops.some((c) => c.ppl === "2") && coops.some((c) => c.ppl === "3")) used.add("pair");
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -264,7 +266,7 @@ describe("빠짐 검사", () => {
     const has: Record<(typeof BOND_PARTS)[number]["key"], boolean> = {
       each: blocks.some((b) => b.t === "roll" && b.v.who === "each"), fxUp: fx.some((f) => f.who === "room" && f.sign > 0), fxDown: fx.some((f) => f.sign < 0), fxOne: fx.some((f) => f.who === "presser"),
       reward: labQuests(ids).some((q) => readQuest(ids.quest(q.key), q.name, q.data).rewB > 0), cond: read.some((e) => e.conds.some((c) => c.what === "bond" && c.name === "room")),
-      stages: stages.length === 3 && stages[0]!.at === 0, coop: coops.length === 2 && coops.every((c) => c.bond > 0), skill: (skill.eff as { tg: string }[]).some((e) => e.tg === "pick"), skillCost: skill.cost !== "none", skillDay: skill.cnt === "day",
+      stages: stages.length === 3 && stages[0]!.at === 0, coop: coops.length === 3 && coops.every((c) => c.bond > 0), coop3: coops.some((c) => c.ppl === "3"), coopSum: coops.some((c) => (c.eff as { parts: { who?: string }[] }[]).some((e) => e.parts.some((x) => x.who === "sum"))), coopCost: coops.some((c) => c.cost !== "none"), skill: (skill.eff as { tg: string }[]).some((e) => e.tg === "pick"), skillCost: skill.cost !== "none", skillDay: skill.cnt === "day",
       free: draws.some((d) => d.t.cost === "reward"), coin: draws.some((d) => d.t.cost === "coin"), item: draws.some((d) => d.t.cost === "item" && d.t.costI !== ""), many: draws.some((d) => d.n > 1), ceil: draws.some((d) => d.t.ceil),
       cat: draws.some((d) => d.t.rows.some((r) => r.i.startsWith("cat:"))), auto: draws.some((d) => d.t.autoW), luck: LAB_BOND_ITEMS.some((i) => (i.data.eff as { k: string }[]).some((e) => e.k === "gacha_luck")), egg: draws.some((d) => d.t.rows.some((r) => r.i === ids.item("egg2"))),
     };

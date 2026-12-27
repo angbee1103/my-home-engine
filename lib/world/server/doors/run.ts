@@ -9,7 +9,7 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
-import { readBattleAct, type BattleView } from "../../battleCard";
+import { readBattleAct, type BattleSkill, type BattleView } from "../../battleCard";
 import { UT } from "../../textBond";
 import { skillFace } from "../skills";
 import { namesIn } from "./sysDoor";
@@ -29,12 +29,13 @@ import { peekRoom, type RoomLock } from "../rooms";
 
 /** 행동 줄의 스킬에 글(효과 · 횟수 · 비용)을 채워요 — 스킬창과 같은 글(W8-①-나) */
 async function withSkillText(ctx: DoorCtx, x: Loaded2, bt: BattleView | null): Promise<BattleView | null> {
-  if (!bt?.mine.some((m) => m.skills.length)) return bt;
+  if (!bt?.mine.some((m) => m.skills.length || m.coops.length)) return bt;
   const { kit, rules } = x.l.w;
-  const defs = new Map(bt.mine.flatMap((m) => (kit.skills?.(m.id) ?? []).map((d) => [d.id, d] as const)));
+  const defs = new Map([...bt.mine.flatMap((m) => kit.skills?.(m.id) ?? []), ...(kit.bond?.coops ?? [])].map((d) => [d.id, d] as const));
   const items = await namesIn(ctx, x.r.w.id, [...defs.values()].flatMap((d) => (d.cost === "item" && d.costI ? [d.costI] : [])));
   const names = { item: (id: string) => items.get(id) ?? UT.draw.noItem, gauge: (id: string) => kit.live?.gauges.find((g) => g.id === id)?.n ?? "", ail: (id: string) => kit.ails?.get(id)?.n ?? "" };
-  return { ...bt, mine: bt.mine.map((m) => ({ ...m, skills: m.skills.map((k) => { const f = skillFace(defs.get(k.id)!, kit, rules, names, k.used); return { ...k, eff: f.eff, cnt: f.cnt, cost: f.cost }; }) })) };
+  const say = <K extends BattleSkill>(k: K): K => { const f = skillFace(defs.get(k.id)!, kit, rules, names, k.used); return { ...k, eff: f.eff, cnt: f.cnt, cost: f.cost }; };
+  return { ...bt, mine: bt.mine.map((m) => ({ ...m, skills: m.skills.map(say), coops: m.coops.map(say) })) };
 }
 
 const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {

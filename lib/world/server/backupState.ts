@@ -21,7 +21,7 @@ const gaugesOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 50 &&
   Object.entries(v as Raw).every(([k, x]) => { const r = x as Raw | null; return /^[A-Za-z0-9_-]{1,64}$/.test(k) && !!r && int(r.v, GAUGE.v.min, GAUGE.v.max) && typeof r.t === "number" && Number.isFinite(r.t) && int(r.d, 0, 1_000_000) && Object.keys(r).length === 3; });
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_gacha_pity", "w_char_ails"] as const;
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_pairs", "w_gacha_pity", "w_char_ails"] as const;
 /** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
 export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
 /** 방을 가리켜서(다음 시간대를 기다리는 편지) 방을 들인 뒤에 넣는 표 */
@@ -100,6 +100,8 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
     isTime(r.got_at) && isTime(r.hung_at) && int(r.hung_day ?? 0, 0, 1_000_000) && ["boolean", "undefined"].includes(typeof r.low) && orNull(r.alert_at, isTime) && orNull(r.alert_day, (x) => int(x, 0, 2_000_000)),
   // 유대 · 뽑기 천장(W7-⑤ · 0042의 검사와 같은 끝)
   w_bonds: (r) => okId(r.world_id) && okId(r.a) && okId(r.b) && (r.a as string) < (r.b as string) && int(r.n, 0, BOND.max.max),
+  // 페어(W8-③-가 · 0048의 검사와 같은 끝) — 맺은 것만
+  w_pairs: (r) => okId(r.world_id) && okId(r.a) && okId(r.b) && (r.a as string) < (r.b as string) && (r.from_char === r.a || r.from_char === r.b) && isTime(r.at) && isTime(r.created_at),
   w_gacha_pity: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.table_id) && int(r.n ?? 0, 0, 999),
   // 걸린 상태이상(W8-①-나 · 0045의 검사와 같은 끝)
   w_char_ails: (r) =>
@@ -172,6 +174,7 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     ),
     // 유대(W7-⑤)는 두 사람 다 주인이 이어진 같은 세계의 캐릭터 · 쌍마다 하나 / 뽑기 천장은 그 캐릭터 · 같은 세계의 뽑기 표만
     w_bonds: uniqBy(rows.w_bonds.filter((r) => char.get(r.a as string) === r.world_id && char.get(r.b as string) === r.world_id), (r) => `${r.a}\u0000${r.b}`),
+    w_pairs: uniqBy(rows.w_pairs.filter((r) => char.get(r.a as string) === r.world_id && char.get(r.b as string) === r.world_id), (r) => `${r.a}\u0000${r.b}`),
     w_gacha_pity: uniqBy(rows.w_gacha_pity.filter((r) => mine(r) && kindOf.get(r.table_id as string) === `${r.world_id}\u0000gacha`), (r) => `${r.character_id}\u0000${r.table_id}`),
     // 걸린 상태이상(W8-①-나)은 주인이 이어진 캐릭터 · 같은 세계의 상태이상만
     w_char_ails: uniqBy(rows.w_char_ails.filter((r) => mine(r) && kindOf.get(r.ail_id as string) === `${r.world_id}\u0000ailment`), (r) => `${r.character_id}\u0000${r.ail_id}`),

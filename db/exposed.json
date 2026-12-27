@@ -54,6 +54,7 @@
     "app.w_message_targets",
     "app.w_messages",
     "app.w_notify",
+    "app.w_pairs",
     "app.w_prefs",
     "app.w_room_chars",
     "app.w_rooms",

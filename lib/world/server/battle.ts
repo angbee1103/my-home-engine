@@ -58,7 +58,10 @@ export async function fallIn(ctx: DoorCtx, room: { id: string; chars: readonly s
 export async function saveBody(tx: Tx, was: Sheet | undefined, s: Sheet, now: Date): Promise<void> {
   if (!was || (was.alive === s.alive && !was.mut === !s.mut)) return;
   await tx`update app.w_characters set body = ${!s.alive ? "dead" : s.mut ? "mutated" : "ok"}, updated_at = ${now}::timestamptz where id = ${s.id} and owner_id is not null`;
-  if (!s.alive && was.alive) await voidWaits(tx, { chars: [s.id] }, now);
+  if (s.alive || !was.alive) return;
+  await voidWaits(tx, { chars: [s.id] }, now);
+  // 기다리던 페어 신청도 사라져요 — 맺은 페어는 그대로(D11-W8-3 3장)
+  await tx`delete from app.w_pairs where at is null and (a = ${s.id} or b = ${s.id})`;
 }
 
 /** 라운드가 끝나기 2분 전 — 시간이 그보다 짧거나 멈춰 있으면 없어요 */

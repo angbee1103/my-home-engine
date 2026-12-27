@@ -28,6 +28,7 @@ import { craftSetOf, farmSetOf } from "../../crafts";
 import { boxSetOf } from "../../bases";
 import { letterSetOf } from "../../letters";
 import { combatSetOf, healSetOf } from "../../battleSet";
+import { pairSetOf } from "../../pairs";
 import { commSetOf, type CommSet } from "../../comms";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
@@ -136,6 +137,7 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     commSet: commSetOf(p?.rules),
     combatSet: combatSetOf(p?.rules),
     healSet: healSetOf(p?.rules),
+    pairSet: pairSetOf(p?.rules),
   };
 }
 
@@ -146,7 +148,7 @@ const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
 const isRoll = (k: WorldFieldKey) => (ROLL_KEYS as readonly string[]).includes(k);
 /** 규칙 묶음에 묶음째로 적는 설정 — 화면의 칸 이름 → 저장하는 열쇠(★). craftSet은 여러 열쇠라 빈 글 */
-const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm", combatSet: "combat", healSet: "heal" };
+const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm", combatSet: "combat", healSet: "heal", pairSet: "pair" };
 /** 시간 · 시스템 켜기(W4-③) — 규칙 묶음에 적지만 캐릭터 규칙의 검사(총점 · 잠긴 칸)와는 상관없어요 */
 const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k in SET_AT;
 /** 묶음(JSON)째로 적는 칸 */

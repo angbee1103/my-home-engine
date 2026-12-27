@@ -15,6 +15,7 @@ import { SKILL } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { BDT } from "@/lib/world/textBody";
 import { UT as T, whySkill } from "@/lib/world/textBond";
+import { PRT } from "@/lib/world/textPair";
 import { KT } from "@/lib/world/textCraft";
 import type { BondView } from "@/lib/world/types";
 import { SkillPicButtons, SkillPicView } from "../char/SkillPic";
@@ -190,6 +191,7 @@ function Coops({ got }: { got: BondView }) {
     return (
       <p className={world.small} data-testid="coop-none">
         {T.coopNone(got.set.name, got.coopFrom)}
+        {got.coopPair ? ` ${PRT.bondPair}.` : ""}
       </p>
     );
   return (
@@ -221,7 +223,10 @@ function Coops({ got }: { got: BondView }) {
           </section>
         ) : null;
       })}
-      <p className={world.small}>{T.coopFoot}</p>
+      <p className={world.small}>
+        {T.coopFoot}
+        {got.coopPair ? ` ${PRT.bondPair}.` : ""}
+      </p>
     </>
   );
 }
@@ -247,6 +252,7 @@ function Bonds({ got, refetch }: { got: BondView; refetch: () => void }) {
         <div className={styles.petHead}>
           <span>
             <b>{T.bondTo(o.n, o.stage)}</b>
+            {o.pair ? <small data-testid="bond-pair">{PRT.mine}</small> : null}
           </span>
           <span className={styles.mark} data-testid="bond-v">
             {T.bar(o.v, got.set.max)}

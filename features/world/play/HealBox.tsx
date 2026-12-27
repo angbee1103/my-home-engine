@@ -13,6 +13,8 @@ import type { BarKey } from "@/lib/world/keys";
 import { whyText } from "@/lib/world/text";
 import { FT } from "@/lib/world/textBattle";
 import type { PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
+import { PRT } from "@/lib/world/textPair";
+import { matesOf } from "./PairBar";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
 import styles from "./play.module.css";
@@ -28,8 +30,11 @@ export function HealBox({ v, room, char, fighting, onClose, onDone }: { v: PlayV
   const toast = useToast();
   const qc = useQueryClient();
   const h = v.heals.find((x) => x.k === k) ?? v.heals[0]!;
-  const here = room.chars.flatMap((id) => v.chars.filter((c) => c.id === id && !c.gone && c.body !== "dead"));
-  const t = here.find((c) => c.id === to) ?? char;
+  // "페어만"인 상태면 이 방의 내 페어만(나 자신도 안 됨 — W8-③-가 · Y178)
+  const mates = h.pair && v.pair ? matesOf(v.pair, char.id) : null;
+  const here = room.chars.flatMap((id) => v.chars.filter((c) => c.id === id && !c.gone && c.body !== "dead" && (!mates || mates.includes(c.id))));
+  const none = !here.length;
+  const t = here.find((c) => c.id === to) ?? here[0] ?? char;
   const now = t.face.bars[h.k] ?? 0;
   const full = h.k === "pol" ? now <= 0 : now >= 100;
   const at = Math.min(lv, h.dice.length - 1);
@@ -63,14 +68,15 @@ export function HealBox({ v, room, char, fighting, onClose, onDone }: { v: PlayV
           <b>{T.by(char.name)}</b>
         </p>
         {v.heals.length > 1 ? row(T.what, v.heals.map((x) => ({ id: x.k, n: x.n })), h.k, setK, "heal-what") : null}
-        {row(T.who, here.map((c) => ({ id: c.id, n: c.id === char.id ? T.me(c.name) : c.name })), t.id, setTo, "heal-who")}
+        {none ? <p className={world.small} data-testid="heal-none">{PRT.healNone}</p> : row(T.who, here.map((c) => ({ id: c.id, n: c.id === char.id ? T.me(c.name) : c.name })), t.id, setTo, "heal-who")}
         {row(T.lv, h.dice.map((d, i) => ({ id: String(i), n: T.lvOf(i + 1, d) })), String(at), (id) => setLv(Number(id)), "heal-lv")}
         <p className={world.small} data-testid="heal-say">
-          {T.now(h.n, now)} · {T.calc(h.statN, sv, h.dice[at]!, h.k === "pol")}
+          {none ? "" : `${T.now(h.n, now)} · `}
+          {T.calc(h.statN, sv, h.dice[at]!, h.k === "pol")}
         </p>
-        {fighting || full ? <p className={world.small}>{fighting ? T.busy : T.full}</p> : null}
+        {fighting || (full && !none) ? <p className={world.small}>{fighting ? T.busy : T.full}</p> : null}
         <div className={bagCss.acts}>
-          <Button data-k="btn pri" tone="solid" disabled={busy || full || fighting} onClick={() => void go()} data-testid="heal-go">
+          <Button data-k="btn pri" tone="solid" disabled={busy || none || full || fighting} onClick={() => void go()} data-testid="heal-go">
             {T.go}
           </Button>
           <Button data-k="btn" onClick={onClose}>

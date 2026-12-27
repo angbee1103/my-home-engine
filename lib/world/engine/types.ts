@@ -8,6 +8,7 @@ import type { FacilityDef } from "../bases";
 import type { GaugeDef, PetDef } from "../pets";
 import type { AilDef } from "../ailments";
 import type { MadDef, MadSet, ReachDef } from "../minds";
+import type { PairSet } from "../pairs";
 import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
@@ -228,6 +229,10 @@ export type Kit = {
   live?: LiveKit;
   /** 유대 · 협동 스킬(W7-⑤ — 없거나 on이 아니면 시스템을 끈 것) · 캐릭터의 스킬(실은 캐릭터 것만) · 늘 붙어 있는 스킬의 줄(셀 때만 더해요) */
   bond?: BondKit;
+  /** 페어(W8-③-가 — 없거나 on이 아니면 시스템을 끈 것 · of = 캐릭터 → 맺은 페어들) */
+  pair?: PairKit;
+  /** 협동 스킬을 쓰는 동안만 — 참여한 사람들의 스탯 합 · 가장 높은 값 · 참여한 사람 사이의 유대(이어진 것 가운데 가장 낮은 값 — D11-W8-3) */
+  team?: { sum: (k: "stat" | "trait", id: string) => number; hi: (k: "stat" | "trait", id: string) => number; link: number };
   /** 상태이상(W8-①-나 — 없으면 이 세계를 모르는 것 · on이 아니면 시스템을 끈 것). get은 숨긴 것도 알아요(이미 걸린 사람은 끝까지) */
   ails?: AilKit;
   /** 변이 · 광기 · 수치 도달(W8-②-나 — 없으면 이 세계를 모르는 것) */
@@ -264,6 +269,7 @@ export type ReachUse = ReachDef & { now: readonly Effect[]; stay: readonly Effec
 /** 그 세계의 광기 표(on = 시스템을 켰나 · mads = 뽑는 것(숨긴 것 빼고) · get은 숨긴 것도 — 이미 나온 사람은 끝까지) · 뽑는 때 · 수치 도달 문구 · 상태마다 변이한 동안 효과 */
 export type MindKit = { on: boolean; set: MadSet; mads: readonly MadUse[]; get: (id: string) => MadUse | undefined; reach: readonly ReachUse[]; mut: Readonly<Partial<Record<BarKey, readonly Effect[]>>> };
 export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules };
+export type PairKit = { on: boolean; set: PairSet; of: Map<string, ReadonlySet<string>> };
 /** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
 export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };
 /** 게이지의 0이 되면 효과 — now = 한 번 바뀌는 것(0이 되는 순간 · 0인 동안 줄어들 차례마다) · stay = 이어지는 것(0인 동안) */

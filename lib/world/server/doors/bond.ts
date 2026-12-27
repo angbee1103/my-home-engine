@@ -3,7 +3,7 @@ import { NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike } from "@/lib/server/ids";
 import { worldCan } from "../../can";
 import { bondStageAt } from "../../bonds";
-import { bondOf } from "../../engine/bond";
+import { bondOf, isPair } from "../../engine/bond";
 import { aimAt, aimFits } from "../../engine/bag";
 import { wakeOne } from "../../engine/death";
 import { effOf, skillAims, skillKey, skillWhy, useSkill, type SkillWhy } from "../../engine/skill";
@@ -74,9 +74,11 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
       tx`select id, name from app.w_characters where world_id = ${w.id} and state = 'ok' and owner_id is not null and id <> ${id} order by approved_at, id`,
       own && keepsPrefs(v) ? tx`select bond_pins from app.w_prefs where world_id = ${w.id} and member_id = ${v.id}` : Promise.resolve([]),
     ])) as unknown as [Raw[], Raw[]];
+    // "페어끼리만"인 세계면 협동 스킬 탭에는 페어만(W8-③-가)
+    const only = kit.pair?.on === true && kit.pair.set.coop === "pair" && K.coops.length > 0;
     const others = chars.map((o) => {
       const n = bondOf(s, o.id as string, kit);
-      return { id: o.id as string, n: o.name as string, v: n, stage: K.stages[bondStageAt(K.stages, n)]?.n ?? "", open: K.coops.flatMap((k, i) => (n >= k.bond ? [i] : [])) };
+      return { id: o.id as string, n: o.name as string, v: n, stage: K.stages[bondStageAt(K.stages, n)]?.n ?? "", ...(isPair(kit, id, o.id as string) ? { pair: true as const } : {}), open: only && !isPair(kit, id, o.id as string) ? [] : K.coops.flatMap((k, i) => (n >= k.bond ? [i] : [])) };
     });
     // 협동 스킬 — 이 캐릭터에게 하나라도 열린 것만 내용을 보내요(아직 안 열린 것은 처음 열리는 유대만)
     const opened = new Set(others.flatMap((o) => o.open));
@@ -111,7 +113,7 @@ export const w_bond = defineDoor<{ char: unknown; room: unknown }, BondView>({
       char: { id, name: c.name as string }, own, can, set: { name: K.set.name, max: K.set.max, upChk: K.set.upChk, upBat: l.w.sys.battle ? K.set.upBat : 0, upHeal: l.w.sys.heal ? K.set.upHeal : 0 }, stages: K.stages.map((x) => ({ n: x.n, at: x.at, d: x.d })),
       // 열린 협동 스킬의 번호를 위 coops의 차례로 바꿔요
       others: others.map((o) => ({ ...o, open: o.open.map((i) => at0.indexOf(i)) })), pins: pinsOf(prefs[0]?.bond_pins, id).filter((x) => known.has(x)),
-      coops, coopFrom: K.coops[0]?.bond ?? null, skill,
+      coops, coopFrom: K.coops[0]?.bond ?? null, ...(only ? { coopPair: true as const } : {}), skill,
     });
   },
 });

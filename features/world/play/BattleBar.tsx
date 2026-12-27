@@ -9,7 +9,9 @@ import { useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { RT } from "@/lib/world/textRun";
 import { Button } from "@/components/common/Button";
-import type { BattleAct, BattleMine, BattleView } from "@/lib/world/battleCard";
+import type { BattleAct, BattleCall, BattleCoop, BattleMine, BattleView } from "@/lib/world/battleCard";
+import { linked, pplFits } from "@/lib/world/pairs";
+import { PRT } from "@/lib/world/textPair";
 import type { BarKey } from "@/lib/world/keys";
 import type { Act } from "@/lib/world/engine/run";
 import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
@@ -49,13 +51,21 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
   const [mut, setMut] = useState("");
   const [tos, setTos] = useState<string[]>([]);
   const [hits, setHits] = useState<string[]>([]);
+  const [mates, setMates] = useState<string[]>([]);
   const [hk, setHk] = useState<BarKey | "">(me.heals[0]?.k ?? "");
   const [lv, setLv] = useState(0);
   const shot = gun?.ammo.find((a) => a.id === ammo) ?? gun?.ammo[0];
   const item = me.items?.find((i) => i.row === row);
   const h = me.heals.find((x) => x.k === hk) ?? me.heals[0];
   const foe = bt.foes.some((f) => f.id === aim) ? aim : null;
-  const sk = me.skills.find((k) => k.id === sid);
+  // 스킬 탭에는 내 스킬과 협동 스킬(W8-③-가)이 같이 — 하나만 골라져요
+  const co = me.coops.find((k) => k.id === sid);
+  const sk = me.skills.find((k) => k.id === sid) ?? co;
+  const nm = new Map(bt.who.map((w) => [w.id, w.n]));
+  // 같이 쓸 사람 — 한 명뿐이면 저절로
+  const near = co?.near ?? [];
+  const team = co ? (near.length === Number(co.ppl) - 1 ? near : mates.filter((id) => near.includes(id)).slice(0, co.ppl === "2" ? 1 : near.length)) : [];
+  const teamOk = !co || (pplFits(co.ppl, team.length + 1) && linked([me.id, ...team], co.links));
   // 부활의 대상 — 고른 사람이 그사이 살아났으면 첫 사람으로
   const back = bt.downs.some((d) => d.id === down) ? down : (bt.downs[0]?.id ?? "");
   const cured = muts.some((d) => d.id === mut) ? mut : (muts[0]?.id ?? "");
@@ -67,19 +77,21 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
   const itemFoes = foesOf(item?.foes ?? 0);
   const itemOk = !!item && !(item.back && !back) && !(item.mut && !cured) && !((item.foes ?? 0) > 1 && !itemFoes.length);
   const skTo = !sk?.aims ? [] : sk.aims > 1 ? picks : sk.back ? (back ? [back] : []) : sk.mut ? (cured ? [cured] : []) : [to];
-  const skOk = !!sk && !sk.why && !(sk.aims && !skTo.length) && !(sk.foes > 1 && !many(sk.foes).length);
-  const tabs = ([["hit", true], ["item", me.items !== null], ["heal", me.heals.length > 0], ["skill", me.skills.length > 0], ["flee", true]] as const).filter(([, on]) => on).map(([k]) => k);
+  const skOk = !!sk && !sk.why && teamOk && !(sk.aims && !skTo.length) && !(sk.foes > 1 && !many(sk.foes).length);
+  const tabs = ([["hit", true], ["item", me.items !== null], ["heal", me.heals.length > 0], ["skill", me.skills.length + me.coops.length > 0], ["flee", true]] as const).filter(([, on]) => on).map(([k]) => k);
+  // "페어만"인 회복이면 이 전투의 내 페어만(W8-③-가)
+  const healTo = h?.to ? (h.to.includes(to) ? to : (h.to[0] ?? "")) : to;
   const act: BattleAct | null =
     tab === "hit" ? (way === "gun" && gun ? { t: "gun", foe, ammo: shot?.id ?? null } : { t: "hit", foe })
     : tab === "item" ? (item && itemOk ? { t: "item", row: item.row, to: item.aim ? (item.back ? back : item.mut ? cured : to) : null, ...(itemFoes.length ? { foes: itemFoes } : {}) } : null)
-    : tab === "skill" ? (sk && skOk ? { t: "skill", id: sk.id, to: skTo, foes: foesOf(sk.foes) } : null)
-    : tab === "heal" ? (h ? { t: "heal", k: h.k, to, lv: Math.min(lv, h.dice.length - 1) } : null)
+    : tab === "skill" ? (co ? (skOk ? { t: "coop", id: co.id, with: team, to: skTo, foes: foesOf(co.foes) } : null) : sk && skOk ? { t: "skill", id: sk.id, to: skTo, foes: foesOf(sk.foes) } : null)
+    : tab === "heal" ? (h && healTo ? { t: "heal", k: h.k, to: healTo, lv: Math.min(lv, h.dice.length - 1) } : null)
     : { t: "flee" };
-  const send = async () => {
-    if (!act || busy) return;
+  const send = async (a = act) => {
+    if (!a || busy) return;
     setBusy(true);
     if (tab === "hit" && gun) onLast({ way, ammo: shot?.id ?? "" });
-    await onAnswer(bt.block, { t: "battle", round: bt.round, a: act }, me.id);
+    await onAnswer(bt.block, { t: "battle", round: bt.round, a }, me.id);
     setBusy(false);
     setAgain(false);
   };
@@ -123,7 +135,9 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
       {mine.length > 1 ? segs(T.who, mine.map((m) => ({ id: m.id, n: m.n, sub: m.act ? FT.card.st.in : undefined })), me.id, onMe, "battle-me") : null}
       {bt.paused ? (
         <p className={css.say}>{T.paused}</p>
-      ) : me.act && !again ? (
+      ) : null}
+      {!bt.paused ? me.calls.map((c) => <Call key={`${c.id}:${c.from}`} c={c} k={me.coops.find((x) => x.id === c.id)} busy={busy} onJoin={() => void send({ t: "coop", id: c.id, with: c.with, to: [], foes: [] })} />) : null}
+      {bt.paused ? null : me.act && !again ? (
         <div className={css.sent}>
           <p data-testid="battle-sent">
             <b>{T.sent}</b>
@@ -184,13 +198,15 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
               <>
                 {me.heals.length > 1 ? segs(FT.heal.what, me.heals.map((x) => ({ id: x.k, n: x.n })), h.k, setHk, "battle-heal-what") : null}
                 {segs(FT.heal.lv, h.dice.map((d, i) => ({ id: String(i), n: FT.heal.lvOf(i + 1, d) })), String(Math.min(lv, h.dice.length - 1)), (id) => setLv(Number(id)), "battle-heal-lv")}
-                {people}
+                {h.to ? (h.to.length ? segs(T.toWho, h.to.map((id) => ({ id, n: nm.get(id) ?? "" })), healTo, setTo, "battle-to") : <p className={css.say}>{PRT.healNoneBat}</p>) : people}
                 <p className={css.say}>{`${h.n} · ${FT.heal.calc(h.statN, h.sv, h.dice[Math.min(lv, h.dice.length - 1)]!, h.k === "pol")}`}</p>
               </>
             ) : null}
             {tab === "skill" ? (
               <>
-                {segs(T.pickSkill, me.skills.map((k) => ({ id: k.id, n: k.n, sub: k.why ? whySkill(k.why) : k.cnt })), sid, setSid, "battle-skill")}
+                {me.skills.length ? segs(T.pickSkill, me.skills.map((k) => ({ id: k.id, n: k.n, sub: k.why ? whySkill(k.why) : k.cnt })), co ? "" : sid, setSid, "battle-skill") : null}
+                {me.coops.length ? segs(PRT.coop, me.coops.map((k) => ({ id: k.id, n: k.n, sub: k.why ? whySkill(k.why) : k.cnt })), co ? sid : "", (id) => (setSid(id), setMates([])), "battle-coop") : null}
+                {co && !co.why ? (near.length === Number(co.ppl) - 1 ? <p className={css.say} data-testid="battle-coop-with">{`${PRT.with(co.ppl === "2" ? PRT.with2 : PRT.with3)} · ${near.map((id) => nm.get(id) ?? "").join(" · ")}`}</p> : multi(PRT.with(co.ppl === "2" ? PRT.with2 : PRT.with3), near.map((id) => ({ id, n: nm.get(id) ?? "" })), team, co.ppl === "2" ? 1 : near.length, setMates, "battle-coop-pick")) : null}
                 {sk && !sk.why ? (
                   <>
                     {sk.aims > 1 ? multi(T.toMany(sk.aims, picks.length), pool, picks, sk.aims, setTos, "battle-to-many") : sk.aims ? (sk.back ? downRow : sk.mut ? mutRow : people) : null}
@@ -200,6 +216,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
                 <p className={css.say} data-testid="battle-skill-say">
                   {sk ? (sk.why ? `${whySkill(sk.why)} · ${sk.eff ?? ""}` : T.skillSay(sk.eff ?? "", sk.cnt ?? "", sk.cost ?? "")) : T.skillNote}
                 </p>
+                {co && !co.why ? <p className={css.say}>{pplFits(co.ppl, team.length + 1) && !teamOk ? PRT.notLinked : PRT.note}</p> : null}
               </>
             ) : null}
             {tab === "flee" ? <p className={css.say}>{T.fleeSay(me.flee.stat, me.flee.sv, me.flee.die, me.flee.dc)}</p> : null}
@@ -210,6 +227,20 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
           </Button>
         </>
       )}
+    </div>
+  );
+}
+/** 나와 같이 쓰려고 이미 낸 사람이 있어요 — 고른 상대에게만 보여요(Y180). [함께 쓰기] 한 번이면 같은 것을 내요 */
+function Call({ c, k, busy, onJoin }: { c: BattleCall; k: BattleCoop | undefined; busy: boolean; onJoin: () => void }) {
+  return (
+    <div className={css.sent} data-testid="battle-call">
+      <p>
+        <b>{PRT.call(c.from, c.n)}</b>
+        <small>{k?.why ? whySkill(k.why) : k ? T.skillSay(k.eff ?? "", k.cnt ?? "", k.cost ?? "") : ""}</small>
+      </p>
+      <Button data-k="btn pri" tone="solid" disabled={busy || !k || !!k.why} onClick={onJoin} data-testid="battle-join">
+        {PRT.join}
+      </Button>
     </div>
   );
 }
@@ -224,6 +255,7 @@ function sayOf(a: BattleAct, me: BattleMine, bt: BattleView): string {
   }
   if (a.t === "item") return [T.tab.item, me.items?.find((i) => i.row === a.row)?.n ?? "", who(a.to), ...foes(a.foes ?? [])].filter(Boolean).join(" · ");
   if (a.t === "skill") return [T.tab.skill, me.skills.find((k) => k.id === a.id)?.n ?? "", ...a.to.map(who), ...foes(a.foes)].filter(Boolean).join(" · ");
+  if (a.t === "coop") return [PRT.coop, me.coops.find((k) => k.id === a.id)?.n ?? "", ...a.with.map(who)].filter(Boolean).join(" · ");
   if (a.t === "heal") return [T.tab.heal, me.heals.find((h) => h.k === a.k)?.n ?? "", who(a.to), FT.heal.lvN(a.lv + 1)].filter(Boolean).join(" · ");
   return T.tab.flee;
 }

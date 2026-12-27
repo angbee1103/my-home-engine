@@ -3,11 +3,11 @@
  *
  * - 쓰는 차례: 갈래(효과를 붙였나 · 전투용 · 늘 붙음) → 횟수 → 비용 → 효과. **바뀔 것이 없으면 횟수도 비용도 안 써요**(가방 아이템과 같게).
  * - 겹: 이어지는 효과는 또 쓰면 겹치고(더해지고), 스킬마다 GM이 정한 겹 수를 넘으면 가장 오래된 겹이 새것으로 바뀌어요.
- * - 전투(W8-①-나)에서도 같은 함수예요 — 적에게 가는 줄은 kit.bat이, 전투당 1회는 전투의 기다림이 세요(engine/battle.ts). 협동 스킬 쓰기는 W8-③. 전투 밖에서는 턴으로 안 세요(D11-W7-4 9장 5번).
+ * - 전투(W8-①-나)에서도 같은 함수예요 — 적에게 가는 줄은 kit.bat이, 전투당 1회는 전투의 기다림이 세요(engine/battle.ts). 협동 스킬은 여럿이 같이(useCoop — W8-③-가 · 전투에서만). 전투 밖에서는 턴으로 안 세요(D11-W7-4 9장 5번).
  */
 import type { BarKey } from "../keys";
 import { SKILL } from "../limits";
-import { skillEffects, skillKind, type SkillDef, type SkillKind, type SkillUse } from "../skills";
+import { skillEffects, skillKind, type CoopDef, type SkillDef, type SkillKind, type SkillUse } from "../skills";
 import { actLeft, spendAct } from "./acts";
 import { amountOf, applyEffects, type Cast } from "./apply";
 import { bondHeal } from "./bond";
@@ -22,7 +22,7 @@ export type SkillWhy = "skill_none" | "skill_later" | "skill_always" | "skill_ba
 type FxKit = Parameters<typeof fxWorld>[0];
 export const worldOf = (kit: FxKit): EffectWorld => fxWorld(kit);
 export const effOf = (u: Pick<SkillUse, "eff">, kit: FxKit): Effect[] => skillEffects(u, worldOf(kit));
-export const kindOf = (d: SkillDef | undefined, kit: FxKit): SkillKind => (d ? skillKind(d, effOf(d, kit)) : "none");
+export const kindOf = (d: SkillUse | undefined, kit: FxKit): SkillKind => (d ? skillKind(d, effOf(d, kit)) : "none");
 /** 같은 방에서 몇 명까지 고르나 — 0 안 고름 · 1 한 명 · 2 이상 여러 명(그 수까지 · 덜 골라도 돼요). 한 스킬에 하나뿐이에요(skills.ts aimsFit) */
 export const skillAims = (eff: readonly Effect[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "picks" ? (e.tgN ?? 1) : e.tg === "pick" ? 1 : 0), 0);
 
@@ -52,7 +52,7 @@ export function paySkill(s: Sheet, u: Pick<SkillUse, "cost" | "costB" | "costI" 
 }
 
 /** 지금 이 스킬을 못 쓰는 까닭(누구에게 · 바뀔 것이 있나는 빼고 — 창의 버튼과 문이 같은 답) */
-export function skillWhy(d: SkillDef | undefined, s: Sheet, used: number, kit: Kit): SkillWhy | null {
+export function skillWhy(d: SkillUse | undefined, s: Sheet, used: number, kit: Kit): SkillWhy | null {
   const k = kindOf(d, kit);
   if (!d || k === "none") return "skill_none";
   if (k === "later") return "skill_later"; // 효과를 만드는 묶음이 skills.ts의 skillLater에서 빼면 열려요
@@ -77,6 +77,27 @@ export function useSkill(all: ReadonlyMap<string, Sheet>, cast: Cast, d: SkillDe
   if (!got.changes.length) return { ok: false, why: "no_change" };
   for (const id of new Set(got.changes.flatMap((c) => (c.t === "fx" ? [c.who] : [])))) got.all.set(id, layer(got.all.get(id)!, all.get(id), d));
   got.changes.push(...bondHeal(got.all, kit, cast.me, got.changes));
+  return { ok: true, all: got.all, changes: got.changes };
+}
+/**
+ * 협동 스킬 쓰기(W8-③-가 · D11-W8-3 2장 ② · 3장) — **참여한 사람 저마다** 비용을 내고 1회를 써요. 하나라도 못 내면 아무도 안 내요.
+ * 효과는 한 번만 셈해요 · 대상 "나" = 참여한 사람 모두 · 조각의 "나" = 먼저 낸 사람(cast.me). 이어졌나 · 다 냈나는 부르는 쪽(engine/coop.ts)이 봐요
+ */
+export function useCoop(all: ReadonlyMap<string, Sheet>, cast: Cast & { team: readonly string[] }, d: CoopDef, used: (id: string) => number, kit: Kit, dayEnd: number): { ok: false; who: string | null; why: SkillWhy } | { ok: true; all: Map<string, Sheet>; changes: Change[] } {
+  const now = new Map(all);
+  for (const id of cast.team) {
+    const why = skillWhy(d, all.get(id)!, used(id), kit);
+    if (why) return { ok: false, who: id, why };
+    now.set(id, paySkill(all.get(id)!, d, kit)!);
+  }
+  const eff = effOf(d, kit);
+  const aims = skillAims(eff);
+  if (aims === 1 ? !cast.pick : aims > 1 && !cast.picks?.length) return { ok: false, who: null, why: "need_target" };
+  const got = applyEffects(eff, now, cast, { ctx: "skill", from: d.n, ref: d.id }, kit, dayEnd);
+  if (!got.changes.length) return { ok: false, who: null, why: "no_change" };
+  for (const id of new Set(got.changes.flatMap((c) => (c.t === "fx" ? [c.who] : [])))) got.all.set(id, layer(got.all.get(id)!, all.get(id), d));
+  // 참여한 사람끼리는 "회복해 줬다"로 안 봐요
+  got.changes.push(...bondHeal(got.all, kit, cast.me, got.changes.filter((c) => !cast.team.includes(c.who))));
   return { ok: true, all: got.all, changes: got.changes };
 }
 /** 같은 스킬 · 같은 효과(종류 · 무엇에 · 끝나는 법)인가 */

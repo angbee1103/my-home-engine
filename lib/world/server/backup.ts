@@ -331,6 +331,7 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_pets", plan.w_pets.filter((x) => here(x) && items.has(x.pet_id as string)).map((x) => ({ ...x, buff_to: own.has(x.buff_to as string) ? x.buff_to : null })), "nothing");
   // 유대 · 뽑기 천장(W7-⑤) — 이번에 들인 캐릭터 · 뽑기 표만
   await put("w_bonds", plan.w_bonds.filter((x) => ids.has(x.world_id as string) && own.has(x.a as string) && own.has(x.b as string)), "nothing");
+  await put("w_pairs", plan.w_pairs.filter((x) => ids.has(x.world_id as string) && own.has(x.a as string) && own.has(x.b as string)), "nothing"); // 페어(W8-③-가)
   await put("w_gacha_pity", plan.w_gacha_pity.filter((x) => here(x) && items.has(x.table_id as string)), "nothing");
   // 걸린 상태이상(W8-①-나) — 이번에 들인 캐릭터 · 상태이상만
   await put("w_char_ails", plan.w_char_ails.filter((x) => here(x) && items.has(x.ail_id as string)), "nothing");

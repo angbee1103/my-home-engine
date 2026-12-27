@@ -25,7 +25,7 @@ import { deadLines, fallOne, falls, reap, rise, wakeOne } from "./death";
 import { foeAils, foeEnd, foeFxText, foeMarks, foeStunned, type FoeRow } from "./foe";
 import { rollAmt } from "./happen";
 import { oneOfCat } from "./gacha";
-import { heal, healsNow } from "./heal";
+import { heal, healFits, healsNow } from "./heal";
 import { fleeOf, huntEnd, punish, startHunt, trackerOf } from "./hunt";
 import { moveChars } from "./move";
 import { startOf } from "./places";
@@ -34,6 +34,7 @@ import { syncPets, turnStart, withPet } from "./lively";
 import { markKill } from "./quest";
 import { actors, blockOf, bump, countOf, emit, enter, gmNote, go, next, placeTurn, sys1, voidRun, type Board, type Run, type RunRes } from "./run";
 import { endOf, passTurn, scoreOf, spendNext, stunned, sumOf, turnMarks } from "./sheet";
+import { coop, callsFor, coopsFor, coopWhy } from "./coop";
 import { effOf, skillAims, skillWhy } from "./skill";
 import { counters, foeHits, foeTimes, petIn, petTurn, strike, weaponOf, type Add, type Round } from "./strike";
 import { grant } from "./trade";
@@ -186,6 +187,7 @@ export function battleAct(b: Board, kit: Kit, run: Run, char: string | null, gm:
   const why = actWhy(b, inBattle(kit, at), at, b.sheets.get(char)!, act);
   if (why) return { ok: false, why };
   w.acts[char] = act;
+  w.seq = [...(w.seq ?? []).filter((c) => c !== char), char];
   b.out.runChanged = true;
   if (askers(w).every((c) => w.acts[c])) resolve(b, kit, run, false);
   else fix(b, kit, run, w, "wait");
@@ -226,8 +228,10 @@ function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad
       if (!live(a.foes, foes) || (foes > 1 && !a.foes.length)) return "bad_pick";
       return a.to.length <= aims && (aims === 0 || a.to.length > 0) && a.to.every((id) => who(id, eff)) ? null : "bad_pick";
     }
+    case "coop":
+      return coopWhy(b, kit, w, s, a);
     case "heal":
-      return healsNow(kit).some((h) => h.k === a.k && a.lv >= 0 && a.lv < h.dice.length) && here(a.to) ? null : "bad_pick";
+      return healsNow(kit).some((h) => h.k === a.k && a.lv >= 0 && a.lv < h.dice.length && healFits(h, s.id, a.to, kit)) && here(a.to) ? null : "bad_pick";
     case "flee":
       return null;
   }
@@ -318,18 +322,24 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
     if (mu && mirror(b, w).freed) add(BDT.fight.freed(nameOf(b, mu)), "ok");
   };
   const backNow = () => { for (const id of rejoin(b, w)) r.back.add(id); };
+  const joined = new Set<string>(); // 협동 스킬로 차례를 쓴 사람들(모둠의 첫 차례에 한꺼번에)
   for (const id of turn) {
     if (w.out[id] || r.back.has(id)) continue;
-    marks.set(id, turnMarks(b.sheets.get(id)!));
+    // 협동 스킬에 같이한 사람은 그때를 자기 차례로 세요 — 방금 걸린 효과가 이 라운드에 줄지 않게
+    if (!joined.has(id)) marks.set(id, turnMarks(b.sheets.get(id)!));
     const n = nameOf(b, id);
     const a = w.acts[id];
-    if (!a) add(FT.line.late(n, set(kit).miss === "hit"));
+    if (joined.has(id)) void 0;
+    else if (!a) add(FT.line.late(n, set(kit).miss === "hit"));
     else if (stunned(b.sheets.get(id)!, "battle", kit)) add(FT.line.stun(n));
     else if (a.t === "flee") {
       if (flee(b, kit, dcOf(w, blk), id, r.full, add)) { w.out[id] = "fled"; continue; } // 빠져나가면 펫도 같이
     } else if (a.t === "item") item(r, kit0, w, id, a);
     else if (a.t === "skill") skill(r, kit0, w, id, a);
-    else if (a.t === "heal") {
+    else if (a.t === "coop") {
+      for (const c of a.with) if (w.acts[c]?.t === "coop" && !joined.has(c) && !w.out[c] && b.sheets.get(c)?.alive) marks.set(c, turnMarks(b.sheets.get(c)!));
+      coop(r, kit0, w, id, a, joined);
+    } else if (a.t === "heal") {
       const got = b.sheets.get(a.to) && !w.out[a.to] ? heal(b.sheets, id, a.to, a.k, a.lv, kit) : null;
       if (!got?.ok) add(FT.line.healNo(n));
       else {
@@ -340,7 +350,7 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
       }
     } else strike(r, id, a);
     backNow();
-    petTurn(r, id, a?.t === "hit" || a?.t === "gun" ? a.foe : (a?.t === "skill" || a?.t === "item" ? (a.foes?.[0] ?? null) : null));
+    petTurn(r, id, a?.t === "hit" || a?.t === "gun" ? a.foe : (a?.t === "skill" || a?.t === "item" || a?.t === "coop" ? (a.foes?.[0] ?? null) : null));
     fallNow();
   }
   // 적의 차례
@@ -392,6 +402,7 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
   fallNow();
   for (const id of syncPets(kit0, b.sheets)) b.out.faced.add(id);
   w.acts = {};
+  w.seq = [];
   const last = !alive(w).length || !fighters(w).length;
   // 앞 카드는 끝난 모습으로 → 쓴 스킬(전투 밖과 같은 카드 · 쓴 차례로) → 결과가 든 새 카드. 마지막 라운드는 스킬을 썼을 때만 카드를 새로 띄워요(결과가 스킬보다 위에 나오지 않게)
   const fresh = !last || r.casts.length > 0;
@@ -564,7 +575,8 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
           const used = usedOf(b, kit, w, id, d);
           return [{ id: d.id, n: d.n, aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}), foes: foeAims(eff), why: skillWhy(d, s, used, kit), used, pic: d.pic }];
         }),
-        heals: healsNow(kit).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, kit, h.statK, h.stat), dice: h.dice })),
+        heals: healsNow(kit).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, kit, h.statK, h.stat), dice: h.dice, ...(h.pair ? { to: mu ? [] : fighters(w).filter((c) => healFits(h, id, c, kit)) } : {}) })),
+        coops: mu || w.out[id] ? [] : coopsFor(b, kit, w, s), calls: mu ? [] : callsFor(b, kit, w, id),
         flee: { stat: fst.n, sv: scoreOf(s, kit, fst.k, fst.id) + sumOf(s, kit, "roll_flee").n + sumOf(s, kit, "roll_stat", fst.id).n, die: dieText(dieOf(b.roll, "flee", null)), dc: dcOf(w, blk).dc },
       }];
     }),

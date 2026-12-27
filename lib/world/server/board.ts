@@ -217,7 +217,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const chars: BChar[] = r.chars.map((c) => ({ id: c.id, name: c.name, owner: c.owner, alive: c.body !== "dead" && l.now.has(c.id), busy: busy.get(c.id) ?? null }));
   const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...foeIds.flatMap((e) => ids.map((c) => meetKey(e, c))), ...(extra.counts?.(l) ?? []),
     // 전투에서 쓰는 스킬의 횟수(하루 · 세계당 — W8-①-나)
-    ...(runNow?.wait?.t === "battle" || foeIds.length ? ids.flatMap((c) => (l.w.kit.skills?.(c) ?? []).flatMap((d) => skillKey(d, c, l.w.kit) ?? [])) : [])];
+    ...(runNow?.wait?.t === "battle" || foeIds.length ? ids.flatMap((c) => [...(l.w.kit.skills?.(c) ?? []), ...(l.w.kit.bond?.on ? l.w.kit.bond.coops : [])].flatMap((d) => skillKey(d, c, l.w.kit) ?? [])) : [])];
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);

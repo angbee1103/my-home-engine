@@ -64,6 +64,17 @@ export function bondLines(all: readonly BondChange[], name: (id: string) => stri
   const same = plain.every((c) => c.by === plain[0]!.by) ? plain[0]!.by : null;
   return [UT.line.many(who.map(name), kit.bond!.set.name, same), ...loud.map((c) => bondLine(c, name, kit))];
 }
+/** 둘이 페어인가(시스템을 끈 세계면 아무도 아님) */
+export const isPair = (kit: Pick<Kit, "pair">, a: string, b: string): boolean => kit.pair?.on === true && kit.pair.of.get(a)?.has(b) === true;
+/** 두 사람이 이 협동 스킬로 이어지나 — 유대가 기준에 닿고, "페어끼리만"인 세계면 페어일 때(페어를 끈 세계는 누구나). 이어지면 그 유대 */
+export function coopEdge(sheets: ReadonlyMap<string, Sheet>, kit: Pick<Kit, "bond" | "pair">, need: number) {
+  return (a: string, b: string): number | null => {
+    if (kit.pair?.on && kit.pair.set.coop === "pair" && !isPair(kit, a, b)) return null;
+    const s = sheets.get(a);
+    const n = s ? bondOf(s, b, kit) : 0;
+    return bondOn(kit) && s && n >= need ? n : null;
+  };
+}
 /** 조건 "유대"의 `room` — 같은 방의 다른 사람들과의 유대 가운데 가장 높은 값(아무도 없으면 null = 안 맞음) */
 export function bondTop(s: Pick<Sheet, "id" | "bonds">, mates: readonly string[], kit: BondKit): number | null {
   const list = mates.filter((m) => m !== s.id);

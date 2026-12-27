@@ -97,6 +97,21 @@ export async function sendFaces(tx: Tx, news: readonly FaceNews[]): Promise<void
   for (const r of rows) await sendTo(tx, `w:${r.rt_key}:a`, "char", { c: news.filter((n) => r.chars.includes(n.id)) });
 }
 
+/** 그 캐릭터의 **주인에게만** 화면의 자료를 새로 받으라는 신호(페어 신청 — W8-③-가 · Y177). 내용은 안 실어요 · 같은 방의 다른 사람에게는 신호도 안 가요 */
+export async function sendCharNews(tx: Tx, chars: readonly string[]): Promise<void> {
+  if (!on()) return;
+  const rows = (await tx`
+    select r.rt_key, rc.character_id as c from app.w_room_chars rc join app.w_rooms r on r.id = rc.room_id
+     where rc.character_id = any(${[...chars]}) and r.done_at is null order by r.id, rc.character_id`) as unknown as { rt_key: string; c: string }[];
+  for (const r of rows) await sendTo(tx, `w:${r.rt_key}:c:${r.c}`, "room", {});
+}
+/** 맺어졌거나 풀린 페어 — 두 사람이 든 열린 방 모두에(맺은 페어는 모두가 보는 것) */
+export async function sendPairNews(tx: Tx, chars: readonly string[]): Promise<void> {
+  if (!on()) return;
+  const rows = (await tx`select distinct r.id from app.w_room_chars rc join app.w_rooms r on r.id = rc.room_id where rc.character_id = any(${[...chars]}) and r.done_at is null order by r.id`) as unknown as { id: string }[];
+  for (const r of rows) await sendRoomNews(tx, { room: r.id });
+}
+
 /** 채널 열쇠를 바꿔요 — 누가 빠진 **바로 뒤**, 그 뒤의 줄을 쓰기 전에 불러요(세계 또는 방을 잠근 채로). 옛 채널에 보관된 글은 지우고 "room" 신호만 남겨요 */
 export async function cut(tx: Tx, at: Where): Promise<void> {
   await tx`select 1 from app.w_rooms where ${pick(tx, at)} order by id for update`;

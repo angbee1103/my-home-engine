@@ -7,12 +7,13 @@ import type { Amt, Kit } from "./engine/types";
 import type { BarKey } from "./keys";
 import { BARS } from "./keys";
 
-/** 낸 행동 — hit 무기로 · gun 총으로(ammo = 쏠 탄환 · null이면 타격) · foe = 고른 적(null = 무작위) · item 아이템(row = 가방 줄 · foes = 고른 적) · skill 스킬(to = 고른 사람들 · foes = 고른 적들 — W8-①-나) · heal 회복(lv = 단계 0부터) · flee 도주 */
+/** 낸 행동 — hit 무기로 · gun 총으로(ammo = 쏠 탄환 · null이면 타격) · foe = 고른 적(null = 무작위) · item 아이템(row = 가방 줄 · foes = 고른 적) · skill 스킬(to = 고른 사람들 · foes = 고른 적들 — W8-①-나) · coop 협동 스킬(with = 같이 쓰는 사람들 · to · foes는 먼저 낸 사람 것 — W8-③-가) · heal 회복(lv = 단계 0부터) · flee 도주 */
 export type BattleAct =
   | { t: "hit"; foe: string | null }
   | { t: "gun"; foe: string | null; ammo: string | null }
   | { t: "item"; row: string; to: string | null; foes?: string[] }
   | { t: "skill"; id: string; to: string[]; foes: string[] }
+  | { t: "coop"; id: string; with: string[]; to: string[]; foes: string[] }
   | { t: "heal"; k: BarKey; to: string; lv: number }
   | { t: "flee" };
 /** 결과 한 줄 — c: ok 좋은 일 · wn 나쁜 일 · pic = 쓴 스킬의 그림(시안 — 그 캐릭터의 주인이 넣은 것) */
@@ -38,12 +39,19 @@ export type BattleMine = {
   items: { row: string; n: string; c: number; aim: boolean; back?: boolean; /** 변이한 사람을 고름(변이 풀기 — W8-②-나) */ mut?: true; foes?: number }[] | null;
   /** 스킬(W8-①-나) — aims = 고를 사람 수 · back = 사망한 사람을 고름 · foes = 고를 적의 수 · why = 지금 못 쓰는 까닭 · 글(효과 · 횟수 · 비용)은 문이 채워요 */
   skills: BattleSkill[];
-  heals: { k: BarKey; n: string; statN: string; sv: number; dice: string[] }[];
+  heals: { k: BarKey; n: string; statN: string; sv: number; dice: string[]; /** "페어만"이면 지금 고를 수 있는 사람(없으면 빈 목록 — W8-③-가) */ to?: string[] }[];
+  /** 협동 스킬(W8-③-가) — 이 전투에 같이 쓸 사람이 있는 것만 · calls = 나와 같이 쓰려고 이미 낸 것(고른 상대에게만 — Y180) */
+  coops: BattleCoop[];
+  calls: BattleCall[];
   flee: { stat: string; sv: number; die: string; dc: number };
   /** 변이한 캐릭터면 그 쪽에서 본 상대(적으로 고를 캐릭터들) · 물건을 쓸 사람(W8-②-나) */
   side?: { foes: { id: string; n: string }[]; who: { id: string; n: string }[] };
 };
 export type BattleSkill = { id: string; n: string; aims: number; back: boolean; mut?: true; foes: number; why: string | null; used: number; eff?: string; cnt?: string; cost?: string; pic?: string | null };
+/** near = 같이 쓸 수 있는 사람들 · links = 서로 이어지는 둘(3명 이상이면 한 줄로 이어지게 골라요) */
+export type BattleCoop = BattleSkill & { ppl: "2" | "3"; near: string[]; links: [string, string][] };
+/** from = 먼저 낸 사람들의 이름 · with = 같이 쓰는 사람들(나는 빼고) */
+export type BattleCall = { id: string; n: string; from: string; with: string[] };
 export type BattleView = { card: string; block: string; round: number; paused: boolean; mine: BattleMine[]; foes: { id: string; n: string }[]; who: { id: string; n: string }[]; /** 이 방의 사망한 캐릭터(부활의 대상) */ downs: { id: string; n: string }[]; /** 이 방의 변이한 캐릭터(변이 풀기의 대상 — W8-②-나) */ muts?: { id: string; n: string }[] };
 
 export const combatStats = (kit: Pick<Kit, "rules">) => ({ stat: (id: string) => statPick(kit.rules, id) });
@@ -90,6 +98,10 @@ export function readBattleAct(raw: unknown): BattleAct | null {
     case "skill": {
       const [id, to, foes] = [ref(o.id), refs(o.to), refs(o.foes)];
       return id && to && foes ? { t: "skill", id, to, foes } : null;
+    }
+    case "coop": {
+      const [id, mates, to, foes] = [ref(o.id), refs(o.with), refs(o.to), refs(o.foes)];
+      return id && mates?.length && to && foes ? { t: "coop", id, with: mates, to, foes } : null;
     }
     case "heal": {
       const to = ref(o.to);

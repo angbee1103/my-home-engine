@@ -24,7 +24,7 @@ import type { TrackerDef } from "../trackers";
 import { validEffect } from "./valid";
 
 /** left = 일시정지한 동안의 남은 시간(밀리초 · 도는 중이면 null) · out = 이 전투에서 빠진 사람(도주 · 사망 · 방을 떠남) */
-export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef; /** 변이 전투면 적 자리에 선 캐릭터(W8-②-나 — foes의 첫 줄이 그 거울이에요) · out = 빠진 까닭(free = 변이가 풀림) */ mut?: { id: string; out?: "fled" | "dead" | "gone" | "free" }; /** 변이한 캐릭터의 쪽에서 본 전투(저장하지 않아요 — mutBattle.ts sideOf) */ side?: true };
+export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 이 라운드에 행동을 낸 차례(다시 고르면 맨 뒤로 — 협동 스킬의 "먼저 낸 사람" · W8-③-가) */ seq?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef; /** 변이 전투면 적 자리에 선 캐릭터(W8-②-나 — foes의 첫 줄이 그 거울이에요) · out = 빠진 까닭(free = 변이가 풀림) */ mut?: { id: string; out?: "fled" | "dead" | "gone" | "free" }; /** 변이한 캐릭터의 쪽에서 본 전투(저장하지 않아요 — mutBattle.ts sideOf) */ side?: true };
 export type Blk = Extract<Block, { t: "battle" }>;
 
 export const nameOf = (b: Board, id: string) => b.chars.find((c) => c.id === id)?.name ?? b.sheets.get(id)?.name ?? "";
@@ -97,13 +97,13 @@ export function aimOk(b: Board, w: BattleWait, eff: readonly Effect[], id: strin
   return b.chars.some((c) => c.id === id && c.owner !== null) && aimFits(b.sheets.get(id), at);
 }
 /** 그 스킬을 쓴 수 — 전투당 1회는 이 전투의 기다림이 · 나머지는 횟수 기록이 */
-export function usedOf(b: Board, kit: Kit, w: BattleWait, char: string, d: SkillDef): number {
+export function usedOf(b: Board, kit: Kit, w: BattleWait, char: string, d: Pick<SkillDef, "id" | "cnt">): number {
   if (d.cnt === "bat") return w.used?.includes(`${char} ${d.id}`) ? 1 : 0;
   const key = skillKey(d, char, { ...kit, today: todayOf(b, kit) });
   return key ? countOf(b, key) : 0;
 }
 /** 쓴 것의 결과 — 사람마다 묶어 한 줄로(적에게 한 일은 그대로 이어서) */
-function whatText(b: Board, kit: Kit, id: string, changes: readonly Change[]): string {
+export function whatText(b: Board, kit: Kit, id: string, changes: readonly Change[]): string {
   const ours = changes.filter((c) => c.t !== "foe" && c.t !== "bond");
   const whos = [...new Set(ours.map((c) => c.who))];
   return [...whos.map((c) => { const t = changeText(ours.filter((x) => x.who === c), kit); return t && (whos.length > 1 || c !== id) ? `${nameOf(b, c)} ${t}` : t; }), ...changes.flatMap((c) => (c.t === "foe" ? [c.text] : []))].filter((t) => t).join(" · ");
@@ -115,7 +115,7 @@ function aimFoes(w: BattleWait, kit: Kit, eff: readonly Effect[], sent: readonly
   return !mine.length && live.length && foeAims(eff) === 1 ? [live[kit.roll(1, live.length) - 1]!.id] : mine;
 }
 /** 쓰는 동안 쓰러진 적의 줄 */
-function withDowns(r: Round, work: () => void): void {
+export function withDowns(r: Round, work: () => void): void {
   const was = new Set(aliveFoes(r.foes).map((f) => f.id));
   work();
   for (const f of r.foes) if (f.hp === 0 && !f.ch && was.has(f.id)) r.add(FT.line.foeDead(f.n, f.d.dieT), "ok");

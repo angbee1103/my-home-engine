@@ -8,6 +8,7 @@ import type { BoxSet } from "./bases";
 import type { LetterSet } from "./letters";
 import type { CommSet } from "./comms";
 import type { CombatSet, HealOpt, HealSet } from "./battleSet";
+import type { PairSet } from "./pairs";
 import type { BattleView } from "./battleCard";
 import type { Amt } from "./engine/types";
 import type { ActKind } from "./engine/acts";
@@ -87,7 +88,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -202,6 +203,7 @@ export type WorldFields = {
   /** 세계 설정 › 시스템 › 전투 · 회복(W8-① — 규칙 묶음의 `combat` · `heal`) */
   combatSet: CombatSet;
   healSet: HealSet;
+  pairSet: PairSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };
@@ -357,11 +359,15 @@ export type PlayView = {
   panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
   /** 지금 전투 밖에서 회복할 수 있는 것(+ 메뉴 — W8-①). 껐으면 빈 목록 */
   heals: HealOpt[];
+  /** 페어(W8-③-가 · 끈 세계면 null) — n = 한 사람의 페어 수 · all = 맺은 페어(모두가 봐요) · asks = 기다리는 신청(내 캐릭터가 보냈거나 받은 것만 — Y177) */
+  pair: { n: number; all: [string, string][]; asks: { from: string; to: string }[] } | null;
   /** 부활(W8-①-나) — mode = 부활 버튼(끔 · GM만 · 본인도) · hp = 부활하면 체력 · fresh = 사망한 뒤 새 캐릭터를 만들 수 있나 */
   /** 변이 전투를 열 수 있는 세계인가(전투와 체력을 켬 — W8-②-나) */
   fights?: boolean;
   revive: { mode: CharRules["revive"]; hp: number; fresh: boolean };
 };
+/** 페어의 일을 하고 난 뒤의 사이(W8-③-가) */
+export type PairDone = { st: "none" | "sent" | "pair" };
 /** 블록이 바꾼 브금 한 벌 — off = 끔 · 아니면 다른 브금(영상 · 플리 번호와 보일 이름) · fade = 바뀌는 모양 */
 /** by = 바꾼 진입의 이름(소리 창의 "블록 "…"이 바꾼 브금" — 시안 World-Play) */
 export type BgmNow = { off: true; by: string; fade: "now" | "slow" } | { off?: undefined; yt: string; list: string; title: string; by: string; fade: "now" | "slow" };
@@ -688,7 +694,7 @@ export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것
 export type BondView = {
   char: { id: string; name: string }; own: boolean; can: boolean;
   set: { name: string; max: number; upChk: number; upBat: number; upHeal: number }; stages: { n: string; at: number; d: string }[];
-  others: { id: string; n: string; v: number; stage: string; open: number[] }[]; pins: string[];
+  others: { id: string; n: string; v: number; stage: string; open: number[]; /** 이 캐릭터의 페어(W8-③-가) */ pair?: true }[]; /** 협동 스킬이 페어끼리만인 세계 */ coopPair?: true; pins: string[];
   coops: { n: string; d: string; ppl: "2" | "3"; bond: number; eff: string; cnt: string; cost: string }[]; coopFrom: number | null;
   skill: { on: boolean; wait: boolean; list: (SkillFace & { why: WorldReason | null; day: boolean })[]; mates: { id: string; n: string; hp: number }[]; /** 이 방의 사망한 캐릭터(부활 스킬의 대상) */ downs: { id: string; n: string }[]; /** 이 방의 변이한 캐릭터(변이를 푸는 스킬의 대상 — W8-②-나) */ muts: { id: string; n: string }[]; hpName: string } | null;
 };

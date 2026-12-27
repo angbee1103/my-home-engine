@@ -18,7 +18,7 @@ export const BLOCK_BUNDLE: Record<BlockKind, string> = {
 };
 
 export const SYS_BUNDLE: Record<SysKey, string> = {
-  search: "W4-1", explore: "W5-1", battle: "W8-1", spar: "W8-3", heal: "W8-1", map: "W5-1",
+  search: "W4-1", explore: "W5-1", battle: "W8-1", spar: "W8-3b", heal: "W8-1", map: "W5-1",
   craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-5",
   pair: "W8-3", bond: "W7-5", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
   dex: "W10-1", journal: "W10-1", endings: "W10-1",
@@ -215,7 +215,7 @@ export const LIVE_PARTS: readonly { part: string; bundle: string; key: "hour" | 
 /**
  * W7-⑤(유대 · 스킬 · 뽑기 — D11-W7-5 8장)의 연습실 몫 — 장소 연습실의 목록 · 진입 · 물건에 하나씩 있어야 해요(시스템 "유대 · 스킬" · "뽑기"도 여기로 채워요)
  */
-export const BOND_PARTS: readonly { part: string; bundle: string; key: "each" | "fxUp" | "fxDown" | "fxOne" | "reward" | "cond" | "stages" | "coop" | "skill" | "skillCost" | "skillDay" | "free" | "coin" | "item" | "many" | "ceil" | "cat" | "auto" | "luck" | "egg" }[] = [
+export const BOND_PARTS: readonly { part: string; bundle: string; key: "each" | "fxUp" | "fxDown" | "fxOne" | "reward" | "cond" | "stages" | "coop" | "coop3" | "coopSum" | "coopCost" | "skill" | "skillCost" | "skillDay" | "free" | "coin" | "item" | "many" | "ceil" | "cat" | "auto" | "luck" | "egg" }[] = [
   { part: "유대 — 같이 판정하면", bundle: "W7-5", key: "each" },
   { part: "[효과 · 유대] — 오르기 · 방 모두", bundle: "W7-5", key: "fxUp" },
   { part: "[효과 · 유대] — 내려가기", bundle: "W7-5", key: "fxDown" },
@@ -224,6 +224,9 @@ export const BOND_PARTS: readonly { part: string; bundle: string; key: "each" | 
   { part: "조건 — 유대(같은 방 누구와든)", bundle: "W7-5", key: "cond" },
   { part: "유대 단계 셋", bundle: "W7-5", key: "stages" },
   { part: "협동 스킬", bundle: "W7-5", key: "coop" },
+  { part: "협동 스킬 — 세 명 이상", bundle: "W8-3", key: "coop3" },
+  { part: "협동 스킬 — 참여한 사람의 스탯 합", bundle: "W8-3", key: "coopSum" },
+  { part: "협동 스킬 — 저마다 내는 비용", bundle: "W8-3", key: "coopCost" },
   { part: "스킬 — 고른 한 명에게", bundle: "W7-5", key: "skill" },
   { part: "스킬 — 비용", bundle: "W7-5", key: "skillCost" },
   { part: "스킬 — 하루 횟수", bundle: "W7-5", key: "skillDay" },

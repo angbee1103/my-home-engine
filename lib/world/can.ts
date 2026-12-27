@@ -127,6 +127,12 @@ export type WorldReason =
   | "draw_away" | "draw_cost" /** 방이 그 장소를 떠남 · 비용 모자람 */
   /* ── 회복 · 전투(W8-① · D11-W8-1) ── */
   | "heal_off" /** 회복을 끈 세계 · 회복할 수 없는 상태 */
+  | "heal_pair" /** 페어에게만 되는 회복(W8-③-가 · Y178) */
+  /* ── 페어(W8-③-가 · D11-W8-3) ── */
+  | "pair_off" /** 페어를 끈 세계 */
+  | "pair_full" | "pair_full_to" /** 내 페어 칸 · 상대의 페어 칸이 다 참(Y176) */
+  | "pair_gone" /** 그사이 사라진 신청 · 맺지 않은 페어(없는 것과 같은 답) */
+  | "pair_busy" /** 둘 가운데 하나가 전투 중 */
   | "in_battle" /** 전투 중 — 물건 쓰기 · 장착 · 회복 · 스킬은 행동 줄에서만(Y155) */
   | "battle_paused" /** GM이 전투를 멈춤 */
   | "item_no" /** 전투에서 못 쓰는 물건 */
@@ -251,6 +257,8 @@ type WorldTargets = {
   "char.revive": ItemTarget & { how: "gm" | "self"; mode: "off" | "gm" | "self" };
   /** 스킬 효과 붙이기 · 고치기(GM 쪽 — 기다리는 캐릭터와 승인된 캐릭터 · D6a 5-1) */
   "skill.set": WorldTarget & { state: CharState };
+  /** 페어 신청 · 대답 · 취소 · 풀기(W8-③-가) — 그 캐릭터의 주인만 · 어느 방에 있든 */
+  "pair.act": ClaimTarget;
   "farm.act": ItemTarget;
   /** 거점(짓기 · 올리기) · 공동 창고(넣기 · 꺼내기) — W7-② · 위와 같은 자격(창은 "bag.see"로 봐요 — 구경꾼 0 · Y113) */
   "base.act": ItemTarget;
@@ -436,6 +444,7 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
       const m = target as ClaimTarget;
       return w.status === "prep" || !m.own || !((gmSide(w.seat) && memberish(v)) || player(v, w)) ? HIDDEN : OK;
     }
+    case "pair.act":
     case "letter.take":
     case "claim.take":
     case "claim.drop": {

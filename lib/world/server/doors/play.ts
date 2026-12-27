@@ -3,6 +3,7 @@ import { FORBIDDEN, NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
 import { GUN_EQ, NO_FACE, barsOr0, outerOf } from "../../bag";
 import { healOpts, healSetOf } from "../../battleSet";
+import { pairSetOf } from "../../pairs";
 import { readLists } from "../../items";
 import { readRules } from "../../rules";
 import type { Outer } from "../../engine/sheet";
@@ -84,7 +85,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     // 부활(W8-①-나) — 버튼을 그릴지 정하는 셋뿐
     keep.revive = ((r) => ({ mode: r.revive, hp: r.reviveV, fresh: r.newChar }))(readRules(raw));
     keep.fights = on.battle && readRules(raw).bars.hp.on;
-    keep.heals = healOpts(healSetOf(raw), readRules(raw), on.heal, false);
+    keep.heals = healOpts(healSetOf(raw), readRules(raw), on.heal, false, on.pair);
+    keep.pair = on.pair ? pairSetOf(raw).n : 0;
     const arms = readLists(raw.lists).cats.filter((c) => c.m === "gun").map((c) => c.id);
     keep.gun = arms.length > 0 && (await ctx.tx`select 1 from app.w_list_items where world_id = ${w.id} and kind = 'item' and data ->> 'cat' = any(${arms}) and data ? 'gun' limit 1`).length > 0;
     keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet, bond: on.bond };
@@ -143,6 +145,9 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       else bgm.rooms[x.room_id as string] = b;
     }
     // 일차(W4-③) — 세계 안을 읽는 사람에게 숫자 · 표기만(Y62)
+    // 페어(W8-③-가) — 맺은 것은 모두 · 기다리는 신청은 DB의 읽기 규칙이 두 캐릭터의 주인에게만 줘요(Y177)
+    const pairN = Number(ctx.pre.pair ?? 0);
+    const pairs = (pairN ? await tx`select a, b, from_char, at is not null as ok from app.w_pairs where world_id = ${w.id} order by created_at, a, b` : []) as unknown as Raw[];
     const [st] = (await tx`select day, rules from app.w_day_now(${w.id})`) as unknown as Raw[];
     const day: PlayView["day"] = { n: Number(st?.day ?? 1) || 1, rules: readDayRules(st?.rules) };
     return done({
@@ -151,6 +156,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
       gm,
       revive: (ctx.pre.revive as PlayView["revive"] | undefined) ?? { mode: "off", hp: 50, fresh: false },
+      pair: pairN ? { n: pairN, all: pairs.filter((x) => x.ok).map((x): [string, string] => [x.a as string, x.b as string]), asks: pairs.filter((x) => !x.ok).map((x) => ({ from: x.from_char as string, to: (x.from_char === x.a ? x.b : x.a) as string })) } : null,
       ...(ctx.pre.fights === true ? { fights: true } : {}),
       heals: gm || chars.some((c) => c.mine) ? ((ctx.pre.heals as PlayView["heals"] | undefined) ?? []) : [],
       joined: chars.some((c) => c.mine),

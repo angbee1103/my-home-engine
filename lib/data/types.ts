@@ -19,6 +19,7 @@ import type {
   BoardWrite,
   CoBackupWhat,
   WorldJoinWhat,
+  WorldPairWhat,
   DelegateKey,
   FILE_STATES,
   LogoMode,
@@ -156,7 +157,7 @@ export type NotificationRow = {
   /** 한 사람(공동 작성자의 백업 · 코드 / 가입 신청이 하나일 때) — 이름은 볼 때 자료에서 읽어요(나가면 "나간 멤버") */
   actor_id: string | null;
   entry?: string | null;
-  what?: CoBackupWhat | WorldJoinWhat | null;
+  what?: CoBackupWhat | WorldJoinWhat | WorldPairWhat | null;
   pct?: number | null;
   /** 일정 알림의 날짜(그날 — 누르면 캘린더의 그날) */
   day?: string | null;

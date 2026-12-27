@@ -79,7 +79,7 @@ export const UT = {
   coopOpen: "열림",
   coopPpl: (p: "2" | "3", n: number, name: string) => `${p === "3" ? "3명 이상" : "2명"} · ${name} ${num(n)} 이상`,
   coopNone: (name: string, n: number | null) => `협동 스킬이 열린 사람 없음.${n === null ? "" : ` ${name} ${num(n)} 이상이면 해금.`}`,
-  coopFoot: "협동 스킬이 열린 사람만 이름 표시. 사용은 다음 업데이트부터 가능.",
+  coopFoot: "협동 스킬이 열린 사람만 이름 표시. 전투의 행동 줄에서 같은 라운드에 함께 선택하면 발동.",
   coopBat: "전투 중 · 함께 선택",
   pins: (n: number) => `고정한 사람 ${num(n)}`,
   pinNone: "자주 보는 사람을 고정하면 여기에 항상 표시.",

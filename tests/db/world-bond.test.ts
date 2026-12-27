@@ -137,6 +137,8 @@ beforeEach(async () => {
   await sql`delete from app.w_bonds`;
   for (const c of [P.one, P.two]) await sql`insert into app.w_char_state (character_id, world_id, hp, pol, men, money) values (${c}, ${W.guest}, 50, 0, 100, 100) on conflict (character_id) do update set hp = 50, pol = 0, men = 100, money = 100`;
   await putAt(R.open, await placeOf("market"));
+  // 협동 스킬을 누구와든 쓰는 세계로 — "페어끼리만"은 페어 시험이 봐요(tests/db/world-pair.test.ts)
+  await sql`update app.w_world_private set rules = rules || '{"pair": {"n": 2, "coop": "all"}}'::jsonb where world_id = ${W.guest}`;
 });
 afterAll(async () => {
   env.clear();
@@ -311,8 +313,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     await good("co", "w_bond_pin", P.one, P.two, true);
     // 구경꾼 — 유대만(스킬 · 고정 0 · 아직 안 열린 협동 스킬의 이름 0)
     const g = await good<BondView>("guest", "w_bond", P.one, R.open);
-    expect(g).toMatchObject({ own: false, can: false, skill: null, pins: [], others: [{ id: P.dead, v: 0, stage: "낯섦", open: [] }, { id: P.two, v: 35, stage: "믿음", open: [0] }] });
-    expect(g.coops.map((c) => c.n)).toEqual(["등 맞대기"]);
+    expect(g).toMatchObject({ own: false, can: false, skill: null, pins: [], others: [{ id: P.dead, v: 0, stage: "낯섦", open: [] }, { id: P.two, v: 35, stage: "믿음", open: [0, 1] }] });
+    expect(g.coops.map((c) => c.n)).toEqual(["둥글게 모여", "등 맞대기"]);
     expect(JSON.stringify([g, await good("co", "w_bond", P.one, R.open)])).not.toContain("겹친 숨");
     // GM에게도 고정한 사람은 0 · 스킬은 보여요
     expect(await good<BondView>("member1", "w_bond", P.one, R.open)).toMatchObject({ own: false, can: false, pins: [], skill: { list: [{ n: "응급처치" }] } });
@@ -320,7 +322,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 세계 안을 못 읽는 사람 — 없는 캐릭터와 같은 답 · 표도 0줄
     await sql`update app.w_worlds set spec = 'no' where id = ${W.guest}`;
     for (const who of ["guest", "owner"] as const) expect(await call(who, "w_bond", P.one, R.open), who).toEqual(await call(who, "w_bond", "no-such", R.open));
-    const rows = async (id: string | null) => sql.begin(async (tx) => { await tx`select set_config('app.viewer', ${id ?? ""}, true)`; await tx`set local role app_reader`; return (await tx`select * from app.w_bonds`).length; });
+    const rows = async (id: string | null) => sql.begin(async (tx) => { await tx`select set_config('app.viewer_id', ${id ?? ""}, true)`; await tx`set local role app_reader`; return (await tx`select * from app.w_bonds`).length; });
     expect(await rows(null)).toBe(0);
   },
   "Y142-pin": async () => {

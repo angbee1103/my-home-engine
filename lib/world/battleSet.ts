@@ -4,9 +4,9 @@
  * - ★ 열쇠(배포 뒤 못 바꿔요):
  *   세계 규칙 `rules.combat` = item(전투 중 아이템 쓰기) · atk · def(주스탯 번호 · 비우면 첫 주스탯) · turn(턴 제한시간 분) · miss(skip 공격 안 함 · hit 그대로 받음) ·
  *     wipe(rule 사망 그대로 · faint 정한 장소에서 깨어남) · wipeTo(그 장소) · wipeHp · log(full · short) · crHow(range 주사위 최고값 · pct 확률 · both) · crPct · crEff(x2 · add 주사위 하나 더)
- *   세계 규칙 `rules.heal` = 상태마다(hp · pol · men) { who(all 누구나 · off 못 함), where(both · out 전투 밖에서만), stat(주스탯 · 특성 번호), dice[단계마다 "1D4"] }
+ *   세계 규칙 `rules.heal` = 상태마다(hp · pol · men) { who(all 누구나 · pair 페어만 — 나 자신도 못 고름 · off 못 함), where(both · out 전투 밖에서만), stat(주스탯 · 특성 번호), dice[단계마다 "1D4"] }
  *     pet(펫도 전투에 나와요 — W8-①-나가 더한 칸이라 없으면 켬)
- * - 페어만(`who: pair`)은 페어가 생기는 W8-③이 더해요.
+ * - 페어만(`who: pair`)은 W8-③-가부터(D11-W8-3 1-1). 페어를 끈 세계에서는 누구나로 봐요.
  */
 import { BARS, type BarKey } from "./keys";
 import { BATTLE as B, HEAL as H } from "./limits";
@@ -17,7 +17,7 @@ export const WIPE = ["rule", "faint"] as const;
 export const B_LOG = ["full", "short"] as const;
 export const CR_HOW = ["range", "pct", "both"] as const;
 export const CR_EFF = ["x2", "add"] as const;
-export const HEAL_WHO = ["all", "off"] as const;
+export const HEAL_WHO = ["all", "pair", "off"] as const;
 export const HEAL_WHERE = ["both", "out"] as const;
 export type CombatSet = {
   item: boolean; atk: string; def: string; turn: number; miss: (typeof MISS)[number]; wipe: (typeof WIPE)[number]; wipeTo: string; wipeHp: number; log: (typeof B_LOG)[number];
@@ -75,14 +75,14 @@ export const statPick = (r: Stats, id: string): { id: string; n: string; k: "sta
   return t ? { ...t, k: "trait" } : { ...r.stats[0]!, k: "stat" };
 };
 /** 지금 회복할 수 있는 상태 — 시스템 · 상태를 켰고 "못 함"이 아닌 것. battle = 전투 중인가 */
-export type HealOpt = { k: BarKey; n: string; stat: string; statN: string; statK: "stat" | "trait"; dice: string[] };
-export function healOpts(set: HealSet, rules: Stats & { bars: Record<BarKey, { on: boolean; n: string }> }, on: boolean, battle: boolean): HealOpt[] {
+export type HealOpt = { k: BarKey; n: string; stat: string; statN: string; statK: "stat" | "trait"; dice: string[]; /** 페어에게만(나 자신도 안 됨) */ pair?: true };
+export function healOpts(set: HealSet, rules: Stats & { bars: Record<BarKey, { on: boolean; n: string }> }, on: boolean, battle: boolean, /** 페어를 켠 세계인가 */ pairs: boolean): HealOpt[] {
   if (!on) return [];
   return BARS.flatMap((k): HealOpt[] => {
     const h = set[k];
     if (!rules.bars[k].on || h.who === "off" || (battle && h.where === "out")) return [];
     const s = statPick(rules, h.stat);
-    return [{ k, n: rules.bars[k].n, stat: s.id, statN: s.n, statK: s.k, dice: h.dice }];
+    return [{ k, n: rules.bars[k].n, stat: s.id, statN: s.n, statK: s.k, dice: h.dice, ...(h.who === "pair" && pairs ? { pair: true as const } : {}) }];
   });
 }
 export const healDie = (o: Pick<HealOpt, "dice">, lv: number): Die | null => (o.dice[lv] ? readDie(o.dice[lv]) : null);

@@ -32,15 +32,16 @@ export function amountOf(e: Pick<Effect, "parts" | "min" | "max">, me: Sheet, tg
       case "stat": {
         const id = String(p.v);
         const k = kit.rules.stats.some((s) => s.id === id) ? "stat" : "trait";
-        // 협동 참여자 합 · 가장 높은 값은 협동 스킬이 생기는 W8-③이 넓혀요 — 그때까지는 나와 대상으로
+        // 협동 참여자 합 · 가장 높은 값(W8-③-가) — 협동 스킬이면 참여한 사람들로, 그 밖의 자리에서는 나와 대상으로
+        if (kit.team && (p.who === "sum" || p.who === "hi")) return kit.team[p.who](k, id) * (p.mul ?? 1);
         const v = p.who === "sum" ? scoreOf(me, kit, k, id) + (tg.id === me.id ? 0 : scoreOf(tg, kit, k, id)) : p.who === "hi" ? Math.max(scoreOf(me, kit, k, id), scoreOf(tg, kit, k, id)) : scoreOf(of, kit, k, id);
         return v * (p.mul ?? 1);
       }
       case "bar":
         return of.bars[p.v as BarKey] ?? 0;
       case "bond":
-        // 나와 대상 사이의 유대(W7-⑤ — 대상이 나면 0)
-        return bondOf(me, tg.id, kit);
+        // 나와 대상 사이의 유대(W7-⑤ — 대상이 나면 0) · 협동 스킬이면 참여한 사람 사이의 유대(W8-③-가)
+        return kit.team ? kit.team.link : bondOf(me, tg.id, kit);
       case "dmg":
         return kit.bat?.dmg(me.id) ?? 0; // 이번 전투에서 받은 피해 합(전투 밖이면 0 — W8-①-나)
       case "foes":
@@ -87,9 +88,9 @@ function fxOf0(e: Effect, amt: number, src: Source, kit: Kit, ord: number): FxRo
 }
 
 /** pick = 고른 한 명 · picks = 고른 여러 명(스킬 — W7-⑦). 고른 적은 kit.bat이 알아요 */
-export type Cast = { me: string; pick: string | null; picks?: readonly string[]; room: readonly string[] };
+export type Cast = { me: string; pick: string | null; picks?: readonly string[]; room: readonly string[]; /** 협동 스킬에 참여한 사람들 — 대상 "나" = 모두(W8-③-가) */ team?: readonly string[] };
 /** 그 효과가 걸릴 사람들 — 적이 대상인 것은 아무에게도(적에게는 kit.bat.foe로만 · 아군 전원에게 새지 않게 — G5 · Y164) */
-export const aimed = (tg: Effect["tg"], c: Cast): string[] => (tg === "me" ? [c.me] : tg === "pick" ? (c.pick ? [c.pick] : []) : tg === "picks" ? [...new Set(c.picks ?? [])] : tg === "room" ? [...c.room] : []);
+export const aimed = (tg: Effect["tg"], c: Cast): string[] => (tg === "me" ? (c.team ? [...c.team] : [c.me]) : tg === "pick" ? (c.pick ? [c.pick] : []) : tg === "picks" ? [...new Set(c.picks ?? [])] : tg === "room" ? [...c.room] : []);
 /**
  * 효과 묶음을 걸어요. all = 이 방의 살아 있는 캐릭터들의 한 벌(번호 → 한 벌) · cast = 누가 · 누구에게
  * 돌려주는 것: 바뀐 한 벌들(새 묶음) · 바뀐 것 목록. 바뀐 것이 없으면 빈 목록이에요
@@ -115,7 +116,7 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
       if (!bondOn(kit) || !me?.alive || !condOk({ cond: e.cond, condP: e.condP ?? null, condV: e.condV ?? null }, me, kit)) continue;
       const amt = bondAmt(e, me, kit);
       const live = cast.room.filter((id) => now.get(id)?.alive);
-      changes.push(...(e.tg === "pick" || e.tg === "picks" ? bondWith(now, kit, cast.me, aimed(e.tg, cast).filter((id) => now.get(id)?.alive), amt) : e.tg === "me" ? bondWith(now, kit, cast.me, live, amt) : bondAll(now, kit, live, amt)));
+      changes.push(...(e.tg === "pick" || e.tg === "picks" ? bondWith(now, kit, cast.me, aimed(e.tg, cast).filter((id) => now.get(id)?.alive), amt) : e.tg === "me" && cast.team ? bondAll(now, kit, cast.team.filter((id) => now.get(id)?.alive), amt) : e.tg === "me" ? bondWith(now, kit, cast.me, live, amt) : bondAll(now, kit, live, amt)));
       continue;
     }
     for (const id of aimed(e.tg, cast)) {

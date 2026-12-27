@@ -93,4 +93,7 @@ export const R: Line[] = [
   { id: "R50", who: ["co", "co2"], seat: "in_room", action: "w_item_use", target: "char:변이 풀기와 유예 끝", via: ["api"], expect: "ok", say: "변이 풀기와 유예 끝이 겹침 — 풀렸거나 사망했거나 하나만 · 약은 헛되이 안 줄어듦", since: "W8-2b" },
   { id: "R51", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:변이 전투의 마지막 대답", via: ["api"], expect: "ok", say: "변이 전투의 마지막 대답을 두 기기에서 동시에 · 신청을 같은 번호표로 두 번 — 전투도 신청도 하나만", since: "W8-2b" },
   { id: "R52", who: ["co", "co2"], seat: "in_room", action: "w_tick", target: "char:끝에 닿은 것을 두 곳에서 봄", via: ["api"], expect: "ok", say: "끝에 닿은 캐릭터를 두 곳에서 동시에 봄(진입 · 시계 보기 · 세계를 엶) — 변이 · 광기 · 문구는 한 번만", since: "W8-2b" },
+  // ── W8-③-가 페어 · 협동 스킬(D11-W8-3) — 해 보는 일은 tests/db/world-pair.test.ts ──
+  { id: "R53", who: ["co", "co2"], seat: "in_room", action: "w_pair", target: "char:페어 수락이 겹침", via: ["api"], expect: "ok", say: "한 칸 남은 사람에게 온 페어 신청 둘을 동시에 수락 · 수락과 신청 취소가 겹침 — 하나만", since: "W8-3" },
+  { id: "R54", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:협동 스킬의 마지막 제출", via: ["api"], expect: "ok", say: "협동 스킬의 마지막 제출을 두 기기에서 동시에 · 같은 번호표로 두 번 — 효과 · 비용 · 횟수는 한 번만", since: "W8-3" },
 ];

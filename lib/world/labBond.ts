@@ -1,6 +1,6 @@
 /**
  * 유대 · 스킬 · 뽑기의 연습 재료(W7-⑤ · D11-W7-4 10장 · D11-W7-5) — [장소 연습실 열기]가 다른 연습 것과 같이 놓아요(labPlaces.ts). 이름은 지어낸 것이에요.
- * - 유대가 오르는 진입 셋(같이 판정 · 효과 · 퀘스트 보상) · 단계 셋 · 협동 스킬 둘 · 유대가 있어야 열리는 진입
+ * - 유대가 오르는 진입 셋(같이 판정 · 효과 · 퀘스트 보상) · 단계 셋 · 협동 스킬 셋(두 명짜리 둘 · 세 명 이상 하나) · 유대가 있어야 열리는 진입
  * - 고른 여러 명에게 쓰는 스킬(둘러앉기 — W7-⑦) — 겹치는 스킬과 같은 사람에게
  * - 겹치는 스킬(기합 — W7-⑥) — 스킬 글을 안 적은 캐릭터에게(같은 이름이 있으면 그대로)
  * - 스킬 하나(응급처치) — 이 방의 캐릭터 가운데 스킬 글을 안 적은 사람에게만 붙여요. 글을 적은 캐릭터는 GM이 [스킬 효과 붙이기]로 직접 붙여 봐요
@@ -21,15 +21,19 @@ export const LAB_BOND_ITEMS: readonly { key: LabBondItemKey; name: string; data:
   // 효과 "뽑기 좋은 결과 +%" — 다음 한 번만
   { key: "charm", ...thing("행운 부적", "다음 뽑기에서 좋은 것이 더 잘 나온다.", { say: "부적을 문질렀다", eff: [fx("gacha_luck", 200, { unit: "p", dur: "next" })] }) },
 ];
-/** 유대 단계 셋 · 협동 스킬 둘(첫 단계부터 차례대로 열려요 — 쓰는 것은 전투가 생기는 W8-③) */
+/** 유대 단계 셋 · 협동 스킬 셋(쓰는 것은 전투의 행동 줄에서 — W8-③-가) */
 export const LAB_STAGES: readonly { name: string; data: Raw }[] = [
   { name: "낯섦", data: { at: 0, d: "아직 서로를 잘 몰라요" } },
   { name: "믿음", data: { at: 30, d: "등을 맡길 수 있어요" } },
   { name: "공명", data: { at: 50, d: "말하지 않아도 통해요" } },
 ];
+/** 연습 협동 스킬의 스탯 자리 — 놓을 때 그 세계의 첫 주스탯으로(새 세계의 처음 값) */
+export const LAB_COOP_STAT = "s1";
 export const LAB_COOPS: readonly { name: string; data: Raw }[] = [
   { name: "등 맞대기", data: { d: "서로의 뒤를 지켜요", ppl: "2", bond: 30, eff: [fx("def", 3, { tg: "room", dur: "turn", durN: 2 })], cnt: "bat", cost: "none" } },
   { name: "겹친 숨", data: { d: "숨을 맞춰 한 번에 몰아쳐요", ppl: "2", bond: 50, eff: [{ ...fx("aoe", 5, { tg: "foes" }), parts: [{ sign: 1, kind: "dice", v: 2, m: 6 }, { sign: 1, kind: "bond", v: 0 }] }], cnt: "bat", cost: "bar", costB: "hp", costN: 10 } },
+  // 세 명 이상(W8-③-가) — 한 줄로 이어져 있으면 · 참여한 사람의 스탯 합 · 대상 "나" = 참여한 사람 모두 · 하루 2번.
+  { name: "둥글게 모여", data: { d: "어깨를 맞대고 숨을 골라요", ppl: "3", bond: 10, eff: [{ ...fx("hp", 0), parts: [{ sign: 1, kind: "stat", v: LAB_COOP_STAT, who: "sum" }] }], cnt: "day", cntN: 2, cost: "none" } },
 ];
 /** 스킬 글을 안 적은 캐릭터에게 붙이는 연습 스킬 — 고른 한 명 · 하루 2번 · 체력 5(정신력은 안 쓰는 세계가 있어서 체력으로) */
 export const LAB_SKILL: { name: string; data: Raw } = {

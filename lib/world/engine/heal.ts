@@ -6,12 +6,15 @@ import { healDie, healOpts, type HealOpt } from "../battleSet";
 import type { BarKey } from "../keys";
 import { dieText } from "../rollRules";
 import { FT } from "../textBattle";
+import { isPair } from "./bond";
 import { clampBar, round, scoreOf, spendNext, sumOf } from "./sheet";
 import type { Change, Kit, Sheet } from "./types";
 
-export type HealWhy = "heal_off" | "bad_pick" | "target_gone" | "no_change";
+export type HealWhy = "heal_off" | "heal_pair" | "bad_pick" | "target_gone" | "no_change";
 /** 지금 회복할 수 있는 것(전투 중이면 "전투 밖에서만"은 빠져요) */
-export const healsNow = (kit: Kit): HealOpt[] => (kit.fight ? healOpts(kit.fight.heal, kit.rules, kit.fight.healOn, kit.battle) : []);
+export const healsNow = (kit: Kit): HealOpt[] => (kit.fight ? healOpts(kit.fight.heal, kit.rules, kit.fight.healOn, kit.battle, kit.pair?.on === true) : []);
+/** 이 회복을 이 사람에게 쓸 수 있나 — "페어만"이면 페어에게만(나 자신도 안 됨 — 시안 · D11-W8-3 1-1) */
+export const healFits = (o: Pick<HealOpt, "pair">, me: string, to: string, kit: Pick<Kit, "pair">): boolean => !o.pair || isPair(kit, me, to);
 /** 더 회복할 것이 있나 */
 export const healRoom = (s: Sheet, k: BarKey): boolean => (k === "pol" ? s.bars.pol > 0 : s.bars[k] < 100);
 
@@ -22,6 +25,7 @@ export function heal(all: ReadonlyMap<string, Sheet>, me: string, to: string, k:
   const a = all.get(me);
   const t = all.get(to);
   if (!die) return { ok: false, why: "bad_pick" };
+  if (!healFits(o, me, to, kit)) return { ok: false, why: "heal_pair" };
   if (!a?.alive || !t?.alive) return { ok: false, why: "target_gone" };
   if (!healRoom(t, k)) return { ok: false, why: "no_change" };
   const sv = scoreOf(a, kit, o.statK, o.stat);

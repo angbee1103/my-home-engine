@@ -9,7 +9,7 @@ import { begin, giveItem } from "../../engine/bag";
 import { tidy } from "../../engine/sheet";
 import { readSys } from "../../rollRules";
 import { turnOver } from "../../engine/lively";
-import { LAB_COOPS, LAB_SKILL, LAB_STAGES, labManySkill, labStackSkill, labTables } from "../../labBond";
+import { LAB_COOP_STAT, LAB_COOPS, LAB_SKILL, LAB_STAGES, labManySkill, labStackSkill, labTables } from "../../labBond";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets, type LabLiveItemKey } from "../../labLive";
 import { restartClock, tickWorld } from "../lively";
 import type { Sheet } from "../../engine/types";
@@ -395,7 +395,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   for (const e of labLiveEff({ gauge: x.gauge, pet: x.pet })) await tx`update app.w_list_items set data = jsonb_set(data, '{eff}', ${tx.json(e.eff as never)}) where world_id = ${world} and kind = 'item' and name = ${e.name}`;
   // 유대 단계 · 협동 스킬 · 뽑기 표(W7-⑤) — 쌓은 유대 · 천장은 그대로 둬요. 연습 스킬은 이 방 캐릭터 가운데 스킬 글을 안 적었고 스킬도 없는 사람에게만
   for (const [i, t] of LAB_STAGES.entries()) await putList("bond_stage", t.name, t.data, 100 + i);
-  for (const [i, t] of LAB_COOPS.entries()) await putList("coop_skill", t.name, t.data, 100 + i);
+  for (const [i, t] of LAB_COOPS.entries()) await putList("coop_skill", t.name, JSON.parse(JSON.stringify(t.data).replaceAll(`"v":"${LAB_COOP_STAT}"`, `"v":"${x.stat ?? LAB_COOP_STAT}"`)) as Raw, 100 + i);
   const tables = new Map<string, string>();
   for (const [i, t] of labTables({ item: (k) => items.get(k) ?? "" }).entries()) tables.set(t.key, await putList("gacha", t.name, { ...t.data, lab_key: t.key }, 100 + i));
   x.table = (k) => tables.get(k) ?? "";
