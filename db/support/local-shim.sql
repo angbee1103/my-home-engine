@@ -38,6 +38,8 @@ declare
   new_id uuid := gen_random_uuid();
 begin
   begin
+    -- 진짜처럼: 알맹이에 id가 없으면 메시지 번호를 스스로 붙여요(안 붙이면 "알맹이가 비었나"를 보는 시험이 여기서만 통과해요)
+    if jsonb_typeof(payload) = 'object' and not payload ? 'id' then payload := jsonb_set(payload, '{id}', to_jsonb(new_id)); end if;
     perform set_config('realtime.topic', topic, true);
     insert into realtime.messages (id, payload, event, topic, private, extension) values (new_id, payload, event, topic, private, 'broadcast');
     perform pg_notify('v2_realtime', new_id::text);

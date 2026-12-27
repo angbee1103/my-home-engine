@@ -210,7 +210,9 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 실시간 — 두 사람의 채널에만 · 번호도 이름도 안 실어요
     const sent = await sentAll(sql);
     expect(sent.length).toBeGreaterThan(0);
-    for (const s of sent) expect([s.topic.endsWith(`:c:${P.one}`) || s.topic.endsWith(`:c:${P.two}`), s.event, s.payload]).toEqual([true, "room", {}]);
+    for (const s of sent) expect([s.topic.endsWith(`:c:${P.one}`) || s.topic.endsWith(`:c:${P.two}`), s.event, Object.keys(s.payload).filter((k) => k !== "id")]).toEqual([true, "room", []]);
+    // 진짜 Supabase는 보낸 글마다 스스로 메시지 번호(id)를 붙여요 — 그 번호가 두 캐릭터를 가리키지는 않아야 해요
+    for (const s of sent) for (const c of [P.one, P.two]) expect(JSON.stringify(s.payload).includes(c)).toBe(false);
     // 대화방에는 아무 줄도 없어요 · 알림은 받은 사람에게만 · 이름은 안 적어요
     expect((await sql`select 1 from app.w_messages where body like '%페어%'`).length).toBe(0);
     expect((await sql`select to_id, what from app.notifications where kind = 'w_pair'`).map((n) => [n.to_id, n.what])).toEqual([[PERSON_ID.co2, "asked"]]);
