@@ -377,16 +377,19 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(await members("zzsameid")).toBe(1);
   },
   R20: async () => {
-    const burst = async (name: string, input: Record<string, unknown>, lock: { tries: number }) => {
+    // two = 셈이 둘인 문(로그인은 접속한 곳별 · 아이디별을 따로 세요). 한꺼번에 오면 접속한 곳에서 먼저 막힌 요청이 아이디의 앞 차례를 받을 수 있어서, 견주는 수가 더 적어질 수는 있어도 많아질 수는 없어요(D11-W8-2b 5-2)
+    const burst = async (name: string, input: Record<string, unknown>, lock: { tries: number }, two = false) => {
       const ip = freshIp();
       const all = await Promise.all(Array.from({ length: 100 }, () => new Browser(ip).call(name, input)));
       const rs = all.map((r) => r.body);
       // 실제로 견줘 본 것: "틀림(남은 횟수 1 이상)"이 tries - 1번 + 마지막 한 번(남은 0) · 나머지는 견주지 않고 잠김
-      expect(rs.filter((r) => r.reason === "wrong").length, name).toBe(lock.tries - 1);
-      expect(rs.filter((r) => r.reason === "locked").length, name).toBe(100 - (lock.tries - 1));
+      const wrong = rs.filter((r) => r.reason === "wrong").length;
+      if (two) expect(wrong, name).toBeLessThanOrEqual(lock.tries - 1);
+      else expect(wrong, name).toBe(lock.tries - 1);
+      expect(rs.filter((r) => r.reason === "locked").length, name).toBe(100 - wrong);
       return ip;
     };
-    const ip = await burst("sign_in", { login_id: LOGIN.member1, password: "wrongpassword" }, LOGIN_LOCK);
+    const ip = await burst("sign_in", { login_id: LOGIN.member1, password: "wrongpassword" }, LOGIN_LOCK, true);
     expect((await new Browser(ip).call("sign_in", { login_id: LOGIN.member1, password: PW })).body).toMatchObject({ reason: "locked" });
     await makeReset("member2", "R-REAL-CODE");
     await burst("reset_check", { login_id: LOGIN.member2, code: "R-NOPE-CODE" }, RESET_LOCK);
