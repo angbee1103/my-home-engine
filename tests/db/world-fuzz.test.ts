@@ -262,7 +262,7 @@ async function asRow(req: Req, item: string | undefined): Promise<Req> {
   return r ? { ...req, act: { ...req.act, a: { ...req.act.a, row: r.id as string } } } : req;
 }
 
-async function one(seed: number): Promise<{ steps: number }> {
+async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<string> }> {
   await setup(seed);
   const [{ seq0 }] = (await sql`select seq as seq0 from app.w_rooms where id = ${R.open}`) as unknown as [{ seq0: string }];
   // 메모리의 새 방 번호 → 진짜 DB의 새 방 번호(생긴 차례대로 짝지어요 — [이동]으로 갈라진 방 · W5-②)
@@ -351,7 +351,7 @@ async function one(seed: number): Promise<{ steps: number }> {
   // 흐름이 [이동]으로 떠난 방의 제한시간은 그 방에서 시간이 되면 끝나요(메모리의 away와 같은 방들 — W5-①)
   expect((await sql`select 1 from app.w_runs`).length, at("끝난 뒤 남은 흐름")).toBe(0);
   expect((await sql`select room_id from app.w_timers`).map((t) => t.room_id as string).sort(), at("끝난 뒤 남은 제한시간")).toEqual([...sim.away.keys()].map(dbRoom).sort());
-  return { steps };
+  return { steps, seen: sim.seen };
 }
 
 describe("블록 무작위 조합 — 메모리와 진짜 DB가 같은 결과", () => {
@@ -367,4 +367,10 @@ describe("블록 무작위 조합 — 메모리와 진짜 DB가 같은 결과", 
       ).steps;
     expect(steps).toBeGreaterThan(N * 2);
   }, 60_000 + N * 6_000);
+  // 협동 스킬(W8-③-가)은 두 사람이 같은 라운드에 맞춰야 해서 드물게 나와요 — 나가는 씨앗을 골라 늘 견줘요(흐름을 만드는 쪽이 바뀌어 안 나오게 되면 떨어져요 → 긴 판에서 새 씨앗을 찾아 바꿔 적어요)
+  it("협동 스킬이 나가는 씨앗: 두 판의 비용 · 횟수 · 효과가 같아요", async () => {
+    const seen = new Set<string>();
+    for (const seed of [29, 234]) for (const k of (await one(seed)).seen) seen.add(k);
+    expect(seen.has("battle:coop")).toBe(true);
+  }, 90_000);
 });
