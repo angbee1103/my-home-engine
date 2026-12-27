@@ -77,7 +77,7 @@ export class ScreenEngine {
       const d = R();
       p.depth = d;
       p.s = sz * (0.25 + d * d * 1.3);
-      p.vy = (0.25 + d * 0.9) * sp;
+      p.vy = (0.25 + d * 0.9) * sp * (up ? -1 : 1); // "위로"면 위로 — 부호가 없으면 떨어진 뒤 다시 안 채워져요(2026-12-28)
       p.a = 0.35 + d * 0.6;
       p.blur = d > 0.8;
     }

@@ -144,7 +144,7 @@ describe("누가 읽고 누가 고치나", () => {
     as("owner");
     tempFile("f-fx-mine", PEOPLE.owner);
     tempFile("f-fx-other", PEOPLE.member1);
-    tempFile("f-fx-vid", PEOPLE.owner, "video/mp4", "snow.mp4");
+    tempFile("f-fx-vid", PEOPLE.owner, "video/mp4", "IMG_0012");
     tempFile("f-cur-vid", PEOPLE.owner, "video/webm", "c.webm");
     ok(await door.theme_update(P, { fx: { p: "mine", mine: { file: "f-fx-mine" } } }));
     expect(getDb().files.find((f) => f.id === "f-fx-mine")?.state).toBe("decor");
@@ -161,7 +161,10 @@ describe("누가 읽고 누가 고치나", () => {
     expect((await door.theme_update(P, { fx: { mine: { album_post: album.id } as never } })).ok).toBe(false);
     // 꾸밈 그림이 되면 손님도 주소를 받아요(테마는 누구나 봐서)
     as("guest");
-    expect((await door.file_url({ file: "f-fx-mine" })).ok).toBe(true);
+    const pic = ok(await door.file_url({ file: "f-fx-mine" }));
+    expect(pic.video).toBeUndefined();
+    // 영상인지는 형식으로 알려 줘요 — 이름에 .mp4가 없어도(폰에서 고른 영상 · 2026-12-28)
+    expect(ok(await door.file_url({ file: "f-fx-vid" })).video).toBe(true);
   });
 });
 
@@ -197,6 +200,17 @@ describe("그리는 쪽(입자 수 · 움직임 — Canvas 없이)", () => {
     expect(particleCount("snowdot", 5, 900, 700, true)).toBe(20);
     expect(particleCount("snowreal", 10, 4000, 3000, false)).toBe(FX_ENGINE.maxParticles);
     expect(particleCount("meteor", 1, 100, 100, false)).toBe(3);
+  });
+  it("깊이 있는 눈: 어느 방향이든 오래 두어도 화면에 계속 있어요 · 위로면 위로 가요(2026-12-28)", () => {
+    for (const dir of ["down", "up", "wl", "wr"] as const) {
+      let seed = 7;
+      const e = new ScreenEngine(() => ((seed = (seed * 16807) % 2147483647) / 2147483647));
+      const c = { ...SCREEN_FX_0, p: "snowreal" as const, dir, speed: 6 };
+      const ps = () => (e as unknown as { ps: { y: number; vy: number }[] }).ps;
+      for (let i = 0; i < 6000; i++) e.frame(null, c, "#c4553f", 900, 700, false);
+      expect(ps().filter((p) => p.y > 0 && p.y < 700).length / e.count, dir).toBeGreaterThan(0.6);
+      expect(ps().every((p) => (dir === "up" ? p.vy < 0 : p.vy > 0)), dir).toBe(true);
+    }
   });
   it("입자 없음 · 진짜 눈(겹) · 폰에서 끔이면 입자를 안 만들어요 · 비켜 가기", () => {
     let seed = 1;

@@ -244,7 +244,8 @@ export type AlbumPhoto = { post_id: string; title: string; reach: Reach; w: numb
 export type AlbumPhotoPage = { rows: AlbumPhoto[]; page: number; pages: number; total: number };
 
 /** 그림 한 장의 보기 주소(비공개 통이면 잠깐 쓰는 주소 — D8 3-3) */
-export type ImageUrl = { url: string; w: number; h: number; name: string };
+/** video = 영상 파일일 때만 true — 파일 이름은 폰에서 고르면 .mp4가 없을 수 있어서 이름으로 가리지 않아요(2026-12-28) */
+export type ImageUrl = { url: string; w: number; h: number; name: string; video?: true };
 
 /** 올리기 첫 걸음의 답(D8 3-2 1번 — 임시 자리의 올리기 주소) */
 export type UploadTicket = { upload_id: string; put_url: string };

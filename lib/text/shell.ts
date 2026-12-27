@@ -35,6 +35,8 @@ export const SHELL = {
   menuBoardsEmpty: "볼 수 있는 게시판이 없어요",
   themeMenuHint: "주인이 누르면 대표 테마가 바뀌어요. 손님은 처음에 대표 테마로 봐요.",
   themeMenuHintViewer: "눌러서 다른 테마를 구경해요. 내 화면에서만 바뀌어요.",
+  themeMenuHintClosed: "내 화면에서만 바뀌어요. 대표 테마는 위젯 서랍을 열고 누르거나 제어판에서 바꿔요.",
+  themeHint: (manage: boolean, drawerOpen: boolean): string => (!manage ? SHELL.themeMenuHintViewer : drawerOpen ? SHELL.themeMenuHint : SHELL.themeMenuHintClosed),
   themeMain: "대표",
   themeMainChanged: "대표 테마를 바꿨어요 · 손님에게도 이 테마로 보여요",
   themeViewChanged: "내 화면에서만 바뀌었어요 · 다른 사람에게는 그대로예요",

@@ -7,6 +7,7 @@
 import Link from "@/components/common/Link";
 import { useState } from "react";
 import { Icon } from "@/components/icons/Icon";
+import { useDrawer } from "@/features/widgets/drawer/DrawerProvider";
 import { setDevicePref, useDevicePref } from "@/lib/shell/device";
 import { FX_PREF, SHELL } from "@/lib/text/shell";
 import { Swatches } from "../MenuParts";
@@ -55,6 +56,7 @@ export function BoardsPanel() {
 
 export function MenuPanel() {
   const t = useTheme();
+  const asMain = useDrawer().mode !== null;
   const account = useAccountEntries();
   const [themesOpen, setThemesOpen] = useState(false);
   return (
@@ -71,9 +73,9 @@ export function MenuPanel() {
       </button>
       {themesOpen && (
         <div id="menu-themes" role="radiogroup" aria-label={SHELL.theme} className={styles.themeList}>
-          <p className={styles.panelHint}>{t.canManage ? SHELL.themeMenuHint : SHELL.themeMenuHintViewer}</p>
+          <p className={styles.panelHint}>{SHELL.themeHint(t.canManage, asMain)}</p>
           {t.themes.map((th) => (
-            <button key={th.id} type="button" role="radio" aria-checked={t.current?.id === th.id} className={styles.themeRow} onClick={() => void t.choose(th.id)}>
+            <button key={th.id} type="button" role="radio" aria-checked={t.current?.id === th.id} className={styles.themeRow} onClick={() => void t.choose(th.id, asMain)}>
               <span className={styles.themeName}>
                 <span className={styles.check} aria-hidden="true">
                   {t.current?.id === th.id && <Icon name="check" size={16} />}

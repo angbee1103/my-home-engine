@@ -144,7 +144,7 @@ export function ImageSlot({
 export function Thumb({ img, label }: { img: ImageRef | null; label: string }) {
   const st = useImageUrl(img);
   const url = st.status === "ok" ? st.image.url : null;
-  const video = st.status === "ok" && /\.(mp4|webm)$/i.test(st.image.name);
+  const video = st.status === "ok" && !!st.image.video;
   return (
     <span className={styles.thumb} role="img" aria-label={label}>
       {url && !video ? <span className={styles.thumbImg} style={{ backgroundImage: `url("${url.replace(/["\\\n]/g, "")}")` }} /> : null}

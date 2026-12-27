@@ -190,7 +190,7 @@ test.describe("테마", () => {
     await expect.poll(() => cssVar(page, "--c-bg")).toBe("#ebe6dd");
   });
 
-  test("주인이 누르면 대표 테마가 바뀌고 손님에게도 · 멤버가 눌러도 대표는 그대로", async ({ page }, info) => {
+  test("주인도 서랍을 안 열었으면 내 화면에서만 · 서랍을 열고 누르면 대표 테마가 바뀌고 손님에게도 · 멤버가 눌러도 대표는 그대로", async ({ page }, info) => {
     pcOnly(info);
     await page.goto("/");
     await become(page, "멤버");
@@ -200,7 +200,21 @@ test.describe("테마", () => {
     await become(page, "손님");
     await expect.poll(() => cssVar(page, "--c-bg")).toBe("#ebe6dd");
 
+    // 서랍을 안 연 주인 — 내 화면에서만(확정 2026-12-28)
     await become(page, "주인");
+    await openMenu(page, "테마");
+    await expect(page.getByText("대표 테마는 위젯 서랍을 열고 누르거나 제어판에서 바꿔요")).toBeVisible();
+    await page.getByRole("menuitemradio", { name: /봄 나들이/ }).click();
+    await expect(page.getByTestId("toast")).toHaveText("내 화면에서만 바뀌었어요 · 다른 사람에게는 그대로예요");
+    await expect.poll(() => cssVar(page, "--c-bg")).toBe("#efe9ff");
+    await become(page, "손님");
+    await expect.poll(() => cssVar(page, "--c-bg")).toBe("#ebe6dd");
+
+    // 서랍을 연 동안 — 대표 테마가 바뀌어요
+    await become(page, "주인");
+    await openMenu(page, "위젯");
+    await page.getByRole("menuitem", { name: /위젯 서랍/ }).click();
+    await expect(page.getByTestId("widget-drawer")).toBeVisible();
     await openMenu(page, "테마");
     await page.getByRole("menuitemradio", { name: /봄 나들이/ }).click();
     await expect(page.getByTestId("toast")).toHaveText("대표 테마를 바꿨어요 · 손님에게도 이 테마로 보여요");

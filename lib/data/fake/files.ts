@@ -344,7 +344,7 @@ export async function file_url(raw: unknown): Promise<Result<ImageUrl>> {
   const f = readableFile(d, currentViewer(d), ref);
   if (!f) return NOT_FOUND;
   const url = await urlOf(f);
-  return url ? { ok: true, data: { url, w: f.w, h: f.h, name: f.name } } : NOT_FOUND;
+  return url ? { ok: true, data: { url, w: f.w, h: f.h, name: f.name, ...((VIDEO_MIMES as readonly string[]).includes(f.type) ? { video: true as const } : {}) } } : NOT_FOUND;
 }
 
 /** 원본 받기(D4 4-2 [원본 내려받기] · 페어 [원본 한 번에 받기]) — 진짜는 SIGNED_URL_TTL의 내려받기 값만큼 사는 주소 */

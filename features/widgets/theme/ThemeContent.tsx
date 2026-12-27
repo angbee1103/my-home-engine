@@ -115,7 +115,7 @@ export function ThemeManage() {
               {main ? (
                 <span className={styles.badge}>{THEME_W.mainBadge}</span>
               ) : (
-                <button type="button" className={styles.sm} onClick={() => void th.choose(t.id)}>
+                <button type="button" className={styles.sm} onClick={() => void th.choose(t.id, true)}>
                   {THEME_W.makeMain}
                 </button>
               )}

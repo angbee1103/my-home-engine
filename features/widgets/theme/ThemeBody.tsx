@@ -4,8 +4,8 @@
  * 테마 위젯의 안(F18 ① · 시안 8-21 · 8-22 · D4 5-1 · 5-4) — 저장한 테마를 홈에서 바로 바꿔요.
  * 레이아웃 셋: 목록(색 점 넷 + 이름 + 대표 표시 + 체크) · 미리보기 카드(테마 색으로 그린 작은 화면) · 동그라미(테마 색 원 + "지금 ○○").
  *
- * - 누르면 메뉴줄 테마 ▾와 같아요(useTheme().choose): 주인 · 맡은 공동 작성자 = 대표 테마가 바뀜 /
- *   그 밖 = **내 화면에서만** 바뀜(새로 고쳐도 이 탭에서는 남고 · 로그아웃 · 사람 바꾸기 때 대표로 — F5).
+ * - 누르면 메뉴줄 테마 ▾와 같아요(useTheme().choose): 주인 · 맡은 공동 작성자가 **서랍을 연 동안** = 대표 테마가 바뀜 /
+ *   그 밖(서랍을 안 연 주인도 — 확정 2026-12-28) = **내 화면에서만** 바뀜(새로 고쳐도 이 탭에서는 남고 · 로그아웃 · 사람 바꾸기 때 대표로 — F5).
  * - 구경 중이면 아래에 "다른 테마를 구경하는 중이에요 · [대표 테마로 돌아가기]"(시안 8-21).
  * - 글자 두 곳(대표 · 지금)은 위젯 안 설정(D5 15장 D theme `{ tx }`). "모든 테마가 같이 쓰는 것" 안내는 위젯에 두지 않고
  *   설정 › 테마에만(확인 7장 — 보는 사람 모두에게 설명이 보이는 건 싫음 · tx.shared 칸은 남겨 두되 쓰지 않아요).
@@ -21,6 +21,7 @@ import type { ThemeRow } from "@/lib/data/types";
 import { THEME_W } from "@/lib/text/widgetF18";
 import { readThemeW, themeText } from "@/lib/widgets/f18Cfg";
 import type { WidgetBodyProps } from "../registry";
+import { useDrawer } from "../drawer/DrawerProvider";
 import { WidgetPic } from "../content/WidgetPic";
 import styles from "./theme.module.css";
 import { scrollMotion } from "@/lib/shell/motion";
@@ -35,12 +36,13 @@ function Check() {
 
 export function ThemeBody({ widget: w }: WidgetBodyProps) {
   const th = useTheme();
+  const asMain = useDrawer().mode !== null;
   const cfg = readThemeW(w.cfg);
   const mainL = themeText(cfg, "main");
   const nowL = themeText(cfg, "now");
   const cur = th.current;
   const layout = w.layout === "card" || w.layout === "dots" ? w.layout : "list";
-  const pick = (t: ThemeRow) => void th.choose(t.id);
+  const pick = (t: ThemeRow) => void th.choose(t.id, asMain);
   const aria = (t: ThemeRow) => THEME_W.pickAria(t.name, t.id === th.mainId, t.id === cur?.id);
   const pics = w.view?.theme_pics ?? {};
   const photo = (t: ThemeRow) => {

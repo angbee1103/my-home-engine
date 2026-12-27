@@ -3,8 +3,8 @@
 /**
  * 테마 입히기(F5) — 지금 보는 테마 한 벌을 화면 전체에 입혀요.
  *
- * - 처음에는 대표 테마예요. 대표 테마를 바꿀 수 있는 사람(주인 · "테마 · 꾸미기"를 맡은 공동 작성자 — can "theme.manage")이
- *   테마를 누르면 대표 테마가 바뀌고, 그 밖의 사람은 자기 화면에서만 바뀌어요(D4 5-1).
+ * - 처음에는 대표 테마예요. 테마를 누르면 누구든 자기 화면에서만 바뀌어요. 대표 테마는 바꿀 수 있는 사람(주인 · "테마 · 꾸미기"를
+ *   맡은 공동 작성자 — can "theme.manage")이 **위젯 서랍을 연 동안** 누르거나 제어판에서 정할 때만 바뀌어요(확정 2026-12-28 — D4 5-1보다 새것).
  * - 색 넷 · 포인트 위 글자 · 경고 색 · 창 그림자 · 본문 / 제목 글꼴을 html의 CSS 변수로 걸어요(lib/shell/theme.ts).
  * - 홈의 "모션 끄기"는 html[data-motion="off"]로 걸어요(app/globals.css — 들어올 때 · 마우스를 올렸을 때의 움직임).
  * - 클릭 효과음 · 브금 플레이어도 지금 테마를 따라가요(이 안에 BgmProvider · SfxListener).
@@ -39,8 +39,8 @@ export type ThemeApi = {
   viewing: boolean;
   /** 대표 테마를 바꿀 수 있는 사람인가 */
   canManage: boolean;
-  /** 테마 ▾ · 테마 위젯에서 누르면 */
-  choose(id: string): Promise<void>;
+  /** 테마 ▾ · 테마 위젯에서 누르면 — asMain(서랍을 연 동안 · [대표로])이고 바꿀 수 있는 사람이면 대표 테마로, 아니면 내 화면에서만 */
+  choose(id: string, asMain?: boolean): Promise<void>;
   backToMain(): void;
 };
 
@@ -90,8 +90,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [home?.motion_off]);
 
   const choose = useCallback(
-    async (id: string) => {
-      if (canManage) {
+    async (id: string, asMain = false) => {
+      if (canManage && asMain) {
         if (id === mainId) {
           setThemeView(null);
           return;
