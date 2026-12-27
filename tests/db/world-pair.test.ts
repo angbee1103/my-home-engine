@@ -398,6 +398,19 @@ describe("협동 스킬", () => {
     expect(await hp(P.one)).toBe(100);
     expect((await act("co", P.one, coop(C.breath, P.two))).ok, "횟수는 그대로").toBe(true);
   });
+  it("같은 스킬이어도 같은 사람들과 골라야 — 엇갈리면 짝이 맞은 쪽만 나가요", async () => {
+    await setRules({ pair: { n: 2, coop: "all" } });
+    await setBond(P.one, P.two, 40);
+    await setBond(P.two, P.dead, 30);
+    await press();
+    await act("co", P.one, coop(C.breath, P.two));
+    await act("co2", P.two, coop(C.breath, P.dead));
+    await act("world_only", P.dead, coop(C.breath, P.two));
+    expect(await said()).toContain('하나 — 협동 스킬 "겹친 숨" 불발 (두울 미선택)');
+    expect(await said()).toContain('두울 · 세엣 — 협동 스킬 "겹친 숨" · ');
+    expect(await said()).toContain("체력 −35");
+    expect([await hp(P.one), await hp(P.two), await hp(P.dead)]).toEqual([100, 90, 90]);
+  });
   it("결과가 날 때 한 명의 비용이 모자라면 아무도 안 내요 · 대상은 먼저 낸 사람의 것", async () => {
     await tie(P.one, P.two);
     await setBond(P.one, P.two, 40);
