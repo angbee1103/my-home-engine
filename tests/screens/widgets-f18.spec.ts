@@ -49,6 +49,18 @@ async function closeDrawer(page: Page) {
   await expect(page.getByTestId("widget-drawer")).toHaveCount(0);
 }
 const heightOf = async (l: Locator) => (await l.boundingBox())!.height;
+/** 준비: 대표 테마를 바꾸고 다시 열어요(가짜 자료) — 테마를 누르는 것은 서랍을 안 열었으면 내 화면에서만이라서(2026-12-28) */
+async function setMain(page: Page, id: string) {
+  await page.evaluate((t) => {
+    const k = Object.keys(localStorage).find((x) => x.endsWith("v2.fake.db"))!;
+    const d = JSON.parse(localStorage.getItem(k)!);
+    d.home_public.main_theme = t;
+    localStorage.setItem(k, JSON.stringify(d));
+  }, id);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+}
+
 async function pickTheme(page: Page, name: RegExp) {
   await page.getByTestId("menubar").getByRole("button", { name: "테마", exact: true }).click();
   await page.getByRole("menuitemradio", { name }).click();
@@ -382,7 +394,7 @@ test.describe("테마 위젯(PC)", () => {
   test("주인: 설정 › 테마 — 새 테마 · 지우기는 묻고 알림 + 되돌리기 · 대표는 못 지움 / 위젯 모양 글자", async ({ page }) => {
     await page.goto("/");
     await become(page, "주인");
-    await pickTheme(page, /봄 나들이/);
+    await setMain(page, "t-spring");
     await openDrawer(page);
     await openCfg(page, "테마", "테마");
     const pane = page.getByTestId("theme-manage");
@@ -553,7 +565,7 @@ test.describe("F18 ① 고친 것(확인 6장 · PC)", () => {
   test("편집 중에 테마 위젯으로 대표를 바꾸면 늘 같은 줄 — [원래대로] = 대표도 되돌려 하던 편집 · [계속 편집] = 저장하고 새 테마 서랍(확인 7장)", async ({ page }) => {
     await page.goto("/");
     await become(page, "주인");
-    await pickTheme(page, /봄 나들이/);
+    await setMain(page, "t-spring");
     await openDrawer(page);
     await openCfg(page, "테마", "레이아웃·크기");
     await setWidth(page, 330); // 배치가 바뀜(저장 전)

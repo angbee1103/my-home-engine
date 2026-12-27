@@ -6,6 +6,7 @@
  */
 
 import { useCallback } from "react";
+import { useDrawer } from "@/features/widgets/drawer/DrawerProvider";
 import { WidgetMenuItems } from "@/features/widgets/WidgetMenu";
 import { Icon } from "@/components/icons/Icon";
 import { setDevicePref, useDevicePref } from "@/lib/shell/device";
@@ -42,9 +43,10 @@ export function Swatches({ colors }: { colors: { bg: string; sf: string; tx: str
 
 export function ThemeItems({ onDone }: { onDone: () => void }) {
   const t = useTheme();
+  const asMain = useDrawer().mode !== null;
   return (
     <>
-      <MenuNote>{t.canManage ? SHELL.themeMenuHint : SHELL.themeMenuHintViewer}</MenuNote>
+      <MenuNote>{SHELL.themeHint(t.canManage, asMain)}</MenuNote>
       {t.themes.map((th) => (
         <MenuRadio
           key={th.id}
@@ -52,7 +54,7 @@ export function ThemeItems({ onDone }: { onDone: () => void }) {
           sub={th.id === t.mainId ? SHELL.themeMain : undefined}
           checked={t.current?.id === th.id}
           before={<Swatches colors={th.colors} />}
-          onSelect={() => void t.choose(th.id)}
+          onSelect={() => void t.choose(th.id, asMain)}
           onDone={onDone}
         />
       ))}

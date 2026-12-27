@@ -91,6 +91,11 @@
   mix-blend-mode: screen;
 }
 
+/* 영상(어두운 테마): 겹치기는 바깥 칸이 해요 — 안쪽에서만 겹치면 이 칸 안에서 끝나서 영상의 검은 바탕이 홈을 다 덮어요(2026-12-28) */
+.root:has(> .view > .ovl[data-video="1"]:not([data-light="1"])) {
+  mix-blend-mode: screen;
+}
+
 .ovl[data-light="1"] {
   mix-blend-mode: normal;
   filter: invert(1) brightness(0.6);

@@ -184,7 +184,7 @@ export const upload_cancel = defineDoor<{ id: string }, { done: true }>({
 
 function urlOf(ctxStore: () => import("../storage").Store, f: FileLite, purpose: Purpose, now: Date): ImageUrl | null {
   const url = fileUrl(ctxStore(), f, purpose, now);
-  return url ? { url, w: f.w, h: f.h, name: f.name } : null;
+  return url ? { url, w: f.w, h: f.h, name: f.name, ...(kindOfType(f.type) === "video" ? { video: true as const } : {}) } : null;
 }
 
 /** 그림 한 장의 보기 주소 — 못 읽으면 없는 것처럼(그 칸은 빈칸 — D4 3-11) */

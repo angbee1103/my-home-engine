@@ -23,6 +23,18 @@ async function openCfg(page: Page, sel: string, tab: string) {
   await page.getByRole("tab", { name: tab }).click();
 }
 
+/** 준비: 대표 테마를 바꾸고 다시 열어요(가짜 자료) — 테마를 누르는 것은 서랍을 안 열었으면 내 화면에서만이라서(2026-12-28) */
+async function setMain(page: Page, id: string) {
+  await page.evaluate((t) => {
+    const k = Object.keys(localStorage).find((x) => x.endsWith("v2.fake.db"))!;
+    const d = JSON.parse(localStorage.getItem(k)!);
+    d.home_public.main_theme = t;
+    localStorage.setItem(k, JSON.stringify(d));
+  }, id);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+}
+
 async function pickTheme(page: Page, name: RegExp) {
   await page.getByTestId("menubar").getByRole("button", { name: "테마", exact: true }).click();
   await page.getByRole("menuitemradio", { name }).click();
@@ -113,7 +125,7 @@ test.describe("미니갤러리(PC)", () => {
   test("앨범 게시판 통째로: 손님은 빈 모습 · 멤버는 사진이 보여요", async ({ page }) => {
     await page.goto("/");
     await become(page, "주인");
-    await pickTheme(page, /밤 산책/);
+    await setMain(page, "t-night");
     await openDrawer(page);
     await openCfg(page, '[data-widget-id="w-night-1"]', "사진");
     await page.getByTestId("gallery-content").getByRole("radio", { name: "앨범 게시판 통째로 연동" }).click();
