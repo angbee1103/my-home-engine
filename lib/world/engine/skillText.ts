@@ -29,9 +29,9 @@ function ailText(e: Effect, base: string, ail?: (id: string) => string): string 
   const n = pickOf(e.k) === "ail" ? (ail?.(e.pick) ?? "") : "";
   return !n ? base : e.k === "foe_ail" ? `적에게 ${n} 걸기` : base.replace("상태이상", n);
 }
-export function effectText(e: Effect, r: CharRules, gauge: (id: string) => string, ail?: (id: string) => string): string {
+export function effectText(e: Effect, r: CharRules, gauge: (id: string) => string, ail?: (id: string) => string, /** 협동 스킬이면 대상 "나" = 참여한 사람 모두(W8-③-가) */ coop = false): string {
   const base = ailText(e, placeFxFace(e, r).text, ail);
   const head = e.k === "gauge" || e.k === "gauge_slow" ? `${!e.pick || e.pick === ALL_GAUGES ? "모든 게이지" : gauge(e.pick)} · ${base}` : e.k === "act_refill" || e.k === "act_max" ? base.replace("행동 횟수", `행동 횟수 "${e.pick && e.pick in ACT_NAME ? ACT_NAME[e.pick as ActKind] : "모두"}"`) : base;
-  const tg = e.tg === "me" ? (e.dur === "always" ? "" : UT.set.tgs.me) : e.tg === "pick" ? UT.set.tgs.pick : e.tg === "picks" ? UT.set.picks(e.tgN ?? 2) : e.tg === "room" ? UT.set.tgs.room : e.tg === "foe1" ? UT.set.tgs.foe1 : e.tg === "foeN" ? UT.set.foeN(e.tgN ?? 1) : e.tg === "foes" ? UT.set.tgs.foes : "";
+  const tg = e.tg === "me" ? (e.dur === "always" ? "" : coop ? UT.coopAll : UT.set.tgs.me) : e.tg === "pick" ? UT.set.tgs.pick : e.tg === "picks" ? UT.set.picks(e.tgN ?? 2) : e.tg === "room" ? UT.set.tgs.room : e.tg === "foe1" ? UT.set.tgs.foe1 : e.tg === "foeN" ? UT.set.foeN(e.tgN ?? 1) : e.tg === "foes" ? UT.set.tgs.foes : "";
   return [head, DUR(e), tg].filter(Boolean).join(" · ");
 }

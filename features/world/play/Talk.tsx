@@ -283,6 +283,12 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
     stamped.current = stamp;
     if (entries) void again();
   }, [stamp, again, entries]);
+  // 협동 스킬을 쓸 수 있는 전투면(W8-③-가) 라운드 카드가 바뀔 때마다도 — 누가 냈는지는 카드에 "냈어요"뿐이라, 나와 같이 쓰려고 낸 것인지는 내 행동 줄을 새로 받아야 알아요(Y180)
+  const coopOn = fighters.some((m) => m.coops.some((k) => !k.why));
+  const turned = coopOn ? (got.find((l) => l.flow === battle)?.rev ?? "") : "";
+  useEffect(() => {
+    if (turned && entries) void again();
+  }, [turned, again, entries]);
   // 뽑기 카드의 "가진 것 · 천장"은 돈과 물건이 바뀌었을 수 있을 때(진입 버튼 줄과 같은 때) 새로
   useEffect(() => {
     if (draws) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && q.queryKey[2] === "w_draw_look" });

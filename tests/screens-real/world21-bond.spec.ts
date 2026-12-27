@@ -105,6 +105,8 @@ test("준비: 세계 · 두 캐릭터 · 방 · 장소 연습실 · 방을 장�
   for (const x of (await door<{ chars: { id: string; name: string }[] }>(g.page, "w_play", [world], false)).chars) id[x.name] = x.id;
   hall = (await door<{ id: string }>(m.page, "w_room_make", [world, { name: "매듭방", mode: "all", hidden: false, chars: [id["이슬"], id["새벽"]] }])).id;
   await door(g.page, "w_lab", [hall, "places", null]);
+  // 협동 스킬을 누구와든 쓰는 세계로 — 페어는 world28이 봐요
+  await door(g.page, "w_save", [world, { pairSet: { from: { n: 2, coop: "pair" }, to: { n: 2, coop: "all" } } }]);
   for (const p of (await door<{ list: { id: string; name: string }[] }>(g.page, "w_places", [world, hall], false)).list) place[p.name] = p.id;
   await goTo(g.page, "장터");
 });
@@ -120,7 +122,7 @@ test("유대: 같이 판정하면 오르고(줄 없이) · 쉼터에서 이야�
   // 스킬은 아직 — GM이 붙이기 전
   await expect(p.getByTestId("skill-none")).toContainText("GM이 스킬 효과를 붙이기 전");
   await tab(m.page, "coop");
-  await expect(p.getByTestId("coop-none")).toContainText("유대 30 이상이면 해금");
+  await expect(p.getByTestId("coop-none")).toContainText("유대 10 이상이면 해금");
   await tab(m.page, "bond");
   await expect(p.getByTestId("bond-one")).toContainText("새벽 · 낯섦");
   await expect(p.getByTestId("bond-v")).toHaveText("0 / 100");
@@ -146,8 +148,8 @@ test("유대: 같이 판정하면 오르고(줄 없이) · 쉼터에서 이야�
   await expect(p).toContainText("고정한 사람 1");
   await shot(m.page, "02-pin");
   await tab(m.page, "coop");
-  await expect(p.getByTestId("coop-card")).toContainText("등 맞대기 · 새벽과");
-  await expect(p.getByTestId("coop-card")).toContainText("2명 · 유대 30 이상");
+  await expect(p.getByTestId("coop-card").filter({ hasText: "등 맞대기" })).toContainText("등 맞대기 · 새벽과");
+  await expect(p.getByTestId("coop-card").filter({ hasText: "등 맞대기" })).toContainText("2명 · 유대 30 이상");
   await expect(p).not.toContainText("겹친 숨");
   await shot(m.page, "03-coop");
   // 구경꾼 — 유대만(스킬 탭 · 고정 버튼 0)

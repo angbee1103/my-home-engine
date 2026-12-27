@@ -77,6 +77,7 @@ export const UT = {
   coopWho: "협동 스킬이 열린 사람",
   coopName: (n: string, who: string) => `${n} · ${who}${josa(who, "와/과")}`,
   coopOpen: "열림",
+  coopAll: "함께 쓴 사람 모두",
   coopPpl: (p: "2" | "3", n: number, name: string) => `${p === "3" ? "3명 이상" : "2명"} · ${name} ${num(n)} 이상`,
   coopNone: (name: string, n: number | null) => `협동 스킬이 열린 사람 없음.${n === null ? "" : ` ${name} ${num(n)} 이상이면 해금.`}`,
   coopFoot: "협동 스킬이 열린 사람만 이름 표시. 전투의 행동 줄에서 같은 라운드에 함께 선택하면 발동.",
