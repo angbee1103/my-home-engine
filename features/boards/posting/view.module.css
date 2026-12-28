@@ -13,6 +13,11 @@
   isolation: isolate;
 }
 
+/* 눈 영상은 뒤의 바탕색과 겹쳐야 검은 곳이 투명해져요 — 글 배경이 없으면 층을 풀어 홈 바탕과 만나게(2026-12-28) */
+.area:not([data-bg="1"]):has(> [data-p="overlay"] [data-video="1"]) {
+  isolation: auto;
+}
+
 .area > .layer {
   z-index: -2;
 }

@@ -424,7 +424,7 @@ function Overlay({ cfg, dark }: { cfg: ScreenFxCfg; dark: boolean }) {
   const url = st.image.url;
   const vars = { "--ow": `${30 + cfg.size * 4.5}%`, "--od": `${Math.round(60 / cfg.speed)}s` } as CSSProperties;
   return (
-    <div className={styles.ovl} data-light={dark ? undefined : "1"} data-video={st.image.video ? "1" : undefined} style={vars} data-testid="screen-ovl">
+    <div className={styles.ovl} data-light={dark || st.image.video ? undefined : "1"} data-video={st.image.video ? "1" : undefined} style={vars} data-testid="screen-ovl">
       {st.image.video ? (
         <video src={url} muted loop autoPlay playsInline aria-hidden="true" />
       ) : (
