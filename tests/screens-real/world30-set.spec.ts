@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { person } from "./helpers";
+import { person, worldBoard } from "./helpers";
 
 /**
  * 세계형 W9-① 화면 시험(진짜 서버 + 흉내 실시간 서버) — 세계 설정의 배경 그림 · 덮는 정도 · 칸 투명도 · 화면 효과 · 다크 컬러칩 · 알림 기본값 · 권한표 /
@@ -62,13 +62,7 @@ const clean = (...l: { w: { errors: string[]; csp: string[] } }[]) => { for (con
 test("준비: 세계 · 캐릭터 · 방 · 글 몇 줄", async ({ browser }) => {
   const o = await person(browser, OWNER);
   await door(o.page, "w_home_set", [{ on: true, makers: "member" }], false);
-  await o.page.goto("/admin/boards");
-  await o.page.getByTestId("board-add").click();
-  await o.page.getByTestId("board-new-name").fill("꾸미는 세계");
-  await o.page.getByTestId("board-new").getByRole("button", { name: "세계형", exact: true }).click();
-  await o.page.getByTestId("board-new-ok").click();
-  await expect(o.page).toHaveURL(/board=/);
-  board = new URL(o.page.url()).searchParams.get("board")!;
+  board = await worldBoard(o.page, "꾸미는 세계");
   const g = await person(browser, GM);
   world = (await door<{ id: string }>(g.page, "w_create", [{ board, name: "해 질 녘 역", one: "노을이 지지 않는 간이역" }])).id;
   const d = await door<{ approve: string; spec: string }>(g.page, "w_get", [world], false);

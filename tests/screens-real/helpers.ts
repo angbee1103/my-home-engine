@@ -59,3 +59,20 @@ export async function findInBag(page: Page, slot: Locator): Promise<void> {
     expect(await slot.count()).toBeGreaterThan(0);
   }).toPass({ timeout: 15_000, intervals: [50, 100, 250, 500] });
 }
+
+/**
+ * 세계를 만들 게시판 — 이미 있는, 누구나 보는 세계형 게시판을 같이 써요(없으면 주인이 하나 만들어요).
+ * 시험 파일마다 새로 만들면 다 같이 돌릴 때 홈의 게시판 수 끝(40개)에 걸려요(확인 2026-12-29).
+ */
+export async function worldBoard(owner: Page, name: string): Promise<string> {
+  const r = await owner.evaluate(async () => (await fetch("/api/door/list_boards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ args: [] }) })).json());
+  const had = ((r as { data?: { id: string; kind: string; view: string }[] }).data ?? []).find((b) => b.kind === "world" && b.view === "all");
+  if (had) return had.id;
+  await owner.goto("/admin/boards");
+  await owner.getByTestId("board-add").click();
+  await owner.getByTestId("board-new-name").fill(name);
+  await owner.getByTestId("board-new").getByRole("button", { name: "세계형", exact: true }).click();
+  await owner.getByTestId("board-new-ok").click();
+  await expect(owner).toHaveURL(/board=/);
+  return new URL(owner.url()).searchParams.get("board")!;
+}
