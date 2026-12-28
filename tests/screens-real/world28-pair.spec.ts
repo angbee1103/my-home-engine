@@ -274,6 +274,12 @@ test("세계 설정 › 페어 · 테마 넷에서 멤버 목록과 행동 줄(P
       await shot(p, `12-${style}-${where}-members`);
       expect(await small(p.getByTestId("members")), `${style} ${where}`).toEqual([]);
       expect(await fits(p), `${style} ${where}`).toBe(true);
+      const w = await pop(p, where === "pc" ? "노을" : "이슬");
+      await expect(w.getByTestId("pair-pop")).toBeVisible();
+      await shot(p, `12-${style}-${where}-pop`);
+      expect(await small(w.getByTestId("pair-pop")), `${style} ${where} 프로필 창`).toEqual([]);
+      expect(await fits(p), `${style} ${where} 프로필 창`).toBe(true);
+      await shut(p);
     }
     await pressChip(m.page, "전투 · 좀비 둘");
     await act(m.page).getByTestId("battle-tab-skill").click();
