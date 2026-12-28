@@ -29,7 +29,7 @@ export function SparCardView({ c, who, can, dare, onAnswer, onTick }: { c: SparA
     setBusy(false);
   };
   const rows: [string, string][] = [
-    [T.hp, T.hpOf(c.real)], [T.turn, T.turnOf(c.max)], [T.bets(c.me.n), c.bets.me], [T.bets(c.to.n), c.bets.to ?? T.notYet],
+    [T.hp, T.hpOf(c.real)], [T.turn, T.turnOf(c.max)], [T.bets(c.me.n), c.bets.me], ...(c.bets.to !== null || wait ? [[T.bets(c.to.n), c.bets.to ?? T.notYet] as [string, string]] : []),
   ];
   return (
     <div className={`${styles.rcard} ${css.card}`} data-k="rcard" data-st={c.st === "on" ? "done" : c.st} data-testid="spar-card">

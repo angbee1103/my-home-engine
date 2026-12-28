@@ -41,6 +41,7 @@ function BetPick({ char, x, onChange, dare }: { char: string; x: Bet; onChange: 
   const max = coinMax(bag.money);
   return (
     <>
+      <span>{T.item}</span>
       <PickName label={T.item} value={item?.id ?? ""} options={[{ id: "", n: T.noItem }, ...list.map((i) => ({ id: i.id, n: i.n, sub: BT.count(freeCount(i)) }))]} onPick={(row) => onChange({ ...x, row, c: 1 })} testId="spar-item" />
       {item && freeCount(item) > 1 ? <Step label={T.itemC} value={Math.min(x.c, freeCount(item))} min={1} max={freeCount(item)} unit={T.itemUnit} onChange={(c) => onChange({ ...x, c })} testId="spar-count" /> : null}
       <Step label={T.coin(bag.coin)} value={Math.min(x.coin, max)} min={0} max={max} step={SPAR.coin} unit={bag.coin} onChange={(n) => onChange({ ...x, coin: coinMax(n) })} testId="spar-coin" />
@@ -88,7 +89,7 @@ export function SparBox({ v, room, me, onClose, onDone }: { v: PlayView; room: P
         {foes.length ? (
           <label>
             <span>{T.who}</span>
-            <select value={to} onChange={(e) => setTo(e.target.value)} data-testid="spar-to">
+            <select className={world.input} value={to} onChange={(e) => setTo(e.target.value)} data-testid="spar-to">
               {foes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -110,7 +111,7 @@ export function SparBox({ v, room, me, onClose, onDone }: { v: PlayView; room: P
         {S.dare ? <p className={world.small}>{T.dareNote}</p> : null}
         <label>
           <span>{T.memo}</span>
-          <input value={memo} maxLength={SPAR.memo} placeholder={T.memoPh} onChange={(e) => setMemo(e.target.value)} data-testid="spar-memo" />
+          <input className={world.input} value={memo} maxLength={SPAR.memo} placeholder={T.memoPh} onChange={(e) => setMemo(e.target.value)} data-testid="spar-memo" />
         </label>
         {cost ? <p className={world.small} data-testid="spar-cost">{cost}</p> : null}
         <div className={bagCss.acts}>

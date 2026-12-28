@@ -56,7 +56,7 @@ const Bar = ({ v, max, foe }: { v: number; max: number; foe?: boolean }) => (
 export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
   const live = c.st === "wait" || c.st === "pause";
   const bt = who.bt && who.bt.round === c.round && who.bt.block === c.block && live ? who.bt : null;
-  const canAim = !!bt?.view.mine.some((m) => !m.out && !m.side); // 변이한 캐릭터는 행동 줄에서 상대를 골라요(W8-②-나)
+  const canAim = !c.spar && !!bt?.view.mine.some((m) => !m.out && !m.side); // 변이한 캐릭터는 행동 줄에서 상대를 골라요(W8-②-나)
   const tag = c.st === "wait" ? T.live : c.st === "pause" ? T.paused : c.st === "over" ? c.spar ? `${T.over} · ${SPT.won(c.spar.win ?? "")}` : `${FT.endOf(c.end ? FT.end[c.end] : "")}` : c.st === "void" ? T.void : T.over;
   const { all, done: inN } = turnsIn(c);
   return (

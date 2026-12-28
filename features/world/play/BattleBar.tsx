@@ -181,10 +181,10 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
                   : null}
                 {way === "gun" && gun?.ammo.length ? segs(T.ammo, gun.ammo.map((a) => ({ id: a.id, n: T.rounds(a.n, a.c), sub: T.dmg(dmgText(a.dmg)) })), shot?.id ?? "", setAmmo, "battle-ammo") : null}
                 {foePick}
-                {sp && !sp.real && way === "gun" && shot ? <p className={css.say}>{SPT.act.ammoNote}</p> : null}
                 <p className={css.say} data-testid="battle-say">
                   {way === "gun" && gun ? (shot ? T.shotSay(dmgRange(shot.dmg), shot.n, shot.c) : T.strikeSay(dmgRange(gun.hit))) : `${T.weapon(me.weapon)} · ${me.atk} · ${me.crit}`}
                 </p>
+                {sp && !sp.real ? <p className={css.say} data-testid="spar-virt-note">{way === "gun" && shot ? `${SPT.act.noItem}. ${SPT.act.ammoNote}` : SPT.act.noItem}</p> : null}
               </>
             ) : null}
             {tab === "item" ? (
@@ -193,7 +193,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
                   <PickName label={T.pickItem} value={row} options={me.items.map((i) => ({ id: i.row, n: T.itemOf(i.n, i.c) }))} onPick={setRow} testId="battle-item" />
                   {item?.aim ? (item.back ? downRow : item.mut ? mutRow : people) : null}
                   {item?.foes ? foeRow(item.foes) : null}
-                  <p className={css.say}>{T.itemNote}</p>
+                  <p className={css.say}>{sp ? SPT.act.itemNote : T.itemNote}</p>
                 </>
               ) : (
                 <p className={css.say}>{T.noItems}</p>
