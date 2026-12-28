@@ -281,7 +281,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
       {i.quest ? <p className={bagCss.hint} data-testid="quest-lock">{QT.bag.lock(i.quest, i.questBy)}</p> : null}
       {i.held ? (
         <div className={bagCss.held} data-testid="held">
-          <p className={bagCss.hint}>{TT.heldNote(i.held)}</p>
+          <p className={bagCss.hint}>{TT.heldNote(i.held, mine.reduce((n, t) => n + t.c, 0))}</p>
           {c.mine
             ? mine.map((t) => (
                 <Button key={t.id} data-k="btn" disabled={api.busy} onClick={() => void api.run(() => w_trade_answer(t.line, "cancel", null), TT.canceled)} data-testid="held-cancel">

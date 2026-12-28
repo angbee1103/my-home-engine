@@ -112,7 +112,7 @@ export function noteText(n: NotifyItem, today: string): string {
     case "w_skill":
       return `세계 "${t}" — GM이 내 캐릭터의 스킬 효과 결정`;
     case "w_battle":
-      return `세계 "${t}" — 전투 행동을 선택할 차례`;
+      return `세계 "${t}" — 전투 · 대련에서 선택할 차례`;
     case "w_tracker":
       return `세계 "${t}" — 추적자 등장`;
     case "w_pair":
@@ -241,7 +241,7 @@ export const PUSH_TEXT = {
       case "w_skill":
         return "내 캐릭터의 스킬 효과 결정";
       case "w_battle":
-        return "전투 행동을 선택할 차례";
+        return "전투 · 대련에서 선택할 차례";
       case "w_tracker":
         return "추적자 등장";
       case "w_pair":

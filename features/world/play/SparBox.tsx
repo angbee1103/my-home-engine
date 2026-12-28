@@ -102,7 +102,8 @@ export function SparBox({ v, room, me, onClose, onDone }: { v: PlayView; room: P
         )}
         <span>{T.hp}</span>
         {seg(T.hp, [["virt", T.virt], ["real", T.real, !S.real]] as const, real ? "real" : "virt", (k) => setReal(k === "real"), "spar-hp")}
-        <p className={world.small} data-testid="spar-hp-note">{real ? T.hpNote[S.down] : `${T.hpNote.virt}${S.real ? "" : ` · ${T.realOff}`}`}</p>
+        <p className={world.small} data-testid="spar-hp-note">{real ? T.hpNote[S.down] : T.hpNote.virt}</p>
+        {S.real ? null : <p className={world.small}>{T.realOff}</p>}
         <span>{T.turn}</span>
         {seg(T.turn, [["on", T.hasTurn], ["off", T.noTurn]] as const, max ? "on" : "off", (k) => setMax(k === "on" ? max || SPAR.max0 : 0), "spar-turn")}
         {max ? <Step label={T.turnN} value={max} min={1} max={SPAR.max.max} unit={T.turnUnit} onChange={setMax} testId="spar-max" /> : null}

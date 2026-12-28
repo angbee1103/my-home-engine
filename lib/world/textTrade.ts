@@ -62,7 +62,14 @@ export const TT = {
   noOne: "이 방에 건네줄 캐릭터 없음",
   noOther: "이 방에 교환할 다른 사람의 캐릭터 없음",
   noGive: "양도 불가 물건.",
-  heldNote: (n: number) => `${num(n)}개는 교환 대기 중이거나 대련에 건 것 — 잠김(쓰기 · 장착 · 주기 · 버리기 불가). 끝나거나 취소되면 해제.`,
+  /** t = 교환에 건 수 — 나머지는 대련에 건 것(W8-③-나) */
+  heldNote: (n: number, t: number) => {
+    const [a, b] = [Math.min(n, t), Math.max(0, n - t)];
+    const lock = "잠김(쓰기 · 장착 · 주기 · 버리기 불가)";
+    if (!b) return `${num(a)}개는 교환 대기 중 — ${lock}. 교환을 취소하거나 거절되면 해제.`;
+    if (!a) return `${num(b)}개는 대련에 건 것 — ${lock}. 대련이 끝나거나 취소되면 해제.`;
+    return `${num(a)}개는 교환 대기 중 · ${num(b)}개는 대련에 건 것 — ${lock}. 끝나거나 취소되면 해제.`;
+  },
   heldCancel: (to: string) => `${to}에게 건 교환 취소`,
 
   /* 수락 창 */

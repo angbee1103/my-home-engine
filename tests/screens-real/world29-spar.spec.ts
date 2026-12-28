@@ -131,6 +131,9 @@ test("신청 창 · 거절 · 신청 취소 · 걸면 가방에서 잠김(PC · 
   await expect(m.page.getByTestId("money-dare")).toContainText("대련에 건 돈 10");
   const cell = m.page.getByTestId("bag").getByRole("button", { name: /붕대/ }).first();
   await findInBag(m.page, cell);
+  await cell.click();
+  await expect(m.page.getByTestId("held")).toContainText("1개는 대련에 건 것 — 잠김");
+  await expect(m.page.getByTestId("held-cancel")).toHaveCount(0);
   await shot(m.page, "04-lock-pc");
   await ask(m.page).getByTestId("spar-drop").click();
   await expect(ask(c.page).getByTestId("spar-tag")).toHaveText("신청 취소");
