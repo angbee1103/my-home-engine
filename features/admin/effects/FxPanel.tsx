@@ -57,7 +57,8 @@ export function FxPanel({ value: c, set, onNow, where, onWhere }: Props) {
   );
 }
 
-function EffectTab({ c, set, onNow }: { c: ScreenFxCfg; set: Props["set"]; onNow: () => void }) {
+/** 효과 고르기 칸 — 세계 설정(W9-①)도 같이 써요 */
+export function EffectTab({ c, set, onNow }: { c: ScreenFxCfg; set: Props["set"]; onNow: () => void }) {
   return (
     <>
       <p className={styles.lab}>{T.stack}</p>
@@ -178,7 +179,8 @@ function OverlaySlot({ value, onPick }: { value: { file: string } | null; onPick
   );
 }
 
-function SetTab({ c, set }: { c: ScreenFxCfg; set: Props["set"] }) {
+/** 색 · 양 · 자리 칸 — layers = "놓이는 자리"의 말(홈은 위젯 뒤 / 앞 · 세계는 칸 뒤 / 앞) */
+export function SetTab({ c, set, layers = T.layers }: { c: ScreenFxCfg; set: Props["set"]; layers?: Record<string, string> }) {
   return (
     <>
       <Group label={T.color}>
@@ -193,7 +195,7 @@ function SetTab({ c, set }: { c: ScreenFxCfg; set: Props["set"] }) {
         <Segs items={(["down", "up", "wl", "wr"] as const).map((k) => [k, T.fDirs[k]])} value={c.dir} onPick={(v) => set({ dir: v })} />
       </Group>
       <Group label={T.layer}>
-        <Segs items={(["back", "front"] as const).map((k) => [k, T.layers[k]])} value={c.layer} onPick={(v) => set({ layer: v })} testId="fx-layer" />
+        <Segs items={(["back", "front"] as const).map((k) => [k, layers[k]])} value={c.layer} onPick={(v) => set({ layer: v })} testId="fx-layer" />
       </Group>
       <Group label={T.mouse}>
         <Segs items={(["none", "avoid"] as const).map((k) => [k, T.mice[k]])} value={c.mouse} onPick={(v) => set({ mouse: v })} />

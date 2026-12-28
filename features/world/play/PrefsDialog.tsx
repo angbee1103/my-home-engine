@@ -9,14 +9,15 @@ import { W_NOTIFY } from "@/lib/world/keys";
 import { ROOM_LIMITS } from "@/lib/world/limits";
 import { WT } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
+import { ST } from "@/lib/world/textSet";
 import type { PlayPrefs, PlayView, PrefPatch } from "@/lib/world/types";
 import world from "../world.module.css";
 import lines from "./lines.module.css";
 import styles from "./play.module.css";
 
-type Props = { v: PlayView; prefs: PlayPrefs; onClose: () => void; onSet: (p: PrefPatch) => void };
+type Props = { v: PlayView; prefs: PlayPrefs; onClose: () => void; onSet: (p: PrefPatch) => void; /** 라이트 / 다크(폰에서만 여기에 — W9-①) */ tint: { dark: boolean; set: (on: boolean) => void } | null };
 
-export function PrefsDialog({ v, prefs, onClose, onSet }: Props) {
+export function PrefsDialog({ v, prefs, onClose, onSet, tint }: Props) {
   const [at, setAt] = useState(1);
   const mine = new Set(v.chars.filter((c) => c.mine).map((c) => c.id));
   const rooms = v.rooms.filter((r) => !r.done_at && r.chars.some((c) => mine.has(c)));
@@ -42,6 +43,7 @@ export function PrefsDialog({ v, prefs, onClose, onSet }: Props) {
   const onOff = [PT.on, PT.off] as const;
   return (
     <Dialog open onClose={onClose} title={PT.prefs} testId="world-prefs" footer={<Button onClick={onClose}>{WT.close}</Button>}>
+      {tint ? <ul className={lines.prefs}>{row("tint", ST.tint.pref, ST.tint.prefSub, tint.dark, [ST.tint.dark, ST.tint.light], tint.set)}</ul> : null}
       <p className={world.small}>{PT.prefsNote}</p>
       <h3 className={styles.sub}>{PT.prefsHead}</h3>
       <ul className={lines.prefs}>

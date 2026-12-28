@@ -1,4 +1,5 @@
 import "server-only";
+import { outerDesign } from "../../design";
 import { NOT_FOUND, defineDoor } from "@/lib/server/door";
 import { isIdLike } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
@@ -42,7 +43,7 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
     const stopped = edit.result === "blocked" ? edit.reason : decide?.result === "blocked" ? decide.reason : null;
     return done({
       id: r.id as string,
-      world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status },
+      world: { id: w.id, board: w.board_id, name: w.name, design: outerDesign(w.design), status: w.status },
       rules,
       name: r.name as string,
       pic: readCharPic(r.pic),

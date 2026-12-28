@@ -5,6 +5,7 @@ import type { DoorCtx } from "@/lib/server/door";
 import { addNotes } from "@/lib/server/notify/make";
 import { settle } from "@/lib/server/notify/recount";
 import { queuePush } from "@/lib/server/push/send";
+import { kindsOf } from "../alarms";
 import type { MsgScope, WorldNotify } from "../keys";
 import { PRESENCE } from "../limits";
 import type { Raw } from "./common";
@@ -30,7 +31,7 @@ export async function noteLine(ctx: DoorCtx, r: RoomLock, l: Told): Promise<void
   if (!ids.length) return;
   const called = new Set(heard.flatMap((c) => (c.owner !== null && l.calls.includes(c.id) ? [c.owner] : [])));
   const rows = (await tx`
-    select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here, n.called_only,
+    select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, (select rules -> 'al' from app.w_world_private where world_id = ${r.w.id}) as al, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here, n.called_only,
            exists (select 1 from app.notifications x where x.to_id = m.id and x.group_key = ${key("w_msg", r.id)} and x.read_at is null) as open
       from unnest(${ids}::text[]) as m(id)
       left join app.w_prefs p on p.world_id = ${r.w.id} and p.member_id = m.id
@@ -40,8 +41,8 @@ export async function noteLine(ctx: DoorCtx, r: RoomLock, l: Told): Promise<void
   for (const p of rows) {
     const id = p.id as string;
     if (p.here === true || (p.mutes as string[]).includes(r.id)) continue;
-    const kinds = (p.kinds ?? {}) as Partial<Record<WorldNotify, boolean>>;
-    const kind: "w_msg" | "w_call" | null = called.has(id) && kinds.w_call !== false ? "w_call" : kinds.w_msg !== false && (p.called_only !== true || l.scope === "chars") ? "w_msg" : null;
+    const kinds = kindsOf(p.al, p.kinds);
+    const kind: "w_msg" | "w_call" | null = called.has(id) && kinds.w_call ? "w_call" : kinds.w_msg && (p.called_only !== true || l.scope === "chars") ? "w_msg" : null;
     if (!kind) continue;
     want[kind].push(id);
     if (kind === "w_call" || p.open !== true) push.push(id);

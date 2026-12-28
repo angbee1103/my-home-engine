@@ -29,7 +29,7 @@
   min-height: 48px;
   padding: 0 12px 0 4px;
   border-bottom: var(--w-bd) solid var(--ln);
-  background-color: var(--w-sf);
+  background-color: var(--w-pn, var(--w-sf));
   box-sizing: border-box;
 }
 
@@ -98,7 +98,7 @@
   min-width: 0;
   border: var(--w-bd) solid var(--ln);
   border-radius: var(--w-rd);
-  background-color: var(--w-sf);
+  background-color: var(--w-pn, var(--w-sf));
   box-sizing: border-box;
 }
 
@@ -112,6 +112,70 @@
   font-family: var(--font-title);
   font-size: 12.5px;
   color: var(--mu);
+}
+
+/* 배경 그림 · 화면 효과가 있는 세계(W9-①) — 바탕색은 Backdrop이 칠해요. 효과의 "칸 뒤"(z -1)가 바탕과 칸 사이에 보이게 */
+.place[data-skin] {
+  background-color: transparent;
+}
+
+@media (min-width: 641px) {
+  .place[data-skin] {
+    position: relative;
+  }
+}
+
+/* 진입 버튼 줄과 전투 행동 줄은 평소에 칸 바탕이 없어서(바탕색 위에 바로) 배경 그림 위에서는 칸처럼 깔아요 — SF의 PC는 칸 모양을 ::before가 이미 그려요 */
+.place[data-skin]:not([data-style="sf"]) [data-k~="ebar"]:not([data-fold]),
+.place[data-skin]:not([data-style="sf"]) [data-k~="bab"] {
+  background-color: var(--w-pn, var(--w-sf));
+}
+
+@media (min-width: 641px) {
+  .place[data-skin][data-style="modern"] [data-k~="ebar"]:not([data-fold]) {
+    padding: 6px 8px;
+    border-radius: var(--w-rd);
+  }
+
+  .place[data-skin][data-style="modern"] [data-k~="bab"] {
+    border-radius: var(--w-rd);
+  }
+}
+
+@media (max-width: 640px) {
+  .place[data-skin] [data-k~="ebar"]:not([data-fold]),
+  .place[data-skin] [data-k~="bab"][data-k] {
+    background-color: var(--w-pn, var(--w-sf));
+  }
+}
+
+/* 비치는 칸 뒤를 살짝 흐리게(시안 10-9 — 배경 그림이 있을 때만). 칸 자체에 걸면 칸에서 여는 메뉴 · 바깥 누르기 판이 칸 안에 갇혀서 칸 뒤의 한 겹에 걸어요 */
+.place[data-blur] .head,
+.place[data-blur] [data-k~="fr"]:not(.rooms) {
+  position: relative;
+}
+
+.place[data-blur] .head::before,
+.place[data-blur] [data-k~="fr"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+/* 전투 행동 줄은 저 혼자 넘겨 봐서 흐린 겹이 같이 밀려요 — 안 걸어요 / 접은 진입 줄은 줄이 없어요 */
+.place[data-blur] [data-k~="bab"]::after,
+.place[data-blur] [data-k~="ebar"][data-fold]::after {
+  display: none;
+}
+
+@media (min-width: 641px) {
+  .place[data-blur] .rooms {
+    position: relative;
+  }
 }
 
 /* ── 왼쪽: 대화목록 ── */
@@ -1091,7 +1155,9 @@ dialog .people {
     border-top: 1px solid var(--ln);
   }
 
+  /* 대화 위로 열리는 목록이라 칸 투명도를 안 따라요(뒤의 글과 겹쳐 안 읽혀서) */
   .rooms {
+    --w-pn: var(--w-sf);
     position: absolute;
     inset: 0 auto 0 0;
     z-index: 31;
@@ -1124,7 +1190,7 @@ dialog .people {
     display: flex;
     padding-bottom: env(safe-area-inset-bottom, 0);
     border-top: var(--w-bd) solid var(--ln);
-    background-color: var(--w-sf);
+    background-color: var(--w-pn, var(--w-sf));
   }
 
   .place .tabbar button:nth-child(n) {

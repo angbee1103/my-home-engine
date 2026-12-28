@@ -21,6 +21,11 @@ import { w_pref_set } from "@/lib/world/data";
 import type { FaceNews, PlayPrefs, PlayRoom, PlayView, PrefPatch } from "@/lib/world/types";
 import { BellButton } from "@/features/notify/BellButton";
 import { useNarrow } from "@/lib/shell/useNarrow";
+import { ScreenFx } from "@/components/effects/ScreenFx";
+import { setDevicePref, useDevicePref } from "@/lib/shell/device";
+import { backdropOf, colorsOf, toneOf } from "@/lib/world/design";
+import { ST } from "@/lib/world/textSet";
+import { Backdrop } from "../Backdrop";
 import { introHref } from "../ToList";
 import { themedStyle } from "../themed";
 import world from "../world.module.css";
@@ -254,8 +259,20 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     else if (n === 0) toast.show(PT.freshNone);
   };
 
+  // 라이트 / 다크 · 배경 · 화면 효과(W9-①) — 고른 색은 이 기기에만. 폰은 머리줄이 좁아서 톱니바퀴 창에(톱니바퀴가 없는 손님은 머리줄에)
+  const dark = useDevicePref("worldDark");
+  const fxOff = useDevicePref("fxOff");
+  const design = useMemo(() => toneOf(got.world.design, dark), [got.world.design, dark]);
+  const colors = useMemo(() => colorsOf(design), [design]);
+  const cols = useRef<HTMLDivElement>(null);
+  const back = backdropOf(design);
+  const fx = fxOff ? null : design.fx;
+  const tint = design.dark ? { dark, set: (on: boolean) => setDevicePref("worldDark", on) } : null;
+
   return (
-    <main ref={box} className={[styles.place, world.themed, lookOf(v.world.design.style)].filter(Boolean).join(" ")} style={themedStyle(v.world.design)} data-style={v.world.design.style} data-tab={tab} data-testid="play">
+    <main ref={box} className={[styles.place, world.themed, lookOf(design.style)].filter(Boolean).join(" ")} style={themedStyle(design)} data-style={design.style} data-tone={dark && design.dark ? "dark" : "light"} data-skin={back || fx ? "1" : undefined} data-blur={back && design.bgTr ? "1" : undefined} data-tab={tab} data-testid="play">
+      {back || fx ? <Backdrop img={back} dim={design.bgDim} /> : null}
+      <ScreenFx cfg={fx} colors={colors} where="page" host={cols} />
       <header className={styles.head} data-k="head">
         <Link href={introHref(v.world.board, v.world.id)} className={styles.ib} aria-label={PT.back}>
           <Icon name="arrowLeft" size={20} />
@@ -272,6 +289,11 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
           {badgeOf(v)}
         </span>
         <SoundButton pick={sound} />
+        {tint && (!narrow || !prefs) ? (
+          <button type="button" className={styles.ib} aria-label={dark ? ST.tint.toLight : ST.tint.toDark} title={dark ? ST.tint.toLight : ST.tint.toDark} onClick={() => tint.set(!dark)} data-testid="world-tint">
+            <Icon name={dark ? "sun" : "moon"} size={20} />
+          </button>
+        ) : null}
         {prefs ? (
           <>
             {narrow ? <BellButton className={`${styles.ib} ${lineCss.bell}`} iconOnly /> : null}
@@ -282,7 +304,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
         ) : null}
       </header>
       <GmModeContext.Provider value={gmMode}>
-      <div className={styles.cols} data-k="cols">
+      <div className={styles.cols} data-k="cols" ref={cols}>
         <RoomList v={v} now={id} open={list} onClose={() => setList(false)} onPick={go} onMake={() => setMaking(true)} prefs={prefs} unread={unread} onPin={(r, on) => void set({ pin: { room: r.id, on } }, on ? PT.pinDone(r.name) : PT.unpinDone(r.name))} onMoved={reload} mapTick={mapTick} sysTick={sysTick} tab={ltab} onTab={setLtab} badge={badge} sysAt={sysAt} onSysAt={goSys} sysFac={sysFac} onQuestDone={freshRoom} />
         {room ? (
           <Talk
@@ -335,7 +357,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
           </button>
         ))}
       </nav>
-      {gear && prefs ? <PrefsDialog v={v} prefs={prefs} onClose={() => setGear(false)} onSet={(p) => void set(p)} /> : null}
+      {gear && prefs ? <PrefsDialog v={v} prefs={prefs} tint={narrow ? tint : null} onClose={() => setGear(false)} onSet={(p) => void set(p)} /> : null}
       <CharPop v={v} me={pairMe} reload={reload} c={who ? v.chars.find((c) => c.id === who) : undefined} onClose={() => setWho("")} />
       {making ? (
         <MakeRoom

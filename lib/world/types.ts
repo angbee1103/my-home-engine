@@ -23,6 +23,7 @@ import type { Rich } from "./engine/blocks";
 import type { BoardView } from "@/lib/config/keys";
 import type { ImageRef } from "@/lib/media/refs";
 import type { CharPic } from "./char";
+import type { AlSet } from "./alarms";
 import type { WorldDesign } from "./design";
 import type { IntroFit, PicFit } from "./fit";
 import type { DiceCard } from "./dice";
@@ -92,6 +93,8 @@ export type WorldGmSide = {
   shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet; sparSet: SparSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
+  /** 세계 설정 › 알림 · 권한(W9-①) */
+  al: AlSet;
   locked: boolean;
   /** 지금 가장 많이 든 가방 칸 수(이 밑으로는 못 줄여요) */
   held: number;
@@ -161,6 +164,14 @@ export type WorldFields = {
   bgmList: string;
   bgmT: string;
   bgmVol: number;
+  /** 플레이 화면의 배경 · 효과 · 다크 컬러칩(W9-① — 세계 설정 › 디자인) */
+  bg: WorldDesign["bg"];
+  bgDim: number;
+  bgTr: number;
+  fx: WorldDesign["fx"];
+  dark: WorldDesign["dark"];
+  /** 알림 기본값(W9-① — 세계 설정 › 알림 · 권한 · 규칙 묶음의 `al`) */
+  al: AlSet;
   approve: WorldApprove;
   stats: CharRules["stats"];
   traits: CharRules["traits"];

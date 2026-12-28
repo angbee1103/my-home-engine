@@ -9,11 +9,11 @@
 import { useSyncExternalStore } from "react";
 import { LOCAL_KEYS } from "@/lib/config/keys";
 
-/** pushHintOff = 기기 알림 첫 안내 줄의 [나중에](F22 · D8 4-5 "그 기기에서 다시 안 떠요") */
-export type DevicePref = "bgmOff" | "sfxOff" | "fxOff" | "cursorOff" | "pushHintOff";
+/** worldDark = 세계의 플레이 화면을 다크로(세계형 W9-①) · pushHintOff = 기기 알림 첫 안내 줄의 [나중에](F22 · D8 4-5 "그 기기에서 다시 안 떠요") */
+export type DevicePref = "bgmOff" | "sfxOff" | "fxOff" | "cursorOff" | "pushHintOff" | "worldDark";
 
-const PREFS: DevicePref[] = ["bgmOff", "sfxOff", "fxOff", "cursorOff", "pushHintOff"];
-const memory: Record<DevicePref, boolean> = { bgmOff: false, sfxOff: false, fxOff: false, cursorOff: false, pushHintOff: false };
+const PREFS: DevicePref[] = ["bgmOff", "sfxOff", "fxOff", "cursorOff", "pushHintOff", "worldDark"];
+const memory: Record<DevicePref, boolean> = { bgmOff: false, sfxOff: false, fxOff: false, cursorOff: false, pushHintOff: false, worldDark: false };
 const listeners = new Set<() => void>();
 
 function read(k: DevicePref): boolean {

@@ -11,7 +11,7 @@
 
 .look[data-style] [data-k="head"] {
   border-bottom: 1px solid var(--k-hl);
-  background: linear-gradient(90deg, var(--k-hl) 1px, transparent 1px) left bottom / 12px 5px repeat-x, var(--w-sf);
+  background: linear-gradient(90deg, var(--k-hl) 1px, transparent 1px) left bottom / 12px 5px repeat-x, var(--w-pn, var(--w-sf));
 }
 
 .look[data-style] [data-k="head"] h1 {
@@ -44,9 +44,18 @@
       linear-gradient(var(--w-ac), var(--w-ac)) right top / 2px 18px no-repeat,
       linear-gradient(var(--w-ac), var(--w-ac)) left bottom / 18px 2px no-repeat,
       linear-gradient(var(--w-ac), var(--w-ac)) left bottom / 2px 18px no-repeat,
-      var(--w-sf);
+      var(--w-pn, var(--w-sf));
     clip-path: var(--k-cut);
     pointer-events: none;
+  }
+
+  /* 비치는 칸 뒤 흐리게 — 잘린 모서리에 맞춰 겉모습(::before)에 걸고, 네모난 한 겹(::after)은 안 써요 */
+  .look[data-blur] [data-k~="fr"]::before {
+    backdrop-filter: blur(4px);
+  }
+
+  .look[data-blur] [data-k~="fr"]::after {
+    display: none;
   }
 }
 

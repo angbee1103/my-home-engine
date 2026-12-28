@@ -10,7 +10,8 @@ import { isIdLike } from "@/lib/server/ids";
 import { toImageRef } from "@/lib/media/refs";
 import { gmSide, seeWorld, worldCan, type WorldTarget } from "../../can";
 import { readCharPic } from "../../char";
-import { readDesign } from "../../design";
+import { alSetOf } from "../../alarms";
+import { outerDesign, readDesign } from "../../design";
 import { readIntroFit, readPicFit } from "../../fit";
 import { readSysPic } from "../../input";
 import type { Seat } from "../../keys";
@@ -84,7 +85,7 @@ const card = (r: Raw, s: Seat, gm: string | null, n: number, apply: ApplyState |
   pic: toImageRef(r.pic),
   pic_fit: readPicFit(r.pic_fit),
   bright: r.bright as WorldCard["bright"],
-  design: readDesign(r.design),
+  design: outerDesign(readDesign(r.design)),
   created_at: iso(r.created_at),
   apply: s === "in" ? null : apply,
 });
@@ -196,6 +197,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
       const stats = await charStats(tx, id);
       const need = await skillNeedsOf(tx, id, p?.rules, wait.filter((c) => c.skill_req).map((c) => c.id as string));
       const to = p?.gm_offer_to ? who.get(p.gm_offer_to as string) : undefined;
+      detail.design = readDesign(r.design); // 세계 설정이 배경 · 효과 · 다크까지 고쳐요
       detail.gm_side = {
         allow_copy: p?.allow_copy === true,
         allow_reexport: p?.allow_reexport === true,
@@ -213,6 +215,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         craftSet: craftSetOf(p?.rules),
         farmSet: farmSetOf(p?.rules),
         boxSet: boxSetOf(p?.rules),
+        al: alSetOf(p?.rules),
         letterSet: letterSetOf(p?.rules),
         commSet: commSetOf(p?.rules),
         combatSet: combatSetOf(p?.rules),

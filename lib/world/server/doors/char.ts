@@ -2,6 +2,7 @@ import "server-only";
 import type { Viewer } from "@/lib/auth/types";
 import type { Fail } from "@/lib/data/types";
 import type { Tx } from "@/lib/server/db";
+import { outerDesign } from "../../design";
 import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
@@ -94,7 +95,7 @@ export const w_char_desk = defineDoor<{ id: unknown; redo: unknown }, CharDesk>(
     const r = w.row;
     return done({
       world: {
-        id: w.id, board: w.board_id, name: w.name, design: w.design, approve: r.approve as CharDesk["world"]["approve"],
+        id: w.id, board: w.board_id, name: w.name, design: outerDesign(w.design), approve: r.approve as CharDesk["world"]["approve"],
         notice: r.notice_on === true && r.notice ? (r.notice as string) : null,
         instant: r.approve !== "need" || gmSide(w.t.seat),
       },

@@ -99,4 +99,6 @@ export const R: Line[] = [
   // ── W8-③-나 대련(D11-W8-3) — 해 보는 일은 tests/db/world-spar.test.ts ──
   { id: "R55", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:대련의 수락과 취소", via: ["api"], expect: "ok", say: "대련의 수락과 신청 취소가 겹침 · 수락을 두 기기에서 동시에 — 하나만 · 걸린 것은 시작했거나 풀렸거나", since: "W8-3b" },
   { id: "R56", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "item:대련의 끝과 걸린 물건", via: ["api"], expect: "ok", say: "대련의 끝과 걸린 물건 쓰기가 다른 방에서 겹침 — 정산은 한 번 · 물건은 한 곳에만", since: "W8-3b" },
+  // ── W9-① 세계 설정(D11-W9-1) ──
+  { id: "R16", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_save", target: "world:두 GM이 같은 칸", via: ["api"], expect: "ok", say: "두 GM이 같은 설정 칸을 저장 — 덮어쓰지 않고 겹친 칸만 물음 · 다른 칸은 둘 다 들어감 · 동시에 눌러도 하나만(목록 항목은 W9-2 · 진입은 W9-4에서 꼬리표로)", since: "W9-1" },
 ];

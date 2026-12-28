@@ -1,5 +1,6 @@
 import "server-only";
 import { IMG_TYPES } from "@/lib/config/limits";
+import { VIDEO_MIMES } from "@/lib/media/sniff";
 import type { Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
 import { removeFiles } from "@/lib/server/files/refs";
@@ -11,6 +12,7 @@ import type { Raw } from "./common";
  * 붙일 수 있는 그림 = 이미 이 세계의 겉 그림 · 내가 올린 떠도는 그림뿐(홈과 같은 규칙 — X1-15).
  */
 const IMAGE: readonly string[] = IMG_TYPES;
+const VIDEO: readonly string[] = VIDEO_MIMES;
 
 export async function attachWorldPic(tx: Tx, me: string, worldId: string, fileId: string, at: "pic" | "intro" | "sys"): Promise<boolean> {
   const f = await lockFile(tx, fileId);
@@ -31,22 +33,23 @@ export async function dropSparePics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCo
 }
 
 /**
- * 지도 그림(W5-③-나 · 파일 상태 w_design · w_ref = "map" — 세계 안을 읽는 사람이 읽어요 · 0019).
- * 붙일 수 있는 그림 = 이미 이 세계의 지도 그림 · 내가 올린 떠도는 그림뿐(겉 그림과 같은 규칙)
+ * 세계 안에서 보이는 그림(파일 상태 w_design — 세계 안을 읽는 사람이 읽어요 · 0019) — 자리(w_ref ★)마다 한 장:
+ * map = 지도 그림(W5-③-나) · bg = 플레이 화면의 배경 그림 · fx_mine = 화면 효과 "내 그림" · fx_ovl = 화면 효과 "진짜 눈"의 사진이나 영상(W9-①).
+ * 붙일 수 있는 그림 = 이미 이 세계의 그 자리 그림 · 내가 올린 떠도는 그림뿐(겉 그림과 같은 규칙)
  */
-export const MAP_PIC_REF = "map";
-export async function attachMapPic(tx: Tx, me: string, worldId: string, fileId: string): Promise<boolean> {
+export type DesignPicAt = "map" | "bg" | "fx_mine" | "fx_ovl";
+export async function attachDesignPic(tx: Tx, me: string, worldId: string, fileId: string, at: DesignPicAt): Promise<boolean> {
   const f = await lockFile(tx, fileId);
-  if (!f || !IMAGE.includes(f.type)) return false;
+  if (!f || !(IMAGE.includes(f.type) || (at === "fx_ovl" && VIDEO.includes(f.type)))) return false;
   const [x] = (await tx`select state, world_id, w_ref from app.files where id = ${fileId}`) as unknown as Raw[];
-  if (x?.state === "w_design" && x.world_id === worldId && x.w_ref === MAP_PIC_REF) return true;
+  if (x?.state === "w_design" && x.world_id === worldId && x.w_ref === at) return true;
   if (f.state !== "temp" || f.owner_id !== me) return false;
-  await tx`update app.files set state = 'w_design', world_id = ${worldId}, w_ref = ${MAP_PIC_REF}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
+  await tx`update app.files set state = 'w_design', world_id = ${worldId}, w_ref = ${at}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
   return true;
 }
-/** 지금 지도 그림(keep)이 아닌 옛 지도 그림을 지워요 */
-export async function dropSpareMapPics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string, keep: string | null): Promise<void> {
-  const gone = (await ctx.tx`delete from app.files where world_id = ${worldId} and state = 'w_design' and w_ref = ${MAP_PIC_REF} and id is distinct from ${keep} returning id, state, type, variants`) as unknown as Raw[];
+/** 그 자리의 지금 그림(keep)이 아닌 옛 그림을 지워요 */
+export async function dropSpareDesignPics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string, at: DesignPicAt, keep: string | null): Promise<void> {
+  const gone = (await ctx.tx`delete from app.files where world_id = ${worldId} and state = 'w_design' and w_ref = ${at} and id is distinct from ${keep} returning id, state, type, variants`) as unknown as Raw[];
   await removeFiles(gone, ctx.store, ctx.afterCommit);
 }
 

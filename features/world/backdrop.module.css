@@ -1,0 +1,20 @@
+/* 플레이 화면의 배경(W9-①) — 칸(z 0) · 화면 효과의 "칸 뒤"(z -1)보다 더 뒤. 감싸는 칸이 position: relative여야 해요 */
+.back {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background-color: var(--w-bg);
+  pointer-events: none;
+}
+
+.back > i {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
+
+.back > .dim {
+  background-color: var(--w-bg);
+}

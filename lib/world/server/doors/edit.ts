@@ -31,10 +31,12 @@ import { combatSetOf, healSetOf } from "../../battleSet";
 import { pairSetOf } from "../../pairs";
 import { sparSetOf } from "../../spars";
 import { commSetOf, type CommSet } from "../../comms";
+import { alSetOf } from "../../alarms";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
-import { attachMapPic, attachWorldPic, dropSpareMapPics, dropSparePics } from "../pics";
+import { attachDesignPic, attachWorldPic, dropSpareDesignPics, dropSparePics } from "../pics";
+import { noteEdit } from "../recent";
 
 /** 새 세계 · 설정 저장 · 진행 상태 · 지우기(D6a 13장 "세계" · 시안 10-5 새 세계 만들기 · GM 탭 · 11-1) */
 
@@ -124,6 +126,11 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     bgmList: d.bgmList,
     bgmT: d.bgmT,
     bgmVol: d.bgmVol,
+    bg: d.bg,
+    bgDim: d.bgDim,
+    bgTr: d.bgTr,
+    fx: d.fx,
+    dark: d.dark,
     approve: r.approve as WorldFields["approve"],
     ...rules,
     ...readRoll(p?.rules),
@@ -140,17 +147,18 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     healSet: healSetOf(p?.rules),
     pairSet: pairSetOf(p?.rules),
     sparSet: sparSetOf(p?.rules),
+    al: alSetOf(p?.rules),
   };
 }
 
 
-const DESIGN_KEYS: readonly WorldFieldKey[] = ["style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol"];
+const DESIGN_KEYS: readonly WorldFieldKey[] = ["style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark"];
 const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 /** 규칙 묶음(w_world_private.rules)에 적는 칸 — 묶음의 다른 칸(뒤 묶음의 것)은 그대로 둬요 */
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
 const isRoll = (k: WorldFieldKey) => (ROLL_KEYS as readonly string[]).includes(k);
 /** 규칙 묶음에 묶음째로 적는 설정 — 화면의 칸 이름 → 저장하는 열쇠(★). craftSet은 여러 열쇠라 빈 글 */
-const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm", combatSet: "combat", healSet: "heal", pairSet: "pair", sparSet: "spar" };
+const SET_AT: Partial<Record<WorldFieldKey, string>> = { craftSet: "", farmSet: "farm", boxSet: "box", letterSet: "letter", commSet: "comm", combatSet: "combat", healSet: "heal", pairSet: "pair", sparSet: "spar", al: "al" };
 /** 시간 · 시스템 켜기(W4-③) — 규칙 묶음에 적지만 캐릭터 규칙의 검사(총점 · 잠긴 칸)와는 상관없어요 */
 const isTime = (k: WorldFieldKey) => (DAY_KEYS as readonly string[]).includes(k) || k === "sys" || k === "map" || k === "shop" || k in SET_AT;
 /** 묶음(JSON)째로 적는 칸 */
@@ -246,7 +254,15 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       if (change.includes("healSet") && !Object.values(next.healSet as WorldFields["healSet"]).every((h) => stat(h.stat))) return invalid("healSet");
       // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)
       const mapPic = change.includes("map") ? (next.map as WorldFields["map"]).pic : undefined;
-      if (mapPic && !(await attachMapPic(tx, v.id!, w.id, mapPic.file))) return invalid("map");
+      if (mapPic && !(await attachDesignPic(tx, v.id!, w.id, mapPic.file, "map"))) return invalid("map");
+      // 배경 그림 · 화면 효과의 그림(W9-①) — 같은 규칙(효과의 "진짜 눈"만 영상도 돼요 · Y189)
+      const fx = next.fx as WorldFields["fx"] | undefined;
+      const skin = { ...(change.includes("bg") ? { bg: (next.bg as WorldFields["bg"])?.file ?? null } : {}), ...(change.includes("fx") ? { fx_mine: fx?.mine?.file ?? null, fx_ovl: fx?.ovl?.file ?? null } : {}) };
+      for (const [at, file] of Object.entries(skin) as ["bg" | "fx_mine" | "fx_ovl", string | null][]) {
+        // 효과의 양 · 색만 고친 저장은 그림을 다시 안 봐요(사진 없는 백업으로 되돌린 세계에서도 고칠 수 있게)
+        const had = at === "bg" ? now.bg : at === "fx_mine" ? now.fx?.mine : now.fx?.ovl;
+        if (file && file !== had?.file && !(await attachDesignPic(tx, v.id!, w.id, file, at))) return invalid(at === "bg" ? "bg" : "fx");
+      }
       // 그림: 내가 올린 떠도는 그림 · 이미 이 세계의 그림만
       for (const [k, at] of [["pic", "pic"], ["intro_pic", "intro"], ["sys_pic", "sys"]] as const) {
         if (!change.includes(k)) continue;
@@ -295,7 +311,9 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
         if ((now.gauge && !was.gauge) || (now.pet && !was.pet) || (now.ailment && !was.ailment) || (now.madness && !was.madness)) await restartClock(tx, [w.id], ctx.now);
       }
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
-      if (mapPic !== undefined) await dropSpareMapPics(ctx, w.id, mapPic?.file ?? null);
+      if (mapPic !== undefined) await dropSpareDesignPics(ctx, w.id, "map", mapPic?.file ?? null);
+      for (const [at, file] of Object.entries(skin) as ["bg" | "fx_mine" | "fx_ovl", string | null][]) await dropSpareDesignPics(ctx, w.id, at, file);
+      await noteEdit(tx, w.id, v.id!, "set", change, ctx.now);
       return done({ saved: true as const });
     }),
 });

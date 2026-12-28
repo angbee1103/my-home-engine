@@ -56,6 +56,7 @@
     "app.w_notify",
     "app.w_pairs",
     "app.w_prefs",
+    "app.w_recent_edits",
     "app.w_room_chars",
     "app.w_rooms",
     "app.w_world_people",

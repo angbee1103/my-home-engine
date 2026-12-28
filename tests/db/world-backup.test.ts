@@ -117,7 +117,7 @@ describe("홈 백업 — 세계", () => {
     const p = pickBackup(s.data, await tableCols(sql), false)!;
     expect(p.skipped).toBe(1);
     const got = p.rows.w_worlds.find((x) => x.id === W.guest)!;
-    expect(got.design).toEqual({ v: 1, style: "modern", pal: "wine", cust: null, font: "noto", tfont: null, bgmOn: false, bgmYt: "", bgmList: "", bgmT: "", bgmVol: 60 }); // 브금 칸(W4-②)은 처음 값으로
+    expect(got.design).toEqual({ v: 1, style: "modern", pal: "wine", cust: null, font: "noto", tfont: null, bgmOn: false, bgmYt: "", bgmList: "", bgmT: "", bgmVol: 60, bg: null, bgDim: 35, bgTr: 0, fx: null, dark: null }); // 브금 칸(W4-②) · 배경 칸(W9-①)은 처음 값으로
     expect(got.pic_fit).toEqual({ card: { zoom: 300, x: 1, y: 2 }, hero: { zoom: 100, x: 50, y: 50 } });
     expect(got.intro).toBe("");
   });

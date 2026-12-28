@@ -12,12 +12,14 @@ import { checkCommSet } from "./comms";
 import { ROLL_KEYS, checkRoll, checkSys, type RollKey } from "./rollRules";
 import { DAY_KEYS, checkDay, type DayKey } from "./day";
 import { toImageRef, type ImageRef } from "@/lib/media/refs";
-import { LIST_ID, YT_ID, contrast, readCust } from "./design";
+import { SCREEN_FX_0, checkScreenFxPatch } from "@/lib/effects/config";
+import { checkAlSet } from "./alarms";
+import { LIST_ID, YT_ID, contrast, readCust, readSkin } from "./design";
 import { readIntroFit, readPicFit } from "./fit";
 import { RULE_KEYS, checkRule, type RuleKey } from "./rules";
 import { bodyText, lineText } from "./text-clean";
 import { SYS_PIC, WORLD_APPROVE, WORLD_BRIGHT, WORLD_FONTS, WORLD_JOIN, WORLD_MAKERS, WORLD_PALETTES, WORLD_SPEC, WORLD_STYLES } from "./keys";
-import { HAPPEN, ITEM_LIMITS, WORLD_LIMITS as L } from "./limits";
+import { HAPPEN, ITEM_LIMITS, SKIN, WORLD_LIMITS as L } from "./limits";
 import type { SysPic, WorldFieldKey, WorldFields, WorldHome } from "./types";
 import { PIN_SHAPES, PLACE_KINDS } from "./engine/places";
 
@@ -81,6 +83,8 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
   if (key === "pairSet") return wrap(checkPairSet(raw));
   // 세계 설정 › 시스템 › 대련(W8-③-나)
   if (key === "sparSet") return wrap(checkSparSet(raw));
+  // 세계 설정 › 알림 · 권한(W9-①)
+  if (key === "al") return wrap(checkAlSet(raw));
   if (key === "commSet") {
     const got = checkCommSet(raw);
     return got.ok ? { value: got.value as WorldFields[K] } : null;
@@ -168,6 +172,27 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
       return typeof raw === "string" && raw.length <= HAPPEN.bgmTitle ? { value: (lineText(raw, HAPPEN.bgmTitle) ?? "") as WorldFields[K] } : null;
     case "bgmVol":
       return wrap(int(HAPPEN.vol.min, HAPPEN.vol.max)(raw));
+    // 배경 그림 · 덮는 정도 · 칸 투명도 · 화면 효과 · 다크 컬러칩(W9-①)
+    case "bg": {
+      const p = pic(raw);
+      const bg = readSkin({ bg: p?.v ?? null }).bg;
+      return p && (p.v === null || bg) ? { value: bg as WorldFields[K] } : null;
+    }
+    case "bgDim":
+      return wrap(int(SKIN.dim.min, SKIN.dim.max)(raw));
+    case "bgTr":
+      return wrap(int(SKIN.tr.min, SKIN.tr.max)(raw));
+    case "fx": {
+      if (raw === null) return { value: null as WorldFields[K] };
+      const full = checkScreenFxPatch(raw).ok && Object.keys(SCREEN_FX_0).every((k) => k in (raw as object));
+      return full ? { value: readSkin({ fx: raw }).fx as WorldFields[K] } : null;
+    }
+    case "dark": {
+      if (raw === null) return { value: null as WorldFields[K] };
+      const r = typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+      if (Object.keys(r).length !== 2 || !(r.cust === null || readCust(r.cust))) return null;
+      return wrap(readSkin({ dark: r }).dark);
+    }
     case "pic_fit":
       return raw && typeof raw === "object" && !Array.isArray(raw) ? { value: readPicFit(raw) as WorldFields[K] } : null;
     case "intro_fit":
@@ -183,8 +208,8 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
-  "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol",
-  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet", "pairSet", "sparSet",
+  "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark",
+  "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet", "pairSet", "sparSet", "al",
 ];
 
 /** 두 값이 같은가(칸 하나 — 그림 · 색 묶음은 속까지) */

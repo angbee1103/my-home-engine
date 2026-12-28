@@ -1,4 +1,5 @@
 import "server-only";
+import { kindsOf } from "../alarms";
 import type { DoorCtx } from "@/lib/server/door";
 import type { Db, Tx } from "@/lib/server/db";
 import { newId } from "@/lib/server/ids";
@@ -101,18 +102,18 @@ export async function noteDue(tx: Tx, worlds: readonly string[], now: Date, skip
     await letterNews(tx, [...new Set(mail)]);
     // 받는 사람: 주인이 있는 캐릭터 — 사망했으면 제작 · 수확은 안 가고 편지는 가요(읽을 수 있어서). 지금 그 세계를 보고 있는 사람은 딱지로 봐요
     const rows = (await tx`
-      select c.id, c.owner_id, c.body, p.kinds, coalesce(p.here_room in (select id from app.w_rooms where world_id = ${world}) and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz, false) as here
+      select c.id, c.owner_id, c.body, p.kinds, (select rules -> 'al' from app.w_world_private where world_id = ${world}) as al, coalesce(p.here_room in (select id from app.w_rooms where world_id = ${world}) and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz, false) as here
         from app.w_characters c left join app.w_prefs p on p.world_id = ${world} and p.member_id = c.owner_id
        where c.id = any(${[...new Set([...done, ...mail, ...pets, ...fights])]}) and c.state = 'ok' and c.owner_id is not null order by c.owner_id, c.id`) as unknown as Raw[];
     const sums = new Map<string, Sum>();
     for (const c of rows) {
       const owner = c.owner_id as string;
       if (owner === skip || c.here === true) continue;
-      const kinds = (c.kinds ?? {}) as Raw;
+      const kinds = kindsOf(c.al, c.kinds);
       const s = sums.get(owner) ?? { owner, world, done: 0, hand: 0, pet: 0, fight: 0 };
-      if (kinds.w_done !== false && c.body !== "dead") s.done += done.filter((x) => x === c.id).length;
-      if (kinds.w_hand !== false) s.hand += mail.filter((x) => x === c.id).length;
-      if (kinds.w_battle !== false && c.body !== "dead") s.fight += fights.filter((x) => x === c.id).length;
+      if (kinds.w_done && c.body !== "dead") s.done += done.filter((x) => x === c.id).length;
+      if (kinds.w_hand) s.hand += mail.filter((x) => x === c.id).length;
+      if (kinds.w_battle && c.body !== "dead") s.fight += fights.filter((x) => x === c.id).length;
       s.pet += pets.filter((x) => x === c.id).length;
       sums.set(owner, s);
     }

@@ -3,6 +3,7 @@ import type { DoorCtx } from "@/lib/server/door";
 import { addNotes } from "@/lib/server/notify/make";
 import { queuePush } from "@/lib/server/push/send";
 import { PRESENCE } from "../limits";
+import { kindsOf } from "../alarms";
 import type { Out } from "../engine/run";
 import type { Raw } from "./common";
 import type { RoomLock } from "./rooms";
@@ -36,10 +37,10 @@ export async function noteFlow(ctx: DoorCtx, r: RoomLock, notes: Out["notes"]): 
     to = [...new Set(to)].filter((id) => n.to === "gm" || id !== ctx.viewer.id);
     if (!to.length) continue;
     const rows = (await tx`
-      select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here
+      select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, (select rules -> 'al' from app.w_world_private where world_id = ${r.w.id}) as al, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here
         from unnest(${to}::text[]) as m(id) left join app.w_prefs p on p.world_id = ${r.w.id} and p.member_id = m.id`) as unknown as Raw[];
     const want = rows
-      .filter((p) => ((p.kinds ?? {}) as Record<string, unknown>)[n.kind] !== false && !(n.to === "room" && (p.here === true || (p.mutes as string[]).includes(r.id))))
+      .filter((p) => kindsOf(p.al, p.kinds)[n.kind] && !(n.to === "room" && (p.here === true || (p.mutes as string[]).includes(r.id))))
       .map((p) => p.id as string);
     const room = n.to === "room";
     const done = await addNotes(tx, want, { kind: n.kind, ref_kind: room ? "room" : "world", ref_id: room ? r.id : r.w.id, group_key: `${n.kind}:${room ? r.id : n.to === "gm" ? `gm:${r.w.id}` : r.w.id}`, actor_id: null }, now);

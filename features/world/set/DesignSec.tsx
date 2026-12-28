@@ -1,19 +1,21 @@
 "use client";
-/** 세계 설정 › 디자인(11-1) — 테마 모양 넷 · 색 샘플 일곱 · 직접 고른 색 넷 · 글꼴 넷 · 브금(W4-②). 정해진 값과 #색 넷 · 유튜브 번호만 받아요(CSS는 안 받음) */
-import { useState } from "react";
+/** 세계 설정 › 디자인(11-1) — 테마 모양 넷 · 색 샘플 일곱 · 직접 고른 색 넷(라이트 + 다크 — W9-①) · 글꼴 넷 · 브금(W4-②). 배경 · 효과는 SkinSec.tsx. 정해진 값과 #색 넷 · 유튜브 번호만 받아요(CSS는 안 받음) */
+import { useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Toggle } from "@/features/admin/home/parts";
 import { bgmSource } from "@/lib/media/youtube";
 import { HAPPEN } from "@/lib/world/limits";
 import { HT } from "@/lib/world/textHappen";
 import { CountField } from "../Field";
-import { FONT_STACK, PALETTE_COLORS } from "@/lib/world/design";
+import { FONT_STACK, PALETTE_COLORS, type WorldTone } from "@/lib/world/design";
+import { ST } from "@/lib/world/textSet";
 import { hardToRead } from "@/lib/world/input";
 import { WORLD_FONTS, WORLD_PALETTES, WORLD_STYLES } from "@/lib/world/keys";
 import { FONT_NAME, PALETTE_NAME, STYLE_NAME, WT } from "@/lib/world/text";
 import styles from "../world.module.css";
 import { Segs, Step } from "./parts";
 import set from "./set.module.css";
+import css from "./skin.module.css";
 import type { WorldDraft } from "./useWorldDraft";
 
 const S = WT.set;
@@ -21,9 +23,12 @@ const PARTS = ["bg", "sf", "tx", "ac"] as const;
 
 export function ThemeSub({ dr }: { dr: WorldDraft }) {
   const { now: f, set: put } = dr;
-  const base = PALETTE_COLORS[f.pal];
-  const c = f.cust ?? { bg: base.bg, sf: base.sf, tx: base.tx, ac: base.ac };
-  const hard = hardToRead(c);
+  // 다크를 끄고 다시 켜면 방금 고르던 것으로(저장하기 전까지)
+  const kept = useRef<WorldTone | null>(f.dark);
+  const setDark = (dark: WorldTone | null) => {
+    if (dark) kept.current = dark;
+    put({ dark });
+  };
   return (
     <>
       <h3>{S.styleLab}</h3>
@@ -35,19 +40,46 @@ export function ThemeSub({ dr }: { dr: WorldDraft }) {
         testId="set-style"
       />
       <p className={styles.small}>{S.styleHint}</p>
-      <h3>{S.palLab}</h3>
+      <Tone tone={{ pal: f.pal, cust: f.cust }} onTone={put} name={f.dark ? ST.tone.light : ""} id="" />
+      {f.dark ? <p className={styles.small}>{ST.tone.lightHint}</p> : null}
+      <div className={css.dark}>
+        <Toggle
+          on={!!f.dark}
+          onChange={(on) => setDark(on ? (kept.current ?? { pal: f.pal === DARK_0 ? "violet" : DARK_0, cust: null }) : null)}
+          label={ST.tone.on}
+          sub={ST.tone.onSub}
+          testId="set-dark"
+        />
+        {f.dark ? <Tone tone={f.dark} onTone={(t) => setDark({ ...f.dark!, ...t })} name={ST.tone.dark} id="dark-" /> : null}
+      </div>
+    </>
+  );
+}
+
+/** 다크를 처음 켤 때 골라져 있는 샘플(라이트가 이미 이것이면 다른 어두운 샘플) */
+const DARK_0 = "teal" as const;
+
+/** 색 한 벌 고르기 — 샘플 일곱 · 직접 고른 넷. 라이트와 다크가 같이 써요 */
+function Tone({ tone, onTone, name, id }: { tone: WorldTone; onTone: (t: Partial<WorldTone>) => void; /** 라이트 / 다크(다크가 없으면 빈 글) */ name: string; id: "" | "dark-" }) {
+  const base = PALETTE_COLORS[tone.pal];
+  const c = tone.cust ?? { bg: base.bg, sf: base.sf, tx: base.tx, ac: base.ac };
+  const hard = hardToRead(c);
+  const lab = (t: string) => (name ? `${name} · ${t}` : t);
+  return (
+    <>
+      <h3>{lab(S.palLab)}</h3>
       <div
         className={set.pals}
         role="group"
-        aria-label={S.field.pal}
-        data-testid="set-pal"
+        aria-label={lab(S.field.pal)}
+        data-testid={`set-${id}pal`}
       >
         {WORLD_PALETTES.map((p) => (
           <button
             key={p}
             type="button"
-            aria-pressed={!f.cust && p === f.pal}
-            onClick={() => put({ pal: p, cust: null })}
+            aria-pressed={!tone.cust && p === tone.pal}
+            onClick={() => onTone({ pal: p, cust: null })}
           >
             <span className={styles.dots} aria-hidden="true">
               {PARTS.map((x) => (
@@ -58,16 +90,16 @@ export function ThemeSub({ dr }: { dr: WorldDraft }) {
           </button>
         ))}
       </div>
-      <h3>{S.custLab}</h3>
+      <h3>{lab(S.custLab)}</h3>
       <div className={set.cust}>
         {PARTS.map((x) => (
           <label key={x}>
             <input
               type="color"
               value={c[x]}
-              aria-label={S.custNames[x]}
-              onChange={(e) => put({ cust: { ...c, [x]: e.target.value } })}
-              data-testid={`set-cust-${x}`}
+              aria-label={lab(S.custNames[x])}
+              onChange={(e) => onTone({ cust: { ...c, [x]: e.target.value } })}
+              data-testid={`set-${id}cust-${x}`}
             />
             {S.custNames[x]}
           </label>
@@ -76,8 +108,8 @@ export function ThemeSub({ dr }: { dr: WorldDraft }) {
       <p className={hard ? styles.err : styles.small}>
         {hard ? S.custHard : S.custFine}
       </p>
-      {f.cust ? (
-        <Button onClick={() => put({ cust: null })}>{S.custBack}</Button>
+      {tone.cust ? (
+        <Button onClick={() => onTone({ cust: null })}>{S.custBack}</Button>
       ) : null}
     </>
   );

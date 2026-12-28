@@ -85,6 +85,12 @@ export type MsgScope = (typeof MSG_SCOPES)[number];
 /** 새 메시지 / 내 캐릭터 불림(@이름) / 투표 시작(W4-③) / 스토리 진행 — 일차가 넘어감 · 모든 대화방 공지 · 엔딩(W4-③ · D11-W4-3 2장 ④) / 제작 완성 · 수확(W7-① · D11-W7-1 2장 ③) / 승인을 기다리는 부탁(W7-② — 그 세계의 GM 쪽에게만) / 핸드아웃 · 편지 · 통신(W7-③ — 핸드아웃은 W10-①부터) */
 export const W_NOTIFY = ["w_msg", "w_call", "w_vote", "w_story", "w_done", "w_ask", "w_hand", "w_battle", "w_tracker"] as const;
 export type WorldNotify = (typeof W_NOTIFY)[number];
+/** GM이 정하는 알림 기본값 여덟(W9-① · 시안 World-Set `ALK`의 차례 · ★ 규칙 묶음의 `al`) */
+export const W_AL = ["msg", "call", "story", "battle", "vote", "hand", "done", "tracker"] as const;
+export type WorldAl = (typeof W_AL)[number];
+/** 최근 고친 것의 "어느 화면"(★ w_recent_edits.k) — set = 세계 설정. 목록 · 장소 · 진입은 그 화면을 만드는 묶음이 더해요 */
+export const EDIT_AT = ["set"] as const;
+export type EditAt = (typeof EDIT_AT)[number];
 /** 대화에 올리는 것: 사진 / 영상 */
 export const MEDIA_KINDS = ["img", "video"] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];

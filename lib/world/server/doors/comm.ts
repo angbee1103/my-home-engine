@@ -1,4 +1,5 @@
 import "server-only";
+import { kindsOf } from "../../alarms";
 import { NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/server/door";
 import { addNotes } from "@/lib/server/notify/make";
 import { queuePush } from "@/lib/server/push/send";
@@ -178,9 +179,9 @@ async function noteRadio(ctx: DoorCtx, r: RoomLock, me: string): Promise<void> {
   const ids = [...new Set(r.chars.flatMap((c) => (c.id !== me && c.owner !== null && c.owner !== v.id && c.body !== "dead" ? [c.owner] : [])))];
   if (!ids.length) return;
   const rows = (await tx`
-    select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here
+    select m.id, coalesce(p.mutes, '{}') as mutes, p.kinds, (select rules -> 'al' from app.w_world_private where world_id = ${r.w.id}) as al, p.here_room = ${r.id} and p.here_at > ${new Date(now.getTime() - PRESENCE.keepSec * 1000)}::timestamptz as here
       from unnest(${ids}::text[]) as m(id) left join app.w_prefs p on p.world_id = ${r.w.id} and p.member_id = m.id order by m.id`) as unknown as Raw[];
-  const want = rows.filter((p) => p.here !== true && !(p.mutes as string[]).includes(r.id) && ((p.kinds ?? {}) as Raw).w_hand !== false).map((p) => p.id as string);
+  const want = rows.filter((p) => p.here !== true && !(p.mutes as string[]).includes(r.id) && kindsOf(p.al, p.kinds).w_hand).map((p) => p.id as string);
   const ring = await addNotes(tx, want, { kind: "w_hand", ref_kind: "world", ref_id: r.w.id, group_key: `w_hand:${r.w.id}`, actor_id: null }, now);
   if (ring.length) queuePush(ctx, ring);
 }

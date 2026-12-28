@@ -2,7 +2,11 @@
 import { mapFieldsOf } from "@/lib/world/engine/places";
 import { checkField } from "@/lib/world/input";
 import { readIntroFit, readPicFit } from "@/lib/world/fit";
-import { BARS, type SysPicKind } from "@/lib/world/keys";
+import { FX_FILTER_LABEL, FX_PARTICLE_LABEL } from "@/lib/text/editor";
+import { AL_0 } from "@/lib/world/alarms";
+import type { WorldDesign } from "@/lib/world/design";
+import { ST } from "@/lib/world/textSet";
+import { BARS, W_AL, type SysPicKind } from "@/lib/world/keys";
 import { BRIGHT_NAME, FONT_NAME, JOIN_NAME, PALETTE_NAME, SHAPE_NAME, SPEC_NAME, STYLE_NAME, SYS_PIC_NAME, WT } from "@/lib/world/text";
 import { COMBAT_SET_0, HEAL_SET_0 } from "@/lib/world/battleSet";
 import { FT as BTT } from "@/lib/world/textBattle";
@@ -38,7 +42,7 @@ import { AT } from "@/lib/world/textAil";
 import { MT } from "@/lib/world/textMpc";
 import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
 
-export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act", "dead"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "pair", "spar", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "bgm"] } as const;
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act", "dead"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "pair", "spar", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "back", "bgm"], alert: ["al", "perm"] } as const;
 export type Sec = keyof typeof SECS;
 export type Sub = (typeof SECS)[Sec][number];
 export const SEC_KEYS = Object.keys(SECS) as Sec[];
@@ -49,6 +53,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   join: ["people", "join"], max: ["people", "join"], per_char: ["people", "join"], spec: ["people", "join"], sys_name: ["people", "join"], sys_pic: ["people", "join"],
   style: ["design", "theme"], pal: ["design", "theme"], cust: ["design", "theme"], font: ["design", "font"], tfont: ["design", "font"],
   bgmOn: ["design", "bgm"], bgmYt: ["design", "bgm"], bgmList: ["design", "bgm"], bgmT: ["design", "bgm"], bgmVol: ["design", "bgm"],
+  bg: ["design", "back"], bgDim: ["design", "back"], bgTr: ["design", "back"], fx: ["design", "back"], dark: ["design", "theme"], al: ["alert", "al"],
   stats: ["chr", "stat"], traits: ["chr", "trait"], total: ["chr", "make"], trMode: ["chr", "make"], trN: ["chr", "make"], approve: ["chr", "make"], skill: ["chr", "make"], skillSay: ["chr", "make"], pf: ["chr", "pf"],
   bars: ["chr", "bar"], items: ["chr", "pf"], money: ["chr", "pf"], bag: ["chr", "bag"], eq: ["chr", "bag"],
   acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"], revive: ["chr", "dead"], reviveV: ["chr", "dead"], newChar: ["chr", "dead"],
@@ -64,11 +69,16 @@ export function fieldsOf(d: WorldDetail): WorldFields {
     name: d.name, one: d.one, intro: d.intro, intro_pic: d.intro_pic, intro_fit: d.intro_fit, pic: d.pic, pic_fit: d.pic_fit, bright: d.bright, notice_on: d.notice_on, notice: d.notice, credit: d.credit,
     allow_copy: g?.allow_copy ?? false, allow_reexport: g?.allow_reexport ?? false, join: d.join, max: d.max, per_char: d.per_char, spec: d.spec, sys_name: d.sys_name, sys_pic: d.sys_pic,
     style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
-    bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
+    bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, bg: d.design.bg, bgDim: d.design.bgDim, bgTr: d.design.bgTr, fx: d.design.fx, dark: d.design.dark, al: g?.al ?? AL_0, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
     ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null), shop: g?.shop ?? shopOf(null), craftSet: g?.craftSet ?? CRAFT_SET_0, farmSet: g?.farmSet ?? FARM_SET_0, boxSet: g?.boxSet ?? BOX_SET_0,
     letterSet: g?.letterSet ?? LETTER_SET_0, commSet: g?.commSet ?? COMM_SET_0, combatSet: g?.combatSet ?? COMBAT_SET_0, healSet: g?.healSet ?? HEAL_SET_0, pairSet: g?.pairSet ?? PAIR_SET_0, sparSet: g?.sparSet ?? SPAR_SET_0,
   };
 }
+
+/** 고치는 중 값으로 디자인 묶음을(미리보기) */
+export const designOf = (f: WorldFields): WorldDesign => ({
+  v: 1, style: f.style, pal: f.pal, cust: f.cust, font: f.font, tfont: f.tfont, bgmOn: f.bgmOn, bgmYt: f.bgmYt, bgmList: f.bgmList, bgmT: f.bgmT, bgmVol: f.bgmVol, bg: f.bg, bgDim: f.bgDim, bgTr: f.bgTr, fx: f.fx, dark: f.dark,
+});
 
 const CUT = 60;
 const short = (s: string) => {
@@ -85,6 +95,7 @@ export function say(key: WorldFieldKey, v: unknown): string {
     case "skill":
       return v ? WT.set.on : WT.set.off;
     case "pic":
+    case "bg":
     case "intro_pic":
       return v ? WT.set.picOn : WT.set.none;
     case "bright":
@@ -208,6 +219,21 @@ export function say(key: WorldFieldKey, v: unknown): string {
       return v ? String(v) : WT.set.none;
     case "bgmVol":
       return `${Number(v)}`;
+    case "bgDim":
+    case "bgTr":
+      return `${Number(v)}${ST.back.pct}`;
+    case "fx": {
+      const c = v as WorldFields["fx"];
+      return c ? ST.back.fxOf(c.p === "none" ? null : FX_PARTICLE_LABEL[c.p], c.f === "none" ? null : FX_FILTER_LABEL[c.f]) : WT.set.none;
+    }
+    case "dark": {
+      const c = v as WorldFields["dark"];
+      return c ? (c.cust ? WT.set.field.cust : PALETTE_NAME[c.pal]) : WT.set.none;
+    }
+    case "al": {
+      const off = W_AL.filter((k) => !(v as WorldFields["al"])[k]).map((k) => ST.al.names[k][0]);
+      return off.length ? short(ST.al.offs(off.join(" · "))) : ST.al.allOn;
+    }
     case "show":
       return named(RT.set.showName);
     case "coop":

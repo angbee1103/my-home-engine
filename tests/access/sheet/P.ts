@@ -62,4 +62,8 @@ export const P: Line[] = [
   { id: "P5-pet", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_pet", target: "char:남의 펫", via: ["api"], expect: "absent", say: "남의 펫창 · 상태 칸의 펫 줄: 다른 참여자 · 구경꾼 · 손님 · 참여자가 아닌 홈 주인 = 없는 캐릭터와 같은 답 · 펫의 이름과 체력 0(대화방에 뜨는 얻음 · 자람 줄만 모두 · P5의 펫 몫)", since: "W7-4" },
   // ── W7-⑤ 유대 · 스킬 · 뽑기(D11-W7-5 5장) — 해 보는 일은 tests/db/world-bond.test.ts ──
   { id: "P5-pity", who: ["co2", "guest", "owner"], seat: ["in_room", "watcher"], action: "w_draw_look", target: "char:남의 뽑기 천장", via: ["api"], expect: "absent", say: "남의 뽑기 천장 · 가진 돈: 다른 참여자 · 구경꾼 · 참여자가 아닌 홈 주인 = 0(카드에는 남은 수가 없음 · 그 캐릭터의 주인 · GM 쪽만 · P5의 뽑기 몫)", since: "W7-5" },
+  // ── W9-① 최근 고친 것(D11-W9-1) — 해 보는 일은 tests/db/world-set.test.ts ──
+  { id: "P18", who: ["guest", "pending", "co", "co2", "world_only", "owner"], seat: ["watcher", "in_room", "dead"], action: "table.select", target: "table:app.w_recent_edits", via: ["inner", "rls"], expect: "rows0", say: "세계의 〈최근 고친 것〉을 직접 읽음 = 참여자 · 구경꾼 · 홈 주인에게 0줄(가져오기 되돌리기 묶음은 W9-2에서 꼬리표로)", since: "W9-1" },
+  { id: "P18-gm", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "table.select", target: "table:app.w_recent_edits", via: ["inner"], expect: "ok", say: "GM · 공동 GM은 그 세계의 〈최근 고친 것〉을 읽어요(누가 · 언제 · 어느 칸 · 고친 값은 안 적음 · 다른 세계의 것은 0줄)", since: "W9-1" },
+  { id: "P18-res", who: ["co", "co2", "guest"], seat: ["in_room", "watcher"], action: "w_msgs", target: "run:결과만 보이는 판정", via: ["api"], expect: "absent", say: "'결과만' 세계의 판정 카드 속 숫자(나온 눈 · 합 · 목표) = 참여자 · 구경꾼에게 0", since: "W9-1" },
 ];

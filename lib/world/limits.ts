@@ -428,3 +428,7 @@ export const PAIR = { n: { min: 1, max: 3 }, n0: 2 } as const;
 /** 대련(W8-③-나 · 시안 World-Battle "대련 신청" · D11-W8-3) — max(max0) = 턴 수(0 = 없음) · coin = 돈을 거는 눈금 · memo = 설명 글 · hp = 가상 체력의 처음 값 · day = 하루 횟수(0 = 무제한) · actN = 쓰는 행동 횟수 · bond = 오르는 유대(0 = 안 오름) */
 export const SPAR = { max: { min: 0, max: 10 }, max0: 3, coin: 5, memo: 80, hp: 100, day: { min: 0, max: 20 }, actN: { min: 1, max: 10 }, bond: { min: 0, max: 20 } } as const;
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;
+/** 플레이 화면의 배경(W9-① · 시안 World-Play 막대) — dim = 배경 그림을 바탕색으로 덮는 정도(%) · tr = 칸 투명도(%) · d = 처음 값 */
+export const SKIN = { dim: { min: 0, max: 80, step: 5, d: 35 }, tr: { min: 0, max: 40, step: 5, d: 0 } } as const;
+/** 최근 고친 것 — 세계마다 남기는 줄 수(D1 4-7) */
+export const RECENT_EDITS = 50;

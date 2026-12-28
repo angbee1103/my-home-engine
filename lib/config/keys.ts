@@ -280,6 +280,8 @@ export const LOCAL_KEYS = {
   /** 이 기기에서 화면 효과 끄기 · 커서 효과 끄기(F19 ② · 2026-12-07 — 보는 사람이 끌 수 있게) */
   fxOff: { name: "v2.fxOff", personal: false },
   cursorOff: { name: "v2.cursorOff", personal: false },
+  /** 세계의 플레이 화면을 다크로 보기(세계형 W9-①) — 이 기기에서 세계 전체에 하나 · 다크 컬러칩이 없는 세계는 그대로 라이트 */
+  worldDark: { name: "v2.world.dark", personal: false },
   /** 가짜 사진 저장소(R2 흉내 · IndexedDB) — 올린 사진의 내용. 가짜 자료와 같이 [가짜 자료 처음으로]로만 지워요 */
   fakeFiles: { name: "v2.fake.files", personal: false },
   /** 가짜 문의 고장 흉내(서버에 못 닿음 · 저장 실패 — F6 확인용 · sessionStorage) */

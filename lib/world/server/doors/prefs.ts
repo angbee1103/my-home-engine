@@ -5,6 +5,7 @@ import type { Viewer } from "@/lib/auth/types";
 import type { Tx } from "@/lib/server/db";
 import { FORBIDDEN, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike } from "@/lib/server/ids";
+import { kindsOf } from "../../alarms";
 import { worldCan } from "../../can";
 import { W_NOTIFY } from "../../keys";
 import { UNREAD } from "../../limits";
@@ -23,14 +24,16 @@ export const keepsPrefs = (v: Viewer): boolean => v.id !== null && (memberish(v)
 export const noticeMark = (text: string): string => createHash("sha256").update(text).digest("base64url").slice(0, 32);
 
 /** 그 사람으로 내려가서 읽어요(본인 줄뿐) — 로그인하지 않았으면 null */
-export async function readPrefsOf(tx: Tx, v: Viewer, world: string): Promise<PlayPrefs | null> {
+export async function readPrefsOf(tx: Tx, v: Viewer, world: string, /** GM의 알림 기본값(규칙 묶음의 `al`) — 내려가서는 못 읽어서 부르는 쪽이 넘겨요 */ al: unknown): Promise<PlayPrefs | null> {
   if (!keepsPrefs(v)) return null;
   const [p] = (await tx`
     select p.pins, p.mutes, p.kinds, n.called_only
       from (select 1) x left join app.w_prefs p on p.world_id = ${world} and p.member_id = ${v.id} left join app.w_notify n on n.member_id = ${v.id}`) as unknown as Raw[];
-  const kinds = (p?.kinds ?? {}) as Record<string, unknown>;
-  return { pins: (p?.pins as string[] | null) ?? [], mutes: (p?.mutes as string[] | null) ?? [], kinds: { w_msg: kinds.w_msg !== false, w_call: kinds.w_call !== false, w_vote: kinds.w_vote !== false, w_story: kinds.w_story !== false, w_done: kinds.w_done !== false, w_ask: kinds.w_ask !== false, w_hand: kinds.w_hand !== false, w_battle: kinds.w_battle !== false, w_tracker: kinds.w_tracker !== false }, called_only: p?.called_only === true };
+  return { pins: (p?.pins as string[] | null) ?? [], mutes: (p?.mutes as string[] | null) ?? [], kinds: kindsOf(al, p?.kinds), called_only: p?.called_only === true };
 }
+
+/** GM이 정한 알림 기본값(서버 그대로 읽어요) */
+const alOf = async (tx: Tx, world: string): Promise<unknown> => ((await tx`select rules -> 'al' as al from app.w_world_private where world_id = ${world}`) as unknown as Raw[])[0]?.al;
 
 /** 여기까지 읽었어요 — at = 화면에 보인 마지막 글의 때(뒤로는 안 가요) · here = 지금 이 방을 보고 있나(보는 동안은 이 방의 알림이 안 와요). 답 = 읽음이 된 알림 수 */
 export const w_seen = defineDoor<{ room: unknown; at: Date | null; here: boolean }, { n: number }>({
@@ -92,7 +95,7 @@ export const w_pref_set = defineDoor<{ world: unknown; patch: PrefPatch }, PlayP
       await tx`
         insert into app.w_notify (member_id, called_only, updated_at) values (${v.id}, ${patch.called_only}, ${now}::timestamptz)
         on conflict (member_id) do update set called_only = excluded.called_only, updated_at = excluded.updated_at`;
-      return done((await readPrefsOf(tx, v, w.id))!);
+      return done((await readPrefsOf(tx, v, w.id, await alOf(tx, w.id)))!);
     }
     await tx`insert into app.w_prefs (world_id, member_id, since) values (${w.id}, ${v.id}, ${now}::timestamptz) on conflict do nothing`;
     if ("kind" in patch) await tx`update app.w_prefs set kinds = kinds || ${tx.json({ [patch.kind.key]: patch.kind.on })}, updated_at = ${now}::timestamptz where world_id = ${w.id} and member_id = ${v.id}`;
@@ -111,7 +114,7 @@ export const w_pref_set = defineDoor<{ world: unknown; patch: PrefPatch }, PlayP
          where world_id = ${w.id} and member_id = ${v.id}`;
       if (on && col === "mutes") await tx`delete from app.notifications where to_id = ${v.id} and group_key in (${`w_msg:${room}`}, ${`w_call:${room}`}) and read_at is null`;
     }
-    return done((await readPrefsOf(tx, v, w.id))!);
+    return done((await readPrefsOf(tx, v, w.id, await alOf(tx, w.id)))!);
   },
 });
 

@@ -1,0 +1,101 @@
+/* 세계 설정 › 디자인 › 배경 · 효과(W9-①) — 미리보기 판과 효과 칸 */
+.play {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 190px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  color: var(--w-tx);
+  font-family: var(--w-fn);
+  font-size: 13px;
+}
+
+/* 화면 효과의 칸 뒤(z 3) · 칸 앞(z 20) 사이 — screenFx.module.css의 preview */
+.cols {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-height: 190px;
+}
+
+.head {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--w-tx) 24%, var(--w-bg));
+  background-color: var(--w-pn, var(--w-sf));
+  font-family: var(--w-ft);
+  font-weight: 700;
+}
+
+.pane {
+  display: grid;
+  gap: 6px;
+  margin: 14px 14px 26px;
+  padding: 12px;
+  border: var(--w-bd) solid color-mix(in srgb, var(--w-tx) 24%, var(--w-bg));
+  border-radius: var(--w-rd);
+  background-color: var(--w-pn, var(--w-sf));
+}
+
+.pane > em {
+  color: var(--w-ac);
+  font-style: normal;
+}
+
+.fx {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 다크 컬러칩 — 라이트와 나눠 보이게 */
+.dark {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.dark h3 {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.dark > button {
+  align-self: flex-start;
+}
+
+/* 권한표 */
+.perm {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.perm th,
+.perm td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--c-line-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.perm thead th {
+  color: var(--c-tx-soft);
+  font-weight: 400;
+}
+
+.perm tbody th {
+  width: 40%;
+  font-weight: 700;
+}
+
+.perm td[data-no] {
+  color: var(--c-tx-soft);
+}

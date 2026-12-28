@@ -83,6 +83,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const [sy] = (await ctx.tx`select rules from app.w_world_private where world_id = ${w.id}`) as unknown as Raw[];
     const raw = (sy?.rules ?? {}) as Raw;
     const on = readSys(raw.sys);
+    keep.al = raw.al ?? null; // 알림 기본값(W9-①) — 내 알림 설정의 처음 값으로만
     // 회복(W8-① — + 메뉴) · 총이 있는 세계에만 총기 칸(있나 없나 하나뿐)
     // 부활(W8-①-나) — 버튼을 그릴지 정하는 셋뿐
     keep.revive = ((r) => ({ mode: r.revive, hp: r.reviveV, fresh: r.newChar }))(readRules(raw));
@@ -136,7 +137,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
         from app.w_rooms r left join app.w_room_makers(${w.id}) k on k.id = r.id
        where r.world_id = ${w.id} order by coalesce(r.last_at, r.created_at) desc, r.id`) as unknown as Raw[];
     const slots = (await tx`select id from app.w_room_slots(${w.id})`) as unknown as Raw[];
-    const prefs = await readPrefsOf(tx, v, w.id);
+    const prefs = await readPrefsOf(tx, v, w.id, ctx.pre.al);
     const unread = new Map(prefs ? ((await tx`select room_id, n from app.w_unread(${w.id}, ${UNREAD.max})`) as unknown as Raw[]).map((u) => [u.room_id as string, Number(u.n)]) : []);
     const gm = gmSide(w.t.seat);
     const alive = chars.filter((c) => c.mine && c.body !== "dead").length;
