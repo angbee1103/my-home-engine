@@ -275,7 +275,13 @@ async function asRow(req: Req, item: string | undefined): Promise<Req> {
   return r ? { ...req, act: { ...req.act, a: { ...req.act.a, row: r.id as string } } } : req;
 }
 
-async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<string> }> {
+/**
+ * people = 방의 사람도 바꿔요(8단계 뒤 검토에서 더함 — D11-review-4 2-6의 "DB 견주기에서 방의 사람 바꾸기") — 메모리 판이 흉내 내는 것을 **진짜 문으로**:
+ *   GM이 방에서 캐릭터를 뺌(w_room_chars — 누른 캐릭터면 그 방의 진행이 결과 없이 끝나고, 아니면 저장된 뒤 새 거래로 다시 세요) · GM의 [부활시키기](w_revive).
+ * 메모리 판의 흉내(Sim.leave · reviveBtn)와 서버의 길(voidRuns · regroup)이 같은 답을 내는지 요청마다 견줘요. 같이 하는 퀘스트를 심는 씨앗(넷에 하나 — 홀수)은 빼요:
+ * 방을 나간 사람의 물건도 합쳐 세는데 메모리 판은 나간 사람의 한 벌을 안 들고 있어요.
+ */
+async function one(seed: number, people = false): Promise<{ steps: number; seen: ReadonlySet<string>; swaps: string[] }> {
   await setup(seed);
   const [{ seq0 }] = (await sql`select seq as seq0 from app.w_rooms where id = ${R.open}`) as unknown as [{ seq0: string }];
   // 메모리의 새 방 번호 → 진짜 DB의 새 방 번호(생긴 차례대로 짝지어요 — [이동]으로 갈라진 방 · W5-②)
@@ -289,7 +295,82 @@ async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<str
   let shift = 0;
   let steps = 0;
   const at = (what: string) => `씨앗 ${seed} · ${steps}번째 걸음 · ${what}`;
+  // 방의 사람 바꾸기는 따로 굴려요(요청을 고르는 주사위의 차례는 그대로)
+  const pr = rngOf(seed * 104729 + 7);
+  let outs = 0;
+  /** 바꾼 걸음마다 — 무엇을 기다리던 방이었나(얼마나 넓게 밟나를 긴 판에서 봐요) */
+  const swaps: string[] = [];
+  /** 요청 하나가 끝난 뒤 — 새로 생긴 방을 짝짓고 · 판의 모습 · 방마다 든 캐릭터와 장소를 견줘요 */
+  const same = async (what: string): Promise<void> => {
+    // 한 요청에 새 방이 여럿이면 생긴 때가 같아서 차례로는 못 짝지어요 — 장소 · 든 캐릭터로 짝지어요(같은 모습이면 생긴 차례)
+    const fresh = (await sql`
+      select r.id, r.place_id, coalesce((select array_agg(character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r order by r.created_at`)
+      .filter((r) => !known.has(r.id as string))
+      .map((r) => ({ id: r.id as string, look: JSON.stringify([r.place_id ?? null, [...(r.chars as string[])].sort()]) }));
+    for (const r of fresh) known.add(r.id);
+    const newMem = sim.made.filter((m) => !map.has(m));
+    expect(fresh.length, at(`새 방 수 — ${what}`)).toBe(newMem.length);
+    const left = [...fresh];
+    for (const m of newMem) {
+      const r = sim.rooms.get(m);
+      const look = JSON.stringify([r?.place ?? null, [...(r?.chars ?? [])].sort()]);
+      const i = Math.max(0, left.findIndex((x) => x.look === look));
+      map.set(m, left.splice(i, 1)[0]!.id);
+    }
+    expect(digest((await boardNow(dbRoom(sim.board.room))).b), at(`판의 모습 — ${what}`)).toEqual(digest(sim.board));
+    // 방마다 든 캐릭터 · 장소(W5-②)
+    for (const [m, r] of sim.rooms) {
+      const got = await sql`select r.place_id, coalesce((select array_agg(character_id order by character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r where r.id = ${dbRoom(m)}`;
+      expect([got[0]?.place_id ?? null, [...((got[0]?.chars as string[] | undefined) ?? [])].sort()], at(`방 ${m}의 장소 · 캐릭터`)).toEqual([r.place, [...r.chars].sort()]);
+    }
+  };
+  /**
+   * 방의 사람을 바꾸는 걸음 하나 — 진짜 문을 부르고 메모리 판에 같은 일을 해요. 그 문이 남기는 줄(퇴장 · 부활 한 줄)은 메모리 판이 모르는 줄이라,
+   * 진짜 방의 새 줄에서 "다시 세기가 낸 줄"(메모리 판도 내는 뒤쪽 줄)을 뺀 앞쪽을 그대로 옮겨 적어요 — 끝의 줄 견주기가 다시 세기의 줄과 차례를 그대로 봐요
+   */
+  const swap = async (how: "leave" | "revive", id: string): Promise<void> => {
+    sim.now = Date.now() + shift;
+    const memRoom = sim.board.room;
+    const room = dbRoom(memRoom);
+    const [{ s0 }] = (await sql`select coalesce(max(seq), 0) as s0 from app.w_messages where room_id = ${room}`) as unknown as [{ s0: string }];
+    _setRollForTests(diceOf(rngOf(seed * 31 + steps)));
+    const gm = await as("member1");
+    const res = how === "leave" ? await gm.call("w_room_chars", room, { add: [], remove: [id] }, key()) : await gm.call("w_revive", room, id, "gm", key());
+    const ok = (res.body as { ok?: boolean }).ok === true;
+    const run0 = sim.board.run;
+    const n0 = sim.log.length;
+    if (how === "leave") {
+      expect(ok, at(`방에서 빼기 — ${id} · ${JSON.stringify(res.body)}`)).toBe(true);
+      sim.leave(id);
+      // 누른(묶인) 캐릭터가 빠져 결과 없이 끝난 진행 — 기다리던 카드는 "끝난 진행"으로(메모리 판은 카드를 닫기만 해요)
+      const row = run0?.wait && !sim.board.run ? sim.log.find((x) => x.id === run0.wait!.card) : undefined;
+      if (row) row.st = "void";
+      sim.request({ t: "crowd" }, diceOf(rngOf(seed * 31 + steps)));
+      sim.gone(id);
+    } else expect(ok, at(`부활 버튼 — ${id} · ${JSON.stringify(res.body)}`)).toBe(sim.reviveBtn(id));
+    const mine = sim.log.slice(n0).filter((l) => l.room === memRoom || l.room === "*").length;
+    const fresh = await sql`select kind, scope, body from app.w_messages where room_id = ${room} and seq > ${s0} order by seq`;
+    const doors = fresh.slice(0, Math.max(0, fresh.length - mine));
+    expect(doors.every((x) => x.kind === "sys" && x.scope === "room"), at(`${how} 문이 남긴 줄 — ${JSON.stringify(fresh.map((x) => x.body))}`)).toBe(true);
+    sim.log.splice(n0, 0, ...doors.map((x, i) => ({ id: `door-${steps}-${i}`, kind: "sys", scope: "room", to: [], text: x.body as string, st: null, room: memRoom })));
+    for (const [m, i] of sim.born) if (i > n0) sim.born.set(m, i + doors.length);
+    const w0 = run0?.wait;
+    swaps.push(`${how}:${w0 ? `${w0.t}${w0.t === "battle" ? (w0.spar ? "·대련" : w0.mut ? "·변이" : "") : ""}` : "없음"}`);
+    await same(`${how} — ${id}`);
+  };
   for (;;) {
+    // 기다리는 흐름이 있을 때 가끔: GM이 한 명을 방에서 빼거나(둘까지 · 한 명은 남겨요) 사망한 사람을 부활시켜요
+    if (people && sim.board.run && pr.chance(0.08)) {
+      const b = sim.board;
+      const down = sim.world.revive && b.run?.wait?.t !== "battle" ? b.chars.find((c) => !c.alive && b.sheets.has(c.id)) : undefined;
+      const how = down && pr.chance(0.5) ? "revive" : outs < 2 && b.chars.length > 1 ? "leave" : null;
+      if (how) {
+        if (++steps > 400) throw new Error(at("400걸음 안에 안 끝났어요"));
+        if (how === "leave") outs++;
+        await swap(how, how === "revive" ? down!.id : pr.pick(b.chars).id);
+        continue;
+      }
+    }
     const s = nextStep(sim, r, st, { mutate: false, slack: SLACK });
     if (!s) break;
     if (++steps > 400) throw new Error(at("400걸음 안에 안 끝났어요"));
@@ -316,27 +397,7 @@ async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<str
     // 없는 캐릭터로 누른 것: 그 방을 볼 수 없는 사람이면 "없는 방"이 먼저예요(핀 없는 장소로 갈라진 방 — 더 단단한 쪽)
     if ("char" in req && req.char === "c-none" && !db.ok && !mem.ok && db.why === "notfound") db.why = mem.why;
     expect(db, at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);
-    // 한 요청에 새 방이 여럿이면 생긴 때가 같아서 차례로는 못 짝지어요 — 장소 · 든 캐릭터로 짝지어요(같은 모습이면 생긴 차례)
-    const fresh = (await sql`
-      select r.id, r.place_id, coalesce((select array_agg(character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r order by r.created_at`)
-      .filter((r) => !known.has(r.id as string))
-      .map((r) => ({ id: r.id as string, look: JSON.stringify([r.place_id ?? null, [...(r.chars as string[])].sort()]) }));
-    for (const r of fresh) known.add(r.id);
-    const newMem = sim.made.filter((m) => !map.has(m));
-    expect(fresh.length, at(`새 방 수 — ${JSON.stringify(req)}`)).toBe(newMem.length);
-    const left = [...fresh];
-    for (const m of newMem) {
-      const r = sim.rooms.get(m);
-      const look = JSON.stringify([r?.place ?? null, [...(r?.chars ?? [])].sort()]);
-      const i = Math.max(0, left.findIndex((x) => x.look === look));
-      map.set(m, left.splice(i, 1)[0]!.id);
-    }
-    expect(digest((await boardNow(dbRoom(sim.board.room))).b), at(`판의 모습 — ${JSON.stringify(req)}`)).toEqual(digest(sim.board));
-    // 방마다 든 캐릭터 · 장소(W5-②)
-    for (const [m, r] of sim.rooms) {
-      const got = await sql`select r.place_id, coalesce((select array_agg(character_id order by character_id) from app.w_room_chars where room_id = r.id), '{}') as chars from app.w_rooms r where r.id = ${dbRoom(m)}`;
-      expect([got[0]?.place_id ?? null, [...((got[0]?.chars as string[] | undefined) ?? [])].sort()], at(`방 ${m}의 장소 · 캐릭터`)).toEqual([r.place, [...r.chars].sort()]);
-    }
+    await same(JSON.stringify(req));
   }
   sim.final();
   // 횟수 기록(세계의 것 전부) · 대화방의 줄(GM이 보는 것)
@@ -365,21 +426,27 @@ async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<str
   // 흐름이 [이동]으로 떠난 방의 제한시간은 그 방에서 시간이 되면 끝나요(메모리의 away와 같은 방들 — W5-①)
   expect((await sql`select 1 from app.w_runs`).length, at("끝난 뒤 남은 흐름")).toBe(0);
   expect((await sql`select room_id from app.w_timers`).map((t) => t.room_id as string).sort(), at("끝난 뒤 남은 제한시간")).toEqual([...sim.away.keys()].map(dbRoom).sort());
-  return { steps, seen: sim.seen };
+  return { steps, seen: sim.seen, swaps };
 }
 
 describe("블록 무작위 조합 — 메모리와 진짜 DB가 같은 결과", () => {
   it(`씨앗 ${FROM} ~ ${FROM + N - 1}: 요청마다 같은 답 · 같은 판 · 끝에 같은 줄`, async () => {
     let steps = 0;
-    for (let seed = FROM; seed < FROM + N; seed++)
-      steps += (
-        await one(seed).catch((e: unknown) => {
-          // 메모리 판이 스스로 찾은 깨짐(Broken)에는 씨앗이 없어요 — 다시 돌려 볼 수 있게 붙여요
-          if (e instanceof Broken) e.message = `씨앗 ${seed} · ${e.message}`;
-          throw e;
-        })
-      ).steps;
+    const swaps = new Map<string, number>();
+    for (let seed = FROM; seed < FROM + N; seed++) {
+      // 짝수 씨앗은 방의 사람도 바꿔요(진짜 방 문 · 부활 버튼 — 8단계 뒤 검토)
+      const got = await one(seed, seed % 2 === 0).catch((e: unknown) => {
+        // 메모리 판이 스스로 찾은 깨짐(Broken)에는 씨앗이 없어요 — 다시 돌려 볼 수 있게 붙여요
+        if (e instanceof Broken) e.message = `씨앗 ${seed} · ${e.message}`;
+        throw e;
+      });
+      steps += got.steps;
+      for (const k of got.swaps) swaps.set(k, (swaps.get(k) ?? 0) + 1);
+    }
     expect(steps).toBeGreaterThan(N * 2);
+    const total = [...swaps.values()].reduce((a, n) => a + n, 0);
+    console.log(`[무작위 조합 · DB 견주기] 씨앗 ${N}개 · 걸음 ${steps} · 방의 사람을 바꾼 걸음 ${total} — ${[...swaps].sort().map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+    if (N >= FAST) expect(total, "방의 사람을 바꾼 걸음이 한 번도 없었어요").toBeGreaterThan(0);
   }, 60_000 + N * 6_000);
   // 협동 스킬(W8-③-가)은 두 사람이 같은 라운드에 맞춰야 해서 드물게 나와요 — 나가는 씨앗을 골라 늘 견줘요(흐름을 만드는 쪽이 바뀌어 안 나오게 되면 떨어져요 → 긴 판에서 새 씨앗을 찾아 바꿔 적어요)
   it("협동 스킬이 나가는 씨앗: 두 판의 비용 · 횟수 · 효과가 같아요", async () => {

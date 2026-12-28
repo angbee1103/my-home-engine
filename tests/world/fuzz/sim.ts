@@ -17,7 +17,7 @@ import { AT } from "@/lib/world/textAil";
 import { readGacha } from "@/lib/world/gacha";
 import { COMBAT_SET_0, HEAL_SET_0, type CombatSet, type HealSet } from "@/lib/world/battleSet";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
-import { reap } from "@/lib/world/engine/death";
+import { reap, revive, wakeOne } from "@/lib/world/engine/death";
 import { ammoOf, gunOf } from "@/lib/world/engine/gun";
 import { fighting } from "@/lib/world/engine/run";
 import { readEnemy } from "@/lib/world/enemies";
@@ -999,6 +999,23 @@ export class Sim {
     if (c) c.alive = false;
     if (s) this.board.sheets.set(id, { ...s, alive: false, ails: [], mut: null, mads: [] });
   }
+  /**
+   * 부활 버튼(lib/world/server/doors/revive.ts — 8단계 뒤 검토에서 더함) — 부활을 켠 세계에서 · 이 방이 전투 중이 아닐 때 · 사망한 캐릭터만.
+   * 볼 때 계산 없이 그 자리에서 살아나요(기다리던 것은 다음 요청의 볼 때 계산이 지금 있는 사람으로 다시 세요). 살아났으면 true
+   */
+  reviveBtn(id: string): boolean {
+    const b = this.board;
+    const s = b.sheets.get(id);
+    if (!s || !b.chars.some((c) => c.id === id) || b.run?.wait?.t === "battle") return false;
+    const got = revive(s, this.kitBase);
+    if (!got) return false;
+    // 부활한 사람의 게이지는 그때부터 다시 세요(진짜 판은 다음에 실을 때 처음 값으로 생겨요 — 요청의 끝과 같게)
+    const live = this.kitBase.live && { ...this.kitBase.live, flow: this.now, petFx: new Map() };
+    b.sheets.set(id, live ? liveFresh(got, { ...this.kitBase, live, now: this.now, roll: () => 1, id: () => "x" }) : got);
+    wakeOne(b, id);
+    this.seen.add(b.run ? "revive:wait" : "revive:idle");
+    return true;
+  }
   /** 방에서 빠짐 — 누른 캐릭터가 빠지면 그 방의 진행은 결과 없이 끝나요(lib/world/server/board.ts voidRuns) */
   leave(id: string): void {
     const b = this.board;
@@ -1051,7 +1068,7 @@ function hereOf(run: Run): Block | null {
 
 export type Step =
   | { t: "req"; req: Req; /** 먼저 흘려보낼 시간(밀리초) */ adv?: number; /** 일부러 틀리게 보낸 요청 */ hostile?: true }
-  | { t: "kill" | "leave" | "busy" | "free"; char: string }
+  | { t: "kill" | "leave" | "busy" | "free" | "revive"; char: string }
   | { t: "join"; char: SimChar }
   | { t: "deadend"; what: string };
 export type DriveOpt = {
@@ -1261,6 +1278,9 @@ export function nextStep(sim: Sim, r: Rng, st: DriveState, o: DriveOpt = {}): St
     if (k === 0 && c) return { t: "kill", char: c.id };
     if (k === 1 && c) return { t: "leave", char: c.id };
     if (k === 2 && c) return { t: c.busy ? "free" : "busy", char: c.id };
+    // 부활 버튼(8단계 뒤 검토) — 사망한 사람이 있고 이 방이 전투 중이 아니면(버튼은 전투 중에 막혀요)
+    const down = sim.world.revive && b.run?.wait?.t !== "battle" ? b.chars.find((x) => !x.alive && b.sheets.has(x.id)) : undefined;
+    if (k >= 3 && down) return { t: "revive", char: down.id };
     if (st.joined < 3) return { t: "join", char: { id: `j${++st.joined}`, name: `새 캐릭터${st.joined}`, alive: true, busy: false, money: 10, items: 0, hp: 100 } };
   }
   if (run?.wait) {
@@ -1331,6 +1351,7 @@ export function applyStep(sim: Sim, s: Step, dice: Rng): Res | null {
     crowd();
     sim.gone(s.char);
   }
+  else if (s.t === "revive") sim.reviveBtn(s.char);
   else if (s.t === "busy" || s.t === "free") sim.busy(s.char, s.t === "busy");
   else if (s.t === "join") {
     sim.join(s.char);
