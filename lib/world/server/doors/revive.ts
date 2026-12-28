@@ -7,6 +7,7 @@ import { emit } from "../../engine/run";
 import type { CharBody } from "../../keys";
 import { AT } from "../../textAil";
 import type { MakeDone } from "../../types";
+import { listedInBattle } from "../battle";
 import { loadBoard, lockRun, saveBoard } from "../board";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
 
@@ -37,6 +38,8 @@ export const w_revive = defineDoor<{ room: unknown; char: string; how: "gm" | "s
       if (a.result !== "ok") return a.result === "hidden" ? FORBIDDEN : refuse(a);
       if (!here || here.owner === null) return NOT_FOUND;
       if (x.b.run?.wait?.t === "battle") return stop("revive_busy");
+      // 다른 방의 전투에서 쓰러진 캐릭터도 그 전투가 끝난 뒤에(이 방에도 같이 든 캐릭터 — 버튼으로 전투에 몇 번이고 돌아오지 못하게 · D11-review-8 3장 ② · Y187)
+      if (await listedInBattle(ctx.tx, r.w.id, input.char)) return stop("revive_busy");
       const s = x.b.sheets.get(input.char);
       const got = s && revive(s, kit);
       if (!got) return stop("late");

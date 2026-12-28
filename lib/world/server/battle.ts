@@ -40,6 +40,21 @@ export async function anyFighting(tx: Tx, room: string, chars: readonly string[]
   return (await tx`select 1 from app.w_runs where room_id = ${room} and data #>> '{wait,t}' = 'battle' and bound && ${[...chars]}::text[]`).length > 0;
 }
 export const fightingNow = (b: Board, chars: readonly string[]): boolean => { const l = fighting(b.run); return chars.some((c) => l.includes(c)); };
+/**
+ * 그 가운데 이 세계의 **어느 방에서든** 싸우는 중인 캐릭터가 있나(전투 · 변이 전투 · 대련) — 캐릭터는 여러 방에 들 수 있어서, 싸우는 사람을 다른 방에서 돕는 길
+ * (물건 쓰기 · 스킬 · 회복 창)과 페어를 바꾸는 길은 이것으로 막아요(D11-review-8 3장 ① — 전에는 "이 방의 전투"만 봤어요). 부르는 쪽이 그 캐릭터들을 잠근 뒤에 봐요
+ */
+export async function fightingAnywhere(tx: Tx, world: string, chars: readonly string[]): Promise<boolean> {
+  if (!chars.length) return false;
+  return (await tx`select 1 from app.w_runs where world_id = ${world} and data #>> '{wait,t}' = 'battle' and bound && ${[...chars]}::text[] limit 1`).length > 0;
+}
+/**
+ * 그 캐릭터가 이 세계의 어느 방에서든 전투의 명단에 들어 있나 — 쓰러져서 빠진 사람도 명단에는 남아요(묶이지는 않아요).
+ * 부활 버튼은 이것으로 막아요: 쓰러진 캐릭터가 다른 방에도 들어 있으면 그 방에서 버튼을 눌러 전투에 몇 번이고 돌아올 수 있었어요(D11-review-8 3장 ②)
+ */
+export async function listedInBattle(tx: Tx, world: string, char: string): Promise<boolean> {
+  return (await tx`select 1 from app.w_runs where world_id = ${world} and data #>> '{wait,t}' = 'battle' and data #> '{wait,who}' ? ${char} limit 1`).length > 0;
+}
 
 /** 가방 · 상태창의 문에서 막대가 바뀐 캐릭터의 몸 상태 — 닿은 수치의 문구 · 광기 증상 · 변이(W8-②-나) · 사망. 방에 한 줄씩(판이 있는 문은 엔진이 해요) */
 export async function fallIn(ctx: DoorCtx, room: { id: string; chars: readonly string[] } | undefined, after: Map<string, Sheet>, kit: Kit): Promise<void> {

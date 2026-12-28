@@ -256,4 +256,7 @@ export const Y: Line[] = [
   { id: "Y184", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "char:가상 체력 대련 뒤의 진짜 몸", via: ["api"], expect: "ok", say: "가상 체력 대련 뒤: 진짜 체력 · 오염도 · 정신력 · 상태이상 · 걸린 효과의 남은 턴 = 하나도 안 바뀜(쏜 탄환 · 스킬의 비용과 횟수만 줄어듦)", since: "W8-3b" },
   { id: "Y185", who: ["co", "co2"], seat: "in_room", action: "w_spar", target: "char:횟수가 모자란 대련", via: ["api"], expect: "blocked", say: "하루 횟수를 다 쓴 사람 · 행동 횟수가 모자란 사람의 대련 신청과 수락 = 거절 · 아무것도 안 줄어듦(거절 · 취소한 신청도 안 셈)", since: "W8-3b" },
   { id: "Y12-spar", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "char:대련의 보상", via: ["api"], expect: "absent", say: "대련의 드롭 · 퀘스트 \"처치\" · 펫의 성장 = 0", since: "W8-3b" },
+  // ── 8단계 뒤 짧은 검토(D11-review-8 3장) — 캐릭터가 여러 방에 들어 있을 때 · 해 보는 일은 tests/db/world-review8.test.ts ──
+  { id: "Y186", who: "co", seat: "in_room", action: "w_item_use", target: "char:다른 방에서 싸우는 사람", via: ["api"], expect: "blocked", say: "다른 방에서 싸우는 중인 캐릭터(이 방에도 같이 든)에게 이 방에서 물건 쓰기 · 스킬 · 회복 창 = 거절 · 그대로(전투가 끝나면 됨)", since: "W8-4" },
+  { id: "Y187", who: ["co2", "member1"], seat: ["in_room", "gm"], action: "w_revive", target: "char:다른 방의 전투에서 쓰러진 캐릭터", via: ["api"], expect: "blocked", say: "다른 방의 전투에서 쓰러진 캐릭터(이 방에도 같이 든)의 부활 버튼: 본인 · GM 쪽 모두 그 전투가 끝나기 전에는 거절 · 그대로(끝나면 됨)", since: "W8-4" },
 ];

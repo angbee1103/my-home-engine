@@ -20,7 +20,7 @@ import { skillHead, skillText } from "../../skillSay";
 import { UT } from "../../textBond";
 import { RT } from "../../textRun";
 import type { BondView, MakeDone } from "../../types";
-import { anyFighting, fightingNow } from "../battle";
+import { anyFighting, fightingAnywhere, fightingNow } from "../battle";
 import { done, isFail, peekWorld, refuse, stop, type Raw } from "../common";
 import { peekRoom } from "../rooms";
 import { loadSheets } from "../sheet";
@@ -161,7 +161,7 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | string[]
   run: (ctx, input) =>
     sysDoor(
       ctx, "w_skill_use", "bond", input, [],
-      ({ x, me, s }) => {
+      async ({ x, me, s }) => {
         const kit = x.l.w.kit;
         const d = kit.skills?.(me).find((k) => k.id === input.what);
         // 남의 스킬 · 없는 스킬 · 효과를 안 붙인 스킬 = 모두 같은 답(Y139)
@@ -180,7 +180,8 @@ export const w_skill_use = defineDoor<In & { what: string; to: string | string[]
         const at = aimAt(eff);
         const can = at === "live" ? room : x.b.chars.filter((c) => c.owner !== null && aimFits(x.b.sheets.get(c.id), at)).map((c) => c.id);
         if (to.some((id) => !can.includes(id))) return stop("target_gone");
-        if (fightingNow(x.b, to)) return stop("in_battle");
+        // 싸우는 사람에게는 행동 줄로만 — 다른 방에서 싸우는 중이어도(D11-review-8 3장 ① · Y186)
+        if (fightingNow(x.b, to) || (await fightingAnywhere(ctx.tx, x.r.w.id, to))) return stop("in_battle");
         const key = skillKey(d, me, { ...kit, today: todayOf(x.b, kit) });
         const used = key ? (x.b.counts.get(key) ?? 0) : 0;
         const got = useSkill(x.b.sheets, { me, pick: to[0] ?? null, picks: to, room }, d, used, kit, dayEnd(kit.now, kit.dayH));

@@ -10,6 +10,7 @@ import { PAIR_ACTS, pairSetOf, type PairAct } from "../../pairs";
 import { readSys } from "../../rollRules";
 import type { PairDone } from "../../types";
 import { done, isFail, onceDoor, peekWorld, refuse, stop, type Raw } from "../common";
+import { fightingAnywhere } from "../battle";
 import { sendCharNews, sendPairNews } from "../live";
 import { clearPairNotes, notePair } from "../note";
 import { lockInOrder } from "../once";
@@ -28,8 +29,6 @@ async function usedOf(tx: Tx, id: string): Promise<number> {
   const [r] = (await tx`select count(*)::int as n from app.w_pairs where (a = ${id} or b = ${id}) and (at is not null or from_char = ${id})`) as unknown as Raw[];
   return Number(r?.n ?? 0);
 }
-const fighting = async (tx: Tx, world: string, ids: readonly string[]): Promise<boolean> =>
-  (await tx`select 1 from app.w_runs where world_id = ${world} and data #>> '{wait,t}' = 'battle' and bound && ${[...ids]}::text[] limit 1`).length > 0;
 
 type In = { char: string; mate: string; act: PairAct; key: unknown };
 export const w_pair = defineDoor<In, PairDone>({
@@ -89,7 +88,7 @@ async function work(ctx: DoorCtx, { char: me, mate, act }: In): Promise<Fail | {
   }
   if (act === "end" ? st !== "pair" : act === "yes" ? st !== "got" : st === "pair" || st === "sent") return stop(act === "ask" ? "late" : "pair_gone");
   if (act !== "end" && m.body === "dead") return stop("target_gone");
-  if (await fighting(tx, w.id, both)) return stop("pair_busy");
+  if (await fightingAnywhere(tx, w.id, both)) return stop("pair_busy");
   if (act === "end") {
     await gone();
     await notePair(ctx, w.id, other, "ended", a, b);

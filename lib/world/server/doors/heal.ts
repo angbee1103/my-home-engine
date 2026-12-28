@@ -10,7 +10,7 @@ import { BARS, type BarKey } from "../../keys";
 import { HEAL } from "../../limits";
 import { RT } from "../../textRun";
 import type { MakeDone } from "../../types";
-import { fightingNow } from "../battle";
+import { fightingAnywhere, fightingNow } from "../battle";
 import { stop } from "../common";
 import { sysDoor, type In } from "./sysDoor";
 
@@ -28,14 +28,15 @@ export const w_heal = defineDoor<In & { what: BarKey; to: string; lv: number }, 
     return ok ? { ok: true, value: { room, char, what: what as BarKey, to: to as string, lv: lv as number, key } } : { ok: false, fail: invalid("heal") };
   },
   run: (ctx, input) =>
-    sysDoor(ctx, "w_heal", "heal", input, [], ({ x, me, s }) => {
+    sysDoor(ctx, "w_heal", "heal", input, [], async ({ x, me, s }) => {
       const kit = x.l.w.kit;
       if (stunned(s, "all", kit)) {
         x.b.sheets.set(me, turnOver(s, kit));
         return { res: { win: false, text: RT.stuck } };
       }
       if (!x.b.chars.some((c) => c.id === input.to && c.alive && c.owner !== null)) return stop("target_gone");
-      if (fightingNow(x.b, [input.to])) return stop("in_battle");
+      // 싸우는 사람에게는 행동 줄로만 — 다른 방에서 싸우는 중이어도(이 방에도 같이 든 캐릭터 · D11-review-8 3장 ① · Y186)
+      if (fightingNow(x.b, [input.to]) || (await fightingAnywhere(ctx.tx, x.r.w.id, [input.to]))) return stop("in_battle");
       const got = heal(x.b.sheets, me, input.to, input.what, input.lv, kit);
       if (!got.ok) return stop(got.why);
       x.b.sheets.set(input.to, got.to);

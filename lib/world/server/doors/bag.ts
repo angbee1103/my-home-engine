@@ -15,7 +15,7 @@ import { LV } from "../../textPet";
 import { AT } from "../../textAil";
 import { takeAil } from "../../engine/ail";
 import { petNews } from "../lively";
-import { anyFighting, fallIn } from "../battle";
+import { anyFighting, fallIn, fightingAnywhere } from "../battle";
 import { ringDue } from "../letters";
 import { deathRooms } from "../regroup";
 import type { Change, Sheet } from "../../engine/types";
@@ -152,6 +152,8 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
     if (await boundElsewhere(ctx.tx, me.id, r.id, ctx.now)) return stop("char_busy");
     // 이 방에서 싸우는 중이면 쓰기 · 장착은 행동 줄로만(싸우는 사람에게 쓰는 것도 — Y155). 주기 · 버리기는 돼요
     if (act !== "item.drop" && (await anyFighting(ctx.tx, r.id, ids))) return stop("in_battle");
+    // 고른 사람이 **다른 방에서** 싸우는 중이어도(이 방에도 같이 든 캐릭터) 밖에서는 못 써 줘요(D11-review-8 3장 ① · Y186)
+    if (act !== "item.drop" && (await fightingAnywhere(ctx.tx, r.w.id, ids.filter((id) => id !== me.id)))) return stop("in_battle");
     const l = await loadSheets(ctx.tx, r.w.id, ids, ctx.now);
     l.room = { id: r.id, chars: r.chars.map((c) => c.id) };
     // "행동 못 함"에 걸려 있으면 그 일은 안 되고, 그렇게 누른 것도 한 턴이에요(그래야 풀려요 — D6b 9장)
