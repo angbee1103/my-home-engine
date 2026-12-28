@@ -20,6 +20,16 @@ test("화면 효과: 이름에 확장자가 없는 영상도 영상으로 나오
   await expect(page.getByTestId("fx-stage").getByTestId("screen-ovl").locator("video")).toHaveCount(1);
   await page.waitForTimeout(1200); // 고친 것이 저장될 때까지(잠깐 뒤에 저장돼요)
 
+  // 밝은 테마도 같아요 — 뒤집거나 흐리게 깔지 않고 검은 곳은 투명 · 흰 곳만 하얗게(확정 2026-12-28)
+  await page.getByTestId("fx-theme").getByRole("button", { name: "종이" }).click();
+  await page.getByRole("button", { name: /^진짜 눈/ }).click();
+  await page.locator('input[type="file"][accept*="video"]').setInputFiles({ name: "IMG_0013", mimeType: "video/webm", buffer: Buffer.from(SNOW, "base64") });
+  const light = page.getByTestId("fx-stage").getByTestId("screen-ovl");
+  await expect(light.locator("video")).toHaveCount(1);
+  expect(await light.evaluate((el) => [getComputedStyle(el).filter, getComputedStyle(el).opacity])).toEqual(["none", "1"]);
+  expect(await page.getByTestId("fx-stage").getByTestId("screen-fx").evaluate((el) => getComputedStyle(el).mixBlendMode)).toBe("screen");
+  await page.waitForTimeout(1200);
+
   await page.goto("/");
   await page.getByTestId("menubar").getByRole("button", { name: "테마", exact: true }).click();
   await page.getByRole("menuitemradio", { name: /밤 산책/ }).click();
@@ -27,4 +37,9 @@ test("화면 효과: 이름에 확장자가 없는 영상도 영상으로 나오
   const v = fx.getByTestId("screen-ovl").locator("video");
   await expect.poll(() => v.evaluate((el: HTMLVideoElement) => !el.paused && el.readyState >= 2 && !el.error)).toBe(true);
   expect(await fx.evaluate((el) => getComputedStyle(el).mixBlendMode)).toBe("screen");
+
+  // 글 화면: 층이 묶여 있으면 뒤의 바탕색을 못 만나 글 칸 바깥이 까매져요
+  await page.goto("/b/b-diary/p-diary-extra-9");
+  await expect(page.getByTestId("screen-ovl").locator("video")).toHaveCount(1);
+  expect(await page.getByTestId("post-view").evaluate((el) => getComputedStyle(el).isolation)).toBe("auto");
 });

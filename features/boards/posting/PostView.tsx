@@ -130,7 +130,7 @@ function Readable({ post: p, board, onLeave }: { post: PostDetail; board: BoardI
     );
 
   return (
-    <div className={styles.area} style={fullBg ? bgVars(s.bg) : undefined} data-testid="post-view" data-frame={s.frame ? "1" : "0"}>
+    <div className={styles.area} style={fullBg ? bgVars(s.bg) : undefined} data-testid="post-view" data-bg={fullBg ? "1" : undefined} data-frame={s.frame ? "1" : "0"}>
       {fullBg && <BgPhoto bg={s.bg} />}
       <PageFx fx={s.fx} host={wrapRef} />
       <div ref={wrapRef} className={styles.wrap}>
