@@ -189,7 +189,7 @@ const sheetOf = (c: SimChar, p: Palette): Sheet => ({
   bag: c.items ? [{ id: `bag-${c.id}`, item: p.item, grade: null, n: Math.min(c.items, 10), left: null, until: null, slot: null, at: 0, ord: 1 }] : [], fx: [], held: {}, claims: [],
 });
 
-/* ── 상태이상 · 부활 · 전투 스킬(W8-①-나) — 상태이상 셋 · 부활약 · 폭탄 · 캐릭터마다 같은 스킬 여덟. 진짜 DB와 견주는 시험도 이 줄을 넣어요 ── */
+/* ── 상태이상 · 부활 · 전투 스킬(W8-①-나) — 상태이상 셋 · 부활약 · 폭탄 · 캐릭터마다 같은 스킬 아홉. 진짜 DB와 견주는 시험도 이 줄을 넣어요 ── */
 const ONE = (k: string, v: number | null, o: object = {}) => ({ k, pick: "", tg: "me", parts: v === null ? [] : [{ sign: v < 0 ? -1 : 1, kind: "num", v: Math.abs(v) }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });
 export const bodyRowsOf = (p: Palette): { id: string; kind: "ailment" | "item"; name: string; data: Record<string, unknown> }[] => {
   const B = p.body;
@@ -216,6 +216,8 @@ export const skillRowsOf = (p: Palette): { key: string; name: string; data: Reco
     { key: "daze", name: "눈속임", data: { ...use, eff: [ONE("foe_ail", null, { tg: "foes", pick: B.daze }), ONE("counter", 100, { tg: "foe1", unit: "p", dur: "bat" })] } },
     { key: "stone", name: "돌팔매", data: { ...use, eff: [ONE("aoe", 5, { tg: "foeN", tgN: 2 }), ONE("pet_atk", 2, { tg: "foeN", tgN: 2 })] } },
     { key: "pump", name: "가슴 압박", data: { ...use, eff: [ONE("revive", null, { tg: "pick" }), ONE("hp", 5, { tg: "pick" })] } },
+    // 비용이 물건인 스킬(8단계 뒤 검토에서 더함) — 그 물건(붕대)은 대련에 자주 걸리는 것이에요: 걸린 개수만큼은 비용으로도 못 써야 해요(Sim.stakes가 봐요)
+    { key: "bind", name: "붕대 감기", data: { ...use, cost: "item", costI: p.item, costN: 1, eff: [ONE("def", 2, { dur: "turn", durN: 1 })] } },
   ];
 };
 /** 세계 규칙에 더하는 칸(부활 · 저절로 회복) */
@@ -779,11 +781,11 @@ export class Sim {
       if (k.end) this.seen.add(`battle:${k.end}`);
       if (k.spar) {
         this.seen.add(k.spar.real ? "spar:real" : "spar:virt");
-        for (const [w, r] of [["yield", / — 항복$/], ["none", /^둘 다 미제출/], ["faint", /기절 \(체력 1\)/], ["fell", / — 쓰러짐$/], ["both", /둘 다 쓰러짐/], ["turns", /끝\] 준 피해/], ["take", /걸린 것 획득/], ["kept", /받을 것〉에 보관/], ["back", /각자에게 반환/], ["counter", /반격 — /], ["shot", /사격 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["dead", / — 사망$/], ["mut", /^\[변이\]/]] as const)
+        for (const [w, r] of [["yield", / — 항복$/], ["none", /^둘 다 미제출/], ["faint", /기절 \(체력 1\)/], ["fell", / — 쓰러짐$/], ["both", /둘 다 쓰러짐/], ["turns", /끝\] 준 피해/], ["take", /걸린 것 획득/], ["kept", /받을 것〉에 보관/], ["back", /각자에게 반환/], ["counter", /반격 — /], ["shot", /사격 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["skillItem", / — 스킬 "붕대 감기"(?! 무효화)/], ["dead", / — 사망$/], ["mut", /^\[변이\]/]] as const)
           if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`spar:${w}`);
         return;
       }
-      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/], ["coop", / — 협동 스킬 "[^"]*" · /], ["coopNo", / — 협동 스킬 "[^"]*" 불발/], ["coop3", /^\S+ · \S+ · \S+.* — 협동 스킬 "둥글게 모여" · /]] as const)
+      for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["skillItem", / — 스킬 "붕대 감기"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/], ["coop", / — 협동 스킬 "[^"]*" · /], ["coopNo", / — 협동 스킬 "[^"]*" 불발/], ["coop3", /^\S+ · \S+ · \S+.* — 협동 스킬 "둥글게 모여" · /]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
       if (k.res.some((l) => / 획득$/.test(l.t))) this.seen.add("battle:drop");
     }
