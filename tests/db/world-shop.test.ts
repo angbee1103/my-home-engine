@@ -128,8 +128,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect((await view("co", gran)).me!.favor!.n).toBe(777);
     for (const who of peopleOf(line("P5-favor"))) {
       const r = await call(who, "w_mpc", R.open, gran, P.one);
-      expect(JSON.stringify(r), who).not.toContain("777");
-      if (who === "co2") expect((r.data as MpcView).me!.char).toBe(P.two);
+      // 무작위 번호 속에 우연히 "777"이 들 수 있어서(확인 2026-12-28) 값인 칸만 봐요 — 숫자 777 · 글 속의 777(번호는 빈칸 없는 한 낱말)
+      const values: unknown[] = [];
+      JSON.stringify(r, (_, x) => (typeof x === "object" || (typeof x === "string" && /^[a-z0-9]{20}$/.test(x)) ? x : (values.push(x), x)));
+      expect(values.filter((x) => String(x).includes("777")), who).toEqual([]);
+      if (who === "co2") expect([(r.data as MpcView).me!.char, (r.data as MpcView).me!.favor!.n]).toEqual([P.two, 0]);
       else expect(r, who).toEqual(who === "guest" ? FORBID : NONE);
     }
   },
