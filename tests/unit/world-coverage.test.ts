@@ -3,7 +3,7 @@ import { BLOCK_KINDS, readBlocks, walk, type Block, type BlockKind } from "@/lib
 import { readEntry } from "@/lib/world/engine/blocks";
 import { ENTRY_SYS, ROLL_SYS, SYSTEMS, type SysKey } from "@/lib/world/keys";
 import { LAB_OPS } from "@/lib/world/lab";
-import { labEntries } from "@/lib/world/labBlocks";
+import { LAB_SYS, labEntries } from "@/lib/world/labBlocks";
 import { labPlaceEntries, labPlaces } from "@/lib/world/labPlaces";
 import { fxWorldOf } from "@/lib/world/engine/fxWorld";
 import { LAB_MAD_SET, labMads, labMutEnd, labMutEntries, labMutMeds, labReaches } from "@/lib/world/labMut";
@@ -131,6 +131,8 @@ describe("빠짐 검사", () => {
     if (labMads("s1").length) for (const e of read) walk(e.blocks, (b) => void (b.t === "effect" && b.v.list.some((x) => (x as { k: string }).k === "men") && used.add("madness")));
     // 페어(W8-③-가): 표 하나와 멤버 목록의 단추뿐이라 연습실 재료가 따로 없어요 — "페어끼리만"인 세계에서 쓰는 협동 스킬이 있으면 돼요
     if (coops.some((c) => c.ppl === "2") && coops.some((c) => c.ppl === "3")) used.add("pair");
+    // 대련(W8-③-나): 진입이 아니라 + 메뉴라서 — 연습실이 시스템을 켜고, 걸 수 있는(주고받는) 연습 물건이 있으면 돼요
+    if (LAB_SYS.includes("spar") && labArms({ gun: "cgun", ammo: "cammo" }, "e1", (k) => `it-${k}`).some((a) => a.data.give !== false)) used.add("spar");
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });

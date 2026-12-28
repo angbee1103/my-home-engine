@@ -14,6 +14,7 @@ import { turnsIn, type BattleCard, type BLine } from "@/lib/world/battleCard";
 import type { Act } from "@/lib/world/engine/run";
 import { FT } from "@/lib/world/textBattle";
 import { BDT } from "@/lib/world/textBody";
+import { SPT } from "@/lib/world/textSpar";
 import type { MsgLine, PlayRoom } from "@/lib/world/types";
 import type { CardWho } from "./RunCards";
 import { useLeftMs } from "./FlowCards";
@@ -24,6 +25,8 @@ import play from "./play.module.css";
 
 const T = FT.card;
 const secs = (ms: number) => Math.ceil(ms / 1000);
+/** 머리글 — 전투면 라운드 · 대련이면 두 사람과 턴(W8-③-나) */
+const headOf = (c: BattleCard) => (c.spar ? SPT.title(c.round, c.spar.max, c.party[0]?.n ?? "", c.party[1]?.n ?? "") : FT.head(c.round));
 /** 카드의 자리(막대를 누르면 여기로) */
 const anchor = (c: BattleCard) => `bt-${c.run}-${c.block}-${c.round}`;
 
@@ -54,23 +57,24 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
   const live = c.st === "wait" || c.st === "pause";
   const bt = who.bt && who.bt.round === c.round && who.bt.block === c.block && live ? who.bt : null;
   const canAim = !!bt?.view.mine.some((m) => !m.out && !m.side); // 변이한 캐릭터는 행동 줄에서 상대를 골라요(W8-②-나)
-  const tag = c.st === "wait" ? T.live : c.st === "pause" ? T.paused : c.st === "over" ? `${FT.endOf(c.end ? FT.end[c.end] : "")}` : c.st === "void" ? T.void : T.over;
+  const tag = c.st === "wait" ? T.live : c.st === "pause" ? T.paused : c.st === "over" ? c.spar ? `${T.over} · ${SPT.won(c.spar.win ?? "")}` : `${FT.endOf(c.end ? FT.end[c.end] : "")}` : c.st === "void" ? T.void : T.over;
   const { all, done: inN } = turnsIn(c);
   return (
     <div id={live ? anchor(c) : undefined} className={`${styles.rcard} ${css.card}`} data-k="rcard" data-st={live ? "wait" : c.st} data-testid="battle-card">
       <div className={styles.rhead}>
         <Icon name="sword" size={18} />
-        <b>{FT.head(c.round)}</b>
+        <b>{headOf(c)}</b>
         <em data-testid="battle-tag">
           {tag}
           {live ? ` · ${T.inN(inN, all)}` : ""}
         </em>
       </div>
-      <Lines list={c.prev} title={T.prev(c.round)} testId="battle-prev" />
+      <Lines list={c.prev} title={c.spar ? SPT.prev(c.round) : T.prev(c.round)} testId="battle-prev" />
       {c.st !== "done" ? (
         <>
           {canAim ? <p className={styles.rmu}>{T.hint}</p> : null}
-          <div className={css.grid} role="group" aria-label={T.foe}>
+          {c.spar ? <p className={styles.rmu} data-testid="spar-sub">{SPT.sub(c.spar.real, c.spar.max)}</p> : null}
+          {c.foes.length ? <div className={css.grid} role="group" aria-label={T.foe}>
             {c.foes.map((f) => {
               const dead = f.hp <= 0 || f.off === true;
               const on = bt?.aim === f.id;
@@ -98,8 +102,8 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
                 </div>
               );
             })}
-          </div>
-          <div className={css.grid} role="group" aria-label={T.ally}>
+          </div> : null}
+          <div className={css.grid} role="group" aria-label={c.spar ? SPT.people : T.ally}>
             {c.party.map((p) => (
               <div key={p.id} className={css.ally} data-k="bpa" data-st={p.st} data-me={who.mine.some((m) => m.id === p.id) ? "1" : undefined} data-testid={`battle-ally-${p.id}`}>
                 <b>{p.n}</b>
@@ -111,6 +115,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
                     <small>{T.bar(b.n, b.v)}</small>
                   </span>
                 ))}
+                {p.dealt !== undefined ? <small data-testid={`spar-dealt-${p.id}`}>{SPT.dealt(p.dealt)}</small> : null}
                 {p.pet ? (
                   <span data-testid="battle-pet">
                     <Bar v={p.pet.hp} max={p.pet.max} />
@@ -121,9 +126,10 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
               </div>
             ))}
           </div>
+          {c.spar?.bets.some((x) => x.t !== SPT.nothing) ? <p className={styles.rmu} data-testid="spar-bets">{`${SPT.staked} · ${c.spar.bets.map((x) => SPT.bet(x.n, x.t)).join(" / ")}`}</p> : null}
         </>
       ) : null}
-      <Lines list={c.res} title={T.res(c.round)} testId="battle-res" />
+      <Lines list={c.res} title={c.spar ? SPT.res(c.round) : T.res(c.round)} testId="battle-res" />
     </div>
   );
 }
@@ -153,7 +159,7 @@ function Top({ c, gm, onTick, onAnswer }: { c: BattleCard; gm: boolean; onTick: 
     <div className={`${play.fr} ${css.top}`} data-k="fr btop" data-testid="battle-top">
       <button type="button" aria-label={T.go} onClick={() => document.getElementById(anchor(c))?.scrollIntoView({ block: "center" })} data-testid="battle-go">
         <Icon name="sword" size={16} />
-        <b>{FT.head(c.round)}</b>
+        <b>{headOf(c)}</b>
         <span role="timer" aria-live="off" data-testid="battle-left">
           {paused ? `${T.paused} · ` : ""}
           {T.left(secs(left))} · {T.inN(turns.done, turns.all)}
@@ -161,7 +167,7 @@ function Top({ c, gm, onTick, onAnswer }: { c: BattleCard; gm: boolean; onTick: 
       </button>
       {gm ? (
         <Button data-k="btn" disabled={busy} onClick={() => void turn()} data-testid="battle-pause">
-          {paused ? T.resume : T.pause}
+          {c.spar ? (paused ? SPT.resume : SPT.pause) : paused ? T.resume : T.pause}
         </Button>
       ) : null}
     </div>

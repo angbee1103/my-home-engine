@@ -130,7 +130,7 @@ export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: 
   });
   return {
     char: s.id, mine,
-    money: s.money, coin: lists.coin, used: usedSlots(s), max: rules.bag,
+    money: s.money, ...(s.dareC ? { dare: s.dareC } : {}), coin: lists.coin, used: usedSlots(s), max: rules.bag,
     bag: view(s.bag.filter((b) => b.slot === null).sort((a, b) => a.ord - b.ord)),
     worn: view(s.bag.filter((b) => b.slot !== null)),
     claims, trades: [...trades],

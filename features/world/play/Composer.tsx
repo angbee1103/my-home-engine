@@ -19,6 +19,7 @@ import { TT as TimeT } from "@/lib/world/textTime";
 import { HT } from "@/lib/world/textHunt";
 import { FT } from "@/lib/world/textBattle";
 import { BDT } from "@/lib/world/textBody";
+import { SPT } from "@/lib/world/textSpar";
 import { CMT } from "@/lib/world/textLetter";
 import { TT } from "@/lib/world/textTrade";
 import type { PlayChar, SpeakAs } from "@/lib/world/types";
@@ -54,13 +55,15 @@ type Props = {
   onFill?: (() => void) | null;
   /** 변이 전투(W8-②-나) — 말하는 이가 변이한 내 캐릭터거나, GM 모드에서 이 방에 변이한 캐릭터가 있을 때만 */
   onMut?: (() => void) | null;
+  /** 대련 신청(W8-③-나) — 대련을 켠 세계에서 말하는 이가 내 캐릭터일 때만 */
+  onSpar?: ((v: Voice) => void) | null;
   /** (GM 모드) 추적자 창(W8-②-가) — 전투를 켠 세계의 GM 모드에서만 */
   onTrack?: (() => void) | null;
   /** 지금 말하는 이가 바뀌면(진입 버튼은 말하는 이로 눌러요 — W4-① 고침 2026-12-18) */
   onWho?: (key: string) => void;
 };
 
-export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onMut = null, onGm, onFill = null, onTrack = null, onWho }: Props) {
+export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onMut = null, onSpar = null, onGm, onFill = null, onTrack = null, onWho }: Props) {
   const toast = useToast();
   const narrow = useNarrow();
   const [d, setD] = useState(() => readDraft(room));
@@ -160,6 +163,12 @@ export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, on
             <button type="button" onClick={() => (setPop(""), onMut())} data-testid="mut-open">
               <b>{BDT.fight.menu}</b>
               <small>{me.as.t === "char" ? BDT.fight.sub : BDT.fight.gmSub}</small>
+            </button>
+          ) : null}
+          {onSpar && me.as.t === "char" ? (
+            <button type="button" onClick={() => (setPop(""), onSpar(me))} data-testid="spar-open">
+              <b>{SPT.menu}</b>
+              <small>{SPT.menuSub}</small>
             </button>
           ) : null}
           {onRadio && me.as.t === "char" ? (

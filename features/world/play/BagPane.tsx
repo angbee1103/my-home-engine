@@ -12,6 +12,7 @@ import { BDT } from "@/lib/world/textBody";
 import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
 import { QT } from "@/lib/world/textQuest";
 import { TT } from "@/lib/world/textTrade";
+import { SPT } from "@/lib/world/textSpar";
 import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
 import { Icon } from "@/components/icons/Icon";
 import bagCss from "./bag.module.css";
@@ -104,6 +105,7 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
         <span data-testid="bag-count">{BT.bag(bag.used, bag.max)}</span>
         <span data-testid="money">{BT.money(bag.money, bag.coin)}</span>
       </h3>
+      {bag.dare ? <p className={bagCss.hint} data-testid="money-dare">{SPT.bagCoin(`${bag.dare.toLocaleString("ko-KR")}${bag.coin}`)}</p> : null}
       {bag.claims.length ? (
         <button type="button" className={bagCss.claimBtn} data-k="claims" onClick={() => setClaims(true)} data-testid="claims-open">
           <Icon name="inbox" size={16} />

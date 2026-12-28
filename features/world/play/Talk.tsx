@@ -19,6 +19,7 @@ import { BattleTop, liveBattle } from "./BattleCards";
 import { BattleBar } from "./BattleBar";
 import { HealBox } from "./HealBox";
 import { MutBox, fightable } from "./MutBox";
+import { SparBox } from "./SparBox";
 import { useGmMode } from "./gmMode";
 import { RT } from "@/lib/world/textRun";
 import { EntryBar } from "./EntryBar";
@@ -55,7 +56,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "sparask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -104,6 +105,8 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [heal, setHeal] = useState<Voice | null>(null);
   // 변이 전투 창(W8-②-나) — 말하는 이가 변이한 내 캐릭터 · GM 모드면 null인 채로 열어요
   const [mut, setMut] = useState<{ me: string | null } | null>(null);
+  // 대련 신청 창(W8-③-나)
+  const [spar, setSpar] = useState<Voice | null>(null);
   // 전투(W8-①) — 고른 공격 대상(카드와 행동 줄이 같이 봐요) · 내 캐릭터가 여럿일 때 행동을 고르는 캐릭터
   const [aimAt, setAimAt] = useState<{ of: string; id: string | null }>({ of: "", id: null });
   const [fighter, setFighter] = useState<string | null>(null);
@@ -266,7 +269,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   }, [late, tick]);
   const cardWho = useMemo<CardWho>(() => {
     const here = v.chars.filter((c) => room.chars.includes(c.id) && c.body !== "dead" && !c.gone);
-    return { mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws, bt };
+    return { dare: v.spar?.dare === true, mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws, bt };
   }, [v, vv.gm, room.chars, room.id, room.place?.id, draws, bt]);
   // 진입 버튼 줄이 새로 받을 때 — 대화(캐릭터 글 · 주사위 · 사진)가 아닌 마지막 줄 · 카드의 상태가 바뀌면.
   // 대화가 오갈 때마다 서버를 부르지 않아요(무료 한도 · "보는 쪽은 서버를 안 불러요" — world4-live 시험)
@@ -470,6 +473,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onGive={setGive}
           onHeal={v.heals.length ? setHeal : null}
           onMut={v.fights && v.world.status !== "done" && !room.done_at && (gmOn || !closed) && fightable(v, room).some((c) => c.body === "mutated" && (gmOn || c.id === nowKey)) ? () => setMut({ me: gmOn ? null : nowKey }) : null}
+          onSpar={v.spar && !closed ? setSpar : null}
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
@@ -495,6 +499,10 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         return ch ? <HealBox v={v} room={room} char={ch} fighting={fighters.some((m) => m.id === ch.id)} onClose={() => setHeal(null)} onDone={() => (void fresh(room.id), void onChanged())} /> : null;
       })() : null}
       {mut ? <MutBox v={v} room={room} me={mut.me ? (v.chars.find((c) => c.id === mut.me) ?? null) : null} onClose={() => setMut(null)} onDone={() => void fresh(room.id)} /> : null}
+      {spar && spar.as.t === "char" && v.spar ? (() => {
+        const ch = v.chars.find((c) => spar.as.t === "char" && c.id === spar.as.id);
+        return ch ? <SparBox v={v} room={room} me={ch} onClose={() => setSpar(null)} onDone={() => void fresh(room.id)} /> : null;
+      })() : null}
       {radio && radio.as.t === "char" ? <RadioBox room={room} char={{ id: radio.as.id, name: radio.name }} onClose={() => setRadio(null)} onDone={() => void fresh(room.id)} /> : null}
       {mpc ? <MpcBox v={v} room={room} mpc={mpc.id} tab={mpc.tab} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setMpc(null)} onDone={() => void fresh(room.id)} /> : null}
       {board ? <BoardBox room={room} board={board.id} name={board.name} char={voices.find((x) => x.key === nowKey && x.as.t === "char")?.key ?? null} onClose={() => setBoard(null)} onDone={() => void fresh(room.id)} /> : null}

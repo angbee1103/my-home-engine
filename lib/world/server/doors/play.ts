@@ -4,6 +4,8 @@ import { isIdLike, newId } from "@/lib/server/ids";
 import { GUN_EQ, NO_FACE, barsOr0, outerOf } from "../../bag";
 import { healOpts, healSetOf } from "../../battleSet";
 import { pairSetOf } from "../../pairs";
+import { sparSetOf } from "../../spars";
+import { ACT_SYS } from "../../engine/acts";
 import { readLists } from "../../items";
 import { readRules } from "../../rules";
 import type { Outer } from "../../engine/sheet";
@@ -85,6 +87,9 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     // 부활(W8-①-나) — 버튼을 그릴지 정하는 셋뿐
     keep.revive = ((r) => ({ mode: r.revive, hp: r.reviveV, fresh: r.newChar }))(readRules(raw));
     keep.fights = on.battle && readRules(raw).bars.hp.on;
+    // 대련(W8-③-나) — 대련 · 전투를 켰고 체력이 있는 세계만. 시스템을 끈 행동 횟수는 안 세니까 안 실어요
+    const sp = sparSetOf(raw);
+    keep.spar = on.spar && keep.fights ? { ...sp, act: sp.act && on[ACT_SYS[sp.act]] ? sp.act : "" } : null;
     keep.heals = healOpts(healSetOf(raw), readRules(raw), on.heal, false, on.pair);
     keep.pair = on.pair ? pairSetOf(raw).n : 0;
     const arms = readLists(raw.lists).cats.filter((c) => c.m === "gun").map((c) => c.id);
@@ -158,6 +163,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       revive: (ctx.pre.revive as PlayView["revive"] | undefined) ?? { mode: "off", hp: 50, fresh: false },
       pair: pairN ? { n: pairN, all: pairs.filter((x) => x.ok).map((x): [string, string] => [x.a as string, x.b as string]), asks: pairs.filter((x) => !x.ok).map((x) => ({ from: x.from_char as string, to: (x.from_char === x.a ? x.b : x.a) as string })) } : null,
       ...(ctx.pre.fights === true ? { fights: true } : {}),
+      ...(ctx.pre.spar ? { spar: ctx.pre.spar as NonNullable<PlayView["spar"]> } : {}),
       heals: gm || chars.some((c) => c.mine) ? ((ctx.pre.heals as PlayView["heals"] | undefined) ?? []) : [],
       joined: chars.some((c) => c.mine),
       rules,

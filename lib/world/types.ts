@@ -366,6 +366,8 @@ export type PlayView = {
   /** 부활(W8-①-나) — mode = 부활 버튼(끔 · GM만 · 본인도) · hp = 부활하면 체력 · fresh = 사망한 뒤 새 캐릭터를 만들 수 있나 */
   /** 변이 전투를 열 수 있는 세계인가(전투와 체력을 켬 — W8-②-나) */
   fights?: boolean;
+  /** 대련을 할 수 있는 세계면 그 설정(+ 메뉴의 신청 창 · 신청 카드 — W8-③-나) */
+  spar?: SparSet;
   revive: { mode: CharRules["revive"]; hp: number; fresh: boolean };
 };
 /** 페어의 일을 하고 난 뒤의 사이(W8-③-가) */
@@ -433,6 +435,8 @@ export type CharBag = {
   char: string;
   mine: boolean;
   money: number;
+  /** 대련에 건 돈(money에서 이미 뺀 것 — 끝날 때까지 잠겨요 · W8-③-나) */
+  dare?: number;
   coin: string;
   /** 가방에서 쓴 칸 · 끝(0 = 제한 없음) */
   used: number;

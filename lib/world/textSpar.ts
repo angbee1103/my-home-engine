@@ -2,9 +2,10 @@
 import { withJosa } from "@/lib/text/josa";
 import type { SparBet } from "./spars";
 
+const NOTHING = "없음";
 const num = (n: number) => n.toLocaleString("ko-KR");
 /** 걸린 것 하나 — "붕대 ×2 · 10코인"(돈의 이름은 세계의 것) */
-export const betText = (b: SparBet, coin: string): string => [...(b.i ? [b.i.c > 1 ? `${b.i.n} ×${num(b.i.c)}` : b.i.n] : []), ...(b.coin ? [`${num(b.coin)}${coin}`] : [])].join(" · ") || "없음";
+export const betText = (b: SparBet, coin: string): string => [...(b.i ? [b.i.c > 1 ? `${b.i.n} ×${num(b.i.c)}` : b.i.n] : []), ...(b.coin ? [`${num(b.coin)}${coin}`] : [])].join(" · ") || NOTHING;
 /** "3턴 · 준 피해가 많은 쪽 승리" */
 const turns = (max: number) => (max ? `${num(max)}턴 · 준 피해가 많은 쪽 승리` : "턴 없음 · 한쪽이 쓰러질 때까지");
 const how = (real: boolean) => (real ? "실제 상태" : "가상 체력");
@@ -28,7 +29,9 @@ export const SPT = {
   sub: (real: boolean, max: number) => `${how(real)} · ${turns(max)}`,
   dealt: (n: number) => `준 피해 ${num(n)}`,
   bet: (who: string, t: string) => `${who} — ${t}`,
-  staked: "걸린 것",
+  staked: "걸린 것", nothing: NOTHING, people: "대련하는 두 사람",
+  prev: (r: number) => (r > 1 ? "지난 턴" : "대련 시작"),
+  pause: "대련 일시정지", resume: "대련 재개",
   res: (r: number) => `${num(r)}턴 결과`,
   pauseOn: (r: number, left: string) => `[대련 일시정지] ${num(r)}턴 · ${left}`,
   pauseOff: "[대련 재개] 제출한 행동은 그대로 유지.",
