@@ -521,8 +521,9 @@ export class Sim {
     this.stakes(this.board, b);
     this.commit(b);
     if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
-    // 사망한 사람을 기다리던 흐름은 적은 뒤에 바로 다시 세요(lib/world/server/regroup.ts deathRooms — W8-①)
-    if (b.out.died.length && this.board.run && req.t !== "crowd") this.request({ t: "crowd" }, roll);
+    // 사망한 사람을 기다리던 흐름은 적은 뒤에 바로 다시 세요(lib/world/server/regroup.ts deathRooms — W8-①).
+    // 다시 세다가 또 사망해도 서버는 한 번 더 세요(방에서 한 명을 빼자 남은 사람이 다 낸 셈이 되어 라운드가 풀리고 거기서 누른 사람이 사망 — DB 견주기 씨앗 2280 · 8단계 뒤 검토)
+    if (b.out.died.length && this.board.run) this.request({ t: "crowd" }, roll);
     return res;
   }
 

@@ -281,7 +281,12 @@ async function asRow(req: Req, item: string | undefined): Promise<Req> {
  * 메모리 판의 흉내(Sim.leave · reviveBtn)와 서버의 길(voidRuns · regroup)이 같은 답을 내는지 요청마다 견줘요. 같이 하는 퀘스트를 심는 씨앗(넷에 하나 — 홀수)은 빼요:
  * 방을 나간 사람의 물건도 합쳐 세는데 메모리 판은 나간 사람의 한 벌을 안 들고 있어요.
  */
-async function one(seed: number, people = false): Promise<{ steps: number; seen: ReadonlySet<string>; swaps: string[] }> {
+/**
+ * twice = 두 기기에서 동시에(8단계 뒤 검토에서 더함 — D11-review-4 2-6의 "동시에 누르기") — 요청을 가끔 **번호표만 달리 두 번, 같은 순간에** 보내요.
+ *   문은 방을 잠그는 차례대로 하나씩 되니까, 메모리 판에 같은 요청을 두 번 이어 보낸 것과 답 둘(차례는 상관없이) · 판 · 끝의 줄이 같아야 해요.
+ *   둘 다 되거나(두 번 적용) 서로 기다리다 멈추면(서버 오류) 여기서 떨어져요 — 정답지 R 줄이 문마다 하나씩 보는 것을 무작위 상태 전부에서 봐요.
+ */
+async function one(seed: number, people = false, twice = false): Promise<{ steps: number; seen: ReadonlySet<string>; swaps: string[]; pairs: number }> {
   await setup(seed);
   const [{ seq0 }] = (await sql`select seq as seq0 from app.w_rooms where id = ${R.open}`) as unknown as [{ seq0: string }];
   // 메모리의 새 방 번호 → 진짜 DB의 새 방 번호(생긴 차례대로 짝지어요 — [이동]으로 갈라진 방 · W5-②)
@@ -297,6 +302,8 @@ async function one(seed: number, people = false): Promise<{ steps: number; seen:
   const at = (what: string) => `씨앗 ${seed} · ${steps}번째 걸음 · ${what}`;
   // 방의 사람 바꾸기는 따로 굴려요(요청을 고르는 주사위의 차례는 그대로)
   const pr = rngOf(seed * 104729 + 7);
+  const tw = rngOf(seed * 15485863 + 3);
+  let pairs = 0;
   let outs = 0;
   /** 바꾼 걸음마다 — 무엇을 기다리던 방이었나(얼마나 넓게 밟나를 긴 판에서 봐요) */
   const swaps: string[] = [];
@@ -388,15 +395,26 @@ async function one(seed: number, people = false): Promise<{ steps: number; seen:
     const betRow = req.t === "spar" ? req.x.bet.i?.row : req.t === "answer" && req.act.t === "yes" ? req.act.dare?.i?.row : undefined;
     const rowItem = betRow !== undefined ? sim.board.sheets.get((req.t === "spar" ? req.me : req.t === "answer" ? req.char : null) ?? "")?.bag.find((x) => x.id === betRow)?.item : req.t === "answer" && req.act.t === "battle" && req.act.a.t === "item" ? sim.board.sheets.get(req.char ?? "")?.bag.find((x) => x.id === (req.act as { a: { row: string } }).a.row)?.item : undefined;
     const auto = sim.board.run && sim.board.run.entry !== ENTRY ? (sim.board.run.wait?.block ?? null) : null;
-    const mem = sim.request(req, diceOf(rngOf(seed * 31 + steps)));
+    const dice = diceOf(rngOf(seed * 31 + steps));
+    const dead0 = sim.board.chars.filter((c) => !c.alive).length;
+    const room0 = sim.board.room;
+    const mem = sim.request(req, dice);
+    // 두 기기에서 동시에 — 앞 요청에서 사망한 사람이 있거나 흐름이 다른 방으로 갔으면 안 해요(서버는 저장한 뒤 새 거래로 다른 방을 다시 세는데, 그 사이에 둘째 요청이 끼면 주사위의 차례가 메모리 판과 달라져요)
+    const dbl = twice && s.t === "req" && tw.chance(0.3) && sim.board.room === room0 && sim.board.chars.filter((c) => !c.alive).length === dead0;
+    const mem2 = dbl ? sim.request(req, dice) : null;
     _setRollForTests(diceOf(rngOf(seed * 31 + steps)));
     const mine = await asRow(req, rowItem);
     // 저절로 나타난 추적자의 블록 번호도 두 판이 달라요(W8-②-가) — 메모리 판의 그 번호로 답하는 것은 진짜 판의 번호로
     const theirs = auto !== null && mine.t === "answer" && mine.block === auto ? ((await sql`select data -> 'wait' ->> 'block' as b from app.w_runs where room_id = ${dbRoom(memRoom)}`)[0]?.b as string | null) : null;
-    const db = await door(theirs && mine.t === "answer" ? { ...mine, block: theirs } : mine, dbRoom(memRoom), oneIn);
+    const send = () => door(theirs && mine.t === "answer" ? { ...mine, block: theirs } : mine, dbRoom(memRoom), oneIn);
     // 없는 캐릭터로 누른 것: 그 방을 볼 수 없는 사람이면 "없는 방"이 먼저예요(핀 없는 장소로 갈라진 방 — 더 단단한 쪽)
-    if ("char" in req && req.char === "c-none" && !db.ok && !mem.ok && db.why === "notfound") db.why = mem.why;
-    expect(db, at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);
+    const fit = (db: Res, m: Res): Res => ("char" in req && req.char === "c-none" && !db.ok && !m.ok && db.why === "notfound" ? { ...db, why: m.why } : db);
+    if (mem2) {
+      pairs++;
+      const got = await Promise.all([send(), send()]);
+      const want = sorted([mem, mem2]);
+      expect(sorted(got.map((db, i) => fit(db, want[i]!))), at(`두 기기에서 동시에 — ${JSON.stringify(req)}`)).toEqual(want);
+    } else expect(fit(await send(), mem), at(`답 — ${JSON.stringify(req)}`)).toEqual(mem);
     await same(JSON.stringify(req));
   }
   sim.final();
@@ -426,27 +444,30 @@ async function one(seed: number, people = false): Promise<{ steps: number; seen:
   // 흐름이 [이동]으로 떠난 방의 제한시간은 그 방에서 시간이 되면 끝나요(메모리의 away와 같은 방들 — W5-①)
   expect((await sql`select 1 from app.w_runs`).length, at("끝난 뒤 남은 흐름")).toBe(0);
   expect((await sql`select room_id from app.w_timers`).map((t) => t.room_id as string).sort(), at("끝난 뒤 남은 제한시간")).toEqual([...sim.away.keys()].map(dbRoom).sort());
-  return { steps, seen: sim.seen, swaps };
+  return { steps, seen: sim.seen, swaps, pairs };
 }
 
 describe("블록 무작위 조합 — 메모리와 진짜 DB가 같은 결과", () => {
   it(`씨앗 ${FROM} ~ ${FROM + N - 1}: 요청마다 같은 답 · 같은 판 · 끝에 같은 줄`, async () => {
-    let steps = 0;
+    let [steps, pairs] = [0, 0];
     const swaps = new Map<string, number>();
     for (let seed = FROM; seed < FROM + N; seed++) {
       // 짝수 씨앗은 방의 사람도 바꿔요(진짜 방 문 · 부활 버튼 — 8단계 뒤 검토)
-      const got = await one(seed, seed % 2 === 0).catch((e: unknown) => {
+      // 셋에 하나는 요청을 가끔 두 기기에서 동시에
+      const got = await one(seed, seed % 2 === 0, seed % 3 === 0).catch((e: unknown) => {
         // 메모리 판이 스스로 찾은 깨짐(Broken)에는 씨앗이 없어요 — 다시 돌려 볼 수 있게 붙여요
         if (e instanceof Broken) e.message = `씨앗 ${seed} · ${e.message}`;
         throw e;
       });
       steps += got.steps;
+      pairs += got.pairs;
       for (const k of got.swaps) swaps.set(k, (swaps.get(k) ?? 0) + 1);
     }
     expect(steps).toBeGreaterThan(N * 2);
     const total = [...swaps.values()].reduce((a, n) => a + n, 0);
-    console.log(`[무작위 조합 · DB 견주기] 씨앗 ${N}개 · 걸음 ${steps} · 방의 사람을 바꾼 걸음 ${total} — ${[...swaps].sort().map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+    console.log(`[무작위 조합 · DB 견주기] 씨앗 ${N}개 · 걸음 ${steps} · 두 기기에서 동시에 ${pairs}번 · 방의 사람을 바꾼 걸음 ${total} — ${[...swaps].sort().map(([k, n]) => `${k} ${n}`).join(" · ")}`);
     if (N >= FAST) expect(total, "방의 사람을 바꾼 걸음이 한 번도 없었어요").toBeGreaterThan(0);
+    if (N >= FAST) expect(pairs, "두 기기에서 동시에 보낸 요청이 한 번도 없었어요").toBeGreaterThan(0);
   }, 60_000 + N * 6_000);
   // 협동 스킬(W8-③-가)은 두 사람이 같은 라운드에 맞춰야 해서 드물게 나와요 — 나가는 씨앗을 골라 늘 견줘요(흐름을 만드는 쪽이 바뀌어 안 나오게 되면 떨어져요 → 긴 판에서 새 씨앗을 찾아 바꿔 적어요)
   it("협동 스킬이 나가는 씨앗: 두 판의 비용 · 횟수 · 효과가 같아요", async () => {
