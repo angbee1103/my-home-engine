@@ -1,3 +1,5 @@
+import { SPAR_SET_0, type SparAskIn, type SparSet, type SparWant } from "@/lib/world/spars";
+import { askSpar, betsOf, sparFoes } from "@/lib/world/engine/sparAsk";
 import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/lively";
 import { dayOver } from "@/lib/world/engine/sheet";
 import { readGauge, readPet } from "@/lib/world/pets";
@@ -107,6 +109,8 @@ export type SimWorld = {
   pairCoop: "pair" | "all";
   paired: boolean;
   healPair: boolean;
+  /** W8-③-나: 대련 — 다섯에 하나(씨앗의 끝자리로 정해서 다른 씨앗의 옛 결과가 안 바뀌게) */
+  spar: SparSet | null;
 };
 
 /** 씨앗에서 방 하나의 처음 모습 — 캐릭터 1 ~ 4(가끔 사망 · 다른 방에 묶임) · 켠 시스템 · 판정 설정 */
@@ -115,7 +119,9 @@ export function makeWorld(seed: number): SimWorld {
   const n = r.pick([1, 1, 2, 2, 2, 3, 4]);
   const chars = Array.from({ length: n }, (_, i): SimChar => ({ id: `c${i + 1}`, name: `캐릭터${i + 1}`, alive: !r.chance(0.08), busy: r.chance(0.08), money: r.int(0, 60), items: r.pick([0, 0, 1, 3, 12]), hp: r.pick([100, 100, 60, 5]) }));
   const on = (p: number) => r.chance(p);
-  return {
+  const spar: SparSet | null = seed % 5 ? null : { ...SPAR_SET_0, real: seed % 35 !== 0, dare: seed % 45 !== 0, down: seed % 2 ? "rule" : "faint", day: seed % 3 ? 0 : 1, act: seed % 4 ? "" : "explore", bond: seed % 3 };
+  const w: SimWorld = {
+    spar,
     chars, sys: { vote: on(0.9), puzzle: on(0.9), timer: on(0.9), endings: on(0.85), search: on(0.95), explore: on(0.5), heal: on(0.5), battle: on(0.5) },
     critOn: on(0.4), show: r.pick(["calc", "calc", "res"]), coop: r.pick(["a", "b"]),
     flagsOn: [...(on(0.2) ? ["fw"] : []), ...(on(0.2) ? ["fr@r"] : []), ...(on(0.2) ? ["fc@c1"] : [])],
@@ -127,6 +133,8 @@ export function makeWorld(seed: number): SimWorld {
     mind: on(0.8), ends: { hp: r.pick(["death", "death", "mut"]), pol: r.pick(["mut", "mut", "mut", "death", "none"]), men: r.pick(["none", "none", "mut", "death"]) }, madWhen: r.pick(["below", "zero", "both"]), muts: chars.filter(() => on(0.35)).map((c) => c.id),
     pair: on(0.8), pairCoop: r.pick(["pair", "all"]), paired: on(0.7), healPair: on(0.3),
   };
+  if (spar) Object.assign(w.sys, { battle: true, spar: true });
+  return w;
 }
 
 /* ── 전투(W8-①) — 적 둘 · 총 · 맞는 탄환 · 안 맞는 탄환의 목록 줄. 진짜 DB와 견주는 시험도 이 줄을 넣어요 ── */
@@ -294,6 +302,8 @@ export type Req =
   | { t: "tick" }
   /** 변이 전투(W8-②-나) — gm이면 바로 시작 · 아니면 me가 신청 */
   | { t: "mut"; me: string; to: string[]; gm: boolean }
+  /** 대련 신청(W8-③-나) */
+  | { t: "spar"; me: string; to: string; x: SparAskIn }
   /** 방의 사람이 바뀐 바로 뒤 — 서버가 스스로 다시 세요(lib/world/server/regroup.ts) */
   | { t: "crowd" }
   | { t: "end" }
@@ -306,7 +316,7 @@ type Line = { kind: string; scope: string; open: boolean; room: string };
 const OPEN = new Set(["wait", "gm", "run", "pause"]);
 const stOf = (card: Card | undefined): string | null => (card && "st" in card ? (card.st as string) : null);
 /** 기다리는 블록 → 그 카드 줄의 종류 */
-const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send", battle: "battle", hunt: "hunt", mutask: "mutask" };
+const WAIT_KIND: Record<Wait["t"], string> = { choice: "choice", roll: "judge", pick: "item", vote: "vote", puzzle: "puzzle", send: "send", battle: "battle", hunt: "hunt", mutask: "mutask", sparask: "sparask" };
 
 export const NOW0 = Date.UTC(2026, 11, 19, 3);
 
@@ -343,7 +353,7 @@ export class Sim {
   private walks = new Map<string, { seen: string[]; took: Map<string, string>; root: string | null; ended: boolean }>();
 
   /** board · kit · entry를 넘기면 그 판에서 시작해요(진짜 DB에서 실은 판 — tests/db/world-fuzz.test.ts) */
-  constructor(world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
+  constructor(public world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
     this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: (data as { kind?: string }).kind ?? "act", ord: 1, rev: 1, data });
     this.item = ITEM(p.item);
     const rules = { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts }, ...bodyRulesOf(world, p.stat) };
@@ -397,6 +407,7 @@ export class Sim {
       ...(p.live && world.live ? { live: liveKitOf(p, RULES_0) } : {}),
       ...fightKitOf(p, world), ...body.kit,
       pair: { on: world.pair, set: { n: 2, coop: world.pairCoop }, of: new Map(world.paired && world.chars.length > 1 ? [["c1", new Set(["c2"])], ["c2", new Set(["c1"])]] : []) },
+      spar: world.spar ?? SPAR_SET_0,
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
@@ -449,7 +460,7 @@ export class Sim {
       if (!c) return { ok: false, why: "forbidden" };
       if (!c.alive) return { ok: false, why: "char_dead" };
     }
-    if (req.t === "mut" && !req.gm) {
+    if ((req.t === "mut" && !req.gm) || req.t === "spar") {
       const c = this.board.chars.find((x) => x.id === req.me);
       if (!c) return { ok: false, why: "forbidden" };
       if (!c.alive) return { ok: false, why: "char_dead" };
@@ -475,6 +486,7 @@ export class Sim {
           : req.t === "answer" ? answer(b, kit, req.block, req.char, req.char === null, req.act)
           : req.t === "end" ? voidRun(b, kit, { gm: true })
           : req.t === "mut" ? askMut(b, kit, req.me, req.to, req.gm)
+          : req.t === "spar" ? askSpar(b, kit, req.me, req.to, req.x)
           : req.t === "stop" ? stopTimer(b, kit)
           : ({ ok: true } as const);
         if (!got.ok) return { ok: false, why: DOOR_WHY[got.why] ?? got.why };
@@ -506,6 +518,7 @@ export class Sim {
     // 부활한 사람의 게이지는 다음에 판을 실을 때 처음 값으로 생겨요(진짜 판과 같게 — W8-①-나)
     if (live) for (const [id, s] of b.sheets) if (s.alive && !this.board.sheets.get(id)?.alive) b.sheets.set(id, liveFresh(s, kit));
     this.turns(this.board, b, req);
+    this.stakes(this.board, b);
     this.commit(b);
     if (live) this.kitBase = { ...this.kitBase, live: { ...this.kitBase.live!, dayN: live.dayN } };
     // 사망한 사람을 기다리던 흐름은 적은 뒤에 바로 다시 세요(lib/world/server/regroup.ts deathRooms — W8-①)
@@ -527,7 +540,9 @@ export class Sim {
     const mu = fought?.mut?.id;
     const lost = (id: string) => !was.chars.some((c) => c.id === id && c.alive) || b.out.lines.some((l) => l.text === BDT.late(was.sheets.get(id)?.name ?? ""));
     const cut = mu !== undefined && (lost(mu) || fought!.who.every((id) => fought!.out[id] || lost(id)));
-    const inIt = done && !cut ? [...fought.who, ...(fought.mut && !fought.mut.out ? [fought.mut.id] : [])].filter((id) => !fought.out[id] && was.chars.some((c) => c.id === id && c.alive)) : [];
+    // 대련(W8-③-나) — 가상 체력이면 진짜 턴이 안 지나요 · 항복했거나 둘 다 안 내서 끝난 라운드도
+    const still = fought?.spar && (fought.spar.v || b.out.fixes.some((f) => f.id === fought.card && (f.card as unknown as BattleCard).res.some((l) => / — 항복$|^둘 다 미제출/.test(l.t))));
+    const inIt = done && !cut && !still ? [...fought.who, ...(fought.mut && !fought.mut.out ? [fought.mut.id] : [])].filter((id) => !fought.out[id] && was.chars.some((c) => c.id === id && c.alive)) : [];
     const died = (n: string) => b.out.lines.some((l) => l.text === FT.dead(n));
     for (const c of b.chars) {
       const [x, y] = [left(was, c.id), left(b, c.id)];
@@ -551,6 +566,28 @@ export class Sim {
         if (f.ends === "next") this.seen.add(f.uses ? "fx:next2" : "fx:next");
         if (f.uses !== undefined && f.uses !== null && (f.ends !== "next" || f.uses < 2)) bad("3-모양", `남은 번이 이상해요(${c.id} · ${f.ends} · ${f.uses})`);
       }
+    }
+  }
+
+  /** 대련에 걸린 것(W8-③-나) — 잠긴 만큼이 도는 흐름의 것과 같고 · 흐름이 없으면 하나도 안 잠겨 있고 · 돈은 어디로도 안 새요 */
+  private stakes(was: Board, b: Board): void {
+    const bets = betsOf(b.run);
+    for (const s of b.sheets.values()) {
+      const mine = bets.filter((x) => x.char === s.id).map((x) => x.bet);
+      const [coin, held] = [mine.reduce((a, x) => a + x.coin, 0), Object.fromEntries(mine.flatMap((x) => (x.i ? [[x.i.row, x.i.c]] : [])))];
+      if ((s.dareC ?? 0) !== coin || JSON.stringify(s.held) !== JSON.stringify(held)) bad("3-모양", `잠긴 것이 걸린 것과 달라요(${s.id} · ${s.dareC ?? 0} ≠ ${coin} · ${JSON.stringify(s.held)} ≠ ${JSON.stringify(held)})`);
+      if (mine.some((x) => x.i && (s.bag.find((r) => r.id === x.i!.row)?.n ?? 0) < x.i.c)) bad("3-모양", `걸린 물건이 가방에서 없어졌어요(${s.id})`);
+    }
+    const w = was.run?.wait;
+    if (w?.t !== "sparask" && !(w?.t === "battle" && w.spar)) return;
+    const sum = (x: Board) => [...x.sheets.values()].reduce((a, s) => a + s.money + (s.dareC ?? 0), 0);
+    if (sum(was) !== sum(b)) bad("3-모양", `대련을 하다가 돈이 늘거나 줄었어요(${sum(was)} → ${sum(b)})`);
+    // 가상 체력이면 진짜 몸은 그대로(Y184) — 스킬의 비용(오염도 · 정신력)과 게이지처럼 시간으로 바뀌는 것만 빼고. 체력은 대련으로 안 바뀌어요
+    if (w.t !== "battle" || !w.spar!.v) return;
+    for (const id of w.who) {
+      const [x, y] = [was.sheets.get(id), b.sheets.get(id)];
+      if (!x || !y || !y.alive || b.out.lines.some((l) => l.text.includes(y.name) && l.kind === "sys")) continue;
+      if (x.bars.hp !== y.bars.hp || JSON.stringify(x.fx) !== JSON.stringify(y.fx) || JSON.stringify(x.ails ?? []) !== JSON.stringify(y.ails ?? [])) bad("3-모양", `가상 체력 대련인데 진짜 몸이 바뀌었어요(${id} · ${x.bars.hp} → ${y.bars.hp})`);
     }
   }
 
@@ -598,7 +635,8 @@ export class Sim {
     for (const f of b.out.fixes) {
       const l = this.lines.get(f.id);
       if (!l) return bad("3-모양", `없는 카드를 고쳤어요(${f.id})`);
-      if (!l.open) bad("3-모양", `이미 닫힌 카드를 또 고쳤어요(${l.kind} · ${f.text})`);
+      // 대련 신청 카드는 "대련 중"인 동안 닫혀 있다가 끝날 때 한 번 더 고쳐요(W8-③-나)
+      if (!l.open && !(l.kind === "sparask" && this.log.find((x) => x.id === f.id)?.st === "on")) bad("3-모양", `이미 닫힌 카드를 또 고쳤어요(${l.kind} · ${f.text})`);
       leak("카드", { text: f.text, card: f.card });
       this.checkCard(f.card);
       const st = stOf(f.card);
@@ -720,6 +758,11 @@ export class Sim {
     }
     // 변이 전투 신청 카드(W8-②-나)
     if (c.t === "mutask" && (Object.keys(c).some((k) => !["v", "t", "run", "block", "st", "me", "mut", "ends", "party"].includes(k)) || (c.st === "wait") !== (c.ends !== null))) bad("3-모양", `변이 전투 신청 카드가 이상해요(${JSON.stringify(c)})`);
+    // 대련 신청 카드(W8-③-나)
+    if (c.t === "sparask") {
+      if (Object.keys(c).some((k) => !["v", "t", "run", "block", "st", "me", "to", "real", "max", "memo", "bets", "ends", "win"].includes(k)) || (c.st === "wait") !== (c.ends !== null) || (c.st === "end") !== (c.win !== null)) bad("3-모양", `대련 신청 카드가 이상해요(${JSON.stringify(c)})`);
+      if (c.st === "end") this.seen.add(c.win ? "spar:win" : "spar:draw");
+    }
     if (c.t === "battle" && c.end) for (const f of c.foes as { ch?: string }[]) if (f.ch) this.seen.add(`mut:${String(c.end)}`);
     // 도주 판정 카드(W8-②-가)에는 겉만 — 확률 · 따라붙음 · 끌려갈 곳이 실리면 안 돼요(Y13)
     if (c.t === "hunt") {
@@ -730,9 +773,15 @@ export class Sim {
     // 라운드 카드(W8-①)에는 누가 무엇을 냈는지가 없어요 — "냈어요"뿐(P4)
     if (c.t === "battle") {
       const k = c as unknown as BattleCard;
-      if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet", "mut"].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
-      if (k.st === "over" !== (k.end !== "")) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
+      if (/"(acts?|ammo|weak|d|hitE|spE|meetE)":/.test(JSON.stringify(k)) || k.party.some((x) => Object.keys(x).some((y) => !["id", "n", "st", "bars", "ails", "pet", "mut", ...(k.spar ? ["dealt"] : [])].includes(y)))) bad("3-비밀", `라운드 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(k)})`);
+      if (k.st === "over" !== (k.spar ? k.spar.win !== null : k.end !== "") || (k.spar && (k.end || k.foes.length || k.party.some((x) => x.pet)))) bad("3-모양", `끝난 카드의 결과가 이상해요(${k.st} · ${k.end})`);
       if (k.end) this.seen.add(`battle:${k.end}`);
+      if (k.spar) {
+        this.seen.add(k.spar.real ? "spar:real" : "spar:virt");
+        for (const [w, r] of [["yield", / — 항복$/], ["none", /^둘 다 미제출/], ["faint", /기절 \(체력 1\)/], ["fell", / — 쓰러짐$/], ["both", /둘 다 쓰러짐/], ["turns", /끝\] 준 피해/], ["take", /걸린 것 획득/], ["kept", /받을 것〉에 보관/], ["back", /각자에게 반환/], ["counter", /반격 — /], ["shot", /사격 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["dead", / — 사망$/], ["mut", /^\[변이\]/]] as const)
+          if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`spar:${w}`);
+        return;
+      }
       for (const [w, r] of [["shot", /사격 —/], ["strike", /타격 —/], ["best", /최대 피해/], ["miss", /빗나감/], ["crit", /크리티컬!/], ["dead", /^[^거좀사].* — 사망$/], ["fled", /→ 도주 성공/], ["wake", /의식 회복/], ["heal", /\[회복\]/], ["late", /시간 내 미제출/], ["meet", / 조우 — /], ["skill", / — 스킬 "[^"]*"(?! 무효화)/], ["noskill", / 무효화\.?$/], ["pet", /의 펫\) → /], ["petHit", / → .*의 펫\) — 피해/], ["counter", /반격 — /], ["cover", /대신해서 방어/], ["dodge", /회피 성공|→ (거인|좀비).* — 빗나감$/], ["revive", /부활 \(체력/], ["foeAil", /거인 출혈|좀비 출혈/], ["foeStun", /^(거인|좀비).* — 행동 불가$/], ["coop", / — 협동 스킬 "[^"]*" · /], ["coopNo", / — 협동 스킬 "[^"]*" 불발/], ["coop3", /^\S+ · \S+ · \S+.* — 협동 스킬 "둥글게 모여" · /]] as const)
         if ([...k.prev, ...k.res].some((l) => r.test(l.t))) this.seen.add(`battle:${w}`);
       if (k.res.some((l) => / 획득$/.test(l.t))) this.seen.add("battle:drop");
@@ -849,8 +898,13 @@ export class Sim {
       const l = this.lines.get(w.card);
       if (!l || l.kind !== WAIT_KIND[w.t]) bad("3-모양", `기다리는 카드가 없거나 종류가 달라요(${w.t} → ${l?.kind ?? "없음"})`);
       else if (!l.open) bad("3-모양", `기다리는 중인데 카드는 닫혀 있어요(${w.t})`);
-      const want = w.t === "battle" ? [...w.who.filter((c) => !w.out[c]), ...(w.mut && !w.mut.out ? [w.mut.id] : [])] : w.t === "mutask" ? [w.me, ...w.need.filter((c) => w.got[c])] : w.t === "hunt" ? w.need.filter((c) => !w.got.some((g) => g.id === c)) : run.presser ? [run.presser] : [];
+      const want = w.t === "battle" ? [...w.who.filter((c) => !w.out[c]), ...(w.mut && !w.mut.out ? [w.mut.id] : [])] : w.t === "mutask" ? [w.me, ...w.need.filter((c) => w.got[c])] : w.t === "sparask" ? [w.me] : w.t === "hunt" ? w.need.filter((c) => !w.got.some((g) => g.id === c)) : run.presser ? [run.presser] : [];
       if (w.t === "battle") this.battle(w);
+      if (w.t === "sparask") {
+        const [me, to] = [w.me, w.to].map((id) => b.chars.find((c) => c.id === id));
+        // 이 요청에서 사망 · 변이한 사람은 다음 볼 때 계산이 빼요
+        if (!me || !to || me.owner === to.owner) bad("3-모양", "방에 없는 · 같은 주인의 대련 신청이 남았어요");
+      }
       if (w.t === "mutask") {
         if (w.need.every((c) => c in w.got)) bad("1-멈춰 남음", "다 대답했는데 신청이 안 끝났어요");
         if (!b.sheets.get(w.me)?.mut) bad("3-모양", "변이하지 않은 캐릭터의 신청이 남았어요");
@@ -897,6 +951,18 @@ export class Sim {
   /** 전투(W8-①): 적의 체력은 0 ~ 최대 · 살아 있는 적과 싸우는 사람이 있고 · 낸 행동은 싸우는 사람 것뿐 · 다 냈으면 이미 결과가 나 있어야 · 멈춘 동안만 남은 시간이 있어요 */
   private battle(w: Extract<Wait, { t: "battle" }>): void {
     const live = fighting(this.board.run);
+    if (w.spar) {
+      const S = w.spar;
+      if (w.who.length !== 2 || w.foes.length || Object.keys(w.out).length || live.length !== 2) bad("3-모양", `대련의 사람이 이상해요(${JSON.stringify([w.who, w.out])})`);
+      if (w.left === null && w.who.every((c) => w.acts[c])) bad("1-멈춰 남음", "다 냈는데 라운드가 안 풀렸어요");
+      if ((w.ends === null) !== (w.left !== null)) bad("2-잠금", `대련의 시간이 이상해요(${w.ends} · ${w.left})`);
+      if (S.ask.max && w.round > S.ask.max) bad("1-멈춰 남음", `턴 수를 넘었어요(${w.round} / ${S.ask.max})`);
+      for (const v of Object.values(S.v ?? {})) if (!Number.isInteger(v.hp) || v.hp < 1 || v.hp > 100 || v.ails.some((a) => a.n < 1 || (a.left !== null && a.left < 1)) || v.fx.some((f) => f.ends === "turn" && (f.left ?? 0) < 1)) bad("3-모양", `가상 체력의 사본이 이상해요(${JSON.stringify(v)})`);
+      if (Object.values(S.dealt).some((n) => !Number.isInteger(n) || n < 0)) bad("3-모양", `준 피해가 이상해요(${JSON.stringify(S.dealt)})`);
+      if (w.round > 1) this.seen.add("spar:next");
+      if (w.left !== null) this.seen.add("spar:paused");
+      return;
+    }
     if (!live.length || !w.foes.some((f) => f.hp > 0)) bad("1-멈춰 남음", "싸울 사람이나 적이 없는데 전투가 안 끝났어요");
     if (w.foes.some((f) => !Number.isInteger(f.hp) || f.hp < 0 || f.hp > f.d.hp)) bad("3-모양", `적의 체력이 이상해요(${JSON.stringify(w.foes.map((f) => f.hp))})`);
     if (Object.keys(w.acts).some((c) => !live.includes(c))) bad("3-모양", "싸우지 않는 사람의 행동이 남았어요");
@@ -995,7 +1061,7 @@ export type DriveOpt = {
   /** 시간을 넘길 때 끝나는 때보다 이만큼 더(밀리초 · 처음 값 1) — 진짜 DB와 견줄 때는 두 시계의 작은 차가 답을 가르지 않게 넉넉히 */
   slack?: number;
 };
-export type DriveState = { left: number; joined: number; /** 막다른 기다림인지 보려고 볼 때 계산을 한 번 불러 봤나 */ probed?: boolean; /** 변이 전투를 신청한 수 */ fought?: number };
+export type DriveState = { left: number; joined: number; /** 막다른 기다림인지 보려고 볼 때 계산을 한 번 불러 봤나 */ probed?: boolean; /** 변이 전투를 신청한 수 */ fought?: number; /** 대련을 신청한 수 */ sparred?: number };
 
 const ansOf = (run: Run, block: string): string[] => {
   const b = blockOf(run, block);
@@ -1038,6 +1104,21 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
     }
     case "battle": {
       if (w.left !== null) return [req(null, { t: "pause", on: false })];
+      if (w.spar) {
+        // 대련(W8-③-나) — 행동 줄이 주는 것 안에서 · 가끔은 항복
+        const out = w.who.filter((c) => !w.acts[c] || r.chance(0.1)).map((c): Step => {
+          const m = battleMine(b, sim.fightKit(), [c])!.mine[0]!;
+          const foe = r.chance(0.5) ? w.who.find((x) => x !== c)! : null;
+          const pool: BattleAct[] = [{ t: "hit", foe }, { t: "hit", foe }, { t: "hit", foe }];
+          if (m.gun) pool.push(...[1, 2].map((): BattleAct => ({ t: "gun", foe, ammo: m.gun!.ammo[0]?.id ?? null })));
+          for (const h of m.heals) if (r.chance(0.4)) pool.push({ t: "heal", k: h.k, to: c, lv: 0 });
+          for (const k of m.skills) if (!k.why && !k.back && !k.mut) pool.push({ t: "skill", id: k.id, to: k.aims ? [c] : [], foes: k.foes ? [w.who.find((x) => x !== c)!] : [] });
+          for (const i of m.items ?? []) if (!i.back && !i.mut) pool.push({ t: "item", row: i.row, to: i.aim ? c : null });
+          if (r.chance(0.12)) pool.push({ t: "yield" }, { t: "yield" });
+          return req(c, { t: "battle", round: w.round, a: r.pick(pool) });
+        });
+        return r.chance(0.03) ? [req(null, { t: "pause", on: true })] : out;
+      }
       const kit = sim.fightKit();
       const foes0 = w.foes.filter((f) => f.hp > 0).map((f) => f.id);
       const live = fighting(run);
@@ -1086,6 +1167,8 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
       });
       return r.chance(0.04) ? [req(null, { t: "pause", on: true })] : out;
     }
+    case "sparask":
+      return [req(w.to, { t: "yes", on: r.chance(0.85), ...(r.chance(0.6) ? { dare: betFor(sim, r, w.to) } : {}) }), ...(r.chance(0.1) ? [req(w.me, { t: "drop" })] : [])];
     case "mutask": {
       const left = w.need.filter((c) => !(c in w.got));
       return [...left.map((c) => req(c, { t: "yes", on: !b.chars.find((x) => x.id === c)?.busy && r.chance(0.75) })), ...(r.chance(0.08) ? [req(w.me, { t: "drop" })] : [])];
@@ -1102,13 +1185,21 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
     }
   }
 }
+/** 걸 것 하나 — 가방의 아무 줄(가끔은 걸 수 없는 것)과 돈 */
+function betFor(sim: Sim, r: Rng, char: string): SparWant {
+  const s = sim.board.sheets.get(char);
+  const row = s?.bag.length && r.chance(0.6) ? r.pick(s.bag) : null;
+  return { i: row ? { row: row.id, c: r.int(1, Math.max(1, row.n)) } : null, coin: r.chance(0.6) ? 5 * r.int(0, Math.floor((s?.money ?? 0) / 5)) : 0 };
+}
 /** 일부러 틀리게 보내는 요청(막히거나 아무 일도 없어야 해요) */
 function hostile(sim: Sim, r: Rng): Step {
   const b = sim.board;
   const w = b.run?.wait;
   const anyone = r.pick([...b.chars.map((c) => c.id), "c-none", null]);
   const acts: Act[] = [{ t: "yes", on: r.chance(0.5) }, { t: "drop" }, { t: "pick", n: 15 }, { t: "roll" }, { t: "choose", char: "c-none" }, { t: "join" }, { t: "vote", n: 63 }, { t: "vote", n: -1 }, { t: "tie", n: 0 }, { t: "guess", a: "" }, { t: "guess", a: "x".repeat(80) }, { t: "pause", on: r.chance(0.5) }, { t: "battle", round: 99, a: { t: "flee" } }, { t: "battle", round: w?.t === "battle" ? w.round : 1, a: { t: "gun", foe: null, ammo: "it-none" } }, { t: "battle", round: 1, a: { t: "item", row: "none", to: null } }];
+  const who = b.chars.map((c) => c.id);
   const req: Req = r.pick<Req>([
+    ...(sim.world.spar && who.length > 1 ? ([{ t: "spar", me: who[0]!, to: r.pick([...who.slice(1), "c-none"]), x: { real: true, max: 1, memo: "", bet: { i: { row: "none", c: 1 }, coin: 5 } } }] as Req[]) : []),
     { t: "answer", block: w && r.chance(0.7) ? w.block : "b-none", char: anyone, act: r.pick(acts) },
     { t: "press", char: anyone, day: r.pick([null, 1, b.day + 5]) },
     { t: "stop" },
@@ -1121,7 +1212,7 @@ const deadline = (b: Board): number | null => {
   const w = b.run?.wait;
   if (w?.t === "choice") return w.ends;
   if (w?.t === "vote") return w.gm ? null : w.ends;
-  if (w?.t === "battle" || w?.t === "hunt" || w?.t === "mutask") return w.ends;
+  if (w?.t === "battle" || w?.t === "hunt" || w?.t === "mutask" || w?.t === "sparask") return w.ends;
   return null;
 };
 /** 무엇을 기다리다 막혔나(사람만으로는 못 끝내는 자리) */
@@ -1150,6 +1241,16 @@ export function nextStep(sim: Sim, r: Rng, st: DriveState, o: DriveOpt = {}): St
       st.fought = (st.fought ?? 0) + 1;
       const some = to.filter(() => r.chance(0.7));
       return { t: "req", req: { t: "mut", me: mu.id, to: some.length ? some : [r.pick(to)], gm: r.chance(0.3) } };
+    }
+  }
+  // 대련을 켠 세계(W8-③-나) — 이 방의 두 사람이 두 번까지
+  if (!run && !b.timer && sim.world.spar && (st.sparred ?? 0) < 2 && r.chance(0.5)) {
+    const me = actors(b).filter((c) => !b.sheets.get(c.id)?.mut).map((c) => c.id);
+    const from = me.length ? r.pick(me) : null;
+    const to = from ? sparFoes(b, from) : [];
+    if (from && to.length) {
+      st.sparred = (st.sparred ?? 0) + 1;
+      return { t: "req", req: { t: "spar", me: from, to: r.pick(to), x: { real: r.chance(0.5), max: r.pick([0, 1, 2, 3]), memo: "", bet: r.chance(0.7) ? betFor(sim, r, from) : { i: null, coin: 0 } } } };
     }
   }
   if (!run && !b.timer) return st.left > 0 ? pressNow() : null;

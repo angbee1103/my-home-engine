@@ -30,6 +30,7 @@ export const P: Line[] = [
   { id: "P19-fx", who: "everyone", action: "table.select", target: "table:app.w_effects", via: ["inner", "rls"], expect: "rows0", say: "걸린 효과 표를 직접 읽음 = 누구에게도 0줄", since: "W3-1" },
   { id: "P19-trade", who: "everyone", action: "table.select", target: "table:app.w_trades", via: ["inner", "rls"], expect: "rows0", say: "걸려 있는 교환 표를 직접 읽음 = 누구에게도 0줄(두 사람 · GM 쪽도 문으로만)", since: "W3-2" },
   { id: "P19-claim", who: "everyone", action: "table.select", target: "table:app.w_claims", via: ["inner", "rls"], expect: "rows0", say: "받을 것 표를 직접 읽음 = 누구에게도 0줄(주인 · GM 쪽도 문으로만)", since: "W3-2" },
+  { id: "P19-spar", who: "everyone", action: "table.select", target: "table:app.w_spar_offers", via: ["inner", "rls"], expect: "rows0", say: "대련에 걸린 것의 잠금 표를 직접 읽음 = 누구에게도 0줄(두 사람 · GM 쪽도 — 겉은 대련 카드로 방 전체에)", since: "W8-3b" },
   // ── W4-① — 블록 엔진: 진입 · 플래그 · 횟수 · 흐름 · 시스템 ──
   { id: "P1", who: ["guest", "pending", "co", "co2", "world_only", "owner"], seat: ["watcher", "in_room", "dead"], action: "table.select", target: "table:app.w_entries", via: ["inner", "rls"], expect: "rows0", say: "참여자 · 구경꾼 · 홈 주인이 진입 표를 직접 읽음 = 0줄(장소 · 장소 연결 · 목록 항목은 그 묶음에서 꼬리표로)", since: "W4-1" },
   { id: "P1-flag", who: ["guest", "pending", "co", "co2", "world_only", "owner"], seat: ["watcher", "in_room", "dead"], action: "table.select", target: "table:app.w_flag_defs", via: ["inner", "rls"], expect: "rows0", say: "참여자 · 구경꾼 · 홈 주인이 플래그 정의 표를 직접 읽음 = 0줄", since: "W4-1" },

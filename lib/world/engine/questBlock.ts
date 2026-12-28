@@ -26,7 +26,7 @@ import { grant } from "./trade";
 import type { Kit } from "./types";
 
 /** 오늘의 열쇠 — 세계 일차 기준이면 이 흐름이 막 넘긴 일차로 */
-export const todayOf = (b: Board, kit: Kit): string => ((kit.today ?? "").startsWith("d:") ? `d:${b.day}` : (kit.today ?? ""));
+export const todayOf = (b: Pick<Board, "day">, kit: Pick<Kit, "today">): string => ((kit.today ?? "").startsWith("d:") ? `d:${b.day}` : (kit.today ?? ""));
 export const areaOf = (b: Board): string | null => (b.place ? b.places.get(b.place)?.area : null) ?? null;
 
 /** 이름 찾기 — 판에 실은 물건 · 장소 · 세계의 스탯 */

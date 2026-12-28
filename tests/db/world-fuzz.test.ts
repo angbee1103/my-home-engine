@@ -17,6 +17,7 @@ import { I, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
+import { SPAR_SET_0, type SparBet, type SparWant } from "@/lib/world/spars";
 import { Broken, FIGHT_LISTS, Sim, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
@@ -101,7 +102,7 @@ async function setup(seed: number): Promise<void> {
   // 분류 전체에서 뽑는 표(W7-⑤)는 시험 자료의 물건도 정당하게 뽑아요 — 이름에 든 가방 표식을 걷어요(겉의 비밀 검사가 새는 것으로 잘못 보지 않게)
   await sql`update app.w_list_items set name = replace(name, 'CANARY-BAG ', ''), name_key = replace(name_key, 'canary-bag', '') where id = ${I.kit}`;
   const w = makeWorld(seed);
-  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body, madness: w.mind, pair: w.pair }, pair: { n: 2, coop: w.pairCoop }, heal: healOf(w), skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
+  await sql`update app.w_world_private set rules = coalesce(rules, '{}'::jsonb) || ${sql.json({ sys: { ...w.sys, gauge: w.live, pet: w.live, bond: w.bond, gacha: w.gacha, ailment: w.body, madness: w.mind, pair: w.pair }, spar: w.spar ?? SPAR_SET_0, pair: { n: 2, coop: w.pairCoop }, heal: healOf(w), skill: true, critOn: w.critOn, show: w.show, coop: w.coop } as never)} where world_id = ${W.guest}`;
   for (const [id, scope, tail] of [[PAL.flags.world, "world", "w"], [PAL.flags.room, "room", "r"], [PAL.flags.char, "char", "c"], [PAL.flags.never, "world", "z"]] as const)
     await sql`insert into app.w_flag_defs (id, world_id, name, scope) values (${id}, ${W.guest}, ${`${CANARY.flag}-${tail}`}, ${scope})`;
   await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${PAL.ending}, ${W.guest}, 'ending', '엔딩 하나', '엔딩 하나', ${sql.json({ body: "카드 글" } as never)})`;
@@ -176,7 +177,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, spar: k.spar, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -206,13 +207,14 @@ async function passTime(ms: number): Promise<void> {
 async function door(req: Req, room: string = R.open, one = true): Promise<Res> {
   const who = (char: string | null): Person => (char === null ? "member1" : (OWNER[char] ?? "co"));
   // 시계 보기는 참여자가(갈라진 새 방 · 하나가 떠난 방은 핀 없는 장소에 있을 수 있어서 — 볼 수 있는 GM이) · one = 하나가 그 방에 있나
-  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : req.t === "mut" && !req.gm ? as(who(req.me)) : as(req.t === "tick" && room === R.open && one ? "co" : "member1"));
+  const b = await (req.t === "press" || req.t === "answer" ? as(who(req.char)) : req.t === "spar" || (req.t === "mut" && !req.gm) ? as(who(req.me)) : as(req.t === "tick" && room === R.open && one ? "co" : "member1"));
   const r =
     req.t === "press" ? await b.call("w_press", room, ENTRY, req.char, req.day, key())
     : req.t === "answer" ? await b.call("w_answer", room, req.block, req.act, req.char, key())
     : req.t === "tick" ? await b.call("w_tick", room, key())
     : req.t === "end" ? await b.call("w_run_end", room, key())
     : req.t === "mut" ? await b.call("w_mut_fight", room, req.gm ? null : req.me, req.gm ? req.me : null, req.to, key())
+    : req.t === "spar" ? await b.call("w_spar", room, req.me, req.to, req.x, key())
     : await b.call("w_timer_stop", room, key());
   const body = r.body as { ok?: boolean; error?: string; reason?: string; data?: { settled?: boolean } };
   if (r.status !== 200 && body.error === "server") return { ok: false, why: `서버 오류(${r.status})` };
@@ -222,6 +224,7 @@ async function door(req: Req, room: string = R.open, one = true): Promise<Res> {
 
 type Rec = Record<string, unknown>;
 const sorted = <T,>(l: T[]): T[] => [...l].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+const betOf = (x: SparBet) => [x.i?.n ?? null, x.i?.c ?? 0, x.coin];
 /** 판의 모습에서 견줄 것(줄 · 흐름의 번호와 때는 빼고) */
 function digest(b: Board): Rec {
   const w = b.run?.wait;
@@ -230,10 +233,11 @@ function digest(b: Board): Rec {
     : w.t === "roll" ? { t: w.t, block: w.block, mode: w.mode, need: w.need, got: w.got.map((g) => [g.id, g.dice, g.total, g.res]), joined: w.joined }
     : w.t === "pick" || w.t === "send" ? { t: w.t, block: w.block }
     : w.t === "vote" ? { t: w.t, block: w.block, ids: w.ids, votes: w.votes, round: w.round, gm: w.gm, tied: w.tied, timed: w.ends !== null }
-    : w.t === "battle" ? { t: w.t, block: b.run?.entry === ENTRY ? w.block : "auto", round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null }
+    : w.t === "battle" ? { t: w.t, block: b.run?.entry === ENTRY ? w.block : "auto", round: w.round, foes: w.foes.map((f) => [f.id, f.n, f.hp, (f.ails ?? []).map((a) => [a.ail, a.n, a.left]), (f.fx ?? []).map((x) => [x.k, x.amt, x.left])]), used: [...(w.used ?? [])].sort(), taken: w.taken ?? {}, who: w.who, acts: Object.fromEntries(Object.entries(w.acts).map(([c, a]) => [c, a.t === "item" ? "item" : a])), out: w.out, paused: w.left !== null, ...(w.spar ? { spar: { dealt: w.spar.dealt, bets: Object.fromEntries(Object.entries(w.spar.bets).map(([c, x]) => [c, betOf(x)])), v: Object.fromEntries(Object.entries(w.spar.v ?? {}).map(([c, x]) => [c, x.hp, x.ails.map((a) => [a.ail, a.n, a.left]), x.fx.map((f) => [f.k, f.amt, f.left])])) } } : {}) }
     // 저절로 나타난 추적자의 블록 번호는 두 판이 달라요
     : w.t === "hunt" ? { t: w.t, tk: w.tk.id, need: w.need, got: w.got, out: w.out }
     : w.t === "mutask" ? { t: w.t, me: w.me, need: w.need, got: w.got, timed: w.ends !== null }
+    : w.t === "sparask" ? { t: w.t, me: w.me, to: w.to, real: w.real, max: w.max, bet: betOf(w.bet) }
     : { t: w.t, block: w.block, left: w.left, wrong: w.wrong, guessed: Object.keys(w.last).sort() };
   return {
     day: b.day, hunt: b.hunt,
@@ -244,7 +248,7 @@ function digest(b: Board): Rec {
     chars: b.chars.map((c) => [c.id, c.alive, c.busy]),
     // 그 방에 든 캐릭터의 것만(흐름이 [이동]으로 새 방에 가면 메모리 판은 떠난 방 사람의 한 벌도 들고 있어요 — W5-②)
     sheets: [...b.sheets.values()].filter((s) => b.chars.some((c) => c.id === s.id)).map((s) => ({
-      id: s.id, alive: s.alive, money: s.money, bars: s.bars, stats: s.stats,
+      id: s.id, alive: s.alive, money: s.money, dare: s.dareC ?? 0, held: sorted(Object.entries(s.held).map(([r, n]) => [s.bag.find((x) => x.id === r)?.item ?? "?", n])), bars: s.bars, stats: s.stats,
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left, f.uses ?? null])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
       know: [...(s.know ?? [])].sort(),
@@ -257,6 +261,15 @@ function digest(b: Board): Rec {
 }
 
 async function asRow(req: Req, item: string | undefined): Promise<Req> {
+  // 대련에 거는 물건(W8-③-나)도 같은 물건의 줄로
+  if (item !== undefined && (req.t === "spar" || (req.t === "answer" && req.act.t === "yes"))) {
+    const char = req.t === "spar" ? req.me : req.char;
+    const bet = req.t === "spar" ? req.x.bet : (req.act as { dare?: SparWant }).dare!;
+    const mine = await sql`select id, slot from app.w_inventory where character_id = ${char} and item_id = ${item} order by ord, id`;
+    const row = (mine.some((x) => x.id === bet.i!.row) ? bet.i!.row : mine.find((x) => x.slot === null)?.id) as string | undefined;
+    const to: SparWant = { ...bet, i: { row: row ?? bet.i!.row, c: bet.i!.c } };
+    return req.t === "spar" ? { ...req, x: { ...req.x, bet: to } } : { ...req, act: { ...req.act, dare: to } as never };
+  }
   if (item === undefined || req.t !== "answer" || req.act.t !== "battle" || req.act.a.t !== "item") return req;
   const [r] = await sql`select id from app.w_inventory where character_id = ${req.char} and item_id = ${item} and slot is null order by ord, id limit 1`;
   return r ? { ...req, act: { ...req.act, a: { ...req.act.a, row: r.id as string } } } : req;
@@ -291,7 +304,8 @@ async function one(seed: number): Promise<{ steps: number; seen: ReadonlySet<str
     const memRoom = sim.board.room;
     const oneIn = sim.board.chars.some((c) => c.id === P.one);
     // 놀다가 생긴 가방 줄의 번호는 두 판이 달라요 — 전투에서 쓰는 물건은 같은 물건의 줄로 바꿔 보내요(W8-①)
-    const rowItem = req.t === "answer" && req.act.t === "battle" && req.act.a.t === "item" ? sim.board.sheets.get(req.char ?? "")?.bag.find((x) => x.id === (req.act as { a: { row: string } }).a.row)?.item : undefined;
+    const betRow = req.t === "spar" ? req.x.bet.i?.row : req.t === "answer" && req.act.t === "yes" ? req.act.dare?.i?.row : undefined;
+    const rowItem = betRow !== undefined ? sim.board.sheets.get((req.t === "spar" ? req.me : req.t === "answer" ? req.char : null) ?? "")?.bag.find((x) => x.id === betRow)?.item : req.t === "answer" && req.act.t === "battle" && req.act.a.t === "item" ? sim.board.sheets.get(req.char ?? "")?.bag.find((x) => x.id === (req.act as { a: { row: string } }).a.row)?.item : undefined;
     const auto = sim.board.run && sim.board.run.entry !== ENTRY ? (sim.board.run.wait?.block ?? null) : null;
     const mem = sim.request(req, diceOf(rngOf(seed * 31 + steps)));
     _setRollForTests(diceOf(rngOf(seed * 31 + steps)));

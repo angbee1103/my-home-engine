@@ -9,6 +9,7 @@ import type { LetterSet } from "./letters";
 import type { CommSet } from "./comms";
 import type { CombatSet, HealOpt, HealSet } from "./battleSet";
 import type { PairSet } from "./pairs";
+import type { SparSet } from "./spars";
 import type { BattleView } from "./battleCard";
 import type { Amt } from "./engine/types";
 import type { ActKind } from "./engine/acts";
@@ -88,7 +89,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet; sparSet: SparSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   locked: boolean;
@@ -204,6 +205,7 @@ export type WorldFields = {
   combatSet: CombatSet;
   healSet: HealSet;
   pairSet: PairSet;
+  sparSet: SparSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
 export type MapFields = { linkOnly: boolean; start: string; nearOnly: boolean; pic?: { file: string } | null; pins?: Record<"normal" | "camp" | "danger", { c: string; s: PinShapeKey }> };

@@ -15,7 +15,9 @@ export type BattleAct =
   | { t: "skill"; id: string; to: string[]; foes: string[] }
   | { t: "coop"; id: string; with: string[]; to: string[]; foes: string[] }
   | { t: "heal"; k: BarKey; to: string; lv: number }
-  | { t: "flee" };
+  | { t: "flee" }
+  /** 항복 — 대련에서만(W8-③-나) */
+  | { t: "yield" };
 /** 결과 한 줄 — c: ok 좋은 일 · wn 나쁜 일 · pic = 쓴 스킬의 그림(시안 — 그 캐릭터의 주인이 넣은 것) */
 export type BLine = { t: string; c?: "ok" | "wn"; pic?: string };
 /** 카드의 상태이상 표시 — m 표시 글자 · n 이름 · lv 겹 */
@@ -28,8 +30,10 @@ export type BAil = { m: string; n: string; lv: number };
 export type BattleCard = {
   v: 1; t: "battle"; run: string; block: string; round: number; st: "wait" | "pause" | "done" | "over" | "void"; ends: string | null; left: number | null;
   foes: { id: string; n: string; pic: string | null; hp: number; max: number; atk: string; atkN: number; ails?: BAil[]; fx?: string[]; /** 적 자리에 선 캐릭터(변이 전투 — W8-②-나) · 변이 이름 · 같이 싸우는 펫 · 변이가 풀려 빠짐 · in = 그 캐릭터가 행동을 냄(무엇인지는 안 실려요) */ ch?: string; in?: true; mut?: string; pet?: { n: string; hp: number; max: number }; off?: true }[];
-  party: { id: string; n: string; st: "think" | "in" | "fled" | "dead" | "gone"; bars: { k: BarKey; n: string; v: number }[]; ails?: BAil[]; pet?: { n: string; hp: number; max: number }; /** 변이했으면 그 이름(W8-②-나) */ mut?: string }[];
+  party: { id: string; n: string; st: "think" | "in" | "fled" | "dead" | "gone"; bars: { k: BarKey; n: string; v: number }[]; ails?: BAil[]; pet?: { n: string; hp: number; max: number }; /** 변이했으면 그 이름(W8-②-나) */ mut?: string; /** 대련에서 준 피해(W8-③-나) */ dealt?: number }[];
   prev: BLine[]; res: BLine[]; end: "" | "win" | "lose" | "flee";
+  /** 대련이면(W8-③-나) — real 실제 상태 · max 턴 수(0 = 없음) · bets 두 사람이 건 것의 글 · win 끝났을 때 이긴 사람(무승부면 빈 글 · 진행 중이면 null). 적은 없고 party가 두 사람이에요 */
+  spar?: { real: boolean; max: number; bets: { n: string; t: string }[]; win: string | null };
 };
 /** 내 캐릭터 하나의 행동 줄 — items = null이면 전투 중 아이템을 끈 세계 */
 export type BattleMine = {
@@ -44,7 +48,7 @@ export type BattleMine = {
   coops: BattleCoop[];
   calls: BattleCall[];
   flee: { stat: string; sv: number; die: string; dc: number };
-  /** 변이한 캐릭터면 그 쪽에서 본 상대(적으로 고를 캐릭터들) · 물건을 쓸 사람(W8-②-나) */
+  /** 변이한 캐릭터 · 대련하는 사람이면 그 쪽에서 본 상대(적으로 고를 캐릭터들) · 물건을 쓸 사람(W8-②-나) */
   side?: { foes: { id: string; n: string }[]; who: { id: string; n: string }[] };
 };
 export type BattleSkill = { id: string; n: string; aims: number; back: boolean; mut?: true; foes: number; why: string | null; used: number; eff?: string; cnt?: string; cost?: string; pic?: string | null };
@@ -52,7 +56,7 @@ export type BattleSkill = { id: string; n: string; aims: number; back: boolean; 
 export type BattleCoop = BattleSkill & { ppl: "2" | "3"; near: string[]; links: [string, string][] };
 /** from = 먼저 낸 사람들의 이름 · with = 같이 쓰는 사람들(나는 빼고) */
 export type BattleCall = { id: string; n: string; from: string; with: string[] };
-export type BattleView = { card: string; block: string; round: number; paused: boolean; mine: BattleMine[]; foes: { id: string; n: string }[]; who: { id: string; n: string }[]; /** 이 방의 사망한 캐릭터(부활의 대상) */ downs: { id: string; n: string }[]; /** 이 방의 변이한 캐릭터(변이 풀기의 대상 — W8-②-나) */ muts?: { id: string; n: string }[] };
+export type BattleView = { card: string; block: string; round: number; paused: boolean; mine: BattleMine[]; foes: { id: string; n: string }[]; who: { id: string; n: string }[]; /** 이 방의 사망한 캐릭터(부활의 대상) */ downs: { id: string; n: string }[]; /** 이 방의 변이한 캐릭터(변이 풀기의 대상 — W8-②-나) */ muts?: { id: string; n: string }[]; /** 대련(W8-③-나) — 도주 대신 항복 · 회복은 나에게만 */ spar?: { real: boolean } };
 
 export const combatStats = (kit: Pick<Kit, "rules">) => ({ stat: (id: string) => statPick(kit.rules, id) });
 
@@ -71,10 +75,14 @@ export function readBattle(c: Raw): BattleCard {
     v: 1, t: "battle", run: str(c.run, 80), block: str(c.block, 80), round: Math.max(1, num(c.round)), st: one(c.st, ["wait", "pause", "done", "over", "void"] as const, "void"),
     ends: typeof c.ends === "string" ? c.ends : null, left: typeof c.left === "number" ? c.left : null,
     foes: objs(c.foes, 40).map((f) => ({ id: str(f.id, 20), n: str(f.n, 40), pic: typeof f.pic === "string" ? str(f.pic, 120) : null, hp: num(f.hp), max: Math.max(1, num(f.max)), atk: str(f.atk, 120), atkN: Math.max(1, num(f.atkN)), ...ails(f.ails), ...(Array.isArray(f.fx) && f.fx.length ? { fx: f.fx.slice(0, 30).map((t) => str(t, 80)).filter((t) => t) } : {}), ...(typeof f.ch === "string" ? { ch: str(f.ch, 80) } : {}), ...mutOf(f.mut), ...petOf(f.pet), ...(f.in === true ? { in: true as const } : {}), ...(f.off === true ? { off: true as const } : {}) })),
-    party: objs(c.party, 60).map((p) => ({ id: str(p.id, 80), n: str(p.n, 40), st: one(p.st, ["think", "in", "fled", "dead", "gone"] as const, "think"), bars: objs(p.bars, 3).filter((x) => (BARS as readonly unknown[]).includes(x.k)).map((x) => ({ k: x.k as BarKey, n: str(x.n, 12), v: num(x.v) })), ...ails(p.ails), ...petOf(p.pet), ...mutOf(p.mut) })),
-    prev: lines(c.prev), res: lines(c.res), end: one(c.end, ["", "win", "lose", "flee"] as const, ""),
+    party: objs(c.party, 60).map((p) => ({ id: str(p.id, 80), n: str(p.n, 40), st: one(p.st, ["think", "in", "fled", "dead", "gone"] as const, "think"), bars: objs(p.bars, 3).filter((x) => (BARS as readonly unknown[]).includes(x.k)).map((x) => ({ k: x.k as BarKey, n: str(x.n, 12), v: num(x.v) })), ...ails(p.ails), ...petOf(p.pet), ...mutOf(p.mut), ...(typeof p.dealt === "number" ? { dealt: num(p.dealt) } : {}) })),
+    prev: lines(c.prev), res: lines(c.res), end: one(c.end, ["", "win", "lose", "flee"] as const, ""), ...sparOf(c.spar),
   };
 }
+const sparOf = (x: unknown): Pick<BattleCard, "spar"> => {
+  const o = obj(x);
+  return o ? { spar: { real: o.real === true, max: Math.max(0, num(o.max)), bets: objs(o.bets, 2).map((b) => ({ n: str(b.n, 40), t: str(b.t, 120) })), win: typeof o.win === "string" ? str(o.win, 40) : null } } : {};
+};
 const mutOf = (x: unknown): { mut?: string } => (typeof x === "string" && x ? { mut: str(x, 24) } : {});
 const petOf = (x: unknown): { pet?: { n: string; hp: number; max: number } } => { const o = obj(x); return o ? { pet: { n: str(o.n, 40), hp: num(o.hp), max: Math.max(1, num(o.max)) } } : {}; };
 /** 화면이 보낸 행동의 모양 검사(되는 행동인지는 엔진이) */
@@ -108,7 +116,8 @@ export function readBattleAct(raw: unknown): BattleAct | null {
       return to && (BARS as readonly unknown[]).includes(o.k) && typeof o.lv === "number" && Number.isInteger(o.lv) && o.lv >= 0 && o.lv < 10 ? { t: "heal", k: o.k as BarKey, to, lv: o.lv } : null;
     }
     case "flee":
-      return { t: "flee" };
+    case "yield":
+      return { t: o.t };
     default:
       return null;
   }

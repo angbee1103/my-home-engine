@@ -74,7 +74,7 @@ export type SpeakerKind = (typeof SPEAKERS)[number];
  * 진입의 카드(★): 선택지 `choice` · 판정 `judge` · 얻기 `item`(W4-①②) · 투표 `vote` · 퍼즐 `puzzle` · 제한시간 `timer` · 엔딩 `ending` · 일차 `day` · 잠깐 멈춤 `pause`(W4-③ · D11-W4-3 5장) · MPC 창 `mpc`(W6-①) · 퀘스트 받음과 완료 `quest` · 게시판 `board`(W6-②) · 시설 `base` · GM 승인을 기다리는 부탁 `ask`(W7-②) · 편지 `letter` · 무전 `radio`(W7-③) · 뽑기 `gacha` · 스킬을 씀 `skill`(W7-⑤) · 전투 `battle` · 추적자 `hunt`(W8) · 변이 전투 신청 `mutask`(W8-②-나)
  */
 export const MSG_KINDS = ["chat", "acct", "sys", "dice"] as const;
-export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill", "battle", "hunt", "mutask"] as const;
+export const FLOW_KINDS = ["vote", "puzzle", "timer", "ending", "day", "pause", "send", "mpc", "quest", "board", "base", "ask", "letter", "radio", "gacha", "skill", "battle", "hunt", "mutask", "sparask"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
 /** 보이는 범위: 방 전체 / 고른 캐릭터에게만 / GM만 */
 export const MSG_SCOPES = ["room", "chars", "gm"] as const;

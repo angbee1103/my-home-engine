@@ -43,7 +43,7 @@ export const TT = {
   bagOf: (who: string) => `주기 · 교환 — ${who}의 가방`,
   bagNote: "말하는 캐릭터의 가방. 위에서 말할 캐릭터를 바꾸면 그 캐릭터의 가방으로 변경. 같은 방 캐릭터에게만 전달 가능.",
   bagEmpty: "가방 비어 있음.",
-  held: (n: number) => `교환 중 ${num(n)}`,
+  held: (n: number) => `잠김 ${num(n)}`,
   giveTitle: "건네주기",
   tradeTitle: "교환 신청",
   movable: (item: string, n: number) => `${item} · 움직일 수 있는 개수 ${num(n)}개`,
@@ -62,7 +62,7 @@ export const TT = {
   noOne: "이 방에 건네줄 캐릭터 없음",
   noOther: "이 방에 교환할 다른 사람의 캐릭터 없음",
   noGive: "양도 불가 물건.",
-  heldNote: (n: number) => `${num(n)}개는 교환 대기 중 — 잠김(쓰기 · 장착 · 주기 · 버리기 불가). 교환을 취소하거나 거절되면 해제.`,
+  heldNote: (n: number) => `${num(n)}개는 교환 대기 중이거나 대련에 건 것 — 잠김(쓰기 · 장착 · 주기 · 버리기 불가). 끝나거나 취소되면 해제.`,
   heldCancel: (to: string) => `${to}에게 건 교환 취소`,
 
   /* 수락 창 */

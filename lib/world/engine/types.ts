@@ -9,6 +9,7 @@ import type { GaugeDef, PetDef } from "../pets";
 import type { AilDef } from "../ailments";
 import type { MadDef, MadSet, ReachDef } from "../minds";
 import type { PairSet } from "../pairs";
+import type { SparSet } from "../spars";
 import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
 import type { GachaDef } from "../gacha";
@@ -111,11 +112,13 @@ export type FxRow = {
 export type ClaimRow = { id: string; item: string; grade: number | null; n: number; src: string; ord: number; /** 펫(W7-④ — item = 펫 종류의 번호 · 이미 펫이 있어서 맡아 둔 것) */ pet?: true };
 /**
  * 캐릭터 한 명의 놀이 상태 한 벌 — 엔진은 이것만 읽고 바꿔요.
- * held = 걸어 둔 교환이 잠근 개수(가방 줄의 번호 → 개수 · W3-②). 엔진은 바꾸지 않고 읽기만 해요(교환 표가 정해요)
+ * held = 걸어 둔 교환 · 대련에 건 것이 잠근 개수(가방 줄의 번호 → 개수 · W3-② · W8-③-나). 엔진은 읽기만 해요(교환 표가 정해요 · 대련은 engine/sparAsk.ts가 걸고 풀 때만)
  */
 export type Sheet = {
   id: string; name: string; alive: boolean; stats: Scores; traits: Scores; bars: Record<BarKey, number>; money: number; bag: BagRow[]; fx: FxRow[];
   held: Readonly<Record<string, number>>; claims: ClaimRow[];
+  /** 대련에 건 돈(W8-③-나) — money는 이만큼을 **뺀** 값이라 다른 데 쓸 수 없어요. 적을 때는 더해서 적어요(없으면 0) */
+  dareC?: number;
   /**
    * 행동 횟수(W5-③-가 · ./acts.ts) — used = 종류마다 쓴 수(없으면 0 · 남은 수 = 가득 − 쓴 수) · at = 마지막으로 채운 기준("r:2026-12-20" 실제 하루 / "d:5" 세계 일차).
    * 없으면 한 번도 안 쓴 것(가득)
@@ -231,6 +234,8 @@ export type Kit = {
   bond?: BondKit;
   /** 페어(W8-③-가 — 없거나 on이 아니면 시스템을 끈 것 · of = 캐릭터 → 맺은 페어들) */
   pair?: PairKit;
+  /** 대련의 설정(W8-③-나 — 켰나는 판의 sys.spar) */
+  spar?: SparSet;
   /** 협동 스킬을 쓰는 동안만 — 참여한 사람들의 스탯 합 · 가장 높은 값 · 참여한 사람 사이의 유대(이어진 것 가운데 가장 낮은 값 — D11-W8-3) */
   team?: { sum: (k: "stat" | "trait", id: string) => number; hi: (k: "stat" | "trait", id: string) => number; link: number };
   /** 상태이상(W8-①-나 — 없으면 이 세계를 모르는 것 · on이 아니면 시스템을 끈 것). get은 숨긴 것도 알아요(이미 걸린 사람은 끝까지) */

@@ -9,6 +9,7 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
+import { readWant } from "../../spars";
 import { readBattleAct, type BattleSkill, type BattleView } from "../../battleCard";
 import { UT } from "../../textBond";
 import { skillFace } from "../skills";
@@ -41,8 +42,10 @@ async function withSkillText(ctx: DoorCtx, x: Loaded2, bt: BattleView | null): P
 const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {
   locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
   no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
+  spar_off: "spar_off", spar_real: "spar_real", spar_dare: "spar_dare", spar_mut: "spar_mut", spar_day: "spar_day", spar_who: "spar_who", spar_gone: "spar_gone",
+  item_nogive: "item_nogive", item_held: "item_held", item_quest: "item_quest", no_money: "no_money", no_room: "no_room", to_full: "to_full",
 };
-const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(WHY[why]));
+export const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(WHY[why]));
 
 type As = { as: "gm" } | { as: "char"; id: string };
 /** 누구로 하나 — 캐릭터 번호면 그 방에 든 살아 있는 내 캐릭터(남의 캐릭터 = 없는 캐릭터) · 비우면 GM 쪽 */
@@ -176,8 +179,11 @@ function readAct(raw: unknown): Act | null {
     return a && typeof o.round === "number" && Number.isInteger(o.round) && o.round >= 1 ? { t: "battle", round: o.round, a } : null;
   }
   if (o.t === "pause") return typeof o.on === "boolean" ? { t: "pause", on: o.on } : null;
-  // 변이 전투의 [수락] · [거절](W8-②-나)
-  if (o.t === "yes") return typeof o.on === "boolean" ? { t: "yes", on: o.on } : null;
+  // 변이 전투 · 대련의 [수락] · [거절](W8-②-나 · W8-③-나 — 대련이면 거는 것도)
+  if (o.t === "yes") {
+    const dare = o.dare === undefined ? undefined : readWant(o.dare);
+    return typeof o.on === "boolean" && dare !== null ? { t: "yes", on: o.on, ...(dare ? { dare } : {}) } : null;
+  }
   return { t: o.t as "roll" | "join" | "drop" };
 }
 /** 기다리는 블록에 답하기 — block = 보고 있던 블록(그사이 지나갔으면 late) · char = 답하는 내 캐릭터(GM 쪽은 비움) */

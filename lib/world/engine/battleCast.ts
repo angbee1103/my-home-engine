@@ -10,6 +10,7 @@ import { amountOf, applyEffects, effectLater } from "./apply";
 import { aimAt, aimFits, effectsOf, foeAims, useItem as spend } from "./bag";
 import type { Block } from "./blocks";
 import { onChars } from "./mutBattle";
+import type { SparWait } from "./spar";
 import { bondLines, type BondChange } from "./bond";
 import { isFoe } from "./effects";
 import { foeRow, onFoes, type FoeRow } from "./foe";
@@ -24,7 +25,7 @@ import type { TrackerDef } from "../trackers";
 import { validEffect } from "./valid";
 
 /** left = 일시정지한 동안의 남은 시간(밀리초 · 도는 중이면 null) · out = 이 전투에서 빠진 사람(도주 · 사망 · 방을 떠남) */
-export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 이 라운드에 행동을 낸 차례(다시 고르면 맨 뒤로 — 협동 스킬의 "먼저 낸 사람" · W8-③-가) */ seq?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef; /** 변이 전투면 적 자리에 선 캐릭터(W8-②-나 — foes의 첫 줄이 그 거울이에요) · out = 빠진 까닭(free = 변이가 풀림) */ mut?: { id: string; out?: "fled" | "dead" | "gone" | "free" }; /** 변이한 캐릭터의 쪽에서 본 전투(저장하지 않아요 — mutBattle.ts sideOf) */ side?: true };
+export type BattleWait = { t: "battle"; block: string; card: string; round: number; foes: FoeRow[]; who: string[]; acts: Record<string, BattleAct>; out: Record<string, "fled" | "dead" | "gone">; ends: number | null; left: number | null; /** 앞 라운드의 결과(이 카드 맨 위에 그대로 — 카드를 고칠 때 다시 실어요) */ prev: BLine[]; /** 이번 전투에서 받은 피해 합 · 쓴 "전투당 1회" 스킬("캐릭터 스킬") — W8-①-나 앞에서 시작한 전투에는 없어요 */ taken?: Record<string, number>; used?: string[]; /** 이 라운드에 행동을 낸 차례(다시 고르면 맨 뒤로 — 협동 스킬의 "먼저 낸 사람" · W8-③-가) */ seq?: string[]; /** 추적자와의 전투면 그 추적자(나타난 때의 사본 — W8-②-가) */ tk?: TrackerDef; /** 변이 전투면 적 자리에 선 캐릭터(W8-②-나 — foes의 첫 줄이 그 거울이에요) · out = 빠진 까닭(free = 변이가 풀림) */ mut?: { id: string; out?: "fled" | "dead" | "gone" | "free" }; /** 변이한 캐릭터 · 대련하는 사람의 쪽에서 본 전투(저장하지 않아요 — mutBattle.ts sideOf · spar.ts sparSide) */ side?: true; /** 대련이면 그 몫(W8-③-나 — 적이 없고 who가 두 사람) */ spar?: SparWait };
 export type Blk = Extract<Block, { t: "battle" }>;
 
 export const nameOf = (b: Board, id: string) => b.chars.find((c) => c.id === id)?.name ?? b.sheets.get(id)?.name ?? "";
@@ -92,6 +93,8 @@ export const downs = (b: Board) => b.chars.filter((c) => c.owner !== null && b.s
 export function aimOk(b: Board, w: BattleWait, eff: readonly Effect[], id: string): boolean {
   const at = aimAt(eff);
   if (at === "live") return fighters(w).includes(id);
+  // 대련에서는 나에게만 — 남을 되살리거나 변이를 풀지 못해요(W8-③-나)
+  if (w.spar) return false;
   // 변이한 캐릭터는 남을 부활시키지 못해요(적 쪽이라 — W8-②-나)
   if (at === "down" && w.side) return false;
   return b.chars.some((c) => c.id === id && c.owner !== null) && aimFits(b.sheets.get(id), at);

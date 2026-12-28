@@ -4,6 +4,7 @@
  * 세계형 화면이 부르는 문(브라우저 쪽) — 코어의 자료의 문(lib/data/index.ts)과 같은 길(POST /api/door/…)이고, 세계 문만 따로 모아 둬요(떼어 낼 수 있게).
  * 쓰는 문은 부를 때마다 **요청 번호표**를 새로 만들어 맨 뒤에 붙여요 — 끊겨서 같은 요청이 두 번 닿아도 서버가 한 번만 해요(lib/world/server/once.ts).
  */
+import type { SparAskIn } from "./spars";
 import type { PairAct } from "./pairs";
 import { remote } from "@/lib/data/server/remote";
 import type { Result } from "@/lib/data/types";
@@ -142,6 +143,8 @@ export const w_act_view = remote<(room: string) => Promise<Result<ActFillView>>>
 export const w_track = remote<(room: string) => Promise<Result<TrackView>>>("w_track");
 /** 변이 전투 열기(W8-②-나) — char = 변이한 내 캐릭터 · 비우면 GM 쪽이 who를 골라 바로 시작 */
 export const w_mut_fight = write<[string, string | null, string | null, string[]], RunDone>("w_mut_fight");
+/** 대련 신청(W8-③-나) — 방 · 내 캐릭터 · 상대 · 어떻게(가상 체력 / 실제 상태 · 턴 수 · 거는 것) */
+export const w_spar = write<[string, string, string, SparAskIn], RunDone>("w_spar");
 export const w_track_stop = write<[string, boolean], { off: boolean }>("w_track_stop");
 /** MPC 창 · 상점 · 선물(W6-①) — 방 · MPC · 내 캐릭터. 사기 = 아이템 번호 · 개수 / 팔기 · 선물 = 가방 줄 번호 */
 export const w_mpc = remote<(room: string, mpc: string, char: string | null) => Promise<Result<MpcView>>>("w_mpc");

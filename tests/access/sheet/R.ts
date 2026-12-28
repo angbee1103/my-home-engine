@@ -96,4 +96,7 @@ export const R: Line[] = [
   // ── W8-③-가 페어 · 협동 스킬(D11-W8-3) — 해 보는 일은 tests/db/world-pair.test.ts ──
   { id: "R53", who: ["co", "co2"], seat: "in_room", action: "w_pair", target: "char:페어 수락이 겹침", via: ["api"], expect: "ok", say: "한 칸 남은 사람에게 온 페어 신청 둘을 동시에 수락 · 수락과 신청 취소가 겹침 — 하나만", since: "W8-3" },
   { id: "R54", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:협동 스킬의 마지막 제출", via: ["api"], expect: "ok", say: "협동 스킬의 마지막 제출을 두 기기에서 동시에 · 같은 번호표로 두 번 — 효과 · 비용 · 횟수는 한 번만", since: "W8-3" },
+  // ── W8-③-나 대련(D11-W8-3) — 해 보는 일은 tests/db/world-spar.test.ts ──
+  { id: "R55", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "run:대련의 수락과 취소", via: ["api"], expect: "ok", say: "대련의 수락과 신청 취소가 겹침 · 수락을 두 기기에서 동시에 — 하나만 · 걸린 것은 시작했거나 풀렸거나", since: "W8-3b" },
+  { id: "R56", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "item:대련의 끝과 걸린 물건", via: ["api"], expect: "ok", say: "대련의 끝과 걸린 물건 쓰기가 다른 방에서 겹침 — 정산은 한 번 · 물건은 한 곳에만", since: "W8-3b" },
 ];

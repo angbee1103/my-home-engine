@@ -20,6 +20,8 @@ import { liveFresh, syncPets } from "../engine/lively";
 import { readPet } from "../pets";
 import { combatSetOf, healSetOf } from "../battleSet";
 import { pairSetOf } from "../pairs";
+import { sparSetOf } from "../spars";
+import { BAG } from "../limits";
 import { GUN_EQ } from "../bag";
 import { enemiesOf, saveBody } from "./battle";
 import { ailDefs, ailKit, ailRow, saveAils, seenOf } from "./ails";
@@ -147,6 +149,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
       // 페어(W8-③-가) — 맺은 줄은 캐릭터를 실을 때(loadSheets) 채워요
       pair: { on: sys.pair, set: pairSetOf(raw), of: new Map() },
+      spar: sparSetOf(raw), // 대련(W8-③-나)
       gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       ails: ailKit(ails, sys.ailment, seen),
       // 변이 · 광기 · 수치 도달(W8-②-나)
@@ -172,6 +175,8 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select id, character_id, item_id, grade, n, src, ord, pet from app.w_claims where character_id = any(${list}) order by ord, id`,
     // 걸어 둔 교환이 잠근 개수(가방 줄마다 — 기다리는 교환만 줄이 있어요)
     tx`select from_char, row_id, sum(n)::int as n from app.w_trades where from_char = any(${list}) group by from_char, row_id`,
+    // 대련에 건 것(W8-③-나 — 물건은 교환과 같이 잠긴 개수로 · 돈은 가진 돈에서 빼고 따로)
+    tx`select character_id, k, row_id, sum(n)::int as n from app.w_spar_offers where character_id = any(${list}) group by character_id, k, row_id`,
     // 호감도(W6-① — 캐릭터 × MPC)
     tx`select character_id, mpc_id, n from app.w_favor where character_id = any(${list})`,
     // 퀘스트(W6-② — 캐릭터 × 퀘스트 · 받은 초대까지)
@@ -190,17 +195,20 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     // 걸린 상태이상(W8-①-나)
     tx`select character_id, ail_id, n, left_n, until_at, tick_at, auto_at, ord from app.w_char_ails where character_id = any(${list}) order by ord, ail_id`,
   ]);
-  const [chars, states, bags, fxs, claims, held, favors, qs, known, jobs, plots, pets, bonds, pairs, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, trades, dares, favors, qs, known, jobs, plots, pets, bonds, pairs, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[], Raw[]];
   for (const p of pairs)
     for (const [x, y] of [[p.a, p.b], [p.b, p.a]] as [string, string][]) w.kit.pair!.of.set(x, new Set([...(w.kit.pair!.of.get(x) ?? []), y]));
+  const held = [...trades.map((t) => ({ id: t.from_char as string, row: t.row_id as string, n: Number(t.n) })), ...dares.filter((d) => d.k === "item").map((d) => ({ id: d.character_id as string, row: d.row_id as string, n: Number(d.n) }))];
   const before = new Map<string, Sheet>();
   for (const c of chars) {
     const id = c.id as string;
     const s = states.find((x) => x.character_id === id);
+    const money = Number(s?.money ?? 0);
+    const dareC = Math.min(money, dares.filter((d) => d.k === "coin" && d.character_id === id).reduce((a, d) => a + Number(d.n), 0));
     const bars = s ? { hp: Number(s.hp), pol: Number(s.pol), men: Number(s.men) } : bars0(w.rules);
     before.set(id, {
       id, name: c.name as string, alive: c.owner_id !== null && (c.body as CharBody) !== "dead", stats: statsOf(c.stats, w.rules), traits: traitsOf(c.traits, w.rules),
-      bars, mut: mutOf(s?.mut), mads: madsIn(s?.mads), met: metIn(s?.met), chk: chkIn(s?.bars_at, bars), money: Number(s?.money ?? 0),
+      bars, mut: mutOf(s?.mut), mads: madsIn(s?.mads), met: metIn(s?.met), chk: chkIn(s?.bars_at, bars), money: money - dareC, ...(dareC ? { dareC } : {}),
       bag: bags.filter((b) => b.character_id === id).map((b): BagRow => ({
         id: b.id as string, item: b.item_id as string, grade: num(b.grade), n: Number(b.n), left: num(b.left_n), until: ms(b.until_at), slot: (b.slot as string | null) ?? null, at: Number(b.slot_at), ord: Number(b.ord),
       })),
@@ -210,7 +218,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
         left: num(f.left_n), until: ms(f.until_at), uses: num(f.uses_n), day: num(f.day_n), ord: Number(f.ord),
       })),
       claims: claims.filter((c) => c.character_id === id).map((c): ClaimRow => ({ id: c.id as string, item: c.item_id as string, grade: num(c.grade), n: Number(c.n), src: c.src as string, ord: Number(c.ord), ...(c.pet === true ? { pet: true as const } : {}) })),
-      held: Object.fromEntries(held.filter((h) => h.from_char === id).map((h) => [h.row_id as string, Number(h.n)])),
+      held: held.filter((h) => h.id === id).reduce<Record<string, number>>((a, h) => ({ ...a, [h.row]: (a[h.row] ?? 0) + h.n }), {}),
       acts: { used: usedOf(s?.acts), at: typeof s?.acts_at === "string" ? s.acts_at : "" },
       pat: patOf(s?.place_at),
       favor: Object.fromEntries(favors.filter((f) => f.character_id === id).map((f) => [f.mpc_id as string, clampFavor(Number(f.n))])),
@@ -312,6 +320,8 @@ function patOf(v: unknown): Sheet["pat"] {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const at = (v: number | null) => (v === null ? null : new Date(v));
 
+/** 적을 돈 — 대련에 건 만큼도 지갑에 그대로 있어요(W8-③-나) */
+const cash = (s: Sheet): number => Math.min(BAG.moneyMax, s.money + (s.dareC ?? 0));
 /** 바뀐 것만 적어요. 장비칸은 "한 칸에 하나"가 DB에 잠겨 있어서 지우기 → 벗기기 → 넣기의 차례로 */
 export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<string, Sheet>, after: ReadonlyMap<string, Sheet>, now: Date): Promise<string[]> {
   const moved: string[] = [];
@@ -320,14 +330,14 @@ export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<stri
     const was = before.get(id);
     if (was === s) continue;
     moved.push(id);
-    if (!was || !same(was.bars, s.bars) || was.money !== s.money || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "") || bodyMoved(was, s)) {
+    if (!was || !same(was.bars, s.bars) || cash(was) !== cash(s) || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "") || bodyMoved(was, s)) {
       const acts = s.acts?.used ?? {};
       const actsAt = s.acts?.at || null;
       const pat = s.pat ?? null;
       const bd = bodyCols(s);
       await tx`
         insert into app.w_char_state (character_id, world_id, hp, pol, men, money, acts, acts_at, place_at, gauges, gauge_say, ail_say, mut, mads, met, bars_at, updated_at)
-        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${s.money}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${s.asay ?? ""}, ${bd.mut ? tx.json(bd.mut as never) : null}, ${tx.json(bd.mads as never)}, ${tx.json(bd.met as never)}, ${bd.at ? tx.json(bd.at as never) : null}, ${now}::timestamptz)
+        values (${id}, ${world}, ${s.bars.hp}, ${s.bars.pol}, ${s.bars.men}, ${cash(s)}, ${tx.json(acts)}, ${actsAt}, ${pat === null ? null : tx.json(pat)}, ${tx.json((s.gauges ?? {}) as never)}, ${s.gsay ?? ""}, ${s.asay ?? ""}, ${bd.mut ? tx.json(bd.mut as never) : null}, ${tx.json(bd.mads as never)}, ${tx.json(bd.met as never)}, ${bd.at ? tx.json(bd.at as never) : null}, ${now}::timestamptz)
         on conflict (character_id) do update set hp = excluded.hp, pol = excluded.pol, men = excluded.men, money = excluded.money,
           acts = excluded.acts, acts_at = excluded.acts_at, place_at = excluded.place_at, gauges = excluded.gauges, gauge_say = excluded.gauge_say, ail_say = excluded.ail_say,
           mut = excluded.mut, mads = excluded.mads, met = excluded.met, bars_at = excluded.bars_at, updated_at = excluded.updated_at`;
@@ -489,6 +499,7 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   // 유대 · 뽑기 천장(W7-⑤) — 상대의 값도 같은 줄이라 같이 사라져요 · 고정해 둔 목록에서도 빼요
   await tx`delete from app.w_bonds where a = any(${[...ids]}) or b = any(${[...ids]})`;
   await tx`delete from app.w_pairs where a = any(${[...ids]}) or b = any(${[...ids]})`; // 페어 · 기다리는 신청(W8-③-가)
+  await tx`delete from app.w_spar_offers where character_id = any(${[...ids]})`; // 대련에 건 것(W8-③-나)
   await tx`delete from app.w_gacha_pity where character_id = any(${[...ids]})`;
   await tx`update app.w_prefs set bond_pins = bond_pins - ${[...ids]}::text[] where bond_pins ?| ${[...ids]}::text[]`;
   // 편지 · 훈련 기록(W7-③) — 오는 중이던 편지의 물건은 보낸 사람에게

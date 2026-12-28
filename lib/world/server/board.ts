@@ -12,6 +12,8 @@ import { TT } from "../textTime";
 import type { Timer } from "../engine/flow";
 import { reap } from "../engine/death";
 import { meetKey } from "../engine/battle";
+import { betsOf, sparKey } from "../engine/sparAsk";
+import { todayOf } from "../engine/questBlock";
 import { readFlow } from "../flowCards";
 import { FLOW, ROOM_LIMITS } from "../limits";
 import { placesById } from "./places";
@@ -53,6 +55,8 @@ import { opensWorldPlace, unlockLines, worldUnlocks } from "./unlock";
 export type Loaded2 = {
   r: RoomLock; l: Loaded; b: Board; entries: Entry[]; rules: Raw; /** 실을 때의 일차(일차 +1을 조건부로 적어요 — R7) */ day0: number;
   /** 실을 때 켜져 있던 플래그 열쇠(해금 알림 줄은 새로 켜진 것만 — W5-②) */ on0: Set<string>;
+  /** 실을 때 대련에 걸린 것이 있었나(적을 때 잠금 표를 다시 써요 — W8-③-나) */
+  bets0: boolean;
 };
 
 /** 방을 잠가요 — notice = 그 흐름에 "모든 대화방 공지"가 있음(세계의 열린 방을 번호 차례로 모두 먼저) */
@@ -218,6 +222,8 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const keys = [...keysFor(entries, blocks, ids, r.id, now.getTime(), day, l.w.kit.dayH), ...foeIds.flatMap((e) => ids.map((c) => meetKey(e, c))), ...(extra.counts?.(l) ?? []),
     // 전투에서 쓰는 스킬의 횟수(하루 · 세계당 — W8-①-나)
     ...(runNow?.wait?.t === "battle" || foeIds.length ? ids.flatMap((c) => [...(l.w.kit.skills?.(c) ?? []), ...(l.w.kit.bond?.on ? l.w.kit.bond.coops : [])].flatMap((d) => skillKey(d, c, l.w.kit) ?? [])) : [])];
+  // 대련의 하루 횟수(W8-③-나) — 정한 세계에서만
+  if (l.w.sys.spar && l.w.kit.spar!.day) keys.push(...ids.map((c) => sparKey(c, todayOf({ day }, l.w.kit))));
   const counts = new Map(((await tx`select k, n from app.w_counters where world_id = ${world} and k = any(${keys})`) as unknown as Raw[]).map((x) => [x.k as string, Number(x.n)]));
   // 시간대 · 장소 효과(W5-③-가) — 방의 시간대(시간대 수보다 크면 첫 시간대) · 이 방이 "지금 있는 방"인 캐릭터에게 머무는 동안 효과 · 실제 N시간마다(볼 때 계산)
   const dayRules = readDayRules(rules);
@@ -238,7 +244,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   // 퀘스트의 "장소 가기"(W6-②) — 이 방이 "지금 있는 방"인 캐릭터는 이 장소에 와 있어요(방 만들기 · 방에 넣기 · 내보내기로 온 것도 여기서 채워져요)
   for (const c of here) if (chars.some((x) => x.id === c && x.alive)) placeSeen(b, l.w.kit, c); // 사망한 캐릭터는 방과 같이 옮겨져도 "가 본 것"이 아니에요(W8-①)
   if (hourLine) b.out.lines.push({ id: l.w.kit.id(), room: r.id, kind: "sys", scope: "room", to: [], by: null, name: "", text: hourLine });
-  return { r, l, b, entries, rules, day0: day, on0: new Set(on) };
+  return { r, l, b, entries, rules, day0: day, on0: new Set(on), bets0: betsOf(runNow).length > 0 };
 }
 
 /** 이 방이 "지금 있는 방"인 캐릭터(지금 있는 방을 모르면 이 방으로 — D11 6장) */
@@ -429,6 +435,15 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
         on conflict (room_id) do update set id = excluded.id, entry_id = excluded.entry_id, presser = excluded.presser, created_at = case when app.w_runs.id = excluded.id then app.w_runs.created_at else excluded.created_at end, warn_at = case when app.w_runs.deadline is not distinct from excluded.deadline then app.w_runs.warn_at else excluded.warn_at end, bound = excluded.bound, data = excluded.data, deadline = excluded.deadline, updated_at = excluded.updated_at`;
     }
   }
+  // 대련에 걸린 것의 잠금(W8-③-나) — 도는 흐름의 거울이라 바뀔 때마다 통째로 다시 써요. 흐름의 줄이 지워지면 저절로 같이 지워져요
+  const bets = betsOf(b.run);
+  if (b.out.runChanged && (x.bets0 || bets.length)) {
+    await tx`delete from app.w_spar_offers where room_id = ${b.room}`;
+    for (const { char, bet } of bets) {
+      if (bet.i) await tx`insert into app.w_spar_offers (world_id, room_id, character_id, k, row_id, n, created_at) select ${world}, ${b.room}, ${char}, 'item', i.id, ${bet.i.c}, ${now}::timestamptz from app.w_inventory i where i.id = ${bet.i.row} and i.character_id = ${char}`;
+      if (bet.coin) await tx`insert into app.w_spar_offers (world_id, room_id, character_id, k, n, created_at) values (${world}, ${b.room}, ${char}, 'coin', ${bet.coin}, ${now}::timestamptz)`;
+    }
+  }
   // 캐릭터의 지금 있는 방(W5-① — 진입을 누른 방 · 옮겨 간 방)
   for (const [char, room] of [...b.out.at].sort(([a], [c]) => (a < c ? -1 : 1))) await tx`update app.w_char_state set at_room = ${room} where character_id = ${char}`;
   // 편지 · 훈련과 교육의 기록(W7-③) · 다음 시간대를 기다리던 편지의 도착(방의 시간대가 바뀜 · 일차가 넘어감) → 도착했으면 바로 알려요
@@ -553,12 +568,20 @@ export async function voidRuns(tx: Tx, at: { room?: string; chars?: readonly str
     const run = row.data as Run;
     if (run.wait?.card) {
       const [m] = (await tx`select kind, card, body from app.w_messages where id = ${run.wait.card}`) as unknown as Raw[];
-      const card = m ? (m.kind === "vote" || m.kind === "puzzle" || m.kind === "send" || m.kind === "battle" || m.kind === "hunt" ? readFlow(m.kind as string, m.card) : (readChoice(m.card) ?? readJudge(m.card) ?? readGive(m.card))) : null;
+      const card = m ? (m.kind === "vote" || m.kind === "puzzle" || m.kind === "send" || m.kind === "battle" || m.kind === "hunt" || m.kind === "mutask" || m.kind === "sparask" ? readFlow(m.kind as string, m.card) : (readChoice(m.card) ?? readJudge(m.card) ?? readGive(m.card))) : null;
       if (card) await changeLine(tx, row.room_id as string, run.wait.card, now, { t: "run", card: { ...card, st: "void" } as typeof card, text: m!.body as string });
     }
+    // 대련이면 신청 카드도(W8-③-나) — 걸린 것의 잠금은 흐름의 줄과 같이 사라져요
+    if (run.wait?.t === "battle" && run.wait.spar) await voidAskCard(tx, row.room_id as string, run.wait.spar.ask.card, now);
     await tx`delete from app.w_runs where room_id = ${row.room_id as string}`;
   }
   return rows.length;
+}
+
+async function voidAskCard(tx: Tx, room: string, id: string, now: Date): Promise<void> {
+  const [m] = (await tx`select card, body from app.w_messages where id = ${id} and room_id = ${room}`) as unknown as Raw[];
+  const card = m ? readFlow("sparask", m.card) : null;
+  if (card?.t === "sparask") await changeLine(tx, room, id, now, { t: "run", card: { ...card, st: "void" }, text: m!.body as string });
 }
 
 /**

@@ -425,4 +425,6 @@ export const TRACK = { name: 20, text: 80, pct: { min: 1, max: 100 }, pct0: 10, 
 /** 회복 — dice = 단계 수(1 ~ 5) · list = 단계마다 고르는 주사위(시안 World-Set) */
 /** 페어(W8-③-가) — n = 한 사람의 페어 수(세계 설정) · n0 = 처음 값 */
 export const PAIR = { n: { min: 1, max: 3 }, n0: 2 } as const;
+/** 대련(W8-③-나 · 시안 World-Battle "대련 신청" · D11-W8-3) — max(max0) = 턴 수(0 = 없음) · coin = 돈을 거는 눈금 · memo = 설명 글 · hp = 가상 체력의 처음 값 · day = 하루 횟수(0 = 무제한) · actN = 쓰는 행동 횟수 · bond = 오르는 유대(0 = 안 오름) */
+export const SPAR = { max: { min: 0, max: 10 }, max0: 3, coin: 5, memo: 80, hp: 100, day: { min: 0, max: 20 }, actN: { min: 1, max: 10 }, bond: { min: 0, max: 20 } } as const;
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;

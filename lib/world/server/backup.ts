@@ -97,7 +97,7 @@ export const cleanRoomRow = (r: Raw): Raw => ({ ...r, name: roomName(r.name) });
  * 이 홈이 만든 백업 — 다른 칸은 그대로 믿고, 기다리던 카드만 끝난 모습으로(걸려 있던 교환 · 승인 부탁(W7-②) · 도는 흐름 · 제한시간은 백업에 없어요).
  * 흐름 블록의 카드(투표 · 퍼즐 · 제한시간 — W4-③)도 같이: 빠져 있어서, 되돌린 뒤에 누를 수 없는 투표 · 퍼즐 카드와 "도는 중"인 제한시간 카드가 열린 채 남았어요(D11-review-4 3장 ⑨)
  */
-const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask", "battle", "hunt", "mutask"];
+const WAITING_CARDS: readonly unknown[] = ["choice", "judge", "item", "vote", "puzzle", "timer", "send", "ask", "battle", "hunt", "mutask", "sparask"];
 export const voidWaiting = (r: Raw): Raw =>
   r.deleted_at ? r : r.kind === "trade" ? { ...r, card: restTrade(r.card) } : WAITING_CARDS.includes(r.kind) ? { ...r, card: cleanRunCard(r.kind, r.card) } : r;
 export const cleanMsgRow = (r: Raw): Raw => ({

@@ -186,7 +186,7 @@ export function mutTurn(r: Round, kit0: Kit, w: BattleWait, dc: { stat: string; 
       add(got.text, "ok");
       for (const t of bondLines(bondHeal(b.sheets, kit, id, got.changes), (c) => nameOf(b, c), kit)) add(t, "ok");
     }
-  } else if (a.t !== "coop") strike(x, id, a); // 협동 스킬은 혼자라 낼 수 없어요(coop.ts가 막아요)
+  } else if (a.t === "hit" || a.t === "gun") strike(x, id, a); // 협동 스킬은 혼자라 낼 수 없어요(coop.ts가 막아요)
   // 쓴 "전투당 1회" 스킬은 진짜 기다림에
   if (side.used !== w.used) w.used = side.used;
   petTurn(x, id, a.t === "hit" || a.t === "gun" ? a.foe : a.t === "skill" || a.t === "item" ? (a.foes?.[0] ?? null) : null);

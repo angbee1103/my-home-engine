@@ -12,6 +12,7 @@ import type { EnemyDef } from "../enemies";
 import { BATTLE } from "../limits";
 import { dieOf, dieText } from "../rollRules";
 import { FT, dmgMax, dmgText } from "../textBattle";
+import { SPT } from "../textSpar";
 import { amountOf } from "./apply";
 import { effectsOf } from "./bag";
 import { foeAtk, foeSum, hurtFoe, type FoeRow } from "./foe";
@@ -25,7 +26,7 @@ import type { Amt, FxRow, Kit, Sheet } from "./types";
 
 export type Add = (t: string, c?: BLine["c"]) => void;
 /** 한 라운드의 판 — hits = 맞은 횟수(캐릭터 번호 · 펫은 "pet:주인") · got = 적마다 준 피해(반격) · back = 이 라운드에 부활한 사람(다음 라운드부터) · casts = 이 라운드에 쓴 스킬의 카드(결과 카드 앞에 차례로) */
-export type Round = { b: Board; kit: Kit; foes: FoeRow[]; full: boolean; add: Add; hits: Map<string, number>; got: Map<string, Map<string, number>>; back: Set<string>; casts: SkillCard[]; taken: Record<string, number>; put: (id: string, s: Sheet) => void; name: (id: string) => string; fighters: () => string[]; /** 안 내서 그대로 받는 사람 */ late?: ReadonlySet<string>; /** 때리는 쪽이 변이한 캐릭터일 때 상대가 보는 적 번호(반격이 돌아갈 곳) — W8-②-나 */ as?: string };
+export type Round = { b: Board; kit: Kit; foes: FoeRow[]; full: boolean; add: Add; hits: Map<string, number>; got: Map<string, Map<string, number>>; back: Set<string>; casts: SkillCard[]; taken: Record<string, number>; put: (id: string, s: Sheet) => void; name: (id: string) => string; fighters: () => string[]; /** 안 내서 그대로 받는 사람 */ late?: ReadonlySet<string>; /** 때리는 쪽이 변이한 캐릭터일 때 상대가 보는 적 번호(반격이 돌아갈 곳) — W8-②-나 · 대련이면 때리는 사람의 번호 */ as?: string; /** 대련(W8-③-나) — 총도 상대의 방어를 지나고 · 줄에 방어 셈까지 적어요 */ duel?: true };
 
 export const aliveFoes = (list: readonly FoeRow[]): FoeRow[] => list.filter((f) => f.hp > 0 && !f.off);
 export const targetFoe = (list: readonly FoeRow[], kit: Kit, id: string | null): FoeRow => { const l = aliveFoes(list); return l.find((f) => f.id === id) ?? l[kit.roll(1, l.length) - 1]!; };
@@ -55,15 +56,16 @@ function took(r: Pick<Round, "taken" | "got">, id: string, by: string | null, dm
   r.got.set(id, m.set(by, (m.get(by) ?? 0) + dmg));
 }
 /** 공격이 들어가요 — 적이면 foe.ts의 셈, 캐릭터면(변이 전투) 맞는 쪽의 셈 그대로(회피 → 방어값 → 받는 피해 줄이기) */
-function hurt(r: Cut, f: FoeRow, v: number, by: string): { dmg: number; miss: boolean } {
-  if (!f.ch) return hurtFoe(f, v, r.kit);
+function hurt(r: Cut, f: FoeRow, v: number, by: string): { dmg: number; miss: boolean; def: string; cut: number } {
+  if (!f.ch) return { ...hurtFoe(f, v, r.kit), def: "", cut: 0 };
   const got = takeBlow(r.b.sheets.get(f.ch)!, v, r.kit, bareOf(r, f.ch));
-  if (got.miss) return { dmg: 0, miss: true };
+  if (got.miss) return { dmg: 0, miss: true, def: "", cut: 0 };
   if (got.dmg) r.put(f.ch, got.s);
   f.hp = got.s.bars.hp;
   took(r, f.ch, r.as ?? by, got.dmg);
-  return { dmg: got.dmg, miss: false };
+  return { dmg: got.dmg, miss: false, def: got.def, cut: got.cut };
 }
+const cutTag = (p: number): string => (p ? ` · ${FT.line.cutBy(p)}` : "");
 const bareOf = (r: Pick<Round, "late" | "kit">, id: string): boolean => r.late?.has(id) === true && r.kit.fight!.set.miss === "hit";
 /** 때릴 적 — 상대가 캐릭터들이면(변이한 캐릭터의 차례) 도발과 대신 맞기를 먼저 봐요. 한 사람이 한 라운드에 맞는 끝을 넘은 쪽은 빠져요(아무도 없으면 null) */
 function aim(r: Round, want: string | null): FoeRow | null {
@@ -97,6 +99,10 @@ export function strike(r: Round, id: string, a: Extract<BattleAct, { t: "hit" | 
     if (!got) {
       // 탄환이 없음(그사이 없어진 것도) — 총 자체의 피해로 타격
       const dmg = rollAmt(gun.gun!.hit, kit);
+      if (r.duel) {
+        const x = hurt(r, f, dmg, id);
+        return add(x.miss ? FT.foe.dodge(f.n, n) : `${SPT.line.gun(n, f.n, gun.n, SPT.line.strike, `피해 ${calcOf(gun.gun!.hit, dmg)}`, x.def, x.dmg, f.hp, full, "")}${cutTag(x.cut)}`);
+      }
       down(dmg);
       add(FT.line.strike(n, f.n, gun.n, calcOf(gun.gun!.hit, dmg), dmg, f.hp, f.d.hp, full));
       return downLine(r, f);
@@ -110,6 +116,11 @@ export function strike(r: Round, id: string, a: Extract<BattleAct, { t: "hit" | 
     if (aim !== null && aim <= R.fumLo) return add(FT.line.miss(n, f.n, gun.n, got.it.n, left), "wn");
     const best = aim !== null && aim >= R.critHi;
     const dmg = best ? dmgMax(got.it.ammo!.dmg) : rollAmt(got.it.ammo!.dmg, kit);
+    if (r.duel) {
+      const x = hurt(r, f, dmg, id);
+      const more = SPT.line.left(got.it.n, left);
+      return add(x.miss ? `${FT.foe.dodge(f.n, n)}${more}` : `${SPT.line.gun(n, f.n, gun.n, SPT.line.shot, best ? `${FT.line.best} ${dmg}` : `피해 ${calcOf(got.it.ammo!.dmg, dmg)}`, x.def, x.dmg, f.hp, full, more)}${cutTag(x.cut)}`, best ? "ok" : undefined);
+    }
     down(dmg);
     add(FT.line.shot(n, f.n, gun.n, best ? FT.line.best : full ? calcOf(got.it.ammo!.dmg, dmg) : dmgText(got.it.ammo!.dmg), dmg, f.hp, f.d.hp, got.it.n, left), best ? "ok" : undefined);
     return downLine(r, f);
@@ -128,6 +139,7 @@ export function strike(r: Round, id: string, a: Extract<BattleAct, { t: "hit" | 
     const hit = blow(r, id, to.d);
     const got = hurt(r, to, hit.v, id);
     if (got.miss) add(FT.foe.dodge(to.n, n));
+    else if (r.duel) add(`${SPT.line.hit(n, to.n, hit.t, hit.v, got.def, got.dmg, to.hp, full)}${cutTag(got.cut)}${hit.tags.map((t) => ` · ${t}`).join("")}`, hit.crit ? "ok" : undefined);
     else add(`${FT.line.hit(n, to.n, hit.t, got.dmg, to.hp, to.d.hp, full)}${[...hit.tags, ...(got.dmg < hit.v ? [FT.foe.cut(hit.v - got.dmg)] : [])].map((t) => ` · ${t}`).join("")}`, hit.crit ? "ok" : undefined);
     downLine(r, to);
   }
