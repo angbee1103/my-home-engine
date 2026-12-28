@@ -13,3 +13,5 @@
 - 엔진은 시계(`Date.now`) · 주사위(`Math.random`)를 직접 부르지 않고 바깥에서 받아요. 그래서 같은 흐름이 메모리와 DB에서 같은 답을 내는지 견줄 수 있어요.
 - 무작위 조합 시험이 도는 곳: `tests/unit/world-fuzz.test.ts`(메모리 · 씨앗 300 — `npm run check`) · `tests/db/world-fuzz.test.ts`(같은 씨앗을 진짜 DB의 문과 견줌 · 씨앗 12 — `npm run test:db` · 이 쪽은 [이동]이 없는 장소를 가리켜 방을 안 갈라요) · 긴 판은 `npm run test:fuzz`.
   떨어지면 씨앗과 가장 짧게 줄인 흐름이 찍혀요 → 그 흐름을 고정 시험(`tests/unit/world-review4.test.ts`처럼)으로 옮겨요.
+- 진짜 DB와 견주는 시험이 더 하는 것(8단계 뒤 검토 · `design/D11-review-8` 2장): **짝수 씨앗**은 방의 사람도 바꿔요(GM이 진짜 방 문으로 한 명을 뺌 · 진짜 부활 버튼 — 메모리 판의 흉내 `Sim.leave` · `reviveBtn`과 서버의 길이 같은 답인지) ·
+  **3의 배수 씨앗**은 요청을 가끔 번호표만 달리 두 번 같은 순간에 보내요(두 기기에서 동시에 — 메모리 판에 두 번 이어 보낸 것과 답 둘 · 판이 같아야 해요). 긴 판을 돌리면 얼마나 밟았는지 한 줄로 찍혀요(`--reporter=verbose`).

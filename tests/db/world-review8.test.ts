@@ -8,7 +8,7 @@ import { SHEET } from "../access/sheet";
 import { type Person } from "../access/types";
 import { P, R, seedPlay } from "../seed/playSeed";
 import { SEED_HASH_LOGN, delegatesOf } from "../seed/seedDb";
-import { B, addBag, addItem, eff, seedState } from "../seed/stateSeed";
+import { addBag, addItem, eff, seedState } from "../seed/stateSeed";
 import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
