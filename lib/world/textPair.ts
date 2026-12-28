@@ -12,13 +12,15 @@ export const PRT = {
   cancel: "신청 취소",
   yes: "수락",
   no: "거절",
-  end: "페어 풀기",
+  end: "페어 해제",
   got: "페어 신청 도착",
   sent: "페어 신청 보냄",
+  /** 프로필 창에서 — 대답은 멤버 목록에 있어요 */
+  gotPop: "페어 신청 도착 — 수락 · 거절은 멤버 목록에서",
   aria: (what: string, who: string) => `${who} — ${what}`,
-  endAsk: (a: string, b: string) => `${withJosa(a, "와/과")} ${b}의 페어 풀기`,
+  endAsk: (a: string, b: string) => `${withJosa(a, "와/과")} ${b}의 페어 해제`,
   endBody: "상대에게도 알림 전송. 유대는 그대로 유지. 다시 맺으려면 새로 신청.",
-  did: { ask: "페어 신청 전송", yes: "페어 맺음", no: "페어 신청 거절", cancel: "페어 신청 취소", end: "페어 풀기 완료", pair: "페어 맺음" },
+  did: { ask: "페어 신청 전송", yes: "페어 맺음", no: "페어 신청 거절", cancel: "페어 신청 취소", end: "페어 해제 완료", pair: "페어 맺음" },
   fail: "페어 변경 실패",
   full: "페어 칸 가득 참 (보낸 신청 포함)",
   /* 회복 "페어만" */

@@ -2,7 +2,7 @@
 /**
  * 멤버 목록(시안 10-9 "같이 노는 캐릭터") — 접었다 펴요. [이 방] / [세계 전체]로 나눠 보고 쪽을 넘겨요(사람이 많아도 길어지지 않게 · 확정 2026-12-18).
  * 한 줄: 사진(누르면 프로필 창) · 이름 · 작은 막대 · 작은 주스탯. 줄을 누르면 위의 상태가 그 캐릭터로 바뀌어요.
- * 자료는 화면이 이미 가진 것(w_play)만 써요. 페어(W8-③-가)의 신청 · 대답 · 풀기도 여기서 해요(PairBar.tsx).
+ * 자료는 화면이 이미 가진 것(w_play)만 써요. 온 페어 신청의 대답(수락 · 거절)도 여기서 해요 — 신청 · 해제는 프로필 창(PairBar.tsx).
  */
 import { useState } from "react";
 import { Pager } from "@/components/common/list/Pager";
@@ -18,19 +18,12 @@ import world from "../world.module.css";
 import { AilMarks } from "./AilMarks";
 import bagCss from "./bag.module.css";
 import { membersFolded, saveFolded } from "./draft";
-import { useGmOn } from "./gmMode";
 import css from "./members.module.css";
 import { PairButtons, PairHead, pairTag } from "./PairBar";
 import styles from "./play.module.css";
 
-type Props = { reload: () => Promise<void>; v: PlayView; room: PlayRoom | null; now: string; onPick: (id: string) => void; onFace: (id: string) => void };
-export function Members({ v, room, now, onPick, onFace, reload }: Props) {
-  // 누구의 페어로 하나 — 위에서 보고 있는 내 캐릭터 · 남을 보고 있으면 마지막에 보던 내 캐릭터(없으면 첫 캐릭터)
-  const gmOn = useGmOn(v.gm);
-  const [lastMine, setLastMine] = useState(now);
-  if (now !== lastMine && v.chars.some((c) => c.id === now && c.mine)) setLastMine(now);
-  const mine = v.chars.filter((c) => c.mine && !c.gone && c.body !== "dead");
-  const me = v.pair && !gmOn && v.world.status !== "done" ? (mine.find((c) => c.id === lastMine) ?? mine[0] ?? null) : null;
+type Props = { /** 페어를 맺는 내 캐릭터(pairMeOf · 없으면 단추 없음) */ me: PlayChar | null; reload: () => Promise<void>; v: PlayView; room: PlayRoom | null; now: string; onPick: (id: string) => void; onFace: (id: string) => void };
+export function Members({ v, room, now, me, onPick, onFace, reload }: Props) {
   const [open, setOpen] = useState(() => !membersFolded());
   const [pick, setWhere] = useState<"room" | "world">("room");
   const [q, setQ] = useState("");
@@ -117,7 +110,7 @@ function Row({ v, c, on, onPick, onFace, me, reload }: { me: PlayChar | null; re
           ))}
         </span>
       </button>
-      {me ? <PairButtons v={v} me={me} c={c} onDone={reload} /> : null}
+      {me ? <PairButtons at="list" v={v} me={me} c={c} onDone={reload} /> : null}
     </li>
   );
 }

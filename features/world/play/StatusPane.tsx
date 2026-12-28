@@ -4,13 +4,13 @@
  * 위 탭은 **내 캐릭터만**(GM도 — 확정 2026-12-18). 남의 캐릭터는 목록에서 골라요. 사진을 누르면 프로필 창이에요.
  * 올라간 스탯과 버프 · 너프의 수치는 모두가 보고, 가방 · 돈은 주인과 GM 쪽에게만 와요(useBag).
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { firstShown } from "@/lib/world/bagView";
 import { RULE_LIMITS } from "@/lib/world/limits";
 import { PT } from "@/lib/world/textPlay";
 import { LV } from "@/lib/world/textPet";
 import { signed } from "@/lib/world/textEffect";
-import type { FaceNews, PlayRoom, PlayView } from "@/lib/world/types";
+import type { PlayChar, FaceNews, PlayRoom, PlayView } from "@/lib/world/types";
 import { FaceButton } from "../char/parts";
 import world from "../world.module.css";
 import { Bag, Effects, Gear } from "./BagPane";
@@ -33,8 +33,10 @@ type Props = {
   /** 화면의 자료를 새로 받은 수 */
   round: number;
   onNews: (n: FaceNews[]) => void; reload: () => Promise<void>; onFace: (id: string) => void;
+  /** 페어를 맺는 내 캐릭터 · 위에서 보고 있는 내 캐릭터가 바뀌면 알려요 */
+  pairMe: PlayChar | null; onMine: (id: string) => void;
 };
-export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Props) {
+export function StatusPane({ v, room, turns, round, onNews, reload, onFace, pairMe, onMine }: Props) {
   const now = useNow();
   const [at, setAt] = useState("");
   const [page, setPage] = useState(1);
@@ -42,6 +44,10 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
   const box = useRef<HTMLDivElement>(null);
   const c = v.chars.find((x) => x.id === at && !x.gone) ?? firstShown(v, room);
   const mine = v.chars.filter((x) => x.mine && !x.gone);
+  const myAt = c?.mine ? c.id : "";
+  useEffect(() => {
+    if (myAt) onMine(myAt);
+  }, [myAt, onMine]);
   // 남의 가방 · 연습 단추는 GM 모드에서만(D11-W5-3 14장 — 캐릭터 모드면 참여자처럼)
   const gmOn = useGmOn(v.gm);
   const see = !!c && (c.mine || gmOn);
@@ -119,7 +125,7 @@ export function StatusPane({ v, room, turns, round, onNews, reload, onFace }: Pr
           <Effects v={v} c={c} now={now} />
           <Gear v={v} c={c} room={room} api={{ ...api, bag }} now={now} />
           {see ? <Bag v={v} c={c} room={room} api={{ ...api, bag }} now={now} page={page} onPage={setPage} pick={pick} onPick={setPick} onNews={onNews} /> : null}
-          <Members v={v} room={room} now={c.id} onPick={turnTo} onFace={onFace} reload={reload} />
+          <Members v={v} room={room} now={c.id} me={pairMe} onPick={turnTo} onFace={onFace} reload={reload} />
           {v.lab && gmOn && room?.chars.includes(c.id) && !room.done_at && v.world.status !== "done" ? <LabBox world={v.world.id} room={room} c={c} onDone={reload} /> : null}
         </div>
       ) : (

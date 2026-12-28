@@ -116,7 +116,7 @@ export function noteText(n: NotifyItem, today: string): string {
     case "w_tracker":
       return `세계 "${t}" — 추적자 등장`;
     case "w_pair":
-      return `세계 "${t}" — ${n.what === "made" ? "페어 맺음" : n.what === "ended" ? "페어 풀림" : "페어 신청 도착"}`;
+      return `세계 "${t}" — ${n.what === "made" ? "페어 맺음" : n.what === "ended" ? "페어 해제" : "페어 신청 도착"}`;
     case "w_hand":
       return n.count > 1 ? `세계 "${t}" — 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 편지 또는 무전 도착`;
     case "w_done":

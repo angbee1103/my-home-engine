@@ -136,7 +136,8 @@
 }
 
 .pairHead small,
-.pair small {
+.pair small,
+.pairPop small {
   color: var(--mu);
   font-size: 11.5px;
 }
@@ -152,4 +153,27 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+
+/* 프로필 창의 아래 줄 — 왼쪽 글 · 오른쪽 단추([닫기] 옆) */
+.pairPop {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.pairPop > small {
+  flex: 1 1 120px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .pairPop.pairPop {
+    flex: 1 1 100%;
+  }
 }

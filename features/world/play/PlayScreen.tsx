@@ -37,6 +37,7 @@ import type { BaseCard } from "@/lib/world/flowCards";
 import { useDue } from "./useDue";
 import { RoomList, type ListTab } from "./RoomList";
 import { StatusPane } from "./StatusPane";
+import { pairMeOf } from "./PairBar";
 import { Talk } from "./Talk";
 import { useFeed } from "./useFeed";
 import { useSysBadge } from "./useSysBadge";
@@ -60,11 +61,14 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     setRound((n) => n + 1);
     await load();
   }, [load]);
+  // 페어를 맺는 내 캐릭터 — 상태 칸에서 마지막에 보던 내 캐릭터(멤버 목록과 프로필 창이 같이 써요)
+  const [mineAt, setMineAt] = useState("");
   const gotAt = useRef(0);
   useEffect(() => {
     gotAt.current = Date.now();
   }, [got]);
   const v = useMemo(() => (faces.of === got && faces.m.size ? { ...got, chars: withFaces(got.chars, faces.m) } : got), [got, faces]);
+  const pairMe = pairMeOf(v, v.gm && gmOn, mineAt);
   const putFaces = useCallback((news: FaceNews[]) => setFaces((f) => ({ of: got, m: new Map([...(f.of === got ? f.m : []), ...news.map((n): [string, FaceNews] => [n.id, n])]) })), [got]);
   const hearFaces = useCallback(
     (news: FaceNews[]) => {
@@ -308,7 +312,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             <p className={world.small}>{v.create ? PT.noRoomsMake : PT.noRoomsWait}</p>
           </section>
         )}
-        <StatusPane key={`s-${id}`} v={v} room={room} turns={turns} round={round} onNews={putFaces} reload={reload} onFace={setWho} />
+        <StatusPane key={`s-${id}`} v={v} room={room} turns={turns} round={round} onNews={putFaces} reload={reload} onFace={setWho} pairMe={pairMe} onMine={setMineAt} />
         {/* 폰의 지도 탭(W5-①) — PC는 왼쪽 칸의 지도 탭이에요 */}
         {narrow && tab === "map" ? (
           <section className={`${styles.fr} ${styles.mapfr}`} data-k="fr" aria-label={PT.tabs.map} data-testid="map-tab">
@@ -332,7 +336,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
         ))}
       </nav>
       {gear && prefs ? <PrefsDialog v={v} prefs={prefs} onClose={() => setGear(false)} onSet={(p) => void set(p)} /> : null}
-      <CharPop c={who ? v.chars.find((c) => c.id === who) : undefined} onClose={() => setWho("")} />
+      <CharPop v={v} me={pairMe} reload={reload} c={who ? v.chars.find((c) => c.id === who) : undefined} onClose={() => setWho("")} />
       {making ? (
         <MakeRoom
           v={v}

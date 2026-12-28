@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { person } from "./helpers";
 
 /**
- * 세계형 W8-③-가 화면 시험(진짜 서버 + 흉내 실시간 서버) — 페어 신청 · 수락 · 거절 · 취소 · 풀기(다른 사람에게는 신청이 안 보임) · 페어 칸 · 회복 "페어만" ·
+ * 세계형 W8-③-가 화면 시험(진짜 서버 + 흉내 실시간 서버) — 페어 신청 · 수락 · 거절 · 취소 · 해제(다른 사람에게는 신청이 안 보임) · 페어 칸 · 회복 "페어만" ·
  * 전투의 협동 스킬(고르기 · 상대에게만 "함께 쓰기 대기" · 발동 · 불발 · 세 명) · 세계 설정 › 페어 · 테마 넷(PC · 폰). 이름과 글은 지어낸 것이에요.
  */
 test.describe.configure({ mode: "serial" });
@@ -59,6 +59,16 @@ const status = async (page: Page) => {
   if (await t.isVisible()) await t.click();
 };
 const row = (page: Page, name: string) => page.getByTestId("members").getByTestId("member").filter({ has: page.locator("b", { hasText: name }) });
+/** 프로필 창 — 페어 신청 · 신청 취소 · 해제는 여기서(확정 2026-12-28) */
+const pop = async (page: Page, name: string) => {
+  await row(page, name).getByRole("button", { name: `${name}`, exact: false }).first().click();
+  await expect(page.getByTestId("char-pop")).toBeVisible();
+  return page.getByTestId("char-pop");
+};
+const shut = async (page: Page) => {
+  await page.getByTestId("char-pop").getByRole("button", { name: "닫기", exact: true }).last().click();
+  await expect(page.getByTestId("char-pop")).toBeHidden();
+};
 const clean = (...l: { w: { errors: string[]; csp: string[] } }[]) => { for (const x of l) expect([...x.w.errors, ...x.w.csp]).toEqual([]); };
 /** 이슬 · 새벽(M2) · 노을(CO) — 유대를 정해 둬요: 효과 진입으로 다 같이 오르게 */
 const bondUp = async (page: Page, times: number) => { for (let i = 0; i < times; i++) { await pressChip(page, "모닥불 앞에서 이야기한다"); await page.waitForTimeout(500); } };
@@ -91,7 +101,7 @@ test("준비: 세계 · 세 캐릭터 · 방 · 연습실", async ({ browser }) 
   await door(g.page, "w_move", [hall, pv.list.find((p) => p.name === "쉼터")!.id, pv.room.place, "gm"]);
 });
 
-test("페어: 신청은 두 사람에게만 · 거절 · 취소 · 수락하면 모두에게 · 칸 · 풀기는 한 번 물어요(PC · 폰)", async ({ browser }) => {
+test("페어: 신청 · 취소 · 해제는 프로필 창 · 수락 · 거절은 멤버 목록 · 신청은 두 사람에게만 · 맺으면 모두에게 · 해제는 한 번 물어요(PC · 폰)", async ({ browser }) => {
   const [m, c, o, g] = [await person(browser, M2), await person(browser, CO, phone), await person(browser, OWNER), await person(browser, GM)];
   await open(m.page);
   await open(c.page);
@@ -99,37 +109,64 @@ test("페어: 신청은 두 사람에게만 · 거절 · 취소 · 수락하면 
   await open(g.page);
   await status(c.page);
   await expect(m.page.getByTestId("pair-head")).toContainText("이슬의 페어 0 / 2");
-  // 구경꾼 · GM 모드에는 단추가 없어요
-  for (const p of [o.page, g.page]) await expect(p.getByTestId("pair-ask")).toHaveCount(0);
-  await row(m.page, "새벽").getByTestId("pair-ask").click();
+  // 멤버 목록에는 신청 단추가 없어요 · 구경꾼과 GM 모드는 프로필 창에도 없어요
+  for (const p of [m.page, c.page, o.page, g.page]) await expect(p.getByTestId("pair-ask")).toHaveCount(0);
+  for (const p of [o.page, g.page]) {
+    await expect((await pop(p, "새벽")).getByTestId("pair-pop")).toHaveCount(0);
+    await shut(p);
+  }
+  // 내 프로필에는 없어요
+  await expect((await pop(m.page, "이슬")).getByTestId("pair-pop")).toHaveCount(0);
+  await shut(m.page);
+  let w = await pop(m.page, "새벽");
+  await shot(m.page, "01-pop-pc");
+  await w.getByTestId("pair-ask").click();
+  await expect(w.getByTestId("pair-pop")).toContainText("페어 신청 보냄");
+  await expect(w.getByTestId("pair-cancel")).toBeVisible();
+  await shut(m.page);
   await expect(row(m.page, "새벽")).toContainText("페어 신청 보냄");
   await expect(m.page.getByTestId("pair-head")).toContainText("보낸 신청 1");
-  // 받은 사람의 화면에 바로 — 그 사람에게만
+  // 받은 사람의 화면에 바로 — 그 사람에게만 · 수락 · 거절은 멤버 목록에
   await expect(row(c.page, "이슬")).toContainText("페어 신청 도착");
   await shot(c.page, "01-got-phone");
   expect(await fits(c.page)).toBe(true);
   for (const p of [o, g]) expect(p.w.bodies.join("")).not.toContain(`"from":"${id["이슬"]}"`);
   await row(c.page, "이슬").getByTestId("pair-no").click();
-  await expect(row(m.page, "새벽").getByTestId("pair-ask")).toBeVisible();
-  await row(m.page, "새벽").getByTestId("pair-ask").click();
-  await row(m.page, "새벽").getByTestId("pair-cancel").click();
-  await expect(row(c.page, "이슬").getByTestId("pair-ask")).toBeVisible();
-  await row(m.page, "새벽").getByTestId("pair-ask").click();
+  w = await pop(m.page, "새벽");
+  await w.getByTestId("pair-ask").click();
+  await w.getByTestId("pair-cancel").click();
+  await expect(w.getByTestId("pair-ask")).toBeEnabled();
+  await expect(row(c.page, "이슬").getByTestId("pair-yes")).toHaveCount(0);
+  await w.getByTestId("pair-ask").click();
   await row(c.page, "이슬").getByTestId("pair-yes").click();
+  // 창을 열어 둔 채로도 바로 바뀌어요
+  await expect(w.getByTestId("pair-end")).toHaveText("페어 해제");
+  await shut(m.page);
   // 맺은 페어는 모두가 봐요
   for (const p of [m.page, o.page, g.page]) await expect(row(p, "새벽")).toContainText("이슬의 페어");
   await expect(m.page.getByTestId("pair-head")).toContainText("이슬의 페어 1 / 2");
-  // 내 캐릭터끼리는 누르면 바로
-  await row(c.page, "노을").getByTestId("pair-ask").click();
-  await expect(row(c.page, "노을").getByTestId("pair-end")).toBeVisible();
+  // 내 캐릭터끼리는 누르면 바로(폰)
+  w = await pop(c.page, "노을");
+  await w.getByTestId("pair-ask").click();
+  await expect(w.getByTestId("pair-end")).toBeVisible();
+  await shot(c.page, "02-pop-phone");
+  expect(await fits(c.page)).toBe(true);
+  expect(await small(w.getByTestId("pair-pop"))).toEqual([]);
+  // 해제 — 한 번 물어요
+  await w.getByTestId("pair-end").click();
+  await shot(c.page, "03-end-ask");
+  await expect(c.page.getByTestId("pair-end-box")).toContainText("새벽과 노을의 페어 해제");
+  await c.page.keyboard.press("Escape");
+  await expect(w.getByTestId("pair-end")).toBeVisible();
+  await shut(c.page);
   await expect(c.page.getByTestId("pair-head")).toContainText("새벽의 페어 2 / 2");
   await expect(c.page.getByTestId("pair-head")).toContainText("페어 칸 가득 참");
   await shot(m.page, "02-pair-pc");
-  // 풀기 — 한 번 물어요
-  await row(c.page, "노을").getByTestId("pair-end").click();
-  await shot(c.page, "03-end-ask");
+  w = await pop(c.page, "노을");
+  await w.getByTestId("pair-end").click();
   await c.page.getByTestId("pair-end-yes").click();
-  await expect(row(c.page, "노을").getByTestId("pair-ask")).toBeVisible();
+  await expect(w.getByRole("button", { name: /페어 맺기/ })).toBeEnabled();
+  await shut(c.page);
   // 유대창 — 페어 표시
   await m.page.locator('[data-testid="play-ltab-sys"]:visible, [data-testid="play-tab-sys"]:visible').first().click();
   await m.page.getByTestId("sys-go-bond").filter({ visible: true }).click();
@@ -225,7 +262,11 @@ test("세계 설정 › 페어 · 테마 넷에서 멤버 목록과 행동 줄(P
     await door(g.page, "w_save", [world, { style: { from: d.design.style, to: style }, pal: { from: d.design.pal, to: pal } }]);
     await open(m.page);
     await open(c.page);
-    if (style === "modern") await row(m.page, "노을").getByTestId("pair-ask").click();
+    if (style === "modern") {
+      await (await pop(m.page, "노을")).getByTestId("pair-ask").click();
+      await expect(m.page.getByTestId("pair-cancel")).toBeVisible();
+      await shut(m.page);
+    }
     await status(c.page);
     for (const [p, where] of [[m.page, "pc"], [c.page, "phone"]] as const) {
       await p.getByTestId("members").scrollIntoViewIfNeeded();
