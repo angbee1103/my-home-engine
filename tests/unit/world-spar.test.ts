@@ -252,6 +252,13 @@ describe("라운드 — 동시에", () => {
     expect(texts(b)).toContain("가온 → 이슬 · 권총 사격 — 피해 30 − 방어 민첩 4 + 1D10 (3) = 7 · 피해 23 · 체력 77 · 권총 탄환 1발 남음");
     expect(b.sheets.get("a")!.bag.find((r) => r.item === "ammo")!.n).toBe(1);
   });
+  it("탄환이 없어 총으로 타격해도 상대의 방어를 지남", () => {
+    const k = kitOf({ set: { log: "full" } });
+    const b = start(two({ bag: [row("pistol", 1, { slot: "gun" })] }), k);
+    expect(act(b, k, "a", { t: "gun", foe: null, ammo: null })).toBe("ok");
+    act(b, k, "b", { t: "heal", k: "hp", to: "b", lv: 0 });
+    expect(texts(b)).toContain("가온 → 이슬 · 권총 타격 — 피해 9 − 방어 민첩 4 + 1D10 (3) = 7 · 피해 2 · 체력 98");
+  });
   it("안 낸 사람은 공격만 못 함 · 둘 다 안 내면 무승부로 끝", () => {
     const k = kitOf();
     const b = start(two(), k);
@@ -285,6 +292,7 @@ describe("가상 체력 — 진짜는 그대로(Y184)", () => {
     const k = kitOf({ set: { log: "full" } });
     const a0 = sheet("a", { bars: { hp: 40, pol: 20, men: 70 }, fx: [buff({}), buff({ id: "f2", k: "def", ends: "bat", left: null, amt: 2 })], ails: [{ ail: "bleed", n: 2, left: 2, until: null, t: NOW, a: NOW, at: 1 }], bag: [row("coat", 1, { slot: "e1", left: 5 })] });
     const b = start([a0, sheet("b")], k, { max: 2 });
+    expect([W(b).spar!.v!.a!.ails, W(b).spar!.v!.a!.hp], "출혈 없이 100에서").toEqual([[], 100]);
     for (let i = 0; i < 2; i++) { act(b, k, "a", HIT); act(b, k, "b", HIT); if (i === 0) expect(texts(b)[0]).toContain("+ 5"); }
     // 둘째 턴에는 1턴짜리 버프가 사본에서 끝남
     expect(texts(b)[0]).not.toContain("+ 5");
