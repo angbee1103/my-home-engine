@@ -654,20 +654,3 @@ img.skillPic,
   gap: 8px;
 }
 
-.effField {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-}
-
-.effField > small {
-  font-size: 12px;
-}
-
-.effField > input,
-.effField > select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--touch, 44px);
-}

@@ -8,6 +8,21 @@
  */
 export const SERVER_READS: { door: string; why: string; since: string }[] = [
   {
+    door: "w_list_base",
+    why: "목록 관리의 고르는 칸에 장소 이름이 필요한데, 장소 표는 안쪽 읽기 역할에도 안 열어요(Y65). 문이 그 세계의 GM · 공동 GM인지(worldCan world.config) 먼저 보고 아니면 거절해요(Y191)",
+    since: "W9-2",
+  },
+  {
+    door: "w_list_rows",
+    why: "목록 한 줄의 작은 글과 〈고칠 것〉 표시가 w_list_base와 같은 바탕(장소 이름까지)을 봐요. GM · 공동 GM만(Y191)",
+    since: "W9-2",
+  },
+  {
+    door: "w_list_uses",
+    why: "그 항목을 가졌거나 진행하는 캐릭터 수를 세려면 가방 · 상태 표(안쪽 읽기 역할에도 안 엶 — P19)를 봐야 해요. 겉은 이름과 수뿐 · GM · 공동 GM만(Y191)",
+    since: "W9-2",
+  },
+  {
     door: "w_entries",
     why: "횟수 기록(w_counters) · 도는 흐름(w_runs)은 안쪽 읽기 역할에도 안 열고, 진입 · 플래그 표는 GM 쪽에게만 열어요(P1 · P3). 진입 버튼 줄은 참여자에게도 '겉'(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구)을 줘야 해서 서버 그대로 읽고, 주는 칸은 lib/world/engine/run.ts의 chipsFor · gmChipsFor · runFace 하나예요. 방을 읽을 수 있나는 peekRoom(D6a 9-2)이 먼저 봐요 — 정답지 P2 · P3이 서버 문으로 지켜요",
     since: "W4-1",

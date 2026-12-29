@@ -112,7 +112,7 @@ test("GM 창: 말이 안 되는 것은 고르는 칸에 없어요 — %와 적 �
   expect(await opts(d, "eff-dur")).not.toContain("perm");
   await d.getByTestId("eff-kind").selectOption("dice");
   await d.getByTestId("eff-dur").selectOption("always");
-  expect(await opts(d, "eff-kind")).toEqual(["num"]);
+  expect(await opts(d, "eff-kind")).toEqual(["num", "stat", "bar", "dmg", "bond", "foes"]);
   await k.selectOption("stun");
   expect(await opts(d, "eff-pick")).toEqual(["all", "battle", "move", "item"]);
   // 적에게만 되는 효과 — 적만 · 전투의 행동 줄에서 써요(W8-①-나)
@@ -120,12 +120,13 @@ test("GM 창: 말이 안 되는 것은 고르는 칸에 없어요 — %와 적 �
   expect(await opts(d, "eff-tg")).toEqual(["foe1", "foeN", "foes"]);
   await d.getByTestId("eff-v").fill("5");
   await expect(d.getByTestId("skill-set-kind")).toContainText("전투의 행동 줄에서 쓰는 스킬");
-  // 빼기 + 스탯 — 스탯도 같이 빼요
+  // 빼기 + 스탯 조각(W9-②의 큰 효과 창 — 더한 조각은 처음 조각과 같은 부호로 시작)
   await k.selectOption("hp");
   await d.getByTestId("eff-sign").selectOption("-1");
   await d.getByTestId("eff-kind").selectOption("dice");
   await d.getByTestId("eff-v").fill("1");
-  await d.getByTestId("eff-stat").selectOption("s1");
+  await d.getByTestId("eff-part-add").click();
+  await expect(d.getByTestId("eff2-stat")).toHaveValue("s1");
   await expect(d.getByTestId("skill-sum")).toHaveText("적용 결과: 체력 −1d6 − 힘 · 고른 한 명");
   await shot(g.page, "01-minus");
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
@@ -168,7 +169,7 @@ test("GM 창(폰): 고른 여러 명 — 몇 명까지 · 한 명과 못 섞음 
   await door(g.page, "w_skill_set", [id["이슬"], null, { n: "해독 시도", eff: [{ k: "hp", pick: "", tg: "pet", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none" }], cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 }]);
 });
 
-test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 이 창에 없는 조각으로 보이고 뺄 수 있어요 · 이제 못 고르는 값은 보여 주고 까닭을 알려요", async ({ browser }) => {
+test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 조각마다 부호째 보이고 고치거나 뺄 수 있어요 · 이제 못 고르는 값은 보여 주고 까닭을 알려요", async ({ browser }) => {
   const g = await person(browser, GM);
   await quiet(g.page);
   const sk = { n: "옛 저주", cnt: "inf", cntN: 1, cost: "none", costB: "hp", costI: "", costA: "explore", costN: 1, stack: 5 };
@@ -178,12 +179,12 @@ test("GM 창: 전에 붙인 '− 숫자 + 스탯'은 이 창에 없는 조각으
   await g.page.getByTestId("char-tab-skill").click();
   await g.page.getByTestId("skill-edit").click();
   const d = g.page.getByTestId("skill-set");
-  await expect(d.getByTestId("eff-stat")).toHaveValue("");
-  await expect(d.getByTestId("eff-rest")).toContainText("이 창에 없는 조각이 더 있음: +힘");
+  await expect(d.getByTestId("eff-v")).toHaveValue("9");
+  expect([await d.getByTestId("eff-sign").inputValue(), await d.getByTestId("eff2-sign").inputValue(), await d.getByTestId("eff2-stat").inputValue()]).toEqual(["-1", "1", "s1"]);
   await expect(d.getByTestId("skill-sum")).toContainText("체력 −9 + 힘");
-  await d.getByTestId("eff-rest-del").click();
-  await expect(d.getByTestId("eff-rest")).toHaveCount(0);
-  await d.getByTestId("eff-stat").selectOption("s1");
+  await d.getByTestId("eff2-part-del").click();
+  await expect(d.getByTestId("skill-sum")).toHaveText("적용 결과: 체력 −9 · 고른 한 명");
+  await d.getByTestId("eff-part-add").click();
   await expect(d.getByTestId("skill-sum")).toContainText("체력 −9 − 힘");
   await shot(g.page, "03-rest");
   await d.getByTestId("skill-set-go").click();

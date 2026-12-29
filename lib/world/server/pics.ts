@@ -53,6 +53,23 @@ export async function dropSpareDesignPics(ctx: Pick<DoorCtx, "tx" | "store" | "a
   await removeFiles(gone, ctx.store, ctx.afterCommit);
 }
 
+/** 목록 항목의 그림(파일 상태 w_mat · w_ref = 그 항목의 번호 — W3-① · W9-②). 붙일 수 있는 그림 = 이미 그 항목의 그림 · 내가 올린 떠도는 그림뿐 */
+export async function attachMatPic(tx: Tx, me: string, worldId: string, fileId: string, item: string): Promise<boolean> {
+  const f = await lockFile(tx, fileId);
+  if (!f || !IMAGE.includes(f.type)) return false;
+  const [x] = (await tx`select state, world_id, w_ref from app.files where id = ${fileId}`) as unknown as Raw[];
+  if (x?.state === "w_mat" && x.world_id === worldId && x.w_ref === item) return true;
+  if (f.state !== "temp" || f.owner_id !== me) return false;
+  await tx`update app.files set state = 'w_mat', world_id = ${worldId}, w_ref = ${item}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
+  return true;
+}
+/** 그 항목들의 안 쓰는 그림(바꾼 것 · 뺀 것 · 지운 항목의 것)을 지워요 — keep = 지금 쓰는 그림 */
+export async function dropSpareMatPics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string, items: readonly string[], keep: readonly string[]): Promise<void> {
+  if (!items.length) return;
+  const gone = (await ctx.tx`delete from app.files where world_id = ${worldId} and state = 'w_mat' and w_ref = any(${items as string[]}) and id <> all(${keep as string[]}) returning id, state, type, variants`) as unknown as Raw[];
+  await removeFiles(gone, ctx.store, ctx.afterCommit);
+}
+
 /** 세계를 진짜 지울 때: 그 세계의 파일 줄 전부(상태와 상관없이 — 뒤 묶음의 사진도 여기서 같이) */
 export async function dropWorldFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldIds: readonly string[]): Promise<void> {
   if (!worldIds.length) return;

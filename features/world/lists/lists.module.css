@@ -1,0 +1,384 @@
+/* 목록 관리(시안 11-3) — 왼쪽 종류 · 가운데 목록 · 오른쪽 고치는 칸. 색은 홈 테마 */
+
+.cols {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 180px minmax(240px, 320px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+  padding-bottom: 24px;
+}
+
+.nav h2 {
+  margin: 10px 0 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--c-tx-soft);
+}
+
+.nav > div:first-child h2 {
+  margin-top: 0;
+}
+
+.nav > div {
+  display: grid;
+  gap: 6px;
+}
+
+.nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: var(--touch, 44px);
+  padding: 4px 12px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  color: var(--c-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav button[aria-pressed="true"],
+.items button[aria-pressed="true"] {
+  box-shadow: inset 5px 0 0 var(--c-ac);
+}
+
+.nav em,
+.tags em {
+  padding: 1px 6px;
+  border: 1px solid var(--c-ac);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.nav em[data-bad],
+.tags em[data-bad] {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+
+.list,
+.edit {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.head h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.head small {
+  margin-left: auto;
+  color: var(--c-tx-soft);
+  white-space: nowrap;
+}
+
+.back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch, 44px);
+  height: var(--touch, 44px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line-soft);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.items button[data-off] > b {
+  text-decoration: line-through;
+  color: var(--c-tx-soft);
+}
+
+.items b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.items small {
+  overflow: hidden;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.none {
+  margin: 0;
+  padding: 20px 8px;
+  color: var(--c-tx-soft);
+  font-size: 14px;
+  text-align: center;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.form h3 {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.form p {
+  margin: 0;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field[data-bad] {
+  padding-left: 8px;
+  border-left: 3px solid var(--c-warn);
+}
+
+.field > p {
+  margin-top: 4px;
+}
+
+.lab {
+  margin: 0 0 4px;
+  color: var(--c-tx-soft);
+  font-size: 12.5px;
+}
+
+.one,
+.opt {
+  max-width: 280px;
+}
+
+.grade {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--c-ac);
+}
+
+.draft p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.sum {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.sum b {
+  margin-right: 6px;
+  color: var(--c-tx-soft);
+  font-weight: 400;
+}
+
+.rows {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.rows > li > button {
+  justify-self: start;
+}
+
+/* 분류 · 희귀도 — PC에서는 한 줄에 나란히(열두 줄이 너무 길어지지 않게) */
+.cfgRows > li {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 6px 12px;
+}
+
+.cfgRows > li > p {
+  grid-column: 1 / -1;
+}
+
+.uses,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 10px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.chips button,
+.x {
+  width: var(--touch, 44px);
+  height: var(--touch, 44px);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.combo {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.combo > input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch, 44px);
+}
+
+.pop {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  margin: 2px 0 0;
+  padding: 4px;
+  border: var(--border) solid var(--c-tx);
+  background: var(--c-sf);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.pop button {
+  display: block;
+  width: 100%;
+  min-height: var(--touch, 44px);
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pop button:hover,
+.pop li[aria-selected="true"] button {
+  background: var(--c-bg);
+}
+
+.pop small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.more {
+  padding: 8px 10px;
+  color: var(--c-tx-soft);
+  font-size: 12.5px;
+}
+
+@media (max-width: 1080px) {
+  .cols {
+    grid-template-columns: 150px minmax(220px, 280px) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+/* 폰 — 종류 → 목록 → 고치는 칸을 한 화면씩 */
+@media (max-width: 900px) {
+  .cols {
+    display: block;
+  }
+
+  .cols > * {
+    display: none;
+  }
+
+  .cols[data-view="kinds"] > .nav,
+  .cols[data-view="list"] > .list,
+  .cols[data-view="edit"] > .edit {
+    display: grid;
+  }
+
+  .back {
+    display: inline-flex;
+  }
+}

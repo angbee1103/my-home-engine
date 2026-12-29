@@ -15,12 +15,12 @@ import type { TablePlan } from "./types";
 export type WPlanLine = readonly [id: string, bundle: string, say: string];
 
 /** 끝난 세계형 묶음 — 이 묶음의 줄은 정답지에 모두 있어야 해요 */
-export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b", "W8-3", "W8-3b", "W8-4", "W9-1"];
+export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b", "W8-3", "W8-3b", "W8-4", "W9-1", "W9-2"];
 
 /** 묶음 이름의 차례(늦지 않게 켰나를 볼 때) — "W4-2" → 4.2 · 둘로 나눈 묶음의 뒤쪽은 b(W8-①-나 = "W8-1b" → 8.15) */
 export function wOrder(bundle: string): number {
-  const m = /^W(\d+)-(\d+)(b?)$/.exec(bundle);
-  return m ? Number(m[1]) + Number(m[2]) / 10 + (m[3] ? 0.05 : 0) : Number.NaN;
+  const m = /^W(\d+)-(\d+)([bc]?)$/.exec(bundle);
+  return m ? Number(m[1]) + Number(m[2]) / 10 + (m[3] === "c" ? 0.07 : m[3] ? 0.05 : 0) : Number.NaN;
 }
 
 export const W_LINE_PLAN: readonly WPlanLine[] = [
@@ -411,6 +411,12 @@ export const W_LINE_PLAN: readonly WPlanLine[] = [
   ["Y188", "W9-1", "세계 안을 못 읽는 사람(구경을 막은 세계 · 준비 중인 세계)에게 배경 그림과 효과 그림의 번호 · 주소 = 0(세계 목록 · 소개 · 그림 문)"],
   ["Y189", "W9-1", "세계 설정의 배경 · 효과 그림 칸에 남이 올린 그림 · 다른 세계의 그림 · 영상(배경 칸) · 정한 범위 밖의 값 = 거절 · 그대로 / 참여자 · 구경꾼의 저장 = 거절"],
   ["Y190", "W9-1", "GM이 끈 알림 기본값 = 그 알림을 한 번도 안 바꾼 사람에게만 안 감 · 직접 켠 사람에게는 감 · 직접 끈 사람에게는 GM이 켜도 안 감"],
+  // ── W9-②-가 목록 관리(D11-W9-2 5장) ──
+  ["Y191", "W9-2", "목록 관리의 바탕 · 목록 · 항목 열기 · 쓰는 곳 · 저장 = 그 세계의 GM · 공동 GM만 — 참여자 · 구경꾼 · 다른 세계의 GM · 홈 주인은 거절(이름 · 내용 0)"],
+  ["Y192", "W9-2", "화면을 건너뛰고 보낸 틀린 항목(범위 밖 · 모르는 효과 · 다른 세계의 아이템 · 남이 올린 그림 · 끈 시스템의 목록 · 이번 묶음에 없는 목록) = 저장 0 · 그대로"],
+  ["Y193", "W9-2", "캐릭터가 가졌거나 · 받을 것에 있거나 · 걸려 있거나 · 목록과 진입이 쓰는 항목 지우기 · 아이템이 쓰는 분류 지우기 = 거절 · 캐릭터의 것 그대로"],
+  ["R16-list", "W9-2", "두 GM이 같은 목록 항목을 저장 — 덮어쓰지 않고 그 항목만 물음 · 다른 항목은 둘 다 들어감 · 동시에 눌러도 하나만"],
+  ["R57", "W9-2", "GM이 항목을 지우는 것과 참여자가 그것을 얻는 것이 겹침 — 하나만 · 이름 없는 물건이 가방에 안 남음"],
   // ── W7-⑦ 효과 창과 조합(D11-W7-5 12-7 ⑨ · D11-W7-7) ──
   ["Y145", "W7-7", "스킬 쓰기의 고른 여러 명: 다른 방 캐릭터 · 사망자 · 같은 번호 두 번 · 정한 수를 넘게 · 여러 명 스킬이 아닌데 목록 · 남의 스킬 = 거절 · 횟수와 비용 그대로"],
   ["Y146", "W7-7", "스킬 효과 붙이기: 말이 안 되는 조합(적에게 못 거는 효과 + 적 · 적에게만 되는 효과 + 나나 아군 · 빼기가 안 먹는 효과의 빼기 · 판정 보너스의 % · 말하기 막기 · 늘 붙는 효과의 주사위) · 스탯과 특성의 \"계속\" · 고르는 대상 섞기 · 사람 수가 범위 밖 · 겹 수가 범위 밖 / 주인 · 다른 참여자 · 구경꾼이 보냄 = 거절 · 그대로 / 같은 효과 줄 둘은 됨"],
@@ -500,5 +506,5 @@ export const W_TABLE_PLAN: TablePlan[] = [
   { name: "w_books", bundle: "W10-2", readers: "본인만", read: "inner", backup: "out", trash: false },
   // ── GM 작업 ──
   { name: "w_recent_edits", bundle: "W9-1", readers: "GM 쪽", read: "inner", backup: "out", trash: false },
-  { name: "w_import_undo", bundle: "W9-2", readers: "GM 쪽", read: "inner", backup: "out", trash: false },
+  { name: "w_import_undo", bundle: "W9-2c", readers: "GM 쪽", read: "inner", backup: "out", trash: false },
 ];

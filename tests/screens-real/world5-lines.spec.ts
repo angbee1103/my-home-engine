@@ -287,6 +287,20 @@ test("안 읽은 수 · 고정 · 음소거 · 알림: 다른 방의 새 글이 
   expect([...a.w.errors, ...a.w.csp, ...b.w.errors, ...b.w.csp]).toEqual([]);
 });
 
+test("보던 방에서 다른 주소로 떠나면 바로 알림이 와요 — 떠나는 신호가 끊기지 않음", async ({ browser }) => {
+  const [a, b] = [await person(browser, M2), await person(browser, CO)];
+  await open(b.page, hall);
+  const count = () => a.page.evaluate(async () => (await (await fetch("/api/door/notify_count", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ args: [] }) })).json()) as { data: unknown });
+  await open(a.page, deck);
+  await a.page.goto("/");
+  const before = JSON.stringify(await count());
+  await a.page.waitForTimeout(600);
+  // 뒷마당에서 글이 오면 — "보고 있는 사람"으로 남아 있으면 PRESENCE.keepSec 동안 안 와요
+  await open(b.page, deck);
+  await send(b.page, "뒷마당에 남긴 글");
+  await expect.poll(async () => JSON.stringify(await count()), { timeout: 10_000 }).not.toBe(before);
+});
+
 test("폰: 말풍선을 누르면 버튼 줄 · 고치기 · 주사위 창 · 더 보기 — 넘치지 않고 44px", async ({ browser }) => {
   const { page, w } = await person(browser, CO, phone);
   await open(page);

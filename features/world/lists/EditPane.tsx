@@ -1,0 +1,160 @@
+"use client";
+/** 고치는 칸 — 이름 · 탭마다의 칸 · 쓰는 곳 · 숨기기 / 지우기 / 복제 */
+import { Button } from "@/components/common/Button";
+import { useToast } from "@/components/common/toast/ToastProvider";
+import { Icon } from "@/components/icons/Icon";
+import { useDoor } from "@/lib/data/useDoor";
+import { w_list_open, w_list_uses } from "@/lib/world/data";
+import type { ListKind } from "@/lib/world/keys";
+import { fill } from "@/lib/world/lists/check";
+import { KINDS, isListNow } from "@/lib/world/lists/kinds";
+import { shown } from "@/lib/world/lists/spec";
+import { sumOf, titleOf } from "@/lib/world/lists/sum";
+import type { ListOpen, ListUse } from "@/lib/world/lists/types";
+import { KIND_NAME, LT } from "@/lib/world/textList";
+import { CountField } from "../Field";
+import world from "../world.module.css";
+import { FieldView, type Make } from "./FieldView";
+import styles from "./lists.module.css";
+import type { ListDraft } from "./useListDraft";
+
+type Props = { worldId: string; kind: ListKind; it: string; dr: ListDraft; tab: string; setTab: (id: string) => void; go: (k: ListKind | null, it: string | null) => void; back: () => void };
+
+export function EditPane(p: Props) {
+  const e = p.dr.edits[p.it];
+  const q = useDoor("w_list_open", [p.worldId, p.it], () => w_list_open(p.worldId, p.it), !e, true);
+  const was = e ? e.was : q.data?.ok ? q.data.data : undefined;
+  if (e) return <Form {...p} open={e.now} was={e.was} gone={e.del === true} />;
+  if (was === undefined) return null;
+  if (!was || was.kind !== p.kind)
+    return (
+      <>
+        <BackBar title={LT.lost} back={p.back} />
+        <p className={styles.none}>{LT.lost}</p>
+      </>
+    );
+  return <Form {...p} open={was} was={was} gone={false} />;
+}
+export function BackBar({ title, back }: { title: string; back: () => void }) {
+  return (
+    <div className={styles.head}>
+      <button type="button" className={styles.back} onClick={back} aria-label={LT.toList}>
+        <Icon name="arrowLeft" size={18} />
+      </button>
+      <h2>{title}</h2>
+    </div>
+  );
+}
+
+function Form({ worldId, kind, dr, tab, setTab, go, back, open, was, gone }: Props & { open: ListOpen; was: ListOpen | null; gone: boolean }) {
+  const toast = useToast();
+  const spec = KINDS[kind]!;
+  const c = dr.ctx;
+  const d = fill(kind, open.d, c);
+  const faults = dr.faults.get(open.id) ?? [];
+  const put = (o: Partial<Pick<ListOpen, "n" | "d" | "draft" | "hidden">>) => dr.put({ ...open, d }, was, o);
+  const make: Make = (k, name, o) => {
+    const id = dr.add(k, { name, d: o, draft: true });
+    toast.show(LT.made(name, k));
+    return id;
+  };
+  const at = spec.tabs.some((t) => t.id === tab) || tab === "uses" ? tab : spec.tabs[0]!.id;
+  const cur = spec.tabs.find((t) => t.id === at);
+  const top = faults.filter((f) => !f.tab && f.k !== "n" && !spec.tabs.some((t) => t.fields.some((x) => x.t !== "note" && x.k === f.k)));
+  const title = titleOf(kind, open.n, d, c);
+  const mine = !!dr.edits[open.id];
+  const copy = () => {
+    const n = spec.name ? [...LT.copyName(open.n)].slice(0, spec.name).join("") : "";
+    // 그림은 항목마다 하나라 같이 안 가요
+    go(kind, dr.add(kind, { name: n, d: { ...d, ...("pic" in d ? { pic: null } : {}) } }));
+  };
+  return (
+    <>
+      <BackBar title={title || KIND_NAME[kind]} back={back} />
+      <div className={styles.btns}>
+        {gone ? null : (
+          <>
+            <Button onClick={copy} data-testid="list-copy">
+              {LT.copy}
+            </Button>
+            <Button onClick={() => put({ hidden: !open.hidden })} data-testid="list-hide">
+              {open.hidden ? LT.show : LT.hide}
+            </Button>
+            <Button
+              tone="danger"
+              onClick={() => {
+                dr.del({ ...open, d }, was);
+                if (!was) go(kind, null);
+              }}
+              data-testid="list-del"
+            >
+              {LT.del}
+            </Button>
+          </>
+        )}
+        {mine && was ? (
+          <Button onClick={() => dr.undo(open.id)} data-testid="list-undo">
+            {LT.undoOne}
+          </Button>
+        ) : null}
+      </div>
+      {gone ? (
+        <p className={world.err}>{LT.goneSay}</p>
+      ) : (
+        <>
+          {open.hidden ? <p className={world.small}>{LT.hideSay}</p> : null}
+          {open.draft ? (
+            <div className={styles.draft} data-testid="list-draft">
+              <p className={world.small}>{LT.draftSay}</p>
+              <Button onClick={() => put({ draft: false })}>{LT.draftDone}</Button>
+            </div>
+          ) : null}
+          {top.map((f) => (
+            <p key={f.k + f.why} className={world.err}>
+              {f.why}
+            </p>
+          ))}
+          {spec.name ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
+          <div className={world.tabs} role="group" aria-label={KIND_NAME[kind]}>
+            {[...spec.tabs, { id: "uses", l: LT.tab.uses }].map((t) => (
+              <button key={t.id} type="button" aria-pressed={t.id === at} onClick={() => setTab(t.id)} data-bad={faults.some((f) => f.tab === t.id) ? "1" : undefined} data-testid={`list-tab-${t.id}`}>
+                {t.l}
+              </button>
+            ))}
+          </div>
+          <div className={styles.form}>
+            {at === "uses" ? <Uses worldId={worldId} open={open} go={go} /> : null}
+            {cur?.fields.map((f, i) => (shown(f, d, c) ? <FieldView key={f.t === "note" ? `n${i}` : f.k} f={f} d={d} c={c} id={open.id} kind={kind} fresh={!was} err={f.t === "note" ? undefined : faults.find((x) => x.k === f.k)?.why} set={(x) => put({ d: x })} make={make} /> : null))}
+          </div>
+          {sumOf(kind, d, c) ? (
+            <p className={styles.sum} data-testid="list-sum">
+              <b>{LT.preview}</b> {sumOf(kind, d, c)}
+            </p>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+/** 쓰는 곳 — 저장된 것에서만(아직 저장 안 한 고침은 저장한 뒤에 보여요) */
+function Uses({ worldId, open, go }: { worldId: string; open: ListOpen; go: Props["go"] }) {
+  const q = useDoor("w_list_uses", [worldId, open.id], () => w_list_uses(worldId, open.id), open.rev > 0, true);
+  const U = LT.uses;
+  if (!open.rev) return <p className={world.small}>{U.fresh}</p>;
+  if (!q.data?.ok) return null;
+  const { refs, n, held } = q.data.data;
+  const name = (u: ListUse) => (u.at === "set" ? U.at.set : u.at === "list" ? `${KIND_NAME[u.kind!]} · ${u.kind === "threshold" ? KIND_NAME.threshold : u.n}` : `${U.at[u.at]} · ${u.n}`);
+  return (
+    <div data-testid="list-uses">
+      {n || held ? <p className={world.small}>{U.say}</p> : <p className={world.small}>{U.none}</p>}
+      {held ? <p>{U.held(held)}</p> : null}
+      {n ? <p className={styles.lab}>{U.count(n)}</p> : null}
+      <ul className={styles.uses}>
+        {refs.map((u) => (
+          <li key={`${u.at}${u.id}`}>{u.at === "list" && isListNow(u.kind) ? <Button onClick={() => go(u.kind!, u.id)}>{name(u)}</Button> : <span>{name(u)}</span>}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}

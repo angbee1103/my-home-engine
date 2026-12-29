@@ -6,6 +6,8 @@
  */
 import type { SparAskIn } from "./spars";
 import type { PairAct } from "./pairs";
+import type { ListBase } from "./lists/spec";
+import type { ListAsk, ListOpen, ListRows, ListSave, ListSaved, ListUses } from "./lists/types";
 import { remote } from "@/lib/data/server/remote";
 import type { Result } from "@/lib/data/types";
 import type { ImageRef } from "@/lib/media/refs";
@@ -55,6 +57,12 @@ export const w_owner_list = remote<() => Promise<Result<OwnerWorld[]>>>("w_owner
 
 export const w_create = write<[{ board: string; name: string; one?: string }], { id: string }>("w_create");
 export const w_save = write<[string, WorldPatch], WorldSaved>("w_save");
+/* ── 목록 관리(W9-②) ── */
+export const w_list_base = remote<(world: string) => Promise<Result<ListBase>>>("w_list_base");
+export const w_list_rows = remote<(world: string, ask: ListAsk) => Promise<Result<ListRows>>>("w_list_rows");
+export const w_list_open = remote<(world: string, item: string) => Promise<Result<ListOpen | null>>>("w_list_open");
+export const w_list_uses = remote<(world: string, item: string) => Promise<Result<ListUses>>>("w_list_uses");
+export const w_list_save = write<[string, ListSave], ListSaved>("w_list_save");
 export const w_status = write<[string, WorldStatus, WorldStatus], { status: WorldStatus }>("w_status");
 export const w_delete = write<[string, string], { done: true }>("w_delete");
 export const w_gm_offer = write<[string, string | null], { done: true }>("w_gm_offer");
@@ -93,7 +101,7 @@ export const w_msg_delete = write<[string], { done: true }>("w_msg_delete");
 export const w_dice = write<[string, SpeakAs, DiceAsk, boolean], MsgSent>("w_dice");
 export const w_dice_open = write<[string], { done: true }>("w_dice_open");
 /** 여기까지 읽었어요 · 이 방을 보고 있어요 — 두 번 닿아도 같은 결과라 번호표가 없어요 */
-export const w_seen = remote<(room: string, at: string | null, here: boolean) => Promise<Result<{ n: number }>>>("w_seen");
+export const w_seen = remote<(room: string, at: string | null, here: boolean) => Promise<Result<{ n: number }>>>("w_seen", true); // 떠날 때도 보내요 — 끊기면 닫은 뒤 PRESENCE.keepSec 동안 "보고 있는 사람"으로 남아 알림이 안 가요
 export const w_pref_set = remote<(world: string, patch: PrefPatch) => Promise<Result<PlayPrefs>>>("w_pref_set");
 export const w_notice_ok = remote<(world: string) => Promise<Result<{ done: true }>>>("w_notice_ok");
 export const w_room_make = write<[string, NewRoom], { id: string }>("w_room_make");

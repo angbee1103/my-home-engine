@@ -42,6 +42,8 @@ export const ROUTES = {
     `/b/${seg(boardId)}/${seg(worldId)}/char${o.char ? `?c=${seg(o.char)}` : o.redo ? `?redo=${seg(o.redo)}` : ""}`,
   /** 세계의 플레이 화면(대화방) — room = 그 방을 연 채로 */
   worldPlay: (boardId: string, worldId: string, room?: string) => `/b/${seg(boardId)}/${seg(worldId)}/play${room ? `?r=${seg(room)}` : ""}`,
+  /** 세계의 목록 관리(GM 쪽) */
+  worldLists: (boardId: string, worldId: string) => `/b/${seg(boardId)}/${seg(worldId)}/lists`,
   /** 세계 하나의 소개를 연 세계 목록(세계형) */
   world: (boardId: string, worldId: string) => `/b/${seg(boardId)}?w=${seg(worldId)}`,
   /** 세계 초대 링크를 연 화면 — 링크 값은 # 뒤에(서버 · 방문 기록에 안 남게) · [내 세계](나와 이어진 세계 모음) */

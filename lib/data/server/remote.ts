@@ -43,13 +43,14 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 const failed = (name: string, status: number) => new Error(`door ${name} failed (${status})`);
 
-async function single(name: string, args: unknown[]): Promise<unknown> {
+async function single(name: string, args: unknown[], stay = false): Promise<unknown> {
   const res = await fetch(`/api/door/${encodeURIComponent(name)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ args }),
     credentials: "same-origin",
     cache: "no-store",
+    ...(stay ? { keepalive: true } : {}),
   });
   if (res.status !== 200) throw failed(name, res.status);
   return res.json();
@@ -97,9 +98,10 @@ async function flush(): Promise<void> {
   }
 }
 
-export function remote<F extends (...args: never[]) => Promise<unknown>>(name: string): F {
+/** stay = 탭을 닫거나 다른 주소로 가는 순간에 보내도 끝까지 가요(그냥 보내면 브라우저가 끊어요) — 몸이 아주 작은 쓰기 문에만 */
+export function remote<F extends (...args: never[]) => Promise<unknown>>(name: string, stay = false): F {
   const call = (...args: unknown[]): Promise<unknown> => {
-    if (!READ_DOORS.has(name)) return single(name, args);
+    if (!READ_DOORS.has(name)) return single(name, args, stay);
     // 읽기 문은 DOOR_BATCH.waitMs 동안 모아서 한 번에(화면 하나가 여는 문들 · 홈을 새로 열 때의 화면 틀 문들)
     return new Promise((ok, bad) => {
       queue.push({ name, args, ok, bad });

@@ -1,0 +1,79 @@
+/* 큰 효과 창(시안 11-4) — 고르는 칸들의 자리 */
+
+.f {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.f > small {
+  font-size: 12px;
+}
+
+.f > input,
+.f > select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch, 44px);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.del {
+  align-self: end;
+}
+
+.win {
+  display: grid;
+  gap: 12px;
+}
+
+.win p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--c-line-soft);
+}
+
+.list li[data-bad] {
+  border-color: var(--c-warn);
+}
+
+.list li > span {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.list li small {
+  display: block;
+  color: var(--c-warn);
+}

@@ -17,6 +17,7 @@ import { useDocTitle } from "@/lib/shell/title";
 import { w_get } from "@/lib/world/data";
 import { STATUS_NAME, WT } from "@/lib/world/text";
 import type { WorldDetail, WorldFieldKey } from "@/lib/world/types";
+import { GmMenu } from "../GmMenu";
 import { HeroPic, IntroPic } from "../Pics";
 import { WorldCardButton } from "../WorldCardButton";
 import { WorldOff } from "../WorldOff";
@@ -92,6 +93,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
         <h1>{S.title}</h1>
         <span className={set.chip}>{d.name}</span>
         <span className={set.chip}>{STATUS_NAME[d.status]}</span>
+        <GmMenu boardId={boardId} worldId={d.id} here="set" />
       </header>
       <div className={set.cols}>
         <nav className={set.nav} aria-label={S.nav}>

@@ -150,6 +150,8 @@ export const BAG = {
 export const TRADE = { want: 40, wait: 5, count: { min: 1, max: 999 } } as const;
 /** 목록 한도 — big = 아이템 · 레시피 · 탐색 표 / small = 나머지 */
 export const LIST_MAX = { big: 2000, small: 1000 } as const;
+/** 목록 관리 화면(W9-② · 09-3) — pc · mobile = 한 쪽의 줄 · perMax = 문이 내주는 끝 · save = 한 번에 저장하는 항목 · pick = 고르는 칸이 보여 주는 이름 · load = 한 번에 여는 항목 · note = 최근 고친 것에 적는 이름 수 · uses = 보여 주는 쓰는 곳 · q = 찾는 글자 수 · wait = 적기를 멈추고 찾기까지(ms) */
+export const LIST_VIEW = { pc: 8, mobile: 6, perMax: 20, save: 200, pick: 8, load: 50, note: 30, uses: 100, q: 40, wait: 300 } as const;
 /**
  * 아이템 한 개의 칸(시안 11-3 › 아이템)
  * - left = 처음 남은 횟수 · stack = 한 칸에 겹치기 · price = 가격 · effects = 효과 줄 수 · cats · rars = 분류 · 희귀도의 수 · weight = 뽑기 가중치 · coin = 화폐 이름

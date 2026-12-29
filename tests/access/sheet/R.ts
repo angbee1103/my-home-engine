@@ -101,4 +101,6 @@ export const R: Line[] = [
   { id: "R56", who: ["co", "co2"], seat: "in_room", action: "w_answer", target: "item:대련의 끝과 걸린 물건", via: ["api"], expect: "ok", say: "대련의 끝과 걸린 물건 쓰기가 다른 방에서 겹침 — 정산은 한 번 · 물건은 한 곳에만", since: "W8-3b" },
   // ── W9-① 세계 설정(D11-W9-1) ──
   { id: "R16", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_save", target: "world:두 GM이 같은 칸", via: ["api"], expect: "ok", say: "두 GM이 같은 설정 칸을 저장 — 덮어쓰지 않고 겹친 칸만 물음 · 다른 칸은 둘 다 들어감 · 동시에 눌러도 하나만(목록 항목은 W9-2 · 진입은 W9-4에서 꼬리표로)", since: "W9-1" },
+  { id: "R16-list", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_list_save", target: "list:두 GM이 같은 항목", via: ["api"], expect: "ok", say: "두 GM이 같은 목록 항목을 저장 — 덮어쓰지 않고 그 항목만 물음 · 다른 항목은 둘 다 들어감 · 동시에 눌러도 하나만", since: "W9-2" },
+  { id: "R57", who: ["member1", "co"], seat: ["gm", "in_room"], action: "w_list_save", target: "list:지우기와 얻기", via: ["api"], expect: "ok", say: "GM이 항목을 지우는 것과 참여자가 그것을 받는 것이 겹침 — 하나만 · 이름 없는 물건이 안 남아요", since: "W9-2" },
 ];
