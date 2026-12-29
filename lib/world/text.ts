@@ -5,7 +5,7 @@
 import { TRASH_DAYS } from "@/lib/config/limits";
 import { josa, withJosa } from "@/lib/text/josa";
 import type { WorldReason } from "./can";
-import type { IntroShape } from "./fit";
+import type { ShotShape } from "./fit";
 import type { SysPicKind, WorldBright, WorldFont, WorldJoin, WorldMakers, WorldPalette, WorldSpec, WorldStatus, WorldStyle } from "./keys";
 import { ROOM_LIMITS, TRADE, WORLD_INVITE, WORLD_LIMITS as L } from "./limits";
 import type { WorldFieldKey } from "./types";
@@ -14,7 +14,7 @@ export const STATUS_NAME: Record<WorldStatus, string> = { prep: "준비 중", li
 export const JOIN_NAME: Record<WorldJoin, string> = { all: "누구나 참여", invite: "초대한 사람만" };
 export const SPEC_NAME: Record<WorldSpec, string> = { no: "안 됨", member: "홈 멤버 읽기만", guest: "손님도 읽기만" };
 export const BRIGHT_NAME: Record<WorldBright, string> = { auto: "자동", light: "밝은 그림", dark: "어두운 그림" };
-export const SHAPE_NAME: Record<IntroShape, string> = { orig: "원본 그대로", wide: "가로로 넓게 (16:9)", std: "가로 (4:3)", sq: "정사각 (1:1)" };
+export const SHAPE_NAME: Record<ShotShape, string> = { orig: "원본 그대로", wide: "가로로 넓게 (16:9)", std: "가로 (4:3)", sq: "정사각 (1:1)", tall: "세로 (3:4)" };
 export const SYS_PIC_NAME: Record<SysPicKind, string> = { mark: "기본 마크", pic: "대표 그림", file: "고른 그림" };
 export const STYLE_NAME: Record<WorldStyle, string> = { sf: "SF HUD", gothic: "고딕", modern: "현대", retro: "레트로" };
 export const PALETTE_NAME: Record<WorldPalette, string> = { teal: "청록 밤", wine: "와인 금", light: "라이트 블루", beige: "빈티지 베이지", rose: "분홍 크림", forest: "숲 초록", violet: "보라 밤" };
@@ -332,7 +332,7 @@ export const WT = {
     leaveTitle: "저장하지 않고 나갈까요?",
     leaveBody: (n: number) => `바뀐 것 ${n}개가 사라져요.`,
     leaveOk: "저장 안 하고 나가기",
-    stay: "계속 고치기",
+    stay: "계속 수정",
     clashTitle: "다른 창에서 바뀌었어요",
     clashBody: "내가 고치는 동안 다른 GM이 저장한 칸이에요. 아직 아무것도 저장하지 않았어요.",
     clashNow: "그 값",
@@ -368,6 +368,8 @@ export const WT = {
     slotCard: "목록 카드",
     slotHero: "소개 칸 맨 위",
     shape: "소개 그림 모양",
+    shapeOf: (l: string) => `${l} 모양`,
+    shapeOrig: "자르지 않고 전체 표시. 다른 모양을 고르면 [맞추기]로 보일 곳과 크기 조절.",
     shapeHint: "원본 그대로면 자르지 않아요. 다른 모양을 고르면 [맞추기]로 보일 곳을 정해요.",
     fitted: "맞춤",
     picNone: "대표 그림이 없으면 테마 색 카드로 보여요.",
@@ -417,7 +419,7 @@ export const WT = {
     fontHint: "이 세계의 카드와 화면에만 걸려요. 세계 목록의 나머지는 홈 글꼴이에요.",
     fontSample: "달이 지면 문이 열려요. 1일차 · 14:30",
     preview: "미리보기",
-    edit: "고치기",
+    edit: "수정",
     gmNow: "지금 GM",
     give: "GM 넘기기",
     giveHint: "받는 사람이 수락하면 넘어가고, 나는 공동 GM으로 남아요.",

@@ -24,8 +24,8 @@ export const LIST = {
   revert: "되돌리기",
   editing: "편집 중",
   /** 〈 〉 글자 바로 고치기 칸 이름 */
-  nameField: (name: string) => `${name} · 이름 고치기`,
-  lineField: (name: string) => `${name} · 한 줄 소개 고치기`,
+  nameField: (name: string) => `${name} · 이름 수정`,
+  lineField: (name: string) => `${name} · 한 줄 소개 수정`,
   /** 〈 〉 */
   saved: "고친 글자를 저장했어요",
   moved: "순서를 바꿨어요 · 내가 정한 순서로 보여요",
@@ -175,7 +175,7 @@ export const PICK = {
 /** 프로필 쓰기(시안 6-5 · 6-6) */
 export const WRITE = {
   newTitle: "프로필 쓰기",
-  editTitle: "프로필 고치기",
+  editTitle: "프로필 수정",
   back: "← 프로필 목록",
   save: "임시저장",
   savedJust: "방금 임시저장됨",

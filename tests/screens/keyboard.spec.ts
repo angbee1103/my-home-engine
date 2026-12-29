@@ -97,7 +97,7 @@ test("투두: 내용 고치기는 꾸미기 줄이 붙고 · 넣는 칸 · 검�
 
   const item = page.getByTestId("todo-item").filter({ hasText: "위젯 참고 모으기" });
   await item.getByRole("button", { name: /위젯 참고 모으기/ }).first().tap();
-  await item.getByRole("button", { name: "고치기" }).tap();
+  await item.getByRole("button", { name: "수정" }).tap();
   await docked(page, item.locator("[aria-multiline=true]"), page.locator("[data-kbd-bar]"), "투두 고치기");
   expect(await smallTargets(page)).toEqual([]);
 });

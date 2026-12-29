@@ -320,7 +320,7 @@ export const CHECK = {
 export const MAKE = {
   errTitle: "먼저 확인해 주세요",
   errNote: "이대로 만들면 인쇄소에서 글이 잘리거나 제본선에 먹힐 수 있어요.",
-  goBack: "돌아가서 고치기",
+  goBack: "돌아가서 수정",
   goOn: "그래도 만들기",
   progTitle: "PDF를 만드는 중이에요",
   steps: { fonts: "글꼴을 넣는 중", pages: "쪽을 그리는 중", cover: "표지를 그리는 중", save: "파일로 묶는 중" } as const,

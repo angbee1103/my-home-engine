@@ -12,6 +12,7 @@
 import { readConds, type Cond } from "./engine/cond";
 import { BASE as B, STORE as S } from "./limits";
 import { lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export const FAC_WHO = ["all", "gm"] as const;
 export type FacWho = (typeof FAC_WHO)[number];
@@ -20,7 +21,7 @@ export type FacPay = (typeof FAC_PAY)[number];
 /** 이번에 비용을 어디서 내나 */
 export type PayFrom = "inv" | "box";
 export type FacLevel = { coin: number; items: { i: string; c: number }[]; /** 적힌 그대로(쓸 때 검사 — engine/base.ts) */ eff: unknown[] };
-export type FacilityDef = { id: string; n: string; pic: string | null; maxLv: number; conds: Cond[]; who: FacWho; pay: FacPay; camps: string[]; levels: FacLevel[]; hidden: boolean };
+export type FacilityDef = { id: string; n: string; pic: string | null; fit?: Shot; maxLv: number; conds: Cond[]; who: FacWho; pay: FacPay; camps: string[]; levels: FacLevel[]; hidden: boolean };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const FILE = /^[A-Za-z0-9_-]{1,120}$/;
@@ -50,7 +51,7 @@ export function readFacility(fid: string, name: string, raw: unknown, hidden = f
   const list = Array.isArray(d.levels) ? d.levels : [];
   return {
     id: fid, n: typeof name === "string" ? (lineText(name, B.name) ?? lineText([...name].slice(0, B.name).join(""), B.name) ?? "") : "",
-    pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, maxLv, conds: readConds(d.conds, B.conds), who: one(d.who, FAC_WHO, "all"), pay: one(d.pay, FAC_PAY, "inv"),
+    pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, ...fitPut(d.pic_fit), maxLv, conds: readConds(d.conds, B.conds), who: one(d.who, FAC_WHO, "all"), pay: one(d.pay, FAC_PAY, "inv"),
     camps: [...new Set((Array.isArray(d.camps) ? d.camps.slice(0, B.camps) : []).map(id).filter((x) => x))],
     levels: Array.from({ length: maxLv }, (_, i) => readLevel(list[i])), hidden,
   };

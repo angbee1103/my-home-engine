@@ -3,7 +3,8 @@
  * 값은 늘 여기서 셈해요 — 화면이 보낸 가격 · 호감도는 안 받아요(Y89).
  */
 import { FAVOR, SHOP } from "../limits";
-import type { MpcDef } from "../mpcs";
+import { faceShot, type MpcDef, type React } from "../mpcs";
+import type { MpcSay } from "../types";
 import type { Block, Entry } from "./blocks";
 import { check, type CondCtx } from "./cond";
 import { sumOf } from "./sheet";
@@ -124,11 +125,20 @@ export function mpcHere(m: Pick<MpcDef, "place" | "conds">, c: CondCtx): boolean
   return check(m.conds, { ...c, char: null });
 }
 /** 지금 말할 수 있는 대사 — 그 캐릭터의 지금 단계 대사 + 이 방의 시간대 대사 · 없으면 평소(시안 "같은 때의 대사가 여러 줄이면 무작위로 하나") */
-export function linesNow(m: MpcDef, favor: number, tz: number | null, loveW: boolean | undefined): string[] {
+export function linesNow(m: MpcDef, favor: number, tz: number | null, loveW: boolean | undefined): MpcSay[] {
   const st = favorOn(m, loveW) ? stageAt(m, favor) : -1;
   const keys = new Set<string>([...(st >= 0 ? [`st:${m.stages[st]!.id}`] : []), ...(tz !== null ? [`tz:${tz}`] : [])]);
-  const now = m.lines.filter((l) => keys.has(l.w)).map((l) => l.t);
-  return now.length ? now : m.lines.filter((l) => l.w === "always").map((l) => l.t);
+  const now = m.lines.filter((l) => keys.has(l.w));
+  return (now.length ? now : m.lines.filter((l) => l.w === "always")).map((l) => sayFace(m, l));
+}
+const sayFace = (m: MpcDef, l: MpcDef["lines"][number]): MpcSay => {
+  const f = l.face ? faceShot(m, l.face) : { pic: null };
+  return { t: l.t, ...(f.pic ? f : {}) } as MpcSay;
+};
+/** 방금 한 일에 대한 대사 하나(같은 때가 여러 줄이면 무작위 · 적어 둔 것이 없으면 null — 말하던 대사 그대로). 어떤 때의 대사가 있는지는 참여자에게 안 가요(좋아하는 · 싫어하는 선물이 드러나지 않게 — Y90) */
+export function reactOf(m: MpcDef, w: React, rnd: () => number = Math.random): MpcSay | null {
+  const l = m.lines.filter((x) => x.w === w);
+  return l.length ? sayFace(m, l[Math.floor(rnd() * l.length)]!) : null;
 }
 
 /* ── 진입과 MPC 잇기 ── */

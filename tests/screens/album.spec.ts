@@ -144,7 +144,7 @@ test.describe("크게 보기", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page).toHaveURL(/p-album-group-1/); // 끝에서 처음으로 — 빨리 두 번 눌러도 씹히지 않음
     await expect(viewer(page)).toHaveAttribute("data-keep", "1");
-    await expect(viewer(page).getByRole("button", { name: "태그·설명 고치기" })).toHaveCount(0); // 남의 사진
+    await expect(viewer(page).getByRole("button", { name: "태그·설명 수정" })).toHaveCount(0); // 남의 사진
     await expect(viewer(page).getByRole("button", { name: "원본 내려받기" })).toBeVisible();
     await sweep(page, (await page.viewportSize())!.width < 641, "크게 보기");
     await page.getByTestId("viewer-close").click();
@@ -183,7 +183,7 @@ test.describe("크게 보기", () => {
     await page.goto(LIST);
     await become(page, "멤버");
     await page.goto(GROUP1);
-    await viewer(page).getByRole("button", { name: "태그·설명 고치기" }).click();
+    await viewer(page).getByRole("button", { name: "태그·설명 수정" }).click();
     const edit = page.getByTestId("viewer-edit");
     await edit.getByRole("button", { name: "#일상" }).click();
     await edit.getByLabel("설명").fill("소풍 가는 길 고침");
@@ -208,7 +208,7 @@ test.describe("크게 보기", () => {
     await page.goto(LIST);
     await become(page, "주인");
     await page.goto(GROUP1);
-    await expect(viewer(page).getByRole("button", { name: "태그·설명 고치기" })).toHaveCount(0);
+    await expect(viewer(page).getByRole("button", { name: "태그·설명 수정" })).toHaveCount(0);
     await viewer(page).getByRole("button", { name: "삭제" }).click();
     await expect(page.getByRole("alertdialog")).toContainText("사진 1장을 삭제해요.");
     await watchNotFound(page);
@@ -361,7 +361,7 @@ test("크게 보기 · 세로로 긴 사진: 스크롤 없이 한 화면 · [크
   expect(b.y).toBeGreaterThanOrEqual(0);
   expect(b.y + b.height).toBeLessThanOrEqual(vh);
   // 맨 위 버튼 = [크게 채워 보기] · 태그·설명 고치기보다 앞 · 화면 안
-  const edit = viewer(page).getByRole("button", { name: "태그·설명 고치기" });
+  const edit = viewer(page).getByRole("button", { name: "태그·설명 수정" });
   await expect(fill).toHaveText("크게 채워 보기");
   await expect(fill).toBeInViewport();
   expect(await page.getByTestId("viewer-side").locator("[class*=act]").getByRole("button").first().textContent()).toBe("크게 채워 보기");

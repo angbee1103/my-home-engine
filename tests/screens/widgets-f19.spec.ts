@@ -91,7 +91,7 @@ test.describe("대사 이미지 · 꾸밈 창(PC)", () => {
     await home(page);
     await become(page, "주인");
     await openDrawer(page);
-    const title = page.getByTestId("popup-win").getByRole("textbox", { name: "윗줄 제목 고치기" });
+    const title = page.getByTestId("popup-win").getByRole("textbox", { name: "윗줄 제목 수정" });
     await title.fill("경고!!");
     await openCfg(page, "꾸밈 창", "문구");
     await expect(page.getByTestId("popup-tx-title")).toHaveValue("경고!!");

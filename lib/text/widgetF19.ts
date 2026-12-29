@@ -147,7 +147,7 @@ export const POPUP_W = {
   // 설정 › 문구 탭(공통 [글자] 탭 = 글꼴과 이름이 겹치지 않게)
   textHint: "창 안의 글자를 전부 고쳐요(버튼 글자 포함). 서랍을 연 동안에는 창 안에서 바로 고칠 수도 있어요. 비우면 처음 글자로 돌아가요.",
   field: { title: "윗줄 제목", msg: "본문", sub: "작은 글", b1: "첫째 버튼", b2: "둘째 버튼", file: "파일 이름", status: "진행 글", from: "보낸 사람", time: "때", logo: "로고 글자", q: "검색 칸", hint: "아래 글", code: "큰 숫자" } as Record<PopupTxKey, string>,
-  editAria: (f: string) => `${f} 고치기`,
+  editAria: (f: string) => `${f} 수정`,
 };
 
 /** 꾸밈 창의 처음 글자(시안 DEF의 모양 · 글은 지어낸 예시 — 시안의 "[…]" · 예시 홈 이름은 옮기지 않았어요) — 검색창 로고는 홈 이름 */

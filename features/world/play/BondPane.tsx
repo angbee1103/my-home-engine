@@ -127,7 +127,7 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
   const why = k.kind === "later" ? T.why.later : k.kind === "always" ? T.why.always : k.why ? whySkill(k.why, k.day) : k.back && !s.downs.length ? T.why.down : k.mut && !s.muts.length ? BDT.noMut : "";
   return (
     <>
-      <SkillPicView name={k.n} file={k.pic} />
+      <SkillPicView name={k.n} file={k.pic} fit={k.fit} />
       <Facts rows={[...(k.say ? ([[T.textRows.say, k.say]] as const) : []), ...(k.desc ? ([[T.textRows.desc, k.desc]] as const) : []), [T.rows.eff, k.eff], [T.rows.when, k.when], ...(k.cnt ? ([[T.rows.cnt, k.cnt]] as const) : []), ...(k.cost ? ([[T.rows.cost, k.cost]] as const) : []), [T.rows.pic, k.pic ? T.picHas : T.picNone]]} />
       {k.kind === "use" && got.own ? (
         <>
@@ -175,7 +175,7 @@ function SkillBody({ at, got, s, k, onDone, refetch }: SkillsProps & { k: Skill 
       {got.own ? (
         <div className={styles.acts}>
           <SkillTextButton id={me} k={k} onDone={refetch} />
-          <SkillPicButtons id={me} skill={k.id} name={k.n} file={k.pic} onDone={refetch} />
+          <SkillPicButtons id={me} skill={k.id} name={k.n} file={k.pic} fit={k.fit} onDone={refetch} />
         </div>
       ) : null}
     </>

@@ -13,7 +13,8 @@ import { CountField } from "../Field";
 import { PickBox, TextNum } from "../fx/EffectLine";
 import fx from "../fx/fx.module.css";
 import { NumBox } from "../NumBox";
-import { PicField, Segs } from "../set/parts";
+import { Segs } from "../set/parts";
+import { ShotField, withFit } from "../ShotField";
 import world from "../world.module.css";
 import { FieldView, type Make } from "./FieldView";
 import { NamePick } from "./NamePick";
@@ -199,7 +200,7 @@ function Cell({ col, r, i, d, c, put, make, testId }: { col: Exclude<Col, { t: "
     case "pic":
       return (
         <div className={styles.wide}>
-          <PicField label={l} empty={LT.noPic} hint="" value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && put({ [col.k]: img.file })} onDrop={() => put({ [col.k]: null })} testId={testId} />
+          <ShotField label={l} empty={LT.noPic} file={typeof v === "string" ? v : null} fit={r[`${col.k}_fit`]} frame={col.frame} set={(file, fit) => put(withFit({}, col.k, file, fit, true))} testId={testId} />
         </div>
       );
   }

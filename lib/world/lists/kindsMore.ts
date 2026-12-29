@@ -6,6 +6,7 @@ import { BASE, BATTLE, BOND, CRAFT, EXPLORE, FARM, FLOW, GACHA, GAUGE, HAPPEN, M
 import type { ListKind } from "../keys";
 import { LK } from "../textKinds";
 import { LT } from "../textList";
+import { FRAME } from "./pics";
 import type { Col, Field, KindSpec, ListCtx, Raw } from "./spec";
 
 const F = LK.f;
@@ -110,7 +111,7 @@ const gacha: KindSpec = {
 const enemy: KindSpec = {
   name: BATTLE.name, ph: LK.ph.enemy, on: (b) => b.sys.battle,
   tabs: [
-    { id: "base", l: LT.tab.base, fields: [{ t: "pic", k: "pic", l: F.pic }, { t: "num", k: "hp", l: F.hp, ...BATTLE.hp, d: BATTLE.hp0 }, { t: "parts", k: "atk", l: F.atk }, { t: "num", k: "atkN", l: F.atkN, ...BATTLE.atkN, d: 1, u: LK.u.time }] },
+    { id: "base", l: LT.tab.base, fields: [{ t: "pic", k: "pic", l: F.pic, frame: FRAME.enemy }, { t: "num", k: "hp", l: F.hp, ...BATTLE.hp, d: BATTLE.hp0 }, { t: "parts", k: "atk", l: F.atk }, { t: "num", k: "atkN", l: F.atkN, ...BATTLE.atkN, d: 1, u: LK.u.time }] },
     { id: "text", l: LK.tab.text, fields: [
       { t: "txt", k: "inT", l: F.inT, max: BATTLE.text, ph: LK.ph.inT },
       { t: "rows", k: "atkT", l: F.atkT, max: BATTLE.lines, add: LK.add.line, cols: [{ k: "t", l: F.line, t: "txt", max: BATTLE.text, need: true }] },
@@ -140,7 +141,7 @@ const tracker: KindSpec = {
   name: TRACK.name, ph: LK.ph.tracker, on: (b) => b.sys.battle,
   tabs: [
     { id: "base", l: LK.tab.come, fields: [
-      { t: "pic", k: "pic", l: F.pic },
+      { t: "pic", k: "pic", l: F.pic, frame: FRAME.tracker },
       { t: "txt", k: "inT", l: F.inTk, max: TRACK.text, need: true, ph: LK.ph.inTk },
       { t: "seg", k: "when", l: F.when, opts: O.when, d: "enter" },
       { t: "note", text: LT.note.turn, show: is("when", "pturn") },
@@ -167,6 +168,16 @@ const tracker: KindSpec = {
 };
 
 /* ── MPC ── */
+/** 표정의 이름을 바꾸면 그 표정을 쓰는 대사도 새 이름으로 · 표정을 빼면 그 대사는 기본 그림으로 */
+const faceFollow = (was: Raw, now: Raw): Raw => {
+  const of = (d: Raw) => (Array.isArray(d.faces) ? (d.faces as Raw[]) : []).map((f) => String(f.n ?? ""));
+  const [a, b] = [of(was), of(now)];
+  const lines = Array.isArray(now.lines) ? (now.lines as Raw[]) : [];
+  const gone = a.filter((n) => n && !b.includes(n));
+  if (!gone.length || !lines.some((l) => gone.includes(String(l.face ?? "")))) return now;
+  const to = a.length === b.length ? new Map(a.map((n, i) => [n, b[i]!])) : new Map<string, string>();
+  return { ...now, lines: lines.map((l) => (gone.includes(String(l.face ?? "")) ? { ...l, face: to.get(String(l.face)) ?? "" } : l)) };
+};
 const loves = (d: Raw, c: ListCtx) => d.loveOn === true && c.lists.loveW;
 const mpc: KindSpec = {
   name: MPC.name, ph: LK.ph.mpc, on: () => true,
@@ -174,8 +185,8 @@ const mpc: KindSpec = {
     { id: "base", l: LT.tab.base, fields: [
       { t: "area", k: "d", l: F.d, max: MPC.desc },
       { t: "seg", k: "pm", l: F.pm, opts: O.pm, d: "none" },
-      { t: "pic", k: "pic", l: F.pic0, need: true, show: is("pm", "one", "many") },
-      { t: "rows", k: "faces", l: F.faces, max: MPC.faces, min: 1, uniq: ["n"], add: LK.add.face, show: is("pm", "many"), cols: [{ k: "n", l: F.faceN, t: "txt", max: MPC.faceName, need: true }, { k: "p", l: F.pic, t: "pic", need: true }] },
+      { t: "pic", k: "pic", l: F.pic0, need: true, frame: FRAME.mpc, show: is("pm", "one", "many") },
+      { t: "rows", k: "faces", l: F.faces, max: MPC.faces, min: 1, uniq: ["n"], add: LK.add.face, show: is("pm", "many"), cols: [{ k: "n", l: F.faceN, t: "txt", max: MPC.faceName, need: true }, { k: "p", l: F.pic, t: "pic", need: true, frame: FRAME.mpc }], follow: faceFollow },
       { t: "dd", k: "place", l: F.place, src: "places+", none: LK.none.place },
       { t: "conds", k: "conds", l: F.condsM, max: MPC.conds, char: false },
       { t: "note", text: N.mpcCond },
@@ -187,7 +198,7 @@ const mpc: KindSpec = {
       { t: "tgl", k: "cEdu", l: F.cEdu, sub: (_d, c) => (c.sys.growth ? N.cEdu : N.sysOff(LK.sys.growth)), d: false },
       { t: "tgl", k: "cQuest", l: F.cQuest, sub: (_d, c) => (c.sys.quest ? N.cQuest : N.sysOff(LK.sys.quest)), d: false },
     ] },
-    { id: "talk", l: LK.tab.talk, fields: [{ t: "rows", k: "lines", l: F.lines, max: MPC.lines, add: LK.add.say, cols: [{ k: "w", l: F.lineW, t: "dd", src: "when", d: "always" }, { k: "t", l: F.lineT, t: "txt", max: MPC.line, need: true }] }, { t: "note", text: N.lines }] },
+    { id: "talk", l: LK.tab.talk, fields: [{ t: "rows", k: "lines", l: F.lines, max: MPC.lines, add: LK.add.say, cols: [{ k: "w", l: F.lineW, t: "dd", src: "when", d: "always" }, { k: "face", l: F.lineF, t: "dd", src: "faces", none: LK.none.face, show: (_r, d) => d.pm === "many" }, { k: "t", l: F.lineT, t: "txt", max: MPC.line, need: true }] }, { t: "note", text: N.lines }] },
     { id: "love", l: LK.tab.love, fields: [
       { t: "tgl", k: "loveOn", l: F.loveOn, sub: (_d, c) => (c.lists.loveW ? N.loveOn : N.loveOff), d: false },
       { t: "rows", k: "stages", l: F.stages, max: MPC.stages, uniq: ["n"], add: LK.add.stage, show: loves, keep: true, cols: [{ k: "id", l: "", t: "id", p: "s" }, { k: "n", l: F.stageN, t: "txt", max: MPC.stageName, need: true }, count("a", F.stageA, MPC.stageAt, 0)] },
@@ -293,6 +304,7 @@ const pet: KindSpec = {
       { t: "tgl", k: "byS", l: F.byS, sub: N.byS, d: false, fill: (d) => ({ stages: (Array.isArray(d.stages) ? (d.stages as Raw[]) : []).map((s) => ({ ...s, atk: Array.isArray(s.atk) && s.atk.length ? s.atk : (d.atk ?? []), buff: Array.isArray(s.buff) && s.buff.length ? s.buff : (d.buff ?? []) })) }) },
       { t: "rows", k: "stages", l: F.petStages, max: PET.stages, uniq: ["a"], add: LK.add.stage, cols: [{ k: "n", l: F.petN, t: "txt", max: PET.stageN, need: true }, count("a", F.petA, PET.stageA, 0), { k: "h", l: F.petH, t: "txt", max: PET.stageH }, { k: "p", l: F.pic, t: "pic" }],
         sub: { l: F.petPick, name: (i, r) => LK.stageOf(i + 1, String(r.n ?? "")), show: (d) => d.byS === true && d.role !== "none", fields: [{ t: "parts", k: "atk", l: F.atkS, show: fights }, { t: "eff", k: "buff", l: F.buffS, ctx: () => "pet", max: PET.eff }] } },
+      { t: "note", text: N.petGrow },
       { t: "note", text: (d) => (d.role === "none" ? N.byS2 : staged(d) ? N.byS1 : N.byS0), show: on("byS") },
       { t: "rows", k: "feeds", l: F.feeds, max: PET.feeds, uniq: ["item"], add: LK.add.feed, cols: [{ k: "item", l: F.itemOrCat, t: "dd", src: "items+" }, count("hp", F.feedHp, PET.feedHp, 0), count("grow", F.feedGrow, PET.feedGrow, 5)] },
       { t: "num", k: "withN", l: F.withN, ...PET.withN, d: 1 },

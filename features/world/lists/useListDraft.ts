@@ -6,14 +6,14 @@
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { useRefreshDoors } from "@/lib/data/useDoor";
-import { w_list_save } from "@/lib/world/data";
+import { w_list_save, w_list_uses } from "@/lib/world/data";
 import { sameValue, worldNameKey } from "@/lib/world/input";
 import type { ListKind } from "@/lib/world/keys";
 import { blocks, checkOne, ctxOf, fill, newData, type Fault } from "@/lib/world/lists/check";
 import { noPics } from "@/lib/world/lists/pics";
 import type { ListBase, ListCtx, Raw } from "@/lib/world/lists/spec";
-import type { CfgKey, ListCfg, ListOpen, ListProblem, ListSave } from "@/lib/world/lists/types";
-import { LK } from "@/lib/world/textKinds";
+import type { CfgKey, ListCfg, ListOpen, ListProblem, ListSave, ListUses } from "@/lib/world/lists/types";
+import { rowRef, usesNow } from "@/lib/world/lists/uses";
 import { LT } from "@/lib/world/textList";
 import { whyText } from "@/lib/world/text";
 import { reasonOf } from "../useAct";
@@ -97,7 +97,15 @@ export function useListDraft(worldId: string, base: ListBase) {
       return sameValue(from, to) ? rest : { ...prev, [k]: { from, to } };
     });
   };
-  const undoCfg = (k: CfgKey) => setCfgs((prev) => Object.fromEntries(Object.entries(prev).filter(([x]) => x !== k)) as CfgEdits);
+  const undoCfg = (k: CfgKey) => {
+    setTold((t) => t.filter((p) => !(p.id === "" && p.k === k)));
+    setCfgs((prev) => Object.fromEntries(Object.entries(prev).filter(([x]) => x !== k)) as CfgEdits);
+  };
+  /** 지우거나 빼도 되나 — 저장된 쓰는 곳(서버) + 아직 저장 안 한 고침. saved = 저장된 적이 있는 것. 못 물어봤으면 저장할 때 서버가 다시 봐요 */
+  const whoUses = async (at: string, saved: boolean): Promise<ListUses> => {
+    const r = saved ? await w_list_uses(worldId, at).catch(() => null) : null;
+    return usesNow(at, r?.ok ? r.data : null, all);
+  };
 
   /** 저장 — 됐으면 임시 번호 → 새 번호 */
   const send = async (e: Record<string, Edit>, c: CfgEdits): Promise<Record<string, string> | null> => {
@@ -122,12 +130,32 @@ export function useListDraft(worldId: string, base: ListBase) {
       }
       return null;
     }
-    // 지울 수 없는 것 — "used:번호" · "cats:번호"
-    const used = r && !r.ok ? (r.fields ?? []).filter((f) => /^(used|cats|rars|boards):/.test(f)) : [];
+    // 그사이 누가 쓰기 시작한 것 — 지우기 · 빼기만 없던 일로 하고 나머지 고침은 그대로 둬요(막힌 채로 안 남게)
+    const used = r && !r.ok ? (r.fields ?? []).filter((f) => f.startsWith("used:") || rowRef(f)) : [];
     if (used.length) {
-      setTold(used.map((f) => (f.startsWith("used:") ? { id: f.slice(5), k: "", why: LT.why.used } : { id: "", k: f.split(":")[0]!, why: f.startsWith("boards:") ? LK.cfg.boardUsed : LT.cfg.catSay })));
-      setEdits((prev) => Object.fromEntries(Object.entries(prev).map(([k, x]) => [k, used.includes(`used:${k}`) ? { ...x, del: undefined } : x]).filter(([, x]) => (x as Edit).del || !(x as Edit).was || !sameValue((x as Edit).now, (x as Edit).was))) as Record<string, Edit>);
-      toast.show(used[0]!.startsWith("used:") ? LT.why.used : used[0]!.startsWith("boards:") ? LK.cfg.boardUsed : LT.cfg.catSay);
+      const kept: string[] = [];
+      const edits2 = { ...e };
+      for (const f of used.filter((x) => x.startsWith("used:")).map((x) => x.slice(5))) {
+        const x = edits2[f];
+        if (!x) continue;
+        kept.push(x.now.n);
+        if (!x.was || sameValue(x.now, x.was)) delete edits2[f];
+        else edits2[f] = { ...x, del: undefined };
+      }
+      const cfg2 = { ...c } as Record<string, { from: { id: string; n: string }[]; to: { id: string }[] }>;
+      for (const { k, id } of used.flatMap((x) => rowRef(x) ?? [])) {
+        const x = cfg2[k];
+        const at = x?.from.findIndex((y) => y.id === id) ?? -1;
+        if (!x || at < 0) continue;
+        kept.push(x.from[at]!.n);
+        const to = [...x.to];
+        to.splice(Math.min(at, to.length), 0, x.from[at]!);
+        if (sameValue(x.from, to)) delete cfg2[k];
+        else cfg2[k] = { from: x.from, to };
+      }
+      setEdits(edits2);
+      setCfgs(cfg2 as CfgEdits);
+      toast.show(kept[0] ? LT.uses.back(kept[0]) : LT.why.used);
       return null;
     }
     toast.show(r && !r.ok && r.fields?.includes("pic") ? LT.why.pic : whyText(r ? reasonOf(r) : undefined, LT.fail));
@@ -171,6 +199,6 @@ export function useListDraft(worldId: string, base: ListBase) {
   const own = (["cats", "rars", "boards"] as const).find((k) => cfg[k] && names(ctx.lists[k])) ?? (cfg.bond && !ctx.lists.bond.name.trim() ? ("bond" as const) : undefined);
   const back = told.find((p) => p.id === "");
   const cfgBad = back ? { k: back.k as CfgKey, why: back.why } : own ? { k: own, why: "" } : undefined;
-  return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
+  return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, whoUses, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
 }
 export type ListDraft = ReturnType<typeof useListDraft>;

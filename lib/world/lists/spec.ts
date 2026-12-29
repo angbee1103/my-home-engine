@@ -8,6 +8,7 @@ import type { ItemWhen, ListKind, Method } from "../keys";
 import type { Lists } from "../items";
 import type { SysRules } from "../rollRules";
 import type { CharRules } from "../rules";
+import type { Frame } from "../fit";
 
 export type Raw = Record<string, unknown>;
 /** 목록 항목의 이름표(고르는 칸이 쓰는 것 전부) — f: 1 덜 채움 · 2 숨김 · 4 등급마다 효과가 다른 아이템 */
@@ -40,10 +41,10 @@ export type ListCtx = Omit<ListBase, "names"> & {
 
 /**
  * 고르는 목록의 자리 — `items+`는 아이템 또는 분류 전체(`cat:분류`) · `drops` = 거기에 화폐까지 · `weak` = 스탯 또는 분류 전체 · `statsT` = 스탯과 특성 · `places` = 지역을 뺀 장소 · `places+` = 지역까지 · `camps` = 베이스캠프 ·
- * `stages` · `when` = 지금 고치는 MPC의 호감도 단계 · 대사를 하는 때(그 항목의 내용에서)
+ * `stages` · `when` · `faces` = 지금 고치는 MPC의 호감도 단계 · 대사를 하는 때 · 표정(그 항목의 내용에서)
  */
 export type Src =
-  | "items" | "items+" | "drops" | "ammo" | "stats" | "statsT" | "weak" | "bars" | "cats" | "rars" | "slots" | "chars" | "acts" | "places" | "places+" | "camps" | "flags" | "boards" | "stages" | "when"
+  | "items" | "items+" | "drops" | "ammo" | "stats" | "statsT" | "weak" | "bars" | "cats" | "rars" | "slots" | "chars" | "acts" | "places" | "places+" | "camps" | "flags" | "boards" | "stages" | "when" | "faces"
   | "enemies" | "ails" | "mpcs" | "facs" | "trains";
 /** 목록 하나를 통째로 고르는 자리 → 그 목록의 종류(그 자리에서 이름만 만들 수도 있어요) */
 export const SRC_KIND: Partial<Record<Src, ListKind>> = { items: "item", "items+": "item", drops: "item", ammo: "item", enemies: "enemy", ails: "ailment", mpcs: "mpc", facs: "facility", trains: "training" };
@@ -62,7 +63,8 @@ export type Field =
   | Of<"conds", { max: number; /** 캐릭터를 보는 조건도 되나 */ char: boolean }>
   | Of<"amt", object>
   | Of<"ids", { src: Src; max: number; none: string }>
-  | Of<"pic", { need?: true }>
+  /** frame = 보이는 자리의 모양(없으면 GM이 고름) — 맞춘 값은 옆 열쇠 `<k>_fit`에 */
+  | Of<"pic", { need?: true; frame?: Frame }>
   | { t: "note"; text: string | ((d: Raw, c: ListCtx) => string); show?: Show };
 export type RowsOf = {
   cols: readonly Col[]; max: number; add: string;
@@ -78,6 +80,8 @@ export type RowsOf = {
   fix?: (d: Raw, c: ListCtx) => number;
   /** 줄 하나를 골라 그 줄만의 칸들을 고쳐요(시설의 레벨 · 펫의 단계) · l = 고르는 칸의 이름 · name = 줄의 이름 */
   sub?: { l: string; name: (i: number, r: Raw, d: Raw, c: ListCtx) => string; fields: readonly Field[]; show?: Show };
+  /** 이 줄들이 바뀔 때 같이 바꿀 것(표정의 이름을 바꾸면 그 표정을 쓰는 대사도) */
+  follow?: (was: Raw, now: Raw) => Raw;
   /** 줄이 그 자체로 표인 것(`[[줄…]…]`) — 화면에서는 { rows } 한 칸으로 */
   wrap?: true;
 };
@@ -87,7 +91,7 @@ export type Col = { k: string; l: string; lc?: (c: ListCtx, d: Raw) => string; s
   | { t: "num"; min: number; max: number | ((r: Raw) => number); d: number | null; /** 비울 수 있음(null) */ opt?: true; /** 소수로 적는 칸의 눈금 */ step?: number }
   | { t: "opt"; opts: readonly (readonly [string, string])[]; d: string; /** 이 칸을 바꾸면 비울 칸 */ resets?: readonly string[] }
   | { t: "txt"; max: number; need?: true; ph?: string }
-  | { t: "pic"; need?: true }
+  | { t: "pic"; need?: true; frame?: Frame }
   | { t: "id"; p: string }
 );
 export type Tab = { id: string; l: string; fields: readonly Field[] };

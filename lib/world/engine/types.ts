@@ -20,6 +20,7 @@ import type { TrackerDef } from "../trackers";
 import type { CombatSet, HealSet } from "../battleSet";
 import type { RollRules } from "../rollRules";
 import type { DurKey, EffectCond, EffectCtx, EffectKey, PartKind, PartWho, TargetKey } from "./effects";
+import { type Shot } from "../fit";
 
 export type Scores = Record<string, number>;
 
@@ -53,6 +54,8 @@ export type ItemDef = {
   cat: string;
   rar: string;
   pic: string | null;
+  /** 장비칸 · 목록의 작은 그림에서 보일 자리(4:3) */
+  pic_fit?: Shot;
   d: string;
   say: string;
   eff: Effect[];

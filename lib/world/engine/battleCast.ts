@@ -160,7 +160,7 @@ export function skill(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract
     const key = skillKey(d, id, { ...kit, today: todayOf(b, kit) });
     if (key) bump(b, key);
     // 연출은 전투 밖에서 쓸 때와 같은 스킬 카드로(결과 카드보다 먼저) · 여기에는 결과만(D11-W8-1b 15장)
-    r.casts.push({ v: 1, t: "skill", who: { id, n: nameOf(b, id) }, name: d.n, pic: d.pic, head: skillHead(kit.rules.skillSay ?? "", nameOf(b, id), d.n), say: d.say, desc: d.desc, fx: [] });
+    r.casts.push({ v: 1, t: "skill", who: { id, n: nameOf(b, id) }, name: d.n, pic: d.pic, ...(d.fit ? { fit: d.fit } : {}), head: skillHead(kit.rules.skillSay ?? "", nameOf(b, id), d.n), say: d.say, desc: d.desc, fx: [] });
     add(FT.line.skill(nameOf(b, id), d.n, whatText(b, kit, id, got.changes)), "ok");
     for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), (x) => nameOf(b, x), kit)) add(t, "ok");
   });

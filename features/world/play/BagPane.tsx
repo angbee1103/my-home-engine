@@ -19,6 +19,7 @@ import bagCss from "./bag.module.css";
 import { ClaimBox } from "./ClaimBox";
 import { GiveBox, freeCount, spendCount, type GiveMode } from "./GiveBox";
 import styles from "./play.module.css";
+import { FitPic } from "../FitPic";
 import type { useBag } from "./useBag";
 
 type Api = ReturnType<typeof useBag>;
@@ -61,7 +62,7 @@ export function Gear({ v, c, room, api, now }: P) {
     return e.k === "img" ? (
       <li key={key} className={bagCss.eq} data-k="eq" data-testid="gear-slot">
         <small>{name}</small>
-        {seen ? seen.pic ? <CroppedImage img={{ file: seen.pic }} ratio={4 / 3} className={bagCss.im} /> : <span className={bagCss.im} data-k="im" aria-hidden="true">{[...seen.n][0]}</span> : <span className={bagCss.im} data-k="im" data-empty="1" aria-hidden="true" />}
+        {seen ? seen.pic ? <CroppedImage img={{ file: seen.pic }} ratio={4 / 3} crop={seen.fit?.crop} className={bagCss.im} /> : <span className={bagCss.im} data-k="im" aria-hidden="true">{[...seen.n][0]}</span> : <span className={bagCss.im} data-k="im" data-empty="1" aria-hidden="true" />}
         <b>{seen?.n ?? BT.empty}</b>
         {left ? <small>{left}</small> : null}
         {btn}
@@ -200,7 +201,7 @@ function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; 
           ))}
         </span>
       </header>
-      {i.pic ? <CroppedImage img={{ file: i.pic }} ratio={null} alt={i.n} className={bagCss.pic} /> : null}
+      {i.pic ? <FitPic file={i.pic} max={200} alt={i.n} /> : null}
       {i.d ? <p>{i.d}</p> : null}
       {i.gun || i.ammo ? <Arms i={i} /> : null}
       {ask === "who" ? (

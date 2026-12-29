@@ -6,6 +6,7 @@ import { AIL, BATTLE, BOND, CHAR_LIMITS, GAUGE, ITEM_LIMITS as I, LIST_MAX, MAD,
 import type { ListKind } from "../keys";
 import { LT } from "../textList";
 import { KINDS_MORE } from "./kindsMore";
+import { FRAME } from "./pics";
 import type { Field, KindSpec, ListCtx, Raw } from "./spec";
 
 const F = LT.f;
@@ -116,7 +117,7 @@ export const KINDS: Partial<Record<ListKind, KindSpec>> = {
         { t: "dd", k: "cat", l: F.cat, src: "cats", need: true },
         { t: "note", text: (d, c) => LT.method[m(d, c)][1] },
         { t: "dd", k: "rar", l: F.rar, src: "rars", need: true },
-        { t: "pic", k: "pic", l: F.pic },
+        { t: "pic", k: "pic", l: F.pic, frame: FRAME.item },
         { t: "area", k: "d", l: F.itemD, max: I.desc, ph: LT.ph.itemD },
         { t: "txt", k: "say", l: F.say, max: I.say, ph: LT.ph.say, show: isM("use", "equip", "learn") },
       ] },

@@ -90,7 +90,7 @@ export function DevWriter({ board, post, kind: k }: { board: BoardItem; post: Po
         />
       )}
       <h2 id="writer-title" className={styles.h2}>
-        {post ? `고치기 · ${post.title}` : `${board.name}에 새 글`}
+        {post ? `수정 · ${post.title}` : `${board.name}에 새 글`}
       </h2>
       {post && <p className={styles.note}>이미 올린 글을 고치는 중이에요. [고친 내용 저장]을 누르기 전까지 올라가 있는 글은 그대로예요.</p>}
 

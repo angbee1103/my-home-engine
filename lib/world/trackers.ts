@@ -12,6 +12,7 @@ import type { Part } from "./engine/types";
 import { TRACK as T } from "./limits";
 import { atkParts } from "./pets";
 import { lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export const TRACK_WHEN = ["enter", "pturn"] as const;
 export const TRACK_DEAL = ["run", "fight"] as const;
@@ -19,7 +20,7 @@ export const TRACK_FAIL = ["dmg", "ail", "drag"] as const;
 export const CHASE_UNIT = ["turn", "move"] as const;
 export type ChaseUnit = (typeof CHASE_UNIT)[number];
 export type TrackerDef = {
-  id: string; n: string; pic: string | null; inT: string; when: (typeof TRACK_WHEN)[number]; pct: number; places: string[]; conds: Cond[];
+  id: string; n: string; pic: string | null; fit?: Shot; inT: string; when: (typeof TRACK_WHEN)[number]; pct: number; places: string[]; conds: Cond[];
   deal: (typeof TRACK_DEAL)[number]; foe: string; rs: string; rv: number; fail: (typeof TRACK_FAIL)[number]; fDmg: Part[]; fAil: string; fPl: string;
   chase: { on: boolean; n: number; unit: ChaseUnit };
 };
@@ -46,7 +47,7 @@ export function readTracker(tid: string, name: string, raw: unknown): TrackerDef
   const d = obj(raw);
   const c = obj(d.chase);
   return {
-    id: tid, n: text(name, T.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, inT: text(d.inT, T.text), when: one(d.when, TRACK_WHEN, "enter"), pct: num(d.pct, T.pct, T.pct0),
+    id: tid, n: text(name, T.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, ...fitPut(d.pic_fit), inT: text(d.inT, T.text), when: one(d.when, TRACK_WHEN, "enter"), pct: num(d.pct, T.pct, T.pct0),
     places: [...new Set((Array.isArray(d.places) ? d.places : []).map(id).filter((x) => x))].slice(0, T.places), conds: readConds(d.conds, T.conds).filter((x) => !CHAR_CONDS.includes(x.what)),
     deal: one(d.deal, TRACK_DEAL, "run"), foe: id(d.foe), rs: id(d.rs), rv: num(d.rv, T.rv, T.rv0), fail: one(d.fail, TRACK_FAIL, "dmg"), fDmg: atkParts(d.fDmg), fAil: id(d.fAil), fPl: id(d.fPl),
     chase: { on: c.on === true, n: num(c.n, T.chase, T.chase0), unit: one(c.unit, CHASE_UNIT, "turn") },

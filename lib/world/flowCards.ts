@@ -13,6 +13,7 @@ import { readBattle, type BattleCard } from "./battleCard";
 import { readHunt, type HuntCard } from "./huntCard";
 import { readMutAsk, type MutAskCard } from "./mutCard";
 import { readSparCard, type SparAskCard } from "./sparCard";
+import { fitPut, type Shot } from "./fit";
 
 type Who = { id: string; n: string };
 /** 투표 카드 — opts의 n = 블록의 후보 번호(캐릭터 투표면 그 캐릭터의 차례) · id = 캐릭터 투표의 캐릭터 */
@@ -50,7 +51,7 @@ export type TimerCard = {
   st: "run" | "stop" | "end" | "void";
 };
 /** 엔딩 카드 — card = 목록 관리 › 엔딩의 카드 글 · extra = 이 장면에서 덧붙인 글 */
-export type EndingCard = { v: 1; t: "ending"; name: string; /** 카드 그림(W9-②-나 — 옛 카드에는 없음) */ pic: string | null; card: string; extra: string; to: "room" | "presser" | "world"; who: Who[] };
+export type EndingCard = { v: 1; t: "ending"; name: string; /** 카드 그림(W9-②-나 — 옛 카드에는 없음) */ pic: string | null; fit?: Shot; card: string; extra: string; to: "room" | "presser" | "world"; who: Who[] };
 /** 일차 띠 — day = 새 일차(화면이 세계 설정의 표기로 그려요) */
 export type DayCard = { v: 1; t: "day"; day: number };
 /** 잠깐 멈춤 — 다음 줄을 sec초 뒤에 보여 줘요(dots = 그동안 "…") · 다 지나면 아무것도 안 그려요 */
@@ -102,7 +103,7 @@ export type GachaCard = {
  * 스킬을 씀(W7-⑤ · 시안 World-Cards · 확정 2026-12-24) — pic = 그 스킬의 그림(주인이 넣은 것 · 없으면 null).
  * 글은 head 세계의 대사(이름을 넣은 뒤) → say 주인의 대사 → desc 설명 → fx 바뀐 것(사람마다 한 줄). 빈 것은 안 그려요. head가 없으면(옛 카드) 줄의 글로
  */
-export type SkillCard = { v: 1; t: "skill"; who: Who; name: string; pic: string | null; head: string; say: string; desc: string; fx: string[] };
+export type SkillCard = { v: 1; t: "skill"; who: Who; name: string; pic: string | null; fit?: Shot; head: string; say: string; desc: string; fx: string[] };
 export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard | BattleCard | HuntCard | MutAskCard | SparAskCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
@@ -142,7 +143,7 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
         st: one(c.st, ["run", "stop", "end", "void"] as const, "void"),
       };
     case "ending":
-      return { v: 1, t: "ending", name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, card: str(c.card, 2000), extra: str(c.extra, 2000), to: one(c.to, ["room", "presser", "world"] as const, "room"), who: whos(c.who) };
+      return { v: 1, t: "ending", name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, ...fitPut(c.fit), card: str(c.card, 2000), extra: str(c.extra, 2000), to: one(c.to, ["room", "presser", "world"] as const, "room"), who: whos(c.who) };
     case "day":
       return { v: 1, t: "day", day: Math.max(1, Math.floor(num(c.day, 1))) };
     case "pause":
@@ -183,7 +184,7 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
     }
     case "skill": {
       const w = who(c.who);
-      return w ? { v: 1, t: "skill", who: w, name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, head: str(c.head, 200), say: str(c.say, SKILL.say * 2), desc: str(c.desc, SKILL.desc * 2), fx: (Array.isArray(c.fx) ? c.fx : []).slice(0, 60).map((x) => str(x, 300)).filter((x) => x) } : null;
+      return w ? { v: 1, t: "skill", who: w, name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, ...fitPut(c.fit), head: str(c.head, 200), say: str(c.say, SKILL.say * 2), desc: str(c.desc, SKILL.desc * 2), fx: (Array.isArray(c.fx) ? c.fx : []).slice(0, 60).map((x) => str(x, 300)).filter((x) => x) } : null;
     }
     case "battle":
       return readBattle(c);

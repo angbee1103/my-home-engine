@@ -11,9 +11,10 @@ import type { Part } from "./engine/types";
 import { BATTLE as B } from "./limits";
 import { atkParts } from "./pets";
 import { lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export type EnemyDef = {
-  id: string; n: string; pic: string | null; hp: number; atk: Part[]; atkN: number; inT: string; atkT: string[]; dieT: string;
+  id: string; n: string; pic: string | null; fit?: Shot; hp: number; atk: Part[]; atkN: number; inT: string; atkT: string[]; dieT: string;
   hitE: unknown[]; meetE: unknown[]; meet1: boolean; spE: unknown[]; weak: { x: string; m: number }[];
   drops: Drop[]; rewB: number;
 };
@@ -58,7 +59,7 @@ export function readEnemy(id: string, name: string, raw: unknown): EnemyDef {
     if (typeof w.x === "string" && REF.test(w.x) && m > 1 && !weak.some((x) => x.x === w.x)) weak.push({ x: w.x, m });
   }
   return {
-    id, n: text(name, B.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, hp: num(d.hp, B.hp, B.hp0), atk: atkParts(d.atk), atkN: num(d.atkN, B.atkN, 1),
+    id, n: text(name, B.name), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, ...fitPut(d.pic_fit), hp: num(d.hp, B.hp, B.hp0), atk: atkParts(d.atk), atkN: num(d.atkN, B.atkN, 1),
     inT: text(d.inT, B.text), atkT: rows(d.atkT, B.lines).map((x) => text(x.t, B.text)).filter((x) => x), dieT: text(d.dieT, B.text),
     hitE: effs(d.hitE), meetE: effs(d.meetE), meet1: d.meet1 !== false, spE: effs(d.spE), weak, drops: dropsOf(d.drops), rewB: num(d.rewB, B.rewB, 0),
   };

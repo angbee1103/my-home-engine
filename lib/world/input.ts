@@ -174,8 +174,10 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
       return wrap(int(HAPPEN.vol.min, HAPPEN.vol.max)(raw));
     // 배경 그림 · 덮는 정도 · 칸 투명도 · 화면 효과 · 다크 컬러칩(W9-①)
     case "bg": {
-      const p = pic(raw);
-      const bg = readSkin({ bg: p?.v ?? null }).bg;
+      // { file, pc?, mob? } — 맞춘 자리는 읽는 함수가 범위로 맞춰요
+      const { pc, mob, ...only } = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+      const p = pic(raw === null ? null : typeof raw === "object" ? only : raw);
+      const bg = readSkin({ bg: p?.v ? { ...p.v, pc, mob } : null }).bg;
       return p && (p.v === null || bg) ? { value: bg as WorldFields[K] } : null;
     }
     case "bgDim":

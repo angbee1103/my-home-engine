@@ -118,8 +118,13 @@
   border-left: 2px solid var(--c-line-soft);
 }
 
+.cfgRows > li > .stop,
 .cfgRows > li > p {
   grid-column: 1 / -1;
+}
+
+.stop > .uses {
+  margin: 8px 0 0;
 }
 
 .uses,

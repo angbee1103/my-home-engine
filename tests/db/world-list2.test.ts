@@ -6,7 +6,7 @@ import { ctxOf, newData } from "@/lib/world/lists/check";
 import { KIND_ORDER } from "@/lib/world/lists/kinds";
 import type { ListBase, Raw } from "@/lib/world/lists/spec";
 import type { ListOpen, ListPut, ListRows, ListSaved, ListUses } from "@/lib/world/lists/types";
-import type { MsgPage } from "@/lib/world/types";
+import type { MpcDone, MpcView, MsgPage } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
 import { type Person } from "../access/types";
 import { tempPic } from "../seed/charSeed";
@@ -243,6 +243,9 @@ describe("나머지 열세 목록의 문", () => {
       await no(name);
       expect((await good<ListUses>("member1", "w_list_uses", w, at(name))).held, name).toBe(1);
     }
+    // 지우기를 누른 자리에서 알려 주려고 — 목록 설정의 한 줄도 물어볼 수 있어요
+    expect(await good<ListUses>("member1", "w_list_uses", w, "cats:c2")).toMatchObject({ held: 0, run: 0 });
+    expect((await good<ListUses>("member1", "w_list_uses", w, "cats:c2")).refs.map((r) => r.n)).toContain("그림자");
     // 전투 중인 적 — 쓰던 추적자 · 퀘스트를 치워도 흐름이 끝날 때까지는 못 지워요
     const foe = Object.values(await must([await fresh("enemy", "문지기", { hp: 999 })]))[0]!;
     await addEntry("e-fight", "싸운다", [{ id: "b1", t: "battle", v: { foes: [{ n: foe, c: 1 }] } }]);
@@ -282,7 +285,14 @@ describe("나머지 열세 목록의 문", () => {
     await addEntry("e-board", "주점", [{ id: "b1", t: "board", v: { board: "b2" } }]);
     expect(await save([], { boards: { from: boards, to: [boards[1]] } })).toEqual({ ok: false, error: "invalid", fields: ["boards:b1"] });
     expect(await save([], { boards: { from: boards, to: [boards[0]] } })).toEqual({ ok: false, error: "invalid", fields: ["boards:b2"] });
+    const uses = async (x: string) => (await good<ListUses>("member1", "w_list_uses", W.guest, x)).refs.map((r) => `${r.at}:${r.n}`);
+    expect([await uses("boards:b1"), await uses("boards:b2"), await uses("cats:c5"), await uses("boards:없음"), await uses("boards:b9")]).toEqual([["list:배달"], ["entry:주점"], ["list:숲"], [], []]);
+    expect((await call("co", "w_list_uses", W.guest, "boards:b1")).ok, "참여자에게는 닫혀 있어요").toBe(false);
     expect(await save([], { cats: { from: now.cats, to: now.cats.filter((c) => c.id !== "c5") } })).toEqual({ ok: false, error: "invalid", fields: ["cats:c5"] });
+    // 걸린 퀘스트를 떼거나 지우면서 한 번에 — 돼요
+    const hung = (await rows("quest")).rows.find((r) => r.n === "배달")!.id;
+    await must([{ ...(await open(hung)), del: true }], { boards: { from: boards, to: [boards[1]] } });
+    expect((await base()).lists.boards.map((b) => b.id)).toEqual(["b2"]);
     for (const bond of [{ ...now.bond, name: "" }, { ...now.bond, max: 5 }, { ...now.bond, upChk: 99 }]) expect((await save([], { bond: { from: now.bond, to: bond } })).data).toMatchObject({ saved: false, problems: [{ k: "bond" }] });
     const many = await Promise.all(Array.from({ length: 31 }, (_, i) => fresh("bond_stage", `단계${i}`, { at: i })));
     expect(problems(await save(many)).length).toBe(1);
@@ -301,6 +311,32 @@ describe("나머지 열세 목록의 문", () => {
     expect([now.hung_at > new Date("2026-02-01"), now.alert_at > now.hung_at]).toEqual([true, true]);
     await good("co2", "w_pet", P.two, R.open);
     expect((await sql`select hp from app.w_pets where id = 'pet-1'`)[0]!.hp).toBe(10);
+  });
+  it("그림의 맞춤 · 대사의 표정과 반응 — 카드와 창에 실리고 · 쓴 표정만 보이고 · 좋아하는 선물이 무엇인지는 안 드러나요", async () => {
+    for (const f of ["en", "mp", "yes", "no", "off"]) await tempPic(sql, `f-l4-${f}`, id("member1"));
+    const fit = (shape: string, x: number) => ({ shape, crop: { zoom: 150, x, y: 50 } });
+    const en = await fresh("enemy", "그림자", { pic: "f-l4-en", pic_fit: fit("wide", 0), hp: 7 });
+    const mp = await fresh("mpc", "상인", {
+      pm: "many", pic: "f-l4-mp", pic_fit: fit("sq", 10), faces: [{ n: "웃음", p: "f-l4-yes", p_fit: fit("sq", 90) }, { n: "찡그림", p: "f-l4-no" }, { n: "안 쓴 표정", p: "f-l4-off" }],
+      cShop: true, cGift: true, loveOn: true, stages: [{ id: "s1", n: "낯섦", a: 0 }], sell: [{ i: I.band, p: 0, k: "inf", n: 1 }], likes: [{ i: I.band, v: 5 }],
+      lines: [{ w: "always", t: "어서 와", face: "" }, { w: "buy", t: "CANARY-BUY 또 와", face: "웃음" }, { w: "like", t: "CANARY-LIKE 이걸 나한테", face: "웃음" }, { w: "hate", t: "CANARY-HATE 저리 치워", face: "찡그림" }],
+    });
+    const ids = await must([en, mp]);
+    const m = ids[mp.id]!;
+    expect((await files("co")).filter((f) => f.startsWith("f-l4")), "만나기 전").toEqual([]);
+    await addEntry("e-go", "간다", [{ id: "s1", t: "shop", v: { shop: m, tab: "buy" } }, { id: "b1", t: "battle", v: { foes: [{ n: ids[en.id], c: 1 }] } }]);
+    await press("co", "e-go", P.one);
+    expect((await good<MsgPage>("co2", "w_msgs", R.open, null)).lines.find((l) => l.kind === "battle")!.flow).toMatchObject({ foes: [{ pic: "f-l4-en", fit: fit("wide", 0) }] });
+    await sql`delete from app.w_runs`;
+    const v = await good<MpcView>("co", "w_mpc", R.open, m, P.one);
+    expect(v).toMatchObject({ pic: "f-l4-mp", fit: fit("sq", 10), lines: [{ t: "어서 와" }] });
+    expect(JSON.stringify(v), "반응 대사는 있는지도 안 실려요").not.toMatch(/CANARY-(BUY|LIKE|HATE)/);
+    type Done = Extract<MpcDone, { settled: false }>;
+    const bought = await good<Done>("co", "w_shop_buy", R.open, m, P.one, I.band, 1, key());
+    expect(bought.said).toEqual({ t: "CANARY-BUY 또 와", pic: "f-l4-yes", fit: fit("sq", 90) });
+    const mine = (await sql`select id from app.w_inventory where character_id = ${P.one} and item_id = ${I.band}`)[0]!.id as string;
+    expect((await good<Done>("co", "w_gift", R.open, m, P.one, mine, key())).said!.t).toBe("CANARY-LIKE 이걸 나한테");
+    expect((await files("co")).filter((f) => f.startsWith("f-l4"))).toEqual(["f-l4-en", "f-l4-mp", "f-l4-no", "f-l4-yes"]);
   });
   it("여기서 만든 것이 놀이에서 그대로 돌아요 — 적과 싸우고 · 엔딩 카드에 그림이 실리고 · MPC의 말에 표정이 붙어요", async () => {
     for (const f of ["en", "ed", "mp", "face"]) await tempPic(sql, `f-l3-${f}`, id("member1"));

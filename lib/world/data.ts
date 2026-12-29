@@ -20,6 +20,7 @@ import type { BondView, DrawLook, SkillRaw } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, TrackView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { BarKey, CharState, WorldStatus } from "./keys";
+import type { Shot } from "./fit";
 
 /** 새 번호표(한 번의 누름 = 번호표 하나) */
 export function ticket(): string {
@@ -228,7 +229,7 @@ export const w_skill_use = write<[string, string, string, string | string[] | nu
 /** (GM 쪽) 스킬 효과 붙이기 · 고치기 / (주인) 스킬 그림 */
 export const w_skill_set = write<[string, string | null, SkillRaw], { id: string }>("w_skill_set");
 export const w_skill_del = write<[string, string], { done: true }>("w_skill_del");
-export const w_skill_pic = write<[string, string, ImageRef | null], { done: true }>("w_skill_pic");
+export const w_skill_pic = write<[string, string, { file: string; fit?: Shot } | null], { done: true }>("w_skill_pic");
 export const w_skill_text = write<[string, string, { say: string; desc: string }], { done: true }>("w_skill_text");
 /** 뽑기 카드 — 둘째(셋째) = 카드 줄의 번호 */
 export const w_draw_look = remote<(room: string, line: string) => Promise<Result<DrawLook>>>("w_draw_look");

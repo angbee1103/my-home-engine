@@ -12,6 +12,7 @@
  */
 import { CRAFT as C, FARM as F } from "./limits";
 import { lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export const CRAFT_GM = ["world", "none", "own"] as const;
 export const CRAFT_HOW = ["prob", "score"] as const;
@@ -25,8 +26,8 @@ export type RecipeDef = {
   stat: string; succ: number; /** 걸리는 시간(분 · 0 = 바로) */ mins: number; okT: string; ngT: string; hidden: boolean;
 };
 export type FarmDef = {
-  id: string; n: string; fk: FarmKind; pic: string | null; seed: string; where: (typeof MADE_AT)[number]; fac: string;
-  stages: { n: string; h: number; t: string; p: string | null }[];
+  id: string; n: string; fk: FarmKind; pic: string | null; fit?: Shot; seed: string; where: (typeof MADE_AT)[number]; fac: string;
+  stages: { n: string; h: number; t: string; p: string | null; fit?: Shot }[];
   care: boolean; careN: string; careH: number; careB: "chk" | "amt"; careV: number; hchk: boolean; hs: string; hv: number;
   ymode: "all" | "one"; yield: { i: string; a: number; b: number; w: number }[]; failY: "none" | "half"; after: "gone" | "regrow" | "prod"; regN: number; prodH: number; hidden: boolean;
 };
@@ -68,8 +69,8 @@ export function readFarm(fid: string, name: string, raw: unknown, hidden = false
   const d = obj(raw);
   const where = d.where === "fac" && id(d.fac) ? "fac" : "any";
   return {
-    id: fid, n: text(name, F.name), fk: d.fk === "ani" ? "ani" : "crop", pic: file(d.pic), seed: id(d.seed), where, fac: where === "fac" ? id(d.fac) : "",
-    stages: rows(d.stages, F.stages).map((s) => ({ n: text(s.n, F.stageN), h: num(s.h, F.stageH, 1, 0.5), t: text(s.t, F.stageT), p: file(s.p) })),
+    id: fid, n: text(name, F.name), fk: d.fk === "ani" ? "ani" : "crop", pic: file(d.pic), ...fitPut(d.pic_fit), seed: id(d.seed), where, fac: where === "fac" ? id(d.fac) : "",
+    stages: rows(d.stages, F.stages).map((s) => ({ n: text(s.n, F.stageN), h: num(s.h, F.stageH, 1, 0.5), t: text(s.t, F.stageT), p: file(s.p), ...fitPut(s.p_fit) })),
     care: d.care === true, careN: text(d.careN, F.careN), careH: num(d.careH, F.careH, 4), careB: d.careB === "chk" ? "chk" : "amt", careV: num(d.careV, F.careV, 1),
     hchk: d.hchk === true, hs: id(d.hs), hv: num(d.hv, F.hv, 10), ymode: d.ymode === "one" ? "one" : "all",
     yield: rows(d.yield, F.yield).flatMap((y) => {

@@ -4,6 +4,7 @@ import { readStage } from "@/lib/world/bonds";
 import { readFarm, readRecipe } from "@/lib/world/crafts";
 import { readEnemy } from "@/lib/world/enemies";
 import { exploreRefs, exploreRows, readExplore } from "@/lib/world/explores";
+import { shotFace, type Shot } from "@/lib/world/fit";
 import { readGacha } from "@/lib/world/gacha";
 import { LISTS_0 } from "@/lib/world/items";
 import { METHODS, SYSTEMS, type ListKind } from "@/lib/world/keys";
@@ -15,6 +16,7 @@ import { hasCfg, previewCfg, previewOf, whereOf } from "@/lib/world/lists/previe
 import { tabShown, type Field, type ListBase, type Raw } from "@/lib/world/lists/spec";
 import { sumOf } from "@/lib/world/lists/sum";
 import { readMpc } from "@/lib/world/mpcs";
+import { rowRef, usesIt, usesNow } from "@/lib/world/lists/uses";
 import { readPet } from "@/lib/world/pets";
 import { readQuest, readTrain } from "@/lib/world/quests";
 import { readSys } from "@/lib/world/rollRules";
@@ -49,7 +51,7 @@ const FULL: Partial<Record<ListKind, Raw>> = {
   tracker: { pic: "f1", inT: "긁는 소리", when: "pturn", pct: 20, places: ["pl1"], conds: [DAY], deal: "fight", foe: "en1", rs: S1, rv: 15, fail: "ail", fAil: "ail1", chase: { on: true, n: 4, unit: "move" } },
   mpc: {
     d: "소개", pm: "many", pic: "f1", faces: [{ n: "웃음", p: "f2" }], place: "area", conds: [DAY], cShop: true, cGift: true, cEdu: true, cQuest: true, loveOn: true, stages: [{ id: "s1", n: "낯섦", a: 0 }, { id: "s2", n: "단골", a: 20 }],
-    lines: [{ w: "always", t: "어서 와" }, { w: "st:s2", t: "왔구나" }, { w: "tz:1", t: "늦었네" }], likes: [{ i: "it1", v: 5 }], hates: [{ i: "cat:k2", v: 3 }], other: 2, edu: [{ t: "tr1", s: "s2" }], sell: [{ i: "it1", p: null, k: "day", n: 3 }, { i: "cat:k0", p: 10, k: "inf", n: 1 }], buy: [{ i: "it2", p: 4 }], adj: [{ s: "s2", v: -10 }],
+    lines: [{ w: "always", t: "어서 와", face: "웃음" }, { w: "st:s2", t: "왔구나", face: "" }, { w: "tz:1", t: "늦었네", face: "" }, { w: "like", t: "이걸 나한테?", face: "웃음" }], likes: [{ i: "it1", v: 5 }], hates: [{ i: "cat:k2", v: 3 }], other: 2, edu: [{ t: "tr1", s: "s2" }], sell: [{ i: "it1", p: null, k: "day", n: 3 }, { i: "cat:k0", p: 10, k: "inf", n: 1 }], buy: [{ i: "it2", p: 4 }], adj: [{ s: "s2", v: -10 }],
   },
   quest: {
     d: "설명", from: "board", board: "b1", conds: [{ what: "bond", name: "mp1", st: "", cmp: "ge", val: 10 }], goals: [{ k: "give", x: "it1", c: 2, t: "" }, { k: "kill", x: "en1", c: 3, t: "" }, { k: "place", x: "area", c: 1, t: "" }, { k: "flag", x: "fl1", c: 1, t: "불 켜기" }, { k: "roll", x: S1, c: 1, t: "" }],
@@ -167,6 +169,46 @@ describe("그림 · 탐색 표 · 목록 설정", () => {
   it("한 항목의 그림 여러 장 — 대표 · 단계 · 표정 / 복제하면 그림은 빠져요", () => {
     expect([picsOf(FULL.pet!).map((x) => x.file), picsOf(FULL.mpc!).map((x) => x.k), picsOf({ stages: "x", faces: [null, { p: 3 }] })]).toEqual([["f1", "f2"], ["pic", "faces"], []]);
     expect([picsOf(noPics(FULL.farm!)), (noPics(FULL.farm!).stages as []).length]).toEqual([[], 2]);
+  });
+  const fit = (shape: string, o: Raw = {}) => ({ shape, crop: { zoom: 100, x: 50, y: 50, ...o } });
+  it("그림마다의 맞춤 — 고른 모양 · 자리 그대로 · 손대지 않은 것과 틀린 것은 안 적어요 · 자리가 정해진 그림은 그 모양으로", () => {
+    const d = got("ending", { pic: "f1", pic_fit: fit("tall", { zoom: 200, x: 0 }) }).d;
+    expect(d.pic_fit).toEqual(fit("tall", { zoom: 200, x: 0 }));
+    expect(got("ending", { pic: "f1", pic_fit: fit("orig", { zoom: 200 }) }).d).not.toHaveProperty("pic_fit");
+    expect(got("ending", { pic: "f1", pic_fit: fit("url(x)") }).d).not.toHaveProperty("pic_fit");
+    expect(got("ending", { pic: null, pic_fit: fit("tall") }, c).d).not.toHaveProperty("pic_fit");
+    expect(got("enemy", { ...FULL.enemy, pic_fit: fit("tall", { y: 0 }) }).d.pic_fit).toEqual(fit("wide", { y: 0 }));
+    expect(got("enemy", { ...FULL.enemy, pic_fit: fit("wide") }).d).not.toHaveProperty("pic_fit");
+    const pet = got("pet", { ...FULL.pet, stages: [{ n: "새끼", a: 0, h: "", p: "f2", p_fit: fit("sq") }, { n: "다 큼", a: 5, h: "", p: null, p_fit: fit("sq") }] }).d;
+    expect((pet.stages as Raw[]).map((s) => s.p_fit)).toEqual([fit("sq"), undefined]);
+    expect(JSON.stringify(noPics(pet))).not.toContain("_fit");
+    expect(readPet("x", "이름", pet).stages[0]!.fit).toEqual(fit("sq"));
+    // 단계에 그림이 있으면 그 그림의 맞춤, 없으면 대표 그림과 그 맞춤
+    const def = { pic: "a", fit: fit("wide") as Shot };
+    expect([shotFace(def, { p: "b" }), shotFace(def, { p: null, fit: fit("sq") as Shot }), shotFace(undefined)]).toEqual([{ pic: "b" }, { pic: "a", fit: fit("wide") }, { pic: null }]);
+  });
+  it("MPC의 표정 이름을 바꾸면 대사도 따라가고 · 빼면 기본 그림 · 반응은 켠 기능의 것만 고를 수 있어요", () => {
+    const f = KINDS.mpc!.tabs.flatMap((t) => t.fields).find((x) => x.t === "rows" && x.k === "faces") as Extract<Field, { t: "rows" }>;
+    const was = { faces: [{ n: "웃음", p: "a" }, { n: "화남", p: "b" }], lines: [{ w: "always", t: "x", face: "웃음" }, { w: "always", t: "y", face: "화남" }] };
+    const faces = (now: Raw) => (f.follow!(was, now).lines as Raw[]).map((l) => l.face);
+    expect(faces({ ...was, faces: [{ n: "미소", p: "a" }, { n: "화남", p: "b" }] })).toEqual(["미소", "화남"]);
+    expect(faces({ ...was, faces: [{ n: "화남", p: "b" }] })).toEqual(["", "화남"]);
+    expect(faces({ ...was, faces: [...was.faces, { n: "", p: null }] })).toEqual(["웃음", "화남"]);
+    const when = (d: Raw) => options("when", c, d).map((o) => o.id);
+    expect([when({ cShop: true }).slice(-2), when({ cGift: true }).slice(-3), when({}).includes("buy")]).toEqual([["buy", "sell"], ["like", "hate", "gift"], false]);
+    expect(bad("mpc", { ...FULL.mpc, lines: [{ w: "always", t: "x", face: "없는 표정" }] })).toEqual(["lines"]);
+    expect(bad("mpc", { ...FULL.mpc, cShop: false, lines: [{ w: "buy", t: "x", face: "" }] }), "기능을 잠깐 꺼도").toEqual([]);
+  });
+  it("쓰는 곳 — 저장된 것에 아직 저장 안 한 고침을 얹어요(떼어 냄 · 지움은 빼고 · 새로 건 것은 더함)", () => {
+    const ref = (id: string) => ({ at: "list" as const, kind: "quest" as const, id, n: id });
+    const e = (id: string, d: Raw, del?: true) => ({ now: { id, kind: "quest" as const, n: id, d }, ...(del ? { del } : {}) });
+    const on = { from: "board", board: "b1" };
+    const saved = { refs: [ref("q1"), ref("q2"), ref("q3"), { at: "entry" as const, id: "e1", n: "우물" }], n: 4, held: 0, run: 0 };
+    const now = usesNow("boards:b1", saved, [e("q1", { ...on, board: "b2" }), e("q2", on, true), e("q3", on), e("tmp-1", on), e("q9", { from: "mpc", board: "b1" })]);
+    expect([now.refs.map((r) => r.id), now.n]).toEqual([["q3", "e1", "tmp-1"], 3]);
+    expect(usesNow("boards:b1", null, []).n).toBe(0);
+    expect([usesIt("cats:k0", "explore", FULL.explore!), usesIt("cats:k1", "enemy", FULL.enemy!), usesIt("cats:k9", "enemy", FULL.enemy!), usesIt("rars:r3", "gacha", FULL.gacha!), usesIt("en1", "quest", FULL.quest!), usesIt("en", "quest", FULL.quest!)]).toEqual([true, true, false, true, true, false]);
+    expect([rowRef("boards:b1"), rowRef("boards:"), rowRef("bond:b1"), rowRef(`cats:${"x".repeat(41)}`)]).toEqual([{ k: "boards", id: "b1" }, null, null, null]);
   });
   it("표 읽기 — 시간대 · 가리키는 것 · 한 번 뽑아 보기", () => {
     const t = readExplore("x", "숲", FULL.explore);

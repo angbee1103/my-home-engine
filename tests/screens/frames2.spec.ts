@@ -75,7 +75,7 @@ test("메신저 대화형 · 쓴 사람 편집: 대사 더하고 고치기 · �
   await page.getByRole("button", { name: "이 페어 편집하기" }).click();
   await page.getByRole("button", { name: "+ B 대사" }).click();
   await settle(page);
-  const boxes = page.getByRole("textbox", { name: "대사 고치기" });
+  const boxes = page.getByRole("textbox", { name: "대사 수정" });
   await boxes.last().fill("시험으로 더한 대사");
   await boxes.last().blur();
   await settle(page);

@@ -2,6 +2,8 @@
 import { BOND_ROOM, COND_STATES, readCond } from "../engine/cond";
 import { atkText } from "../enemies";
 import { exploreRows, readExplore, type ExploreRow } from "../explores";
+import { shotOf, type Shot } from "../fit";
+import { REACTS } from "../mpcs";
 import type { ListKind } from "../keys";
 import { atkParts } from "../pets";
 import { LK } from "../textKinds";
@@ -144,7 +146,14 @@ export function previewMore(kind: ListKind, n: string, d: Raw, c: ListCtx, out: 
         kv(P.eduOf(nameIn(c, "training", r.t)), st ? P.over(str(st.n)) : LK.none.eduS);
       });
       if (d.cShop === true) rowsIn(d.sell).slice(0, 4).forEach((r) => kv(`${thingN(c, r.i)}${P.left(str(r.k), r.n)}`, r.p === null || r.p === undefined ? P.perItem : pays(c, r.p, []) === LT.pv.none ? `0 ${c.lists.coin}` : pays(c, r.p, [])));
-      out.say = { who: n || LK.ph.mpc, text: str(rowsIn(d.lines).find((l) => l.w === "always")?.t) || P.noTalk, ...(out.pic ? { pic: out.pic } : {}) };
+      const who = n || LK.ph.mpc;
+      const look = (face: unknown): { pic?: string; fit?: Shot } => {
+        const f = d.pm === "many" && face ? rowsIn(d.faces).find((x) => x.n === face) : undefined;
+        return f && str(f.p) ? { pic: str(f.p), fit: shotOf(f.p_fit, "sq") } : out.pic ? { pic: out.pic, fit: out.fit } : {};
+      };
+      const always = rowsIn(d.lines).find((l) => l.w === "always");
+      out.say = { who, text: str(always?.t) || P.noTalk, ...look(always?.face) };
+      out.says = REACTS.flatMap((r) => rowsIn(d.lines).filter((l) => l.w === r && str(l.t)).slice(0, 1).map((l) => ({ when: LK.react[r], who, text: str(l.t), ...look(l.face) })));
       break;
     }
     case "quest":

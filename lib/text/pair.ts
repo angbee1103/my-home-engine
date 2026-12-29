@@ -178,7 +178,7 @@ export const CARDTAB = {
   item: "항목",
   value: "값",
   addLine: "+ 줄 추가",
-  edit: "글 고치기",
+  edit: "글 수정",
   cdAria: "CD 사진 넣기",
   cdEmpty: "+ CD 사진",
   cdFull: "[CD 사진]",
@@ -258,7 +258,7 @@ export const SETTINGS = {
   theme: "페어틀 테마 바꾸기",
   font: "글꼴",
   hidden: "숨은 칸 (기본 편집)",
-  card: "목록 카드 고치기",
+  card: "목록 카드 수정",
   /** 고침 2026-12-03: 빈칸으로 지우는 "처음으로 되돌리기"는 없애고 편집 줄의 [되돌리기]와 같은 것(기준 = 마지막 [완료]) */
   revert: "되돌리기",
   /** 〈 〉 D4 3-12 */

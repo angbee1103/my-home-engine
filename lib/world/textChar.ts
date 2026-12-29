@@ -107,7 +107,7 @@ export const CT = {
   redoMine: "고쳐서 다시 신청하면 이름 · 스탯도 변경 가능(승인 전).",
   redoGm: (t: string) => `거절 — 이유: ${t} · 주인이 고쳐서 다시 신청 가능.`,
   lockMine: "이름과 스탯은 변경 불가. 사진 · 프로필 칸은 언제든 수정 가능.",
-  edit: "프로필 고치기",
+  edit: "프로필 수정",
   editSave: "저장",
   edited: "프로필 수정 완료",
   picFit: "맞추기",

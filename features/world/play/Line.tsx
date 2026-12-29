@@ -308,7 +308,7 @@ export const Line = memo(function Line({ l, char, mine, day, narrow, acts, canEd
     body = (
       <div className={styles.acct} data-k="acct" data-only={only ? "1" : undefined} data-testid="acct">
         <div className={styles.by} data-k="by">
-          {l.pic && !l.gone ? <Face name={l.name} pic={{ file: l.pic }} small /> : null}
+          {l.pic && !l.gone ? <Face name={l.name} pic={{ file: l.pic, crop: l.fit?.crop }} small /> : null}
           <b>{l.name}</b>
           {tags}
           {top}

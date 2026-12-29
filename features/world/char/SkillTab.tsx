@@ -77,12 +77,12 @@ function One({ c, id, n, s }: { c: CharView; id: string; n: string; s: SkillFace
       ) : (
         <p className={world.small}>{T.set.dead}</p>
       )}
-      {s ? <SkillPicView name={n} file={s.pic} /> : null}
+      {s ? <SkillPicView name={n} file={s.pic} fit={s.fit} /> : null}
       <div className={styles.skillBtns}>
         {s && c.can.edit ? (
           <>
             <SkillTextButton id={c.id} k={s} />
-            <SkillPicButtons id={c.id} skill={id} name={n} file={s.pic} />
+            <SkillPicButtons id={c.id} skill={id} name={n} file={s.pic} fit={s.fit} />
           </>
         ) : null}
         {raw ? <GmButtons c={c} raw={raw} /> : null}

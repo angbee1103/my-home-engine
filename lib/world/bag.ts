@@ -76,7 +76,7 @@ export function bodyViews(s: Sheet, kit: Kit, rules: CharRules): Pick<CharFace, 
 export function faceOf(s: Sheet, kit: Kit, rules: CharRules): CharFace {
   const worn = s.bag.flatMap((b) => {
     const it = b.slot === null ? undefined : kit.item(b.item);
-    return it ? [{ slot: b.slot!, at: b.at, n: it.n, pic: it.pic }] : [];
+    return it ? [{ slot: b.slot!, at: b.at, n: it.n, pic: it.pic, ...(it.pic_fit ? { fit: it.pic_fit } : {}) }] : [];
   }).sort((a, b) => (a.slot === b.slot ? a.at - b.at : a.slot < b.slot ? -1 : 1));
   const ends = [...s.bag, ...s.fx].flatMap((x) => (x.until === null ? [] : [x.until]));
   // 저장하지 않는 것(장소 효과 "머무는 동안" · 시설 · 게이지 0 · 펫 버프)도 걸린 효과로 보여요
@@ -94,7 +94,7 @@ function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): Ba
   const rar = lists.rars.find((r) => r.id === it.rar);
   const q = b.slot === null ? Math.max(0, b.n - held - moveFree(s, b.id, kit)) : 0;
   return {
-    id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, when: it.when,
+    id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, ...(it.pic_fit ? { fit: it.pic_fit } : {}), d: it.d, when: it.when,
     aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, ...(aimAt(effectsOf(it, b.grade)) === "down" ? { back: true as const } : aimAt(effectsOf(it, b.grade)) === "mut" ? { mut: true as const } : {}), slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
     held, give: it.give, ...(q > 0 ? { quest: q, questBy: lockedBy(s, b.item, kit) } : { quest: 0, questBy: [] }),
     ...(it.gun ? { gun: { ammo: it.gun.am.flatMap((x) => kit.item(x)?.n ?? []), have: ammoOf(s, it, kit).reduce((n, x) => n + x.c, 0), hit: it.gun.hit } } : {}),

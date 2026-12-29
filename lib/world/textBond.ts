@@ -48,7 +48,7 @@ export const UT = {
   costAct: (n: string, v: number) => `행동 횟수 "${n}" ${num(v)}번`,
   textRows: { say: "대사", desc: "설명" },
   text: {
-    open: "대사 · 설명 쓰기", edit: "대사 · 설명 고치기", title: (n: string) => `"${n}" 대사 · 설명`,
+    open: "대사 · 설명 쓰기", edit: "대사 · 설명 수정", title: (n: string) => `"${n}" 대사 · 설명`,
     say: "대사", sayPh: "예: 조금만 참아.", desc: "스킬 설명", descPh: "예: 낡은 붕대를 단단히 감는다.",
     note: "스킬을 쓰면 세계의 대사 다음에 대사 → 설명 → 효과 차례로 대화방에 출력. 비워 둔 것은 생략. 대사에는 따옴표 자동 추가.",
     see: "출력 미리 보기", save: "저장", done: (n: string) => `"${n}" 스킬의 글 저장 완료`,
@@ -137,7 +137,7 @@ export const UT = {
   set: {
     open: "스킬 효과 붙이기",
     more: "+ 스킬 더 붙이기",
-    edit: "스킬 효과 고치기",
+    edit: "스킬 효과 수정",
     off: "스킬 떼기",
     offAsk: (n: string) => `"${n}" 스킬 떼기`,
     offBody: "주인이 넣은 그림과 대사, 설명도 함께 삭제. 되돌리기 불가.",

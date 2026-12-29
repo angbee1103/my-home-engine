@@ -15,6 +15,7 @@ import { validEffect, type EffectFault, type EffectWorld } from "./engine/valid"
 import { BARS, type BarKey } from "./keys";
 import { BOND, CHAR_LIMITS, SKILL as S } from "./limits";
 import { bodyText, lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export const SKILL_CNT = ["bat", "day", "world", "inf"] as const;
 export type SkillCnt = (typeof SKILL_CNT)[number];
@@ -25,7 +26,7 @@ export const SKILL_USE = ["any", "bat", "out"] as const;
 export type SkillWhen = (typeof SKILL_USE)[number];
 /** 스킬과 협동 스킬이 같이 쓰는 칸 */
 export type SkillUse = { eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: ActKind; costN: number; use: SkillWhen; /** 최대 몇 겹(쓴 번으로 셈 — D11-W7-5 12-7 ⑤) */ stack: number };
-export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null; /** 쓸 때 나오는 대사 · 설명(주인이 적음 · 비울 수 있음) */ say: string; desc: string };
+export type SkillDef = SkillUse & { id: string; owner: string; n: string; pic: string | null; fit?: Shot; /** 쓸 때 나오는 대사 · 설명(주인이 적음 · 비울 수 있음) */ say: string; desc: string };
 export type CoopDef = SkillUse & { id: string; n: string; d: string; ppl: "2" | "3"; bond: number };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -53,7 +54,7 @@ function readUse(d: Raw): SkillUse {
 }
 export function readSkill(id: string, name: string, raw: unknown, owner: string): SkillDef {
   const d = obj(raw);
-  return { id, owner, n: text(name, CHAR_LIMITS.skill.n), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, say: bodyText(d.say, S.say) ?? "", desc: bodyText(d.desc, S.desc) ?? "", ...readUse(d) };
+  return { id, owner, n: text(name, CHAR_LIMITS.skill.n), pic: typeof d.pic === "string" && FILE.test(d.pic) ? d.pic : null, ...fitPut(d.pic_fit), say: bodyText(d.say, S.say) ?? "", desc: bodyText(d.desc, S.desc) ?? "", ...readUse(d) };
 }
 export function readCoop(id: string, name: string, raw: unknown): CoopDef {
   const d = obj(raw);

@@ -8,6 +8,7 @@ import type { ListKind } from "../keys";
 import { LIST_VIEW } from "../limits";
 import type { ListBase, NameRow } from "../lists/spec";
 import type { ListOpen, ListUse, ListUses } from "../lists/types";
+import type { RowRef } from "../lists/uses";
 import { readSys } from "../rollRules";
 import { readRules } from "../rules";
 import type { Raw } from "./common";
@@ -69,6 +70,21 @@ export async function refsOf(tx: Tx, world: string, ids: readonly string[]): Pro
     select 'set', null, '', '', q from app.w_world_private w, want where w.world_id = ${world} and position(q in (w.rules - 'lists')::text) > 0
     order by 1, 4, 3`) as unknown as Raw[];
   return rows.map((r) => ({ at: r.at as ListUse["at"], ...(r.kind ? { kind: r.kind as ListKind } : {}), id: r.id as string, n: r.name as string, ref: String(r.q).slice(1, -1) }));
+}
+/** 목록 설정의 한 줄(분류 · 희귀도 · 게시판)을 쓰는 곳 — 화면의 셈(lists/uses.ts `usesIt`)과 짝 */
+export async function cfgRefs(tx: Tx, world: string, { k, id }: RowRef): Promise<ListUse[]> {
+  const out = k === "cats" ? (await refsOf(tx, world, [`cat:${id}`])).map(({ ref: _r, ...x }): ListUse => (void _r, x)) : [];
+  const own =
+    k === "boards"
+      ? tx`l.kind = 'quest' and l.data ->> 'from' = 'board' and l.data ->> 'board' = ${id}`
+      : k === "rars"
+        ? tx`(l.kind = 'item' and l.data ->> 'rar' = ${id}) or (l.kind = 'gacha' and l.data ->> 'ceilR' = ${id})`
+        : // 드롭 · 탐색 표의 분류 줄은 { kind: "cat", ref }로 적혀 있어요
+          tx`(l.kind = 'item' and l.data ->> 'cat' = ${id}) or (l.kind in ('enemy', 'explore') and jsonb_path_exists(l.data, '$.** ? (@.kind == "cat" && @.ref == $c)', ${tx.json({ c: id } as never)}))`;
+  const rows = (await tx`select l.id, l.kind, l.name from app.w_list_items l where l.world_id = ${world} and (${own}) order by l.kind, l.ord, l.name, l.id`) as unknown as Raw[];
+  for (const r of rows) if (!out.some((x) => x.at === "list" && x.id === r.id)) out.push({ at: "list", kind: r.kind as ListKind, id: r.id as string, n: r.name as string });
+  if (k === "boards") for (const r of (await tx`select id, name from app.w_entries where world_id = ${world} and position(${`"board": "${id}"`}::text in data::text) > 0 order by name, id`) as unknown as Raw[]) out.push({ at: "entry", id: r.id as string, n: r.name as string });
+  return out;
 }
 /** 그것을 가졌거나 진행하는 캐릭터 수(공동 창고에 든 것은 1로) — 지우면 그 진행이 같이 사라져서 막아요 */
 export async function heldOf(tx: Tx, world: string, kind: ListKind, id: string): Promise<number> {

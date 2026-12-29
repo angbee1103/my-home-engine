@@ -8,6 +8,7 @@
  */
 import { readRich, type Rich } from "./engine/blocks";
 import { ROLL_KINDS, type RollKind } from "./keys";
+import { fitPut, type Shot } from "./fit";
 
 export type RollRes = "great" | "ok" | "fail" | "fumble";
 /** 선택지 카드 — opts의 n = 블록에서의 원래 번호(고를 때 이 번호로) · lock = 잠긴 선택지의 문구(못 눌러요) */
@@ -136,10 +137,10 @@ export function readGive(raw: unknown): GiveCard | null {
 }
 
 /** 이야기 블록 줄의 카드 칸(시스템 계정 · MPC · 이름 직접 줄) — 글 조각 · 공지인가 */
-export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) */ pic?: string };
-export function readRichCard(raw: unknown): { rich: Rich[]; notice: boolean; pic: string | null } | null {
+export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) */ pic?: string; fit?: Shot };
+export function readRichCard(raw: unknown): { rich: Rich[]; notice: boolean; pic: string | null; fit?: Shot } | null {
   const c = obj(raw);
   if (!c || c.v !== 1) return null;
   const rich = readRich(c.rich);
-  return rich.length ? { rich, notice: c.notice === true, pic: typeof c.pic === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(c.pic) ? c.pic : null } : null;
+  return rich.length ? { rich, notice: c.notice === true, pic: typeof c.pic === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(c.pic) ? c.pic : null, ...fitPut(c.fit) } : null;
 }

@@ -14,6 +14,9 @@ import { ENTRY_LIMITS, EFFECT, HAPPEN } from "../limits";
 import { checkSkill } from "../skills";
 import { bodyText, lineText } from "../text-clean";
 import { LT } from "../textList";
+import { shotOf, type Frame } from "../fit";
+import { REACTS, type React } from "../mpcs";
+import { LK } from "../textKinds";
 import { KINDS } from "./kinds";
 import { SRC_KIND, at, labelOf, pairOf, pairTo, put, shown, type Col, type Field, type ListBase, type ListCtx, type Raw, type Src } from "./spec";
 
@@ -71,9 +74,17 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
     case "camps": return c.places.filter((p) => p.k === "c");
     case "boards": return c.lists.boards;
     case "stages": return stages();
-    case "when": return [{ id: "always", n: LT.always }, ...stages().map((s) => ({ id: `st:${s.id}`, n: LT.atStage(s.n) })), ...c.tz.map((n, i) => ({ id: `tz:${i}`, n: LT.atTz(n) }))];
+    case "when": return [{ id: "always", n: LT.always }, ...stages().map((s) => ({ id: `st:${s.id}`, n: LT.atStage(s.n) })), ...c.tz.map((n, i) => ({ id: `tz:${i}`, n: LT.atTz(n) })), ...REACTS.filter((r) => reactOn(r, d ?? {})).map((r) => ({ id: r, n: LK.react[r] }))];
+    case "faces": return [...new Set((Array.isArray(d?.faces) ? (d.faces as Raw[]) : []).map((f) => String(f?.n ?? "")).filter((n) => n.trim()))].map((n) => ({ id: n, n }));
   }
 }
+/** 그 반응이 나올 수 있나(그 기능을 켠 MPC) — 꺼도 적어 둔 대사는 남아요 */
+const reactOn = (r: React, d: Raw): boolean => (r === "buy" || r === "sell" ? d.cShop === true : r === "edu" ? d.cEdu === true : d.cGift === true);
+/** 그림 옆의 맞춤 — 손댄 것만 적어요 */
+const fitAt = (k: string, raw: unknown, frame?: Frame): Raw => {
+  const fit = shotOf(raw, frame);
+  return fit ? { [`${k}_fit`]: fit } : {};
+};
 /** 이름을 적어 고르는 칸인가(목록이 길 수 있는 것) */
 export const byName = (src: Src): boolean => !!SRC_KIND[src] || src === "places" || src === "places+" || src === "camps" || src === "flags";
 const known = (src: Src, id: string, c: ListCtx, d: Raw): boolean => {
@@ -82,7 +93,7 @@ const known = (src: Src, id: string, c: ListCtx, d: Raw): boolean => {
   if (src === "ammo") return c.names.item.has(id) && c.method(c.names.item.get(id)!.cat) === "ammo";
   const k = SRC_KIND[src];
   // 시간대를 끈 동안에는 시간대 대사를 "없어진 것"으로 안 봐요
-  return k ? c.names[k].has(id) : options(src, c, d).some((o) => o.id === id) || (src === "when" && !c.tz.length && /^tz:[0-5]$/.test(id));
+  return k ? c.names[k].has(id) : options(src, c, d).some((o) => o.id === id) || (src === "when" && ((!c.tz.length && /^tz:[0-5]$/.test(id)) || (REACTS as readonly string[]).includes(id)));
 };
 
 /** 칸의 처음 값 */
@@ -282,6 +293,7 @@ function checkRows(f: Rows, x: unknown, a: At, bad: Bad): unknown[] {
         case "pic":
           row[col.k] = typeof v === "string" && FILE.test(v) ? v : null;
           if (col.need && row[col.k] === null) no(col, W.empty, true);
+          if (row[col.k] !== null) Object.assign(row, fitAt(col.k, r[`${col.k}_fit`], col.frame));
           break;
         case "id": {
           let k = typeof v === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(v) && !ids.has(v) ? v : "";
@@ -342,6 +354,7 @@ export function checkOne(kind: ListKind, id: string, name: unknown, raw: unknown
       continue;
     }
     out = put(out, f.k, one(f, now ?? first(f, c), a, (why, soft) => add(tab, f.k, why, soft)));
+    if (f.t === "pic" && at(out, f.k) !== null) out = { ...out, ...fitAt(f.k, src[`${f.k}_fit`], f.frame) };
     if (f.t === "eff" && f.byG && Array.isArray(src[f.byG])) {
       const grades = (src[f.byG] as unknown[]).slice(0, 5).map((g) => one({ ...f, need: undefined }, g ?? [], a, (why) => add(tab, f.k, why)));
       out = put(put(out, f.byG, grades.length ? grades : [[]]), f.k, []);

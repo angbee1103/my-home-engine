@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readEntry, type Entry } from "@/lib/world/engine/blocks";
 import { applyEffects } from "@/lib/world/engine/apply";
 import { check1 } from "@/lib/world/engine/cond";
-import { buyLines, entryMpc, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, sellLines, stageAt, stageBar, unitPrice } from "@/lib/world/engine/mpc";
+import { buyLines, entryMpc, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, reactOf, sellLines, stageAt, stageBar, unitPrice } from "@/lib/world/engine/mpc";
 import { boardBase, chipsFor, condCtx, newOut, press, type BChar, type Board } from "@/lib/world/engine/run";
 import type { Effect, ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { readFlow } from "@/lib/world/flowCards";
@@ -170,10 +170,23 @@ describe("나타나 있나 · 대사 · 진입 잇기", () => {
     expect(mpcHere(GUARD, condCtx(boardOf({ place: "pl-other", tz: 1 }), k, null))).toBe(true);
   });
   it("대사 — 지금 단계 + 이 방의 시간대 · 없으면 평소", () => {
-    expect(linesNow(GRAN, 0, 0, true)).toEqual(["어서 와."]);
-    expect(linesNow(GRAN, 25, 0, true)).toEqual(["단골 왔네!"]);
-    expect(linesNow(GRAN, 25, 1, true)).toEqual(["단골 왔네!", "밤엔 위험해."]);
-    expect(linesNow(GRAN, 25, null, false)).toEqual(["어서 와."]);
+    const say = (...a: Parameters<typeof linesNow>) => linesNow(...a).map((l) => l.t);
+    expect(say(GRAN, 0, 0, true)).toEqual(["어서 와."]);
+    expect(say(GRAN, 25, 0, true)).toEqual(["단골 왔네!"]);
+    expect(say(GRAN, 25, 1, true)).toEqual(["단골 왔네!", "밤엔 위험해."]);
+    expect(say(GRAN, 25, null, false)).toEqual(["어서 와."]);
+  });
+  it("표정과 반응 — 대사마다 그 표정의 그림(없으면 안 실음) · 사고판 뒤 · 선물한 뒤의 대사는 평소 대사에 안 섞여요", () => {
+    const fit = { shape: "sq", crop: { zoom: 150, x: 20, y: 50 } };
+    const m = readMpc("m", "상인", {
+      pm: "many", pic: "f-0", faces: [{ n: "웃음", p: "f-1", p_fit: fit }, { n: "빈 표정", p: null }],
+      lines: [{ w: "always", t: "어서 와", face: "웃음" }, { w: "always", t: "음", face: "빈 표정" }, { w: "always", t: "흠", face: "없는 표정" }, { w: "buy", t: "고마워", face: "웃음" }, { w: "hate", t: "이건 좀" }, { w: "hate", t: "됐어" }, { w: "nope", t: "버려지는 줄" }],
+    });
+    expect(linesNow(m, 0, null, true)).toEqual([{ t: "어서 와", pic: "f-1", fit }, { t: "음", pic: "f-0" }, { t: "흠", pic: "f-0" }]);
+    expect(reactOf(m, "buy")).toEqual({ t: "고마워", pic: "f-1", fit });
+    expect([reactOf(m, "hate", () => 0), reactOf(m, "hate", () => 0.99), reactOf(m, "like")]).toEqual([{ t: "이건 좀" }, { t: "됐어" }, null]);
+    // 표정을 안 쓰는 MPC면 적어 둔 표정 이름은 안 읽어요
+    expect(readMpc("m", "상인", { pm: "one", pic: "f-0", lines: [{ w: "always", t: "a", face: "웃음" }] }).lines).toEqual([{ w: "always", t: "a", face: "" }]);
   });
   it("진입과 MPC — 상점 진입 = 열 상점 · MPC 진입 = 이름이 같은 MPC, 아니면 블록에 처음 나오는 MPC", () => {
     expect(entryMpc(entry([], { kind: "shop", d: { open: "gran" } }), MPCS)).toBe("gran");

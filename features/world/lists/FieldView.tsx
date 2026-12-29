@@ -12,7 +12,8 @@ import { ACT_NAME } from "@/lib/world/textTime";
 import { CountField } from "../Field";
 import { EffectList } from "../fx/EffectList";
 import { PickBox, TextNum } from "../fx/EffectLine";
-import { PicField, Segs, Step } from "../set/parts";
+import { Segs, Step } from "../set/parts";
+import { ShotField, withFit } from "../ShotField";
 import world from "../world.module.css";
 import { CondField } from "./CondField";
 import { NamePick } from "./NamePick";
@@ -127,9 +128,9 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
       case "amt":
         return <AmtField label={l} hint={f.hint} v={v} set={to} testId={tid} />;
       case "pic":
-        return <PicField label={l} empty={LT.noPic} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />;
+        return <ShotField label={l} empty={LT.noPic} hint={f.hint} file={typeof v === "string" ? v : null} fit={d[`${f.k}_fit`]} frame={f.frame} set={(file, fit) => set(withFit(d, f.k, file, fit))} testId={tid} />;
       case "rows":
-        return <RowsField f={f} v={v} d={d} c={c} id={id} kind={kind} set={to} make={make} testId={tid} />;
+        return <RowsField f={f} v={v} d={d} c={c} id={id} kind={kind} set={(x) => { const next = put(d, f.k, x); set(f.follow ? f.follow(d, next) : next); }} make={make} testId={tid} />;
       case "parts":
         return <PartsField label={l} v={v} set={to} testId={tid} />;
       case "conds":

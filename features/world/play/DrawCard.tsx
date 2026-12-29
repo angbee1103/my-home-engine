@@ -7,7 +7,6 @@
  */
 import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Pager } from "@/components/common/list/Pager";
 import { Icon } from "@/components/icons/Icon";
 import { useDoor } from "@/lib/data/useDoor";
@@ -24,6 +23,7 @@ import styles from "./draw.module.css";
 import play from "./play.module.css";
 import lines from "./lines.module.css";
 import type { CardWho } from "./RunCards";
+import { FitPic } from "../FitPic";
 import { useMake } from "./SysParts";
 
 const T = UT.draw;
@@ -181,7 +181,7 @@ function Box() {
 export function SkillLineView({ c, text }: { c: SkillCard; text: string }) {
   return (
     <div className={styles.skill} data-k="skill" data-testid="skill-line">
-      {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={null} alt={UT.picAlt(c.name)} className={styles.skillPic} /> : null}
+      {c.pic ? <FitPic file={c.pic} fit={c.fit} max={220} alt={UT.picAlt(c.name)} className={styles.skillPic} /> : null}
       {c.head ? (
         <>
           <p className={play.sys} data-k="sys" data-testid="skill-head">

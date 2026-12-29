@@ -10,6 +10,7 @@ import { readFlow } from "./flowCards";
 import { EFFECTS } from "./engine/effects";
 import type { FaceNews, FxView, LiveLine, MsgLine } from "./types";
 import { PT } from "./textPlay";
+import { fitPut } from "./fit";
 
 /** 채널로 온 것은 남이 만들었을 수도 있는 값으로 봐요 — 모양이 맞을 때만 받아요(칸은 이것뿐) */
 export function readMsg(raw: unknown): MsgLine | null {
@@ -53,7 +54,7 @@ export function readFaces(p: unknown): FaceNews[] {
     const n = x as Partial<FaceNews> | null;
     const f = n?.face;
     if (!n || typeof n.id !== "string" || !f || !scores(f.bars) || !scores(f.stats) || !scores(f.traits) || !Array.isArray(f.fx) || !Array.isArray(f.worn) || !scores(n.stats) || !scores(n.traits)) return [];
-    const worn = f.worn.flatMap((w) => (w && typeof w.slot === "string" && typeof w.at === "number" && typeof w.n === "string" ? [{ slot: w.slot, at: w.at, n: w.n, pic: typeof w.pic === "string" ? w.pic : null }] : []));
+    const worn = f.worn.flatMap((w) => (w && typeof w.slot === "string" && typeof w.at === "number" && typeof w.n === "string" ? [{ slot: w.slot, at: w.at, n: w.n, pic: typeof w.pic === "string" ? w.pic : null, ...fitPut(w.fit) }] : []));
     // 생존 게이지(W7-④) — 있을 때만(끈 세계에는 칸이 없어요)
     const gauges = Array.isArray(f.gauges) ? f.gauges.flatMap((g) => (g && typeof g.id === "string" && typeof g.n === "string" && typeof g.v === "number" ? [{ id: g.id, n: g.n, v: g.v }] : [])) : [];
     // 상태이상(W8-①-나) — 있을 때만

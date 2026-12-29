@@ -159,8 +159,8 @@ test("목록 편집(주인): 옮기면 내가 정한 순서 · 남의 카드는 
   await expect(page).toHaveURL(/sort=manual/);
   await expect(page.getByTestId("card-cell").first()).toHaveAttribute("data-id", id!);
   // 솔방울(주인)의 카드에만 글자 칸
-  await expect(page.getByLabel(/솔방울 캐릭터 · 이름 고치기/)).toBeVisible();
-  await expect(page.getByLabel(/은행잎 캐릭터 · 이름 고치기/)).toHaveCount(0);
+  await expect(page.getByLabel(/솔방울 캐릭터 · 이름 수정/)).toBeVisible();
+  await expect(page.getByLabel(/은행잎 캐릭터 · 이름 수정/)).toHaveCount(0);
 });
 
 test("목록 편집(멤버 2): [태그 바꾸기]는 내 카드에만 · 남의 카드는 수만 알려요", async ({ page }) => {
@@ -220,13 +220,13 @@ test("목록 되돌리기: 그 자리에서 고친 이름이 편집 전으로 �
   await expect(page.getByTestId("card-lock").first()).toHaveText(/^\s*비밀번호 글\s*$/);
   await become(page, "주인");
   await page.getByRole("button", { name: "편집", exact: true }).click();
-  const name = page.getByLabel(/솔방울 캐릭터 · 이름 고치기/);
+  const name = page.getByLabel(/솔방울 캐릭터 · 이름 수정/);
   await name.fill("목록에서 고친 이름");
   await name.blur();
   await expect(page.getByTestId("toast")).toContainText("고친 글자를 저장했어요");
   await page.getByTestId("edit-bar").getByRole("button", { name: "되돌리기" }).click();
   await page.getByTestId("card-revert").getByRole("button", { name: "되돌리기" }).click();
-  await expect(page.getByLabel(/솔방울 캐릭터 · 이름 고치기/)).toHaveValue("솔방울 캐릭터");
+  await expect(page.getByLabel(/솔방울 캐릭터 · 이름 수정/)).toHaveValue("솔방울 캐릭터");
   await page.getByRole("button", { name: "완료" }).click();
   await expect(page.getByRole("link", { name: /^솔방울 캐릭터/ })).toBeVisible();
   // [완료] 뒤 다시 [편집] — 고친 게 없으니 [되돌리기]는 흐림(기준 = 마지막 완료 · 고침 2026-12-03)

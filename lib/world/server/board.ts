@@ -45,6 +45,7 @@ import { loadSheets, saveSheets, type Loaded } from "./sheet";
 import { applyKicks, changedChars, kickRoomsFor, lockedRooms, noteLocked } from "./kick";
 import { matesOf } from "./team";
 import { opensWorldPlace, unlockLines, worldUnlocks } from "./unlock";
+import { fitPut } from "../fit";
 
 /**
  * 블록 엔진의 판(lib/world/engine/run.ts의 Board)을 DB에서 싣고 · 바뀐 것만 적는 곳(W4-① · D11-W0-4 4-2).
@@ -276,7 +277,7 @@ function timeOn(l: Loaded, sheets: Map<string, Sheet>, x: { place: PlaceDef | nu
 async function endingDefs(tx: Tx, world: string, ids: readonly string[]): Promise<Board["endings"]> {
   if (!ids.length) return new Map();
   const rows = (await tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'ending' and id = any(${[...ids]}) and not hidden`) as unknown as Raw[];
-  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "", pic: typeof (r.data as Raw | null)?.pic === "string" ? ((r.data as Raw).pic as string) : null }]));
+  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "", pic: typeof (r.data as Raw | null)?.pic === "string" ? ((r.data as Raw).pic as string) : null, ...fitPut((r.data as Raw | null)?.pic_fit) }]));
 }
 /** 방에 든 캐릭터가 본 엔딩("캐릭터:엔딩") */
 async function seenOf(tx: Tx, ids: readonly string[]): Promise<Set<string>> {
@@ -542,7 +543,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
     return;
   }
   if (e.kind === "acct") {
-    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.by === "mpc" && e.pic ? { pic: e.pic } : {}) };
+    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.by === "mpc" && e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
     await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
     return;
   }

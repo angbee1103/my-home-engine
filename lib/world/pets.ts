@@ -11,6 +11,7 @@
 import { EFFECT, GAUGE as G, PET as P } from "./limits";
 import type { Part } from "./engine/types";
 import { lineText } from "./text-clean";
+import { fitPut, type Shot } from "./fit";
 
 export const GAUGE_WHEN = ["turn", "hour", "day", "sleep"] as const;
 export type GaugeWhen = (typeof GAUGE_WHEN)[number];
@@ -20,9 +21,9 @@ export type HungerWhen = (typeof HUNGER_WHEN)[number];
 export const PET_ROLES = ["atk", "buff", "none"] as const;
 export type PetRole = (typeof PET_ROLES)[number];
 /** atk = 전투에서 때리는 힘(숫자 · 주사위 조각 — W8-①-나) */
-export type PetStage = { n: string; a: number; h: string; p: string | null; atk: Part[]; buff: unknown[] };
+export type PetStage = { n: string; a: number; h: string; p: string | null; fit?: Shot; atk: Part[]; buff: unknown[] };
 export type PetDef = {
-  id: string; n: string; pic: string | null; hp: number; role: PetRole; atk: Part[]; buff: unknown[]; stages: PetStage[]; byS: boolean; withN: number;
+  id: string; n: string; pic: string | null; fit?: Shot; hp: number; role: PetRole; atk: Part[]; buff: unknown[]; stages: PetStage[]; byS: boolean; withN: number;
   get: "reward" | "summon"; ss: string; sv: number; hunger: { when: HungerWhen; every: number; amt: number }; feeds: { item: string; hp: number; grow: number }[]; hidden: boolean;
 };
 
@@ -75,8 +76,8 @@ export function readPet(pid: string, name: string, raw: unknown, hidden = false)
   }
   const when = one(h.when, HUNGER_WHEN, "none");
   return {
-    id: pid, n: text(name, P.name), pic: file(d.pic), hp: num(d.hp, P.hp, 10), role: one(d.role, PET_ROLES, "buff"), atk: atkParts(d.atk), buff: effs(d.buff),
-    stages: rows(d.stages, P.stages).map((s) => ({ n: text(s.n, P.stageN), a: num(s.a, P.stageA, 0), h: text(s.h, P.stageH), p: file(s.p), atk: atkParts(s.atk), buff: effs(s.buff) })).sort((a, b) => a.a - b.a),
+    id: pid, n: text(name, P.name), pic: file(d.pic), ...fitPut(d.pic_fit), hp: num(d.hp, P.hp, 10), role: one(d.role, PET_ROLES, "buff"), atk: atkParts(d.atk), buff: effs(d.buff),
+    stages: rows(d.stages, P.stages).map((s) => ({ n: text(s.n, P.stageN), a: num(s.a, P.stageA, 0), h: text(s.h, P.stageH), p: file(s.p), ...fitPut(s.p_fit), atk: atkParts(s.atk), buff: effs(s.buff) })).sort((a, b) => a.a - b.a),
     byS: d.byS === true, withN: num(d.withN, P.withN, 0), get: d.get === "summon" ? "summon" : "reward", ss: id(d.ss), sv: num(d.sv, P.dc, 10),
     hunger: { when, every: num(h.every, G.hours, 6), amt: when === "none" ? 0 : num(h.amt, P.hungerAmt, 1) }, feeds, hidden,
   };

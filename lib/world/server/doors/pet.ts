@@ -16,6 +16,7 @@ import type { MakeDone, PetView } from "../../types";
 import { done, isFail, stop, type Raw } from "../common";
 import type { Loaded2 } from "../board";
 import { seat, sysDoor, type In } from "./sysDoor";
+import { shotFace } from "../../fit";
 
 /**
  * 펫창(W7-④ · 기획서 10장 · 시안 World-Sys `sxPetV` · `sxFeed` · D11 8-5 · D11-W7-4 3장) — 읽기 w_pet · 먹이 w_pet_feed · 이름 w_pet_name · 버프 줄 사람 w_pet_buff · 놓아주기 w_pet_free.
@@ -70,7 +71,7 @@ export const w_pet = defineDoor<{ char: unknown; room: unknown }, PetView>({
     return done({
       ...head, gone: null,
       pet: {
-        n: petName(row, def), name: row.name, kind: def.n, pic: (at >= 0 ? def.stages[at]!.p : null) ?? def.pic, stage: at >= 0 ? def.stages[at]!.n : "", help: at >= 0 ? def.stages[at]!.h : "", hp: row.hp, max: def.hp, low: isLow(row.hp, def.hp),
+        n: petName(row, def), name: row.name, kind: def.n, ...shotFace(def, at >= 0 ? def.stages[at] : undefined), stage: at >= 0 ? def.stages[at]!.n : "", help: at >= 0 ? def.stages[at]!.h : "", hp: row.hp, max: def.hp, low: isLow(row.hp, def.hp),
         grow: row.grow, pct: next ? Math.max(0, Math.min(100, Math.round((100 * (row.grow - from)) / Math.max(1, next.a - from)))) : 100, left: next ? next.a - row.grow : 0, stages: def.stages.length > 0,
         role: def.role, buff: buffText(def, row.grow, s, kit), withN: def.withN, hunger: def.hunger, eats, mine, full: row.hp >= def.hp && row.grow >= growMax(def),
         to: { id: row.buff ?? x.id, n: row.buff ? (toName ?? "") : x.name, away: row.buff !== null && to === null }, mates: here.map((c) => ({ id: c.id, n: c.name, own: c.id === x.id })),

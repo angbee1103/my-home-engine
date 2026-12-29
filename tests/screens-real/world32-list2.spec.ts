@@ -64,11 +64,15 @@ const add = async (page: Page, kind: string, name: string) => {
   await page.getByTestId("list-add").click();
   await page.getByTestId("lf-n").fill(name);
 };
-const png = (background: string) => sharp({ create: { width: 320, height: 240, channels: 3, background } }).png().toBuffer();
-const photo = async (page: Page, box: string, color: string, nth = 0) => {
+/** 네모 하나가 든 그림 — 늘어나면 사진에서 네모가 찌그러져 보여요 */
+const png = (background: string, [width, height]: readonly [number, number] = [320, 240]) => {
+  const s = Math.round(Math.min(width, height) / 2);
+  return sharp({ create: { width, height, channels: 3, background } }).composite([{ input: { create: { width: s, height: s, channels: 3, background: "#ffffff" } }, gravity: "centre" }]).png().toBuffer();
+};
+const photo = async (page: Page, box: string, color: string, nth = 0, size?: readonly [number, number]) => {
   const f = page.getByTestId(box).nth(nth);
   await f.getByRole("button", { name: /고르기|올리기|넣기/ }).first().click();
-  await page.locator('input[type="file"]').first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await png(color) });
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await png(color, size) });
   const done = page.getByRole("dialog").getByRole("button", { name: /^(이 그림으로|고르기|확인|넣기|저장|완료)/ }).last();
   if (await done.isVisible().catch(() => false)) await done.click();
   await expect(f.locator("img, [role=img]").first()).toBeVisible();
@@ -226,11 +230,30 @@ test("PC: 전투 · 사람 묶음 — 공격력 조각 · 드롭 · 조건 줄 �
   await save(p);
   await p.getByTestId("list-kind-quest").click();
   await p.getByTestId("list-cfg").click();
-  await p.getByTestId("cfg-boards").getByRole("button", { name: /빼기/ }).click();
-  await p.getByTestId("list-save").click();
-  await expect(p.getByTestId("toast")).toContainText("쓰고 있는 게시판은 삭제 불가");
-  await p.getByTestId("list-changes").click();
-  await p.getByTestId("list-changes-dialog").getByRole("button", { name: "모두 되돌리기" }).click();
+  // 게시판 빼기 — 걸린 퀘스트가 있으면 누른 자리에서 바로 알려 주고, 아무것도 안 바뀌어요(저장이 막힐 일이 없어요)
+  const cut = p.getByTestId("cfg-boards").getByRole("button", { name: /빼기/ });
+  await cut.click();
+  await expect(p.getByTestId("cfg-stop")).toContainText("빼기 불가");
+  await expect(p.getByTestId("list-changes")).toHaveText("바뀐 것 없음");
+  await shot(p, "12-boardstop");
+  await p.getByTestId("cfg-stop").getByRole("button", { name: /물길 찾기/ }).click();
+  await seg(p, "lf-from", "블록");
+  await p.getByTestId("list-cfg").click();
+  await cut.click();
+  await expect(p.getByTestId("cfg-boards").getByLabel("게시판 이름"), "아직 저장 안 한 고침까지 보고 빼요").toHaveCount(0);
+  await p.getByTestId("list-cfg-undo").click();
+  await expect(p.getByTestId("cfg-boards").getByLabel("게시판 이름")).toHaveValue("우물가 게시판");
+  await expect(p.getByTestId("list-fix")).toHaveCount(0);
+  await cut.click();
+  await save(p);
+  // 지우기도 같아요 — 쓰는 곳이 있으면 〈쓰는 곳〉이 열리고 지움 표시가 안 돼요
+  await p.getByTestId("list-kind-enemy").click();
+  await row(p, "모래 벌레").click();
+  await p.getByTestId("list-del").click();
+  await expect(p.getByTestId("list-stop")).toContainText("쓰는 곳이 있어 삭제 불가");
+  await expect(p.getByTestId("list-uses")).toContainText("발자국 없는 것");
+  await expect(p.getByTestId("list-changes")).toHaveText("바뀐 것 없음");
+  await shot(p, "12-delstop");
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
 });
 
@@ -351,6 +374,75 @@ test("연습실의 것도 고칠 것 0 · MPC와 시설에 그림을 넣으면 �
   await expect(m.page.getByTestId("log")).not.toContainText("우거진 수풀");
   await shot(m.page, "19-found");
   expect([...g.w.errors, ...g.w.csp, ...m.w.errors, ...m.w.csp]).toEqual([]);
+});
+
+test("그림: 세로 · 가로로 긴 그림도 안 늘어나요 · 모양과 자리를 골라요 · 배경은 PC와 폰 따로 / MPC: 표정과 산 뒤의 대사", async ({ browser }) => {
+  const g = await person(browser, GM);
+  const p = g.page;
+  /** 보이는 비율이 원본과 다른(= 늘어난) 그림 — 잘라 보이는 것(object-fit: cover)은 괜찮아요 */
+  const bent = (page: Page) => page.locator("main").evaluate((root) => [...root.querySelectorAll("img")].flatMap((i) => {
+    const r = [i.clientWidth, i.clientHeight];
+    if (!r[0] || !r[1] || !i.naturalWidth || getComputedStyle(i).objectFit !== "fill") return [];
+    return Math.abs(r[0]! / r[1]! / (i.naturalWidth / i.naturalHeight) - 1) > 0.03 ? [`${i.closest("[data-testid]")?.getAttribute("data-testid")} ${r.join("x")} ← ${i.naturalWidth}x${i.naturalHeight}`] : [];
+  }));
+  /** 보이는 그림의 비율 — 원본 그대로면 그림, 모양을 골랐으면 잘라 보이는 칸 */
+  const box = async (page: Page) => {
+    const f = page.getByTestId("list-pv").getByTestId("fit-pic").first();
+    const r = (await ((await f.getAttribute("data-fit")) === "orig" ? f.locator("img") : f).boundingBox())!;
+    return r.width / r.height;
+  };
+  await lists(p, "ending");
+  for (const [name, w, h] of [["좁은 문", 200, 900], ["긴 다리", 1200, 200]] as const) {
+    await add(p, "ending", name);
+    await p.getByTestId("lf-body").fill("모래가 멎었다.");
+    await photo(p, "lf-pic", "#884444", 0, [w, h]);
+    await expect(p.getByTestId("list-pv").getByTestId("fit-pic")).toBeVisible();
+    await expect.poll(() => box(p)).toBeCloseTo(w / h, 0);
+    expect(await bent(p), name).toEqual([]);
+    await shot(p, `20-${w}x${h}`);
+  }
+  await seg(p, "lf-pic-shape", "세로 (3:4)");
+  await expect.poll(() => box(p)).toBeCloseTo(3 / 4, 1);
+  await p.getByTestId("lf-pic").getByRole("button", { name: /맞추기/ }).click();
+  await expect(p.getByRole("dialog")).toBeVisible();
+  await shot(p, "21-fit");
+  await p.getByRole("dialog").getByRole("button", { name: /^(이 그림으로|고르기|확인|넣기|저장|완료)/ }).last().click();
+  await shot(p, "22-tall");
+  await add(p, "pet", "모래 여우");
+  await photo(p, "lf-pic", "#cc9955", 0, [240, 900]);
+  await seg(p, "lf-pic-shape", "정사각 (1:1)");
+  await expect.poll(() => box(p)).toBeCloseTo(1, 1);
+  await save(p);
+  // MPC — 표정 고르기 · 산 뒤의 대사. 미리보기에도 그 표정이 나와요
+  await p.getByTestId("list-kind-mpc").click();
+  await row(p, "물장수").click();
+  await tab(p, "talk");
+  await p.getByTestId("lf-lines-face").first().selectOption({ label: "웃음" });
+  await p.getByTestId("lf-lines-add").click();
+  await p.getByTestId("lf-lines-w").nth(2).selectOption({ label: "물건을 샀을 때" });
+  await p.getByTestId("lf-lines-t").nth(2).fill("또 들러 줘!");
+  await p.getByTestId("lf-lines-face").nth(2).selectOption({ label: "웃음" });
+  await expect(p.getByTestId("list-pv")).toContainText("또 들러 줘!");
+  await shot(p, "23-face");
+  await save(p);
+  expect(await bent(p)).toEqual([]);
+  // 폰에서도 안 늘어나고 안 넘쳐요
+  await p.setViewportSize(phone);
+  await lists(p, "ending");
+  await row(p, "좁은 문").click();
+  await p.getByRole("button", { name: "미리보기" }).click();
+  await expect(p.getByTestId("list-pv").getByTestId("fit-pic")).toBeVisible();
+  expect([await bent(p), await wide(p)]).toEqual([[], []]);
+  await shot(p, "24-phone");
+  // 세계 배경 — PC와 폰 화면에 따로
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.goto(`/b/${board}/${world}/edit?sec=design&sub=back`);
+  await photo(p, "set-bg", "#224466", 0, [900, 900]);
+  await expect(p.getByTestId("world-backdrop").first()).toHaveAttribute("data-img", "1");
+  await p.getByTestId("set-bg").getByRole("button", { name: /맞추기/ }).click();
+  await expect(p.getByRole("dialog")).toContainText("폰 화면");
+  await shot(p, "25-back");
+  expect([...g.w.errors, ...g.w.csp]).toEqual([]);
 });
 
 test("모든 목록 × 모든 탭 — PC · 가운데 폭 · 폰에서 넘침 0 · 누르는 자리 · 미리보기", async ({ browser }) => {

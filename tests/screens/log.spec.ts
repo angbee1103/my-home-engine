@@ -160,8 +160,8 @@ test("가져오기(코코포리아): 파일 → 탭 · 줄 정리 → 캐릭터(
   await expect(page.getByTestId("sum-total")).toHaveText("7줄");
   await second.getByRole("button", { name: "되살리기" }).click();
   await expect(page.getByTestId("sum-total")).toHaveText("8줄");
-  await second.getByRole("button", { name: "고치기" }).click();
-  await second.getByRole("textbox", { name: "줄 고치기" }).fill("고친 시험 줄");
+  await second.getByRole("button", { name: "수정" }).click();
+  await second.getByRole("textbox", { name: "줄 수정" }).fill("고친 시험 줄");
   await second.getByRole("button", { name: "고침 끝" }).click();
   // 〈처음 보일 모습〉 — 요약 맨 위 · 창에서 보기 · 글 모양 · 미리보기 · 다음 로그에도 기억
   await expect(page.getByTestId("look-line")).toHaveText("대본형 · 잡담 접기 · 미니멀 · 테마 색 · 글 모양 기본");
@@ -265,8 +265,8 @@ test("로그 편집: 3단계부터 · 역할 바꾸기 · 줄 고치기 · 저�
   await next(page);
   const line = imp.getByTestId("log-line").nth(2);
   await line.getByRole("button", { name: /번 줄 고르기/ }).click();
-  await line.getByRole("button", { name: "고치기" }).click();
-  await line.getByRole("textbox", { name: "줄 고치기" }).fill("고친 부두 줄");
+  await line.getByRole("button", { name: "수정" }).click();
+  await line.getByRole("textbox", { name: "줄 수정" }).fill("고친 부두 줄");
   await line.getByRole("button", { name: "고침 끝" }).click();
   // 나가려 하면 한 번 물어요
   await page.getByRole("button", { name: "취소" }).click();

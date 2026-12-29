@@ -2,7 +2,6 @@
 /** 오른쪽 미리보기(시안 11-3) — 고치는 중 값 그대로, 참여자에게 보일 모습. 내용은 lib/world/lists/preview.ts */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
-import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { useDoor } from "@/lib/data/useDoor";
 import { w_list_open } from "@/lib/world/data";
 import type { ListKind } from "@/lib/world/keys";
@@ -12,6 +11,7 @@ import { hasCfg, previewCfg, previewOf, whereOf } from "@/lib/world/lists/previe
 import type { ListCtx, Raw } from "@/lib/world/lists/spec";
 import { LK } from "@/lib/world/textKinds";
 import { LT } from "@/lib/world/textList";
+import { FitPic } from "../FitPic";
 import { Kv, Pv, SayBox } from "../gm/Pv";
 import gm from "../gm/gm.module.css";
 import { RAR_HEX } from "./rar";
@@ -28,7 +28,7 @@ export function PvPane({ worldId, kind, it, cfg, dr }: { worldId: string; kind: 
       {p ? (
         <>
           <div className={gm.card}>
-            {p.pic ? <CroppedImage img={{ file: p.pic }} ratio={null} alt="" className={gm.pvPic} /> : null}
+            {p.pic ? <FitPic file={p.pic} fit={p.fit} frame={p.frame} max={180} className={gm.pvPic} /> : null}
             <b>{p.t || LT.why.empty}</b>
             {p.chips.length ? (
               <div className={gm.chips}>
@@ -42,7 +42,8 @@ export function PvPane({ worldId, kind, it, cfg, dr }: { worldId: string; kind: 
             {p.d ? <p>{p.d}</p> : null}
             <Kv rows={p.kv} />
           </div>
-          {p.say ? <SayBox who={p.say.who} text={p.say.text} pic={p.say.pic} /> : null}
+          {p.say ? <SayBox {...p.say} /> : null}
+          {p.says?.map((x) => <SayBox key={x.when} {...x} />)}
           {kind === "explore" && open && !cfg ? <DrawOnce key={open.id} d={fill(kind, open.d, dr.ctx)} c={dr.ctx} /> : null}
         </>
       ) : null}

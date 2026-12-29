@@ -144,9 +144,9 @@ test.describe("미니갤러리(PC)", () => {
     await become(page, "주인");
     await pickTheme(page, /밤 산책/);
     const g = page.locator('[data-widget-id="w-night-1"]');
-    await expect(g.getByRole("textbox", { name: "아래 상태줄 고치기" })).toHaveCount(0);
+    await expect(g.getByRole("textbox", { name: "아래 상태줄 수정" })).toHaveCount(0);
     await openDrawer(page);
-    const stat = g.getByRole("textbox", { name: "아래 상태줄 고치기" });
+    const stat = g.getByRole("textbox", { name: "아래 상태줄 수정" });
     await stat.fill("눌러서 보기");
     await page.waitForTimeout(900);
     await page.getByRole("button", { name: "서랍 닫기" }).click();
@@ -192,7 +192,7 @@ test.describe("D-day(PC)", () => {
     await become(page, "주인");
     await openDrawer(page);
     const d = page.locator(DDAY);
-    const name = d.getByRole("textbox", { name: "디데이 이름 고치기" }).nth(1);
+    const name = d.getByRole("textbox", { name: "디데이 이름 수정" }).nth(1);
     await name.fill("두 번째 이름");
     await name.press("Enter");
     await page.waitForTimeout(500);

@@ -14,6 +14,7 @@ import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
 import { noteSkill } from "../note";
 import { skillsOf } from "../skills";
 import { seenOf } from "../ails";
+import { shotOf } from "../../fit";
 import { lockChar } from "./char";
 
 /**
@@ -59,7 +60,7 @@ export const w_skill_set = defineDoor<One & { raw: unknown }, { id: string }>({
       const id = old?.id ?? newId();
       if (old) {
         // 주인이 넣은 것(그림 · 대사 · 설명)은 그대로
-        const mine = { ...(old.pic ? { pic: old.pic } : {}), ...(old.say ? { say: old.say } : {}), ...(old.desc ? { desc: old.desc } : {}) };
+        const mine = { ...(old.pic ? { pic: old.pic, ...(old.fit ? { pic_fit: old.fit } : {}) } : {}), ...(old.say ? { say: old.say } : {}), ...(old.desc ? { desc: old.desc } : {}) };
         await tx`update app.w_list_items set name = ${n}, name_key = ${worldNameKey(n)}, data = ${tx.json({ ...data, ...mine } as never)}, rev = rev + 1, draft = false, updated_at = ${now}::timestamptz where id = ${id}`;
       } else
         await tx`
@@ -104,7 +105,7 @@ async function mySkill(ctx: DoorCtx, input: One) {
   return d ? { w, c, d } : stop("skill_none");
 }
 
-/** 스킬 그림 넣기 · 지우기(pic = null) — 그 캐릭터의 주인만 */
+/** 스킬 그림 넣기 · 맞추기 · 지우기(pic = null · fit = 보일 모양과 자리) — 그 캐릭터의 주인만 */
 export const w_skill_pic = defineDoor<One & { pic: unknown }, { done: true }>({
   name: "w_skill_pic",
   mode: "write",
@@ -116,9 +117,12 @@ export const w_skill_pic = defineDoor<One & { pic: unknown }, { done: true }>({
       const x = await mySkill(ctx, input);
       if (isFail(x)) return x;
       const { w, c, d } = x;
-      const pic = charPic(input.pic);
+      // { file, fit? } — fit는 보일 모양과 자리(없으면 원본 그대로)
+      const { fit: rawFit, ...only } = (input.pic && typeof input.pic === "object" ? input.pic : {}) as Raw;
+      const fit = shotOf(rawFit);
+      const pic = charPic(input.pic === null ? null : only);
       if (pic === undefined || !(await attachCharPic(tx, v.id!, w.id, pic, c.id, c.id))) return invalid("pic");
-      await tx`update app.w_list_items set data = ${pic === null ? tx`data - 'pic'` : tx`data || ${tx.json({ pic: fileOf(pic) })}`}, updated_at = ${now}::timestamptz where id = ${d.id}`;
+      await tx`update app.w_list_items set data = ${pic === null ? tx`data - 'pic' - 'pic_fit'` : tx`(data - 'pic_fit') || ${tx.json({ pic: fileOf(pic), ...(fit ? { pic_fit: fit } : {}) } as never)}`}, updated_at = ${now}::timestamptz where id = ${d.id}`;
       await dropCharPics(ctx, [c.id], fileOf(c.pic));
       return done({ done: true as const });
     }),

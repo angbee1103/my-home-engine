@@ -17,6 +17,7 @@ import { readSys } from "../rollRules";
 import { readSkill, skillKind, staysOn, type SkillDef, type SkillUse } from "../skills";
 import type { SkillFace, SkillRaw } from "../types";
 import type { Raw } from "./common";
+import { type Shot } from "../fit";
 
 /** 스킬의 안쪽 일(W7-⑤) — 그 캐릭터의 스킬 모두(목록의 `skill` 줄 · GM이 붙인 차례). 수의 끝은 없어요(SKILL.per는 잘못 눌러 끝없이 쌓이지 않게 두는 안전 끝 — 확정 2026-12-24) */
 export async function skillsOf(tx: Tx, char: string, lock = false): Promise<SkillDef[]> {
@@ -57,12 +58,12 @@ export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<
   return UT.costNone;
 }
 /** 화면에 보이는 스킬 — 효과의 글 · 쓰는 때 · 횟수 · 비용(효과의 안쪽 칸은 안 보내요) */
-export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; say?: string; desc?: string }, kit: Parameters<typeof effOf>[1], rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
+export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; fit?: Shot; say?: string; desc?: string }, kit: Parameters<typeof effOf>[1], rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
   const eff = effOf(d, kit);
   const kind = skillKind(d, eff);
   return {
     id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge, names.ail, "ppl" in d)).join(" · "), when: kind === "use" && d.use === "out" ? UT.when.out : UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}),
+    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, ...(d.fit ? { fit: d.fit } : {}), say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}),
   };
 }
 export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };

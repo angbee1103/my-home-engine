@@ -262,7 +262,7 @@ export const CHAT = {
   typingOn: "+ 입력 중 표시",
   readonly: (n: number) => `읽기 전용 대화방이에요 · ${n > 2 ? "서로의" : "둘의"} 대사로만 채워져요`,
   readonlyM: "읽기 전용 대화방이에요",
-  msgAria: "대사 고치기",
+  msgAria: "대사 수정",
   msgPh: "[대사]",
   timeAria: "시각",
   timePh: "[시각]",

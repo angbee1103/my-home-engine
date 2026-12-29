@@ -4,10 +4,11 @@
  */
 import type { BLine } from "./battleCard";
 import type { TRACK_FAIL } from "./trackers";
+import { fitPut, type Shot } from "./fit";
 
 /** how = "민첩 + 1D10 ≥ 8"(결과만 보여 주는 세계는 성공수치 없이) · bad = 실패하면 무엇 · end = 한 명이라도 빠져나갔으면 flee */
 export type HuntCard = {
-  v: 1; t: "hunt"; run: string; block: string; st: "wait" | "done" | "void"; n: string; pic: string | null; how: string; bad: (typeof TRACK_FAIL)[number]; ends: string | null;
+  v: 1; t: "hunt"; run: string; block: string; st: "wait" | "done" | "void"; n: string; pic: string | null; fit?: Shot; how: string; bad: (typeof TRACK_FAIL)[number]; ends: string | null;
   party: { id: string; n: string; st: "think" | "ok" | "fail" | "gone" }[]; res: BLine[]; end: "" | "flee" | "lose";
 };
 type Raw = Record<string, unknown>;
@@ -19,7 +20,7 @@ const objs = (x: unknown, max: number): Raw[] => (Array.isArray(x) ? x.slice(0, 
 export function readHunt(c: Raw): HuntCard {
   return {
     v: 1, t: "hunt", run: str(c.run, 80), block: str(c.block, 80), st: one(c.st, ["wait", "done", "void"] as const, "void"), n: str(c.n, 40),
-    pic: typeof c.pic === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(c.pic) ? c.pic : null, how: str(c.how, 120), bad: one(c.bad, ["dmg", "ail", "drag"] as const, "dmg"), ends: typeof c.ends === "string" ? c.ends : null,
+    pic: typeof c.pic === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(c.pic) ? c.pic : null, ...fitPut(c.fit), how: str(c.how, 120), bad: one(c.bad, ["dmg", "ail", "drag"] as const, "dmg"), ends: typeof c.ends === "string" ? c.ends : null,
     party: objs(c.party, 60).map((p) => ({ id: str(p.id, 80), n: str(p.n, 40), st: one(p.st, ["think", "ok", "fail", "gone"] as const, "think") })).filter((p) => p.id),
     res: objs(c.res, 60).map((o) => ({ t: str(o.t, 600), ...(o.c === "ok" || o.c === "wn" ? { c: o.c as "ok" | "wn" } : {}) })).filter((l) => l.t), end: one(c.end, ["", "flee", "lose"] as const, ""),
   };

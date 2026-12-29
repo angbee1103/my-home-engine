@@ -109,11 +109,9 @@ test("PC: GM 메뉴로 들어가 아이템을 만들고 · 효과 창에서 상�
   await shot(p, "04-ail");
   await save(p);
   // 쓰는 곳 · 지우기 막힘
-  await p.getByTestId("list-tab-uses").click();
-  await expect(p.getByTestId("list-uses")).toContainText("아이템 · 녹슨 갈고리");
   await p.getByTestId("list-del").click();
-  await p.getByTestId("list-save").click();
-  await expect(p.getByTestId("toast")).toContainText("쓰는 곳이 있어 삭제 불가");
+  await expect(p.getByTestId("list-stop")).toContainText("쓰는 곳이 있어 삭제 불가");
+  await expect(p.getByTestId("list-uses")).toContainText("아이템 · 녹슨 갈고리");
   await expect(p.getByTestId("list-changes")).toHaveText("바뀐 것 없음");
   await p.getByTestId("list-uses").getByRole("button", { name: /녹슨 갈고리/ }).click();
   await expect(p.getByTestId("lf-n")).toHaveValue("녹슨 갈고리");

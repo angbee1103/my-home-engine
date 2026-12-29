@@ -12,13 +12,14 @@ import { KINDS, isListNow, maxOf } from "../../lists/kinds";
 import type { ListBase, ListCtx } from "../../lists/spec";
 import { sumOf, titleOf } from "../../lists/sum";
 import { CFG_KEYS, LIST_FLT, type CfgKey, type ListAsk, type ListCfg, type ListFlt, type ListOpen, type ListProblem, type ListPut, type ListRows, type ListSaved, type ListUses } from "../../lists/types";
+import { ROW_KEYS, rowAt, rowRef, type RowRef } from "../../lists/uses";
 import { readPet } from "../../pets";
 import { LK } from "../../textKinds";
 import { LT } from "../../textList";
 import { dropCharPics, fileOf } from "../charPics";
 import { done, isFail, lockWorld, onceDoor, peekWorld, refuse, type Raw } from "../common";
 import { replanPets, restartClock } from "../lively";
-import { busyOf, loadListBase, openOf, refsOf, usesOf } from "../lists";
+import { busyOf, cfgRefs, loadListBase, openOf, refsOf, usesOf } from "../lists";
 import { noteSkill } from "../note";
 import { attachMatPic, dropSpareMatPics } from "../pics";
 import { noteEdit } from "../recent";
@@ -120,7 +121,7 @@ export const w_list_open = defineDoor<{ id: unknown; item: string }, ListOpen | 
   },
 });
 
-/** 쓰는 곳 — 캐릭터 진행 표까지 봐야 해서 서버 그대로 읽어요(겉은 이름과 수뿐) */
+/** 쓰는 곳 — 캐릭터 진행 표까지 봐야 해서 서버 그대로 읽어요(겉은 이름과 수뿐). 목록 설정의 한 줄은 `boards:b1`처럼 물어요 */
 export const w_list_uses = defineDoor<{ id: unknown; item: string }, ListUses>({
   name: "w_list_uses",
   mode: "read",
@@ -130,6 +131,11 @@ export const w_list_uses = defineDoor<{ id: unknown; item: string }, ListUses>({
   run: async (ctx, { id, item }) => {
     const w = await gmPeek(ctx, id);
     if (isFail(w)) return w;
+    const row = rowRef(item);
+    if (row) {
+      const refs = await cfgRefs(ctx.tx, w.id, row);
+      return done({ refs: refs.slice(0, V.uses), n: refs.length, held: 0, run: 0 });
+    }
     const [r] = (await ctx.tx`select id, kind from app.w_list_items where id = ${item} and world_id = ${w.id}`) as unknown as Raw[];
     return done(r ? await usesOf(ctx.tx, w.id, r.kind as ListKind, r.id as string) : { refs: [], n: 0, held: 0, run: 0 });
   },
@@ -242,7 +248,7 @@ export const w_list_save = defineDoor<In, ListSaved>({
           continue;
         }
         // 화면에 안 나오는 것은 그대로 — 연습실의 표시 · 스킬의 주인이 넣은 그림과 글
-        const keep = Object.fromEntries((x.kind === "skill" ? ["lab_key", "pic", "say", "desc"] : ["lab_key"]).flatMap((k) => (old[k] !== undefined ? [[k, old[k]]] : [])));
+        const keep = Object.fromEntries((x.kind === "skill" ? ["lab_key", "pic", "pic_fit", "say", "desc"] : ["lab_key"]).flatMap((k) => (old[k] !== undefined ? [[k, old[k]]] : [])));
         const data = tx.json({ ...x.d, ...keep } as never);
         if (was) await tx`update app.w_list_items set name = ${x.n}, name_key = ${worldNameKey(x.n)}, data = ${data}, draft = ${x.draft}, hidden = ${x.hidden}, rev = rev + 1, updated_at = ${now}::timestamptz where id = ${x.id}`;
         else
@@ -254,7 +260,7 @@ export const w_list_save = defineDoor<In, ListSaved>({
       if (problems.length) return invalid("pic"); // 여기까지 쓴 것도 통째로 없던 일
 
       // ⑤ 지우기 — 위의 고친 것이 들어간 뒤에 봐요(쓰던 곳을 같이 고쳤으면 지울 수 있게)
-      const cut = (["cats", "rars", "boards"] as const).flatMap((k) => (input.cfg[k] ? (lists[k] as readonly { id: string }[]).filter((x) => !(after[k] as readonly { id: string }[]).some((y) => y.id === x.id)).map((x) => ({ k, id: x.id })) : []));
+      const cut: RowRef[] = ROW_KEYS.flatMap((k) => (input.cfg[k] ? (lists[k] as readonly { id: string }[]).filter((x) => !(after[k] as readonly { id: string }[]).some((y) => y.id === x.id)).map((x) => ({ k, id: x.id })) : []));
       const used = await usedNow(ctx, w.id, dels, cut);
       if (used.length) return invalid(...used);
       if (dels.length) {
@@ -312,29 +318,13 @@ async function roomFor(ctx: DoorCtx, world: string, good: readonly Good[], dels:
         if (mine.some((x) => x.owner === o && !x.rev) && Number(of.find((r) => r.owner_char === o)?.n ?? 0) + mine.filter((x) => x.owner === o).length > SKILL.per) say(mine.find((x) => x.owner === o && !x.rev)!, "owner", LT.why.perChar);
   }
 }
-/** 지우려는 것 가운데 아직 쓰는 것의 번호(목록 설정이면 `cats:c1`) */
-async function usedNow(ctx: DoorCtx, world: string, dels: readonly { id: string; kind: ListKind }[], cut: readonly { k: "cats" | "rars" | "boards"; id: string }[]): Promise<string[]> {
+/** 지우려는 것 가운데 아직 쓰는 것의 번호(목록 설정이면 `cats:c1`) — 같이 지우는 항목이 쓰는 것은 안 세요 */
+async function usedNow(ctx: DoorCtx, world: string, dels: readonly { id: string; kind: ListKind }[], cut: readonly RowRef[]): Promise<string[]> {
   const { tx } = ctx;
   const gone = new Set(dels.map((x) => x.id));
   const out = new Set<string>();
-  const cats = cut.filter((x) => x.k === "cats").map((x) => x.id);
-  for (const r of await refsOf(tx, world, [...gone, ...cats.map((x) => `cat:${x}`)])) if (!(r.at === "list" && gone.has(r.id))) out.add(r.ref.startsWith("cat:") ? `cats:${r.ref.slice(4)}` : `used:${r.ref}`);
+  for (const r of await refsOf(tx, world, [...gone])) if (!(r.at === "list" && gone.has(r.id))) out.add(`used:${r.ref}`);
   for (const x of dels) if (!out.has(`used:${x.id}`) && (await busyOf(tx, world, x.kind, x.id))) out.add(`used:${x.id}`);
-  for (const x of cut) {
-    if (x.k === "boards") {
-      const [b] = (await tx`
-        select 1 where exists (select 1 from app.w_list_items where world_id = ${world} and kind = 'quest' and data ->> 'from' = 'board' and data ->> 'board' = ${x.id})
-          or exists (select 1 from app.w_entries where world_id = ${world} and position(${`"board": "${x.id}"`}::text in data::text) > 0)`) as unknown as Raw[];
-      if (b) out.add(`boards:${x.id}`);
-      continue;
-    }
-    // 드롭 · 탐색 표의 분류 줄은 { kind: "cat", ref }로 적혀 있어요
-    if (x.k === "cats") {
-      const [c] = (await tx`select 1 from app.w_list_items where world_id = ${world} and kind in ('enemy', 'explore') and jsonb_path_exists(data, '$.** ? (@.kind == "cat" && @.ref == $c)', ${tx.json({ c: x.id } as never)}) limit 1`) as unknown as Raw[];
-      if (c) out.add(`cats:${x.id}`);
-    }
-    const [r] = (await tx`select 1 from app.w_list_items where world_id = ${world} and ((kind = 'item' and data ->> ${x.k === "cats" ? "cat" : "rar"} = ${x.id}) ${x.k === "rars" ? tx`or (kind = 'gacha' and data ->> 'ceilR' = ${x.id})` : tx``}) limit 1`) as unknown as Raw[];
-    if (r) out.add(`${x.k}:${x.id}`);
-  }
+  for (const x of cut) if ((await cfgRefs(tx, world, x)).some((r) => !(r.at === "list" && gone.has(r.id)))) out.add(rowAt(x));
   return [...out];
 }

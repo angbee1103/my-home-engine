@@ -151,5 +151,5 @@ export function visBadge(vis: Visibility): string | null {
 export const DRAFT_TEXT = {
   new: { line: (stamp: string) => `쓰던 글이 있어요 · ${stamp}에 임시저장`, resume: "이어 쓰기", discard: "새로 쓰기" },
   /** 〈고치던 내용이 있어요〉 — 시안에 없는 줄(D4 12장 ① 확정) */
-  edit: { line: (stamp: string) => `고치던 내용이 있어요 · ${stamp}에 임시저장`, resume: "이어 고치기", discard: "올린 글대로" },
+  edit: { line: (stamp: string) => `고치던 내용이 있어요 · ${stamp}에 임시저장`, resume: "이어서 수정", discard: "올린 글대로" },
 } as const;

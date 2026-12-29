@@ -255,11 +255,11 @@ const PROBES: Record<string, () => Promise<void>> = {
     // GM 칸이 겉에 없어요 — 좋아하는 · 싫어하는 선물 · 단계 기준 · 다른 단계 · 시간대 대사 · 나타나는 조건 · 단계 가격 %
     for (const k of ["likes", "hates", "stages", "adj", "conds", "place", "other", "lab_key"]) expect(json, k).not.toContain(`"${k}"`);
     for (const t of ["단골", "손주 같음", "밤엔 위험하니", "우리 손주"]) expect(json, t).not.toContain(t);
-    expect(v.lines.sort()).toEqual(["어서 와. 필요한 거 있으면 골라 봐.", "요즘은 붕대가 잘 팔려."]);
+    expect(v.lines.map((l) => l.t).sort()).toEqual(["어서 와. 필요한 거 있으면 골라 봐.", "요즘은 붕대가 잘 팔려."]);
     expect(v.me!.favor).toEqual({ n: 0, stage: "낯섦", bar: 0, top: false });
     // 밤이 되면 그 시간대 대사만 더해져요(다른 단계는 여전히 0)
     await setTz(R.open, 1);
-    expect((await view("co", gran, P.one)).lines).toEqual(["밤엔 위험하니 일찍 들어가."]);
+    expect((await view("co", gran, P.one)).lines.map((l) => l.t)).toEqual(["밤엔 위험하니 일찍 들어가."]);
     // 선물 목록에는 "좋아하는 물건"이 안 적혀요 · 중요 아이템은 빠져요
     await good("co", "w_press", R.open, await entryOf("낡은 장부를 줍는다"), P.one, 1, key());
     const g = (await view("co", gran, P.one)).gift;
@@ -352,7 +352,7 @@ describe("상점 연습실", () => {
     v = (await good<Extract<MpcDone, { settled: false }>>("co", "w_gift", R.open, gran, P.one, await rowOf(P.one, candy), key())).view;
     expect(v.me!.favor).toMatchObject({ n: 25, stage: "단골", top: false });
     expect([v.me!.pct, v.buy[0]!.price, v.buy[0]!.base]).toEqual([-10, 14, 15]);
-    expect(v.lines).toEqual(["단골 왔네! 오늘은 뭘 줄까?"]);
+    expect(v.lines).toEqual([{ t: "단골 왔네! 오늘은 뭘 줄까?" }]);
     // 팔기 — 보정 없이 팔 때 가격 · 싫어하는 선물은 호감도가 내려가요
     v = (await good<Extract<MpcDone, { settled: false }>>("co", "w_shop_sell", R.open, gran, P.one, await rowOf(P.one, band), key())).view;
     expect(v.me!.money).toBe(50 - 30 - 3 + 5);

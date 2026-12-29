@@ -159,7 +159,7 @@ test("PDF 내보내기: 내지 + 펼침 표지 두 파일(진짜 PDF) · 샘플 
   const err = page.getByTestId("book-err");
   await expect(err).toBeVisible();
   await expect(err).toContainText("안쪽 여백이 좁아요");
-  await err.getByRole("button", { name: "돌아가서 고치기" }).click();
+  await err.getByRole("button", { name: "돌아가서 수정" }).click();
   await expect(err).toHaveCount(0);
   expect(errors).toEqual([]);
 });

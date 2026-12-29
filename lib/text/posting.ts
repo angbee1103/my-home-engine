@@ -77,7 +77,7 @@ export const COMMENT = {
   del: "삭제",
   cancel: "취소",
   save: "저장",
-  editLabel: "댓글 고치기",
+  editLabel: "댓글 수정",
   writeLabel: "댓글 쓰기",
   placeholder: "댓글을 써요",
   nameLabel: "이름",
@@ -106,7 +106,7 @@ export const COMMENT = {
 
 export const WRITE = {
   newTitle: "새 글",
-  editTitle: "글 고치기",
+  editTitle: "글 수정",
   board: "게시판",
   boardOption: (name: string) => `${name} · 포스팅형`,
   title: "제목",

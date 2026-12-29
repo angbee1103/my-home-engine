@@ -1,6 +1,6 @@
 "use client";
 /** 고치는 칸 — 이름 · 탭마다의 칸 · 쓰는 곳 · 숨기기 / 지우기 / 복제 */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { Icon } from "@/components/icons/Icon";
@@ -9,16 +9,18 @@ import { w_list_open, w_list_uses } from "@/lib/world/data";
 import type { ListKind } from "@/lib/world/keys";
 import { fill } from "@/lib/world/lists/check";
 import { noPics } from "@/lib/world/lists/pics";
-import { KINDS, isListNow } from "@/lib/world/lists/kinds";
+import { KINDS } from "@/lib/world/lists/kinds";
 import { shown, tabShown } from "@/lib/world/lists/spec";
 import { titleOf } from "@/lib/world/lists/sum";
-import type { ListOpen, ListUse } from "@/lib/world/lists/types";
+import { usesNow } from "@/lib/world/lists/uses";
+import type { ListOpen, ListUses } from "@/lib/world/lists/types";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
 import { SideTabs, type Side } from "../gm/GmFrame";
 import gm from "../gm/gm.module.css";
 import world from "../world.module.css";
 import { FieldView, type Make } from "./FieldView";
+import { UseList } from "./UseList";
 import styles from "./lists.module.css";
 import type { ListDraft } from "./useListDraft";
 
@@ -70,6 +72,19 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
   const top = faults.filter((f) => !f.tab && f.k !== "n" && !spec.tabs.some((t) => t.fields.some((x) => x.t !== "note" && x.k === f.k)));
   const title = titleOf(kind, open.n, d, c);
   const mine = !!dr.edits[open.id];
+  /** 지우기 — 누른 자리에서 바로 알려요: 쓰는 곳이 있으면 지움 표시를 하지 않고 〈쓰는 곳〉을 열어요 */
+  const [stop, setStop] = useState<string | null>(null);
+  const remove = async () => {
+    const u: ListUses = await dr.whoUses(open.id, open.rev > 0);
+    if (u.n || u.held || u.run) {
+      setStop(u.n ? LT.uses.stop : LT.uses.stopHeld);
+      setTab("uses");
+      return;
+    }
+    setStop(null);
+    dr.del({ ...open, d }, was);
+    if (!was) go(kind, null);
+  };
   const copy = () => {
     const n = spec.name ? [...LT.copyName(open.n)].slice(0, spec.name).join("") : "";
     // 그림은 그 항목에만 붙어서 같이 안 가요
@@ -88,10 +103,7 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
             </Button>
             <Button
               tone="danger"
-              onClick={() => {
-                dr.del({ ...open, d }, was);
-                if (!was) go(kind, null);
-              }}
+              onClick={() => void remove()}
               data-testid="list-del"
             >
               {LT.del}
@@ -117,6 +129,11 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
               <Button onClick={() => put({ draft: false })}>{LT.draftDone}</Button>
             </div>
           ) : null}
+          {stop && at === "uses" ? (
+            <p className={gm.strip} data-bad="1" role="alert" data-testid="list-stop">
+              {stop}
+            </p>
+          ) : null}
           {top.map((f) => (
             <p key={f.k + f.why} className={gm.strip} data-bad="1">
               {f.why}
@@ -131,7 +148,7 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
           </div>
           <div className={`${gm.scroll} ${styles.form}`}>
             {spec.name && (at === tabs[0]!.id || faults.some((f) => f.k === "n")) ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
-            {at === "uses" ? <Uses worldId={worldId} open={open} go={go} /> : null}
+            {at === "uses" ? <Uses worldId={worldId} open={open} dr={dr} go={go} /> : null}
             {cur?.fields.map((f, i) => (shown(f, d, c) ? <FieldView key={f.t === "note" ? `n${i}` : f.k} f={f} d={d} c={c} id={open.id} kind={kind} fresh={!was} err={f.t === "note" ? undefined : faults.find((x) => x.k === f.k)?.why} set={(x) => put({ d: x })} make={make} /> : null))}
           </div>
         </>
@@ -140,25 +157,19 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
   );
 }
 
-/** 쓰는 곳 — 저장된 것에서만(아직 저장 안 한 고침은 저장한 뒤에 보여요) */
-function Uses({ worldId, open, go }: { worldId: string; open: ListOpen; go: Props["go"] }) {
+/** 쓰는 곳 — 저장된 것에 이 화면의 고침(떼어 낸 것 · 새로 건 것)을 얹어서 */
+function Uses({ worldId, open, dr, go }: { worldId: string; open: ListOpen; dr: ListDraft; go: Props["go"] }) {
   const q = useDoor("w_list_uses", [worldId, open.id], () => w_list_uses(worldId, open.id), open.rev > 0, true);
   const U = LT.uses;
-  if (!open.rev) return <p className={world.small}>{U.fresh}</p>;
-  if (!q.data?.ok) return null;
-  const { refs, n, held, run } = q.data.data;
-  const name = (u: ListUse) => (u.at === "set" ? U.at.set : u.at === "list" ? `${KIND_NAME[u.kind!]} · ${u.kind === "threshold" ? KIND_NAME.threshold : u.n}` : `${U.at[u.at]} · ${u.n}`);
+  if (open.rev && !q.data?.ok) return null;
+  const { refs, n, held, run } = usesNow(open.id, q.data?.ok ? q.data.data : null, Object.values(dr.edits));
   return (
     <div data-testid="list-uses">
       {n || held || run ? <p className={world.small}>{U.say}</p> : <p className={world.small}>{U.none}</p>}
       {held ? <p>{open.kind === "facility" ? U.built(held) : U.held(held)}</p> : null}
       {run ? <p>{U.run(run)}</p> : null}
       {n ? <p className={styles.lab}>{U.count(n)}</p> : null}
-      <ul className={styles.uses}>
-        {refs.map((u) => (
-          <li key={`${u.at}${u.id}`}>{u.at === "list" && isListNow(u.kind) ? <Button onClick={() => go(u.kind!, u.id)}>{name(u)}</Button> : <span>{name(u)}</span>}</li>
-        ))}
-      </ul>
+      <UseList refs={refs} go={go} />
     </div>
   );
 }

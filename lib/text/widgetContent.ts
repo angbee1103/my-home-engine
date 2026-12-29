@@ -105,7 +105,7 @@ export const GALLERY = {
   empty: "보여 줄 사진이 없어요",
   // 글자 일곱 곳
   txLabel: { cap1: "첫 줄", cap2: "큰 글씨", cap3: "셋째 줄", capBtn: "오른쪽 아래 버튼", gPath: "주소 칸", gStat: "아래 상태줄", fLab: "필름 가장자리 글씨" },
-  txAria: (label: string) => `${label} 고치기`,
+  txAria: (label: string) => `${label} 수정`,
   txHint: "위젯 안의 글씨도 바로 눌러서 고칠 수 있어요. 버튼 글씨처럼 눌러지는 곳은 여기서 고쳐요.",
   txOther: "이 레이아웃에서 쓰는 글자만 보여요",
   // 설정 › 사진
@@ -139,8 +139,8 @@ export const DDAY = {
   autoHint: "위젯을 쓰는 동안과 서랍을 연 동안은 멈춰 있어요. 디데이가 하나뿐이면 안 넘어가요.",
   tab: "디데이",
   layoutAria: (layout: string) => `${layout} D-day 위젯`,
-  nameAria: "디데이 이름 고치기",
-  lineAria: "한 줄 글 고치기",
+  nameAria: "디데이 이름 수정",
+  lineAria: "한 줄 글 수정",
   prev: "이전",
   next: "다음",
   photo: "[사진]",

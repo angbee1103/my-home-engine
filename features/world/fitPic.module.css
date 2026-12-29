@@ -1,0 +1,17 @@
+/* 맞춘 그림의 자리 — 폭은 화면이, 높이는 비율이 정해요(둘을 따로 묶으면 그림이 늘어나요) */
+.box {
+  display: block;
+  max-width: 100%;
+}
+
+.box > .orig {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--fit-h);
+}
+
+/* 불러오는 중 · 못 읽는 그림의 빈칸 */
+.box > .orig[data-state] {
+  width: min(100%, calc(var(--fit-h) * 4 / 3));
+}

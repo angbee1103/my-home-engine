@@ -9,13 +9,13 @@ import { realDay } from "../../engine/acts";
 import { spendNext } from "../../engine/sheet";
 import { condCtx, emit, settle } from "../../engine/run";
 import { tidyTimer } from "../../engine/flow";
-import { buyLines, favorOf, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, sellLines, stageAt, stageBar, unitPrice, type ShopLine } from "../../engine/mpc";
+import { buyLines, favorOf, favorOn, favorSay, giftOf, linesNow, moveFavor, mpcHere, pctOf, reactOf, sellLines, stageAt, stageBar, unitPrice, type ShopLine } from "../../engine/mpc";
 import { moveFree } from "../../engine/quest";
 import { doEdu, eduKey, eduStat, eduWhy } from "../../engine/edu";
 import { todayOf } from "../../engine/questBlock";
 import type { ItemDef, Sheet } from "../../engine/types";
 import { BAG, SHOP } from "../../limits";
-import { readMpc, type MpcDef } from "../../mpcs";
+import { readMpc, type MpcDef, type React } from "../../mpcs";
 import { MT } from "../../textMpc";
 import { QT } from "../../textQuest";
 import type { EduFace, MpcDone, MpcView } from "../../types";
@@ -133,7 +133,7 @@ function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day
   const quests = q.ids.flatMap((id) => kit.quest?.(id) ?? []);
   const boards = q.boards;
   return {
-    id: m.id, name: m.n, d: m.d, pic: m.pic,
+    id: m.id, name: m.n, d: m.d, pic: m.pic, ...(m.fit ? { fit: m.fit } : {}),
     lines: linesNow(m, n, tz, kit.loveW),
     tabs, coin: x.l.w.lists.coin, chars: mine,
     me: s
@@ -205,7 +205,7 @@ type In = { room: unknown; mpc: unknown; char: unknown; key: unknown };
 /**
  * 쓰기 문의 겉: 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 · 판 싣기 → 볼 때 계산(밀린 것만 했으면 settled) → 카드 · MPC가 있나 → 묶임 → 일 → 적기
  */
-function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift" | "edu.take", input: In, work: (a: { m: MpcDef; x: Loaded2; items: ItemDef[]; me: string; s: Sheet; day: string }) => Promise<Fail | null>) {
+function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift" | "edu.take", input: In, work: (a: { m: MpcDef; x: Loaded2; items: ItemDef[]; me: string; s: Sheet; day: string }) => Promise<Fail | React>) {
   return onceDoor<MpcDone>(ctx, name, input.key, async () => {
     if (!isIdLike(input.room)) return NOT_FOUND;
     const r = await lockRun(ctx, input.room, false);
@@ -232,12 +232,13 @@ function mpcDoor(ctx: DoorCtx, name: string, act: "shop.trade" | "mpc.gift" | "e
     if (!s) return stop("not_in_room");
     const items = ids.map((id) => kit.item(id)).filter((i): i is ItemDef => !!i);
     const day = dayKeyOf(x, ctx.now);
+    // 막힌 까닭이거나, 된 일의 이름(그때의 대사)
     const bad = await work({ m: m0, x, items, me: me.id, s, day });
-    if (bad) return bad;
+    if (typeof bad !== "string") return bad;
     const saved = await saveBoard(ctx, x);
     if (saved) return saved;
     const mine = r.chars.filter((y) => y.owner === ctx.viewer.id && y.body !== "dead").map((y) => ({ id: y.id, name: y.name }));
-    return done({ settled: false as const, view: viewOf(m0, x, items, await stockOf(ctx.tx, m0.id, items.map((i) => i.id)), day, mine, me.id, true, { ids: more, boards: await boardsHere(ctx.tx, r.id, r.place) }) });
+    return done({ settled: false as const, said: reactOf(m0, bad), view: viewOf(m0, x, items, await stockOf(ctx.tx, m0.id, items.map((i) => i.id)), day, mine, me.id, true, { ids: more, boards: await boardsHere(ctx.tx, r.id, r.place) }) });
   });
 }
 
@@ -281,7 +282,7 @@ export const w_shop_buy = defineDoor<In & { item: unknown; n: unknown }, MpcDone
       // 상점 가격 "다음 N번"은 한 번 살 때마다 줄어요(D11-W6-1 4장)
       x.b.sheets.set(me, spendNext({ ...got.s, money: s.money - cost }, kit, "shop_price"));
       line(x, MT.line.buy(s.name, m.n, it.n, n, cost, x.l.w.lists.coin));
-      return null;
+      return "buy";
     }),
 });
 
@@ -306,7 +307,7 @@ export const w_shop_sell = defineDoor<In & { row: unknown }, MpcDone>({
       if (moveFree(s, b.id, kit) < 1) return stop("item_quest"); // 진행 중인 퀘스트에 건네야 하는 물건(Y96)
       x.b.sheets.set(me, { ...take(s, b.id, 1), money: Math.min(BAG.moneyMax, s.money + l.base) });
       line(x, MT.line.sell(s.name, m.n, it.n, l.base, x.l.w.lists.coin));
-      return null;
+      return "sell";
     }),
 });
 
@@ -334,7 +335,7 @@ export const w_gift = defineDoor<In & { row: unknown }, MpcDone>({
       x.b.sheets.set(me, fav?.s ?? after);
       line(x, MT.line.gift(s.name, m.n, it.n));
       if (fav) line(x, favorSay(fav.ch, m.n, s.name, g.kind), [me]);
-      return null;
+      return g.kind === "other" ? "gift" : g.kind;
     }),
 });
 
@@ -354,6 +355,6 @@ export const w_edu = defineDoor<In & { train: unknown }, MpcDone>({
       const no = eduWhy(x.b, kit, m, t, e.s, s);
       if (no) return stop(no.why);
       doEdu(x.b, kit, m, t, me);
-      return null;
+      return "edu";
     }),
 });

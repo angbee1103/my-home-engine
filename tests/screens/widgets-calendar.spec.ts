@@ -61,7 +61,7 @@ test.describe("캘린더(PC)", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("cal-sheet-item").first()).toBeVisible();
     await expect(sheet.getByRole("button", { name: "일정 추가" })).toHaveCount(0);
-    await expect(sheet.getByRole("button", { name: "이 일정 고치기" })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "이 일정 수정" })).toHaveCount(0);
     await expect(c.getByTestId("cal-add-today")).toHaveCount(0);
   });
 
@@ -83,12 +83,12 @@ test.describe("캘린더(PC)", () => {
     await expect(row).toContainText("멤버에게도");
     await expect(c.locator(`button[data-dk="${t}"]`)).toHaveAttribute("aria-label", /일정 \d+개/);
     // 편집 → 이름 바꾸기
-    await row.getByRole("button", { name: "이 일정 고치기" }).click();
+    await row.getByRole("button", { name: "이 일정 수정" }).click();
     await sheet.getByRole("textbox", { name: "일정 이름" }).fill("바꾼 일정");
     await sheet.getByRole("button", { name: "저장" }).click();
     await expect(sheet.getByTestId("cal-sheet-item").filter({ hasText: "바꾼 일정" })).toBeVisible();
     // 지우기 → 묻기 → 알림 + 되돌리기
-    await sheet.getByTestId("cal-sheet-item").filter({ hasText: "바꾼 일정" }).getByRole("button", { name: "이 일정 고치기" }).click();
+    await sheet.getByTestId("cal-sheet-item").filter({ hasText: "바꾼 일정" }).getByRole("button", { name: "이 일정 수정" }).click();
     await sheet.getByRole("button", { name: "이 일정 지우기" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "지우기" }).click();
     await expect(sheet.getByTestId("cal-sheet-item").filter({ hasText: "바꾼 일정" })).toHaveCount(0);

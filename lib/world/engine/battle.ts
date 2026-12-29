@@ -54,7 +54,7 @@ function card(b: Board, kit: Kit, run: Run, w: BattleWait, st: BattleCard["st"],
     v: 1, t: "battle", run: run.id, block: w.block, round: w.round, st, ends: w.ends === null ? null : new Date(w.ends).toISOString(), left: w.left,
     foes: w.foes.map((f) => {
       const c = f.ch ? b.sheets.get(f.ch) : undefined;
-      return { id: f.id, n: f.n, pic: f.d.pic, hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}), ...(c ? { ...faceMore(c, kit), ch: c.id, ...(w.acts[c.id] ? { in: true as const } : {}) } : {}), ...(f.off ? { off: true as const } : {}) };
+      return { id: f.id, n: f.n, pic: f.d.pic, ...(f.d.fit ? { fit: f.d.fit } : {}), hp: f.hp, max: f.d.hp, atk: atkText(f.d.atk), atkN: f.d.atkN, ...(f.ails?.length ? { ails: foeAils(f, kit) } : {}), ...(f.fx?.length ? { fx: foeFxText(f, kit) } : {}), ...(c ? { ...faceMore(c, kit), ch: c.id, ...(w.acts[c.id] ? { in: true as const } : {}) } : {}), ...(f.off ? { off: true as const } : {}) };
     }),
     party: w.who.map((id) => {
       const s = w.spar ? sparSheet(b, w, id) : b.sheets.get(id);
@@ -106,7 +106,7 @@ export function startBattle(b: Board, kit: Kit, run: Run, blk: Blk): void {
     if (same.length > 1) same.forEach((f, i) => (f.n = FT.numbered(n, i + 1)));
   }
   // 이름과 그림은 추적자의 것으로(퀘스트의 "처치"는 싸울 적의 번호로 세요)
-  if (tk && foes[0]) Object.assign(foes[0], { n: tk.n, d: { ...foes[0].d, n: tk.n, pic: tk.pic ?? foes[0].d.pic, inT: "" } });
+  if (tk && foes[0]) Object.assign(foes[0], { n: tk.n, d: { ...foes[0].d, n: tk.n, ...(tk.pic ? { pic: tk.pic, fit: tk.fit } : {}), inT: "" } });
   if (!foes.length && !tk) return skip(FT.gm.none);
   if (gone) gmNote(b, kit, run, blk.id, FT.gm.gone);
   // 싸우는 사람 = 그 순간 이 방에 든, 다른 방에 안 묶인 살아 있는 캐릭터 모두(D6b 8-3 "참가자")

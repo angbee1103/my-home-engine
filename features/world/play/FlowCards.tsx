@@ -8,7 +8,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
 import type { AskCard, BaseCard, BoardCard, LetterCard, QuestCard, RadioCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
@@ -22,6 +21,7 @@ import type { GmNote } from "@/lib/world/runCards";
 import { FT, clock } from "@/lib/world/textFlow";
 import { RT } from "@/lib/world/textRun";
 import type { CardWho } from "./RunCards";
+import { FitPic } from "../FitPic";
 import styles from "./lines.module.css";
 
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;
@@ -242,7 +242,7 @@ export function EndingCardView({ c }: { c: EndingCard }) {
           [{T.tag}] {c.name}
         </b>
       </div>
-      {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={null} alt="" className={styles.epic} /> : null}
+      {c.pic ? <FitPic file={c.pic} fit={c.fit} max={320} className={styles.epic} /> : null}
       {c.card ? <p className={styles.etx}>{c.card}</p> : null}
       {c.extra ? <p className={styles.etx}>{c.extra}</p> : null}
       <p className={styles.rmu} data-testid="ending-to">

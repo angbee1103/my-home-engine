@@ -10,6 +10,7 @@ import { BATTLE, BOARDS, HAPPEN, ITEM_LIMITS as L } from "./limits";
 import { BOND_0, bondSetOf, type BondSet } from "./bonds";
 import { MAD_SET_0, readMadSet, type MadSet } from "./minds";
 import { lineText, bodyText } from "./text-clean";
+import { shotOf } from "./fit";
 
 export type CatDef = { id: string; n: string; m: Method; /** 장착 분류의 공격 스탯(주스탯 번호 · 빈 값 = 세계 기본) */ a: string };
 export type RarDef = { id: string; n: string; c: RarColor; w: number };
@@ -104,6 +105,7 @@ export function checkItem(id: string, raw: unknown, lists: Lists, world: EffectW
   if (!rar) why.add("rar");
   const pic = r.pic === null || r.pic === undefined ? null : typeof r.pic === "string" && FILE.test(r.pic) ? r.pic : undefined;
   if (pic === undefined) why.add("pic");
+  const itemFit = pic ? shotOf(r.pic_fit, "std") : undefined;
   const d = bodyText(r.d ?? "", L.desc);
   if (d === null) why.add("d");
   const say = lineText(r.say ?? "", L.say);
@@ -147,7 +149,7 @@ export function checkItem(id: string, raw: unknown, lists: Lists, world: EffectW
   const [buy, sell] = [price(r.buy), price(r.sell)];
   if (buy === undefined || sell === undefined) why.add("price");
   if (why.size) return { ok: false, why: [...why] };
-  return { ok: true, value: { id, n: n!, cat: cat!.id, rar: rar!.id, pic: pic!, d: d!, say: say!, eff, effG, when: when!, slot: slot!, left: left!, unit: unit!, stack: stack!, noSell, buy: buy!, sell: sell!, give: m !== "key" && r.give !== false, ...(hit ? { gun: { am: am!, hit } } : {}), ...(dmg ? { ammo: { dmg } } : {}) } };
+  return { ok: true, value: { id, n: n!, cat: cat!.id, rar: rar!.id, pic: pic!, ...(itemFit ? { pic_fit: itemFit } : {}), d: d!, say: say!, eff, effG, when: when!, slot: slot!, left: left!, unit: unit!, stack: stack!, noSell, buy: buy!, sell: sell!, give: m !== "key" && r.give !== false, ...(hit ? { gun: { am: am!, hit } } : {}), ...(dmg ? { ammo: { dmg } } : {}) } };
 }
 
 /** 저장된 내용 묶음 → 아이템. 저장할 때 검사한 것이라 여기서는 모양만 다시 맞춰요 — 그 뒤에 규칙이 바뀌어 안 맞게 된 효과는 **그 줄만** 빼요 */
@@ -161,7 +163,7 @@ export function readItem(id: string, name: string, data: unknown, lists: Lists, 
   const good = (x: unknown) => (Array.isArray(x) ? x.filter((e) => validEffect(e, { ctx, when }, world).ok) : []);
   const soft: Raw = {
     n: name || "?", cat: lists.cats.some((c) => c.id === r.cat) ? r.cat : lists.cats.find((c) => c.m === "mat")?.id ?? lists.cats[0]!.id, rar: lists.rars.some((x) => x.id === r.rar) ? r.rar : lists.rars[0]!.id,
-    pic: typeof r.pic === "string" ? r.pic : null, d: typeof r.d === "string" ? r.d : "", say: typeof r.say === "string" ? r.say : "", when,
+    pic: typeof r.pic === "string" ? r.pic : null, pic_fit: r.pic_fit, d: typeof r.d === "string" ? r.d : "", say: typeof r.say === "string" ? r.say : "", when,
     ...(Array.isArray(r.effG) ? { effG: r.effG.map(good) } : { eff: good(r.eff) }),
     slot: r.slot, left: r.left, unit: r.unit, stack: r.stack, noSell: r.noSell, buy: r.buy, sell: r.sell, give: r.give, gun: r.gun, ammo: r.ammo,
   };

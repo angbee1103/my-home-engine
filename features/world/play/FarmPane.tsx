@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
-import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Pager } from "@/components/common/list/Pager";
 import { useDoor } from "@/lib/data/useDoor";
 import type { FarmKind } from "@/lib/world/crafts";
@@ -19,6 +18,7 @@ import world from "../world.module.css";
 import play from "./play.module.css";
 import styles from "./quest.module.css";
 import { Bar, Facts, PaneWait, Row, WhoPick, useFresh, useMake, useWho, type PaneProps } from "./SysParts";
+import { FitPic } from "../FitPic";
 import { useNow } from "./useNow";
 
 const T = KT.farm;
@@ -164,7 +164,7 @@ function Grown({ at, me, t, got, act, now, onRes }: { at: string; me: string; t:
   const off = act.busy || !got.can;
   return (
     <>
-      {t.pic ? <CroppedImage img={{ file: t.pic }} ratio={null} alt="" className={styles.art} /> : null}
+      {t.pic ? <FitPic file={t.pic} fit={t.fit} max={200} /> : null}
       {t.say && !t.making ? <p>{t.say}</p> : null}
       {!t.ripe ? (
         <>

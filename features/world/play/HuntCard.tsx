@@ -36,7 +36,7 @@ export function HuntCardView({ c, who, can, onAnswer, onTick }: { c: HuntCard; w
         <b>{HT.head(c.n)}</b>
         <em data-testid="hunt-tag">{wait ? `${T.live} · ${T.inN(all.filter((p) => p.st !== "think").length, all.length)}` : c.st === "void" ? T.void : c.end ? T.over[c.end] : ""}</em>
       </div>
-      {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={16 / 9} className={css.pic} /> : null}
+      {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={16 / 9} crop={c.fit?.crop} className={css.pic} /> : null}
       <p className={styles.rmu}>
         {c.how} · {T.bad[c.bad]}
         {wait && left !== null ? <span role="timer" aria-live="off">{` · ${FT.card.left(Math.ceil(left / 1000))}`}</span> : null}

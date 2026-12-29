@@ -126,7 +126,7 @@ test("저장 안 하고 나가면 물어요 — 머무르기 · 버리고 나가
 test("테마 목록: 복제는 바로 · 지우기는 확인 뒤(되돌릴 수 없음) · 대표 테마는 못 지워요", async ({ page }, info) => {
   pcOnly(info);
   await openAdmin(page, "주인", "/admin/home?tab=themes");
-  const rows = page.getByTestId("admin-themes").locator("[data-testid^='admin-theme-t-'], [data-testid^='admin-theme-']").filter({ has: page.getByRole("button", { name: "고치기" }) });
+  const rows = page.getByTestId("admin-themes").locator("[data-testid^='admin-theme-t-'], [data-testid^='admin-theme-']").filter({ has: page.getByRole("button", { name: "수정" }) });
   await expect(rows).toHaveCount(3);
   const night = page.getByTestId("admin-theme-t-night");
   await night.getByRole("button", { name: "복제" }).click();

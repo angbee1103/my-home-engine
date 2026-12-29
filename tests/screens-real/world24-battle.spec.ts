@@ -91,6 +91,10 @@ test("준비: 세계 · 두 캐릭터 · 방 · 연습실 · 총과 탄환 받�
   await door(g.page, "w_lab", [hall, "places", null]);
   await door(g.page, "w_lab", [hall, "give", null]);
   await door(g.page, "w_lab", [hall, "blocks", null]);
+  // 주사위가 잘 나오면 라운드 1에 둘 다 쓰러져서(체력 25) 라운드 2를 못 봐요 — 한 번에는 안 쓰러지게
+  const foe = (await door<{ rows: { id: string }[] }>(g.page, "w_list_rows", [world, { kind: "enemy", q: "비틀거리는 좀비", flt: "all", cat: "", page: 1, per: 8 }], false)).rows[0]!.id;
+  const was = await door<{ d: object }>(g.page, "w_list_open", [world, foe], false);
+  await door(g.page, "w_list_save", [world, { items: [{ ...was, d: { ...was.d, hp: 60 } }], cfg: {} }]);
   await open(m.page);
   await pressChip(m.page, "전투 준비");
   await expect(log(m.page)).toContainText("연습 권총");

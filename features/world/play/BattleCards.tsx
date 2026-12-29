@@ -80,7 +80,7 @@ export function BattleCardView({ c, who }: { c: BattleCard; who: CardWho }) {
               const on = bt?.aim === f.id;
               const body = (
                 <>
-                  {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={16 / 9} className={css.pic} /> : null}
+                  {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={16 / 9} crop={f.fit?.crop} className={css.pic} /> : null}
                   <b>{f.n}</b>
                   {f.mut ? <small data-testid="battle-mut">{BDT.tag(f.mut)}</small> : null}
                   <AilMarks list={f.ails ?? []} />

@@ -5,6 +5,7 @@
 import { WORLD_FONTS, WORLD_PALETTES, WORLD_STYLES, type WorldFont, type WorldPalette, type WorldStyle } from "./keys";
 import { fxActive, readScreenFx, type ScreenFxCfg } from "@/lib/effects/config";
 import { HAPPEN, SKIN } from "./limits";
+import { backPic, type BackPic } from "./fit";
 
 /** 색 다섯: 바탕 · 칸 · 글자 · 강조 · 경고 */
 export type WorldColors = { bg: string; sf: string; tx: string; ac: string; wn: string };
@@ -19,7 +20,7 @@ export type WorldTone = { pal: WorldPalette; cust: Omit<WorldColors, "wn"> | nul
  * 플레이 화면의 배경(W9-① · D11-W9-1 4장 ★) — bg = 배경 그림(파일 상태 w_design · w_ref "bg") · bgDim = 바탕색으로 덮는 정도 · bgTr = 칸 투명도 ·
  * fx = 화면 효과(홈의 화면 효과와 같은 모양 · 없으면 null) · dark = 다크 컬러칩(비우면 null — 플레이 화면에 버튼이 안 나와요. 지금 있는 pal · cust가 라이트)
  */
-export type WorldSkin = { bg: { file: string } | null; bgDim: number; bgTr: number; fx: ScreenFxCfg | null; dark: WorldTone | null };
+export type WorldSkin = { bg: BackPic | null; bgDim: number; bgTr: number; fx: ScreenFxCfg | null; dark: WorldTone | null };
 export type WorldDesign = { v: 1; style: WorldStyle; font: WorldFont; tfont: WorldFont | null } & WorldTone & WorldBgm & WorldSkin;
 
 export const PALETTE_COLORS: Record<WorldPalette, WorldColors> = {
@@ -77,7 +78,7 @@ export function readSkin(r: Record<string, unknown>): WorldSkin {
   const file = isObj(r.bg) ? r.bg.file : null;
   const fx = isObj(r.fx) ? readScreenFx(r.fx) : null;
   return {
-    bg: typeof file === "string" && FILE_ID.test(file) ? { file } : null, bgDim: n(r.bgDim, SKIN.dim), bgTr: n(r.bgTr, SKIN.tr), fx: fx && fxActive(fx) ? fx : null,
+    bg: typeof file === "string" && FILE_ID.test(file) ? backPic(file, r.bg) : null, bgDim: n(r.bgDim, SKIN.dim), bgTr: n(r.bgTr, SKIN.tr), fx: fx && fxActive(fx) ? fx : null,
     dark: isObj(r.dark) && (WORLD_PALETTES as readonly unknown[]).includes(r.dark.pal) ? { pal: r.dark.pal as WorldPalette, cust: readCust(r.dark.cust) } : null,
   };
 }
@@ -96,7 +97,7 @@ export const toneOf = (d: WorldDesign, dark: boolean): WorldDesign => (dark && d
 /** 플레이 화면 밖(목록 카드 · 소개 · 캐릭터 화면)에 보내는 디자인 — 배경 · 효과 · 다크는 빼요(그 화면들은 라이트 그대로 · 세계 안을 못 읽는 사람에게 그림 번호 0 — Y188) */
 export const outerDesign = (d: WorldDesign): WorldDesign => ({ ...d, ...SKIN_0 });
 /** 플레이 화면에 깔 그림 — 지금 방의 장소에 그림이 있으면 그것, 없으면 세계의 그림(확정 2026-12-29 · 장소의 그림은 W9-③이 넘겨요) */
-export const backdropOf = (d: WorldDesign, place: { file: string } | null = null): { file: string } | null => place ?? d.bg;
+export const backdropOf = (d: WorldDesign, place: BackPic | null = null): BackPic | null => place ?? d.bg;
 
 export function colorsOf(d: WorldDesign): WorldColors {
   const p = PALETTE_COLORS[d.pal];

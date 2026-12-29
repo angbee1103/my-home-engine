@@ -115,7 +115,7 @@ export const ADMIN = {
     headHint: "대표 테마 = 손님이 처음 보는 홈. 다른 테마는 테마 위젯 · 메뉴줄 테마 ▾에서 바꿔 봐요.",
     main: "대표",
     fontLine: (label: string) => `글꼴 ${label}`,
-    edit: "고치기",
+    edit: "수정",
     makeMain: "대표로",
     copy: "복제",
     del: "지우기",

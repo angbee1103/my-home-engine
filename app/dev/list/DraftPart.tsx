@@ -63,7 +63,7 @@ function NewOrPick({ board }: { board: BoardItem }) {
       {canEdit && mine.length > 0 && (
         <section className={styles.box} aria-labelledby="mine-title">
           <h2 id="mine-title" className={styles.h2}>
-            내 글 고치기
+            내 글 수정
           </h2>
           <div className={styles.row}>
             {mine.slice(0, 8).map((r) => (

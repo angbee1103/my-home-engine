@@ -18,7 +18,7 @@ import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "@/lib/world/data"
 import { SHOP } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { MT, type MpcTab } from "@/lib/world/textMpc";
-import type { MpcDone, MpcView, PlayRoom, PlayView } from "@/lib/world/types";
+import type { MpcDone, MpcSay, MpcView, PlayRoom, PlayView } from "@/lib/world/types";
 import { Face } from "../char/parts";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
@@ -33,12 +33,15 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
   const client = useQueryClient();
   const toast = useToast();
   const [tab, setTab] = useState<MpcTab>(tab0);
-  const [line, setLine] = useState<string | null>(null);
+  const [line, setLine] = useState<MpcSay | null>(null);
   const [busy, setBusy] = useState(false);
   const v: MpcView | null = q.data?.ok ? q.data.data : null;
   const failed = !q.isPending && q.data !== undefined && !q.data.ok;
   const now = v ? (v.tabs.includes(tab) ? tab : "talk") : tab;
   const me = v?.me ?? null;
+  // 지금 대사의 표정 — 없으면 기본 그림
+  const said = line ?? v?.lines[0];
+  const look = said?.pic ? said : v;
 
   /** 사고팔기 · 선물 — 서버의 새 겉을 그대로 넣어요 */
   const run = async (job: () => Promise<Result<MpcDone>>, done: string): Promise<boolean> => {
@@ -48,6 +51,7 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
     setBusy(false);
     if (r?.ok && !r.data.settled) {
       client.setQueriesData({ predicate: (x) => x.queryKey[2] === "w_mpc" && x.queryKey[3] === room.id && x.queryKey[4] === mpc }, { ok: true, data: r.data.view });
+      if (r.data.said) setLine(r.data.said); // 방금 한 일에 대한 대사
       // 가방 칸도 새로(상태 칸 · 주기 창)
       void client.invalidateQueries({ predicate: (x) => x.queryKey[2] === "w_bag" });
       toast.show(done);
@@ -60,7 +64,7 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
 
   const talk = () => {
     if (!v?.lines.length) return;
-    const others = v.lines.filter((x) => x !== (line ?? v.lines[0]));
+    const others = v.lines.filter((x) => x.t !== (line ?? v.lines[0])?.t);
     const pool = others.length ? others : v.lines;
     setLine(pool[Math.floor(Math.random() * pool.length)]!);
   };
@@ -72,9 +76,9 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
       ) : (
         <div className={bagCss.mpc} data-k="mpc">
           <div className={bagCss.npl} data-k="npl">
-            {v.pic ? <Face name={v.name} pic={{ file: v.pic }} /> : null}
+            {look?.pic ? <Face name={v.name} pic={{ file: look.pic, crop: look.fit?.crop }} /> : null}
             <b>{v.name}</b>
-            <p data-testid="mpc-line">{line ?? v.lines[0] ?? MT.win.noLine}</p>
+            <p data-testid="mpc-line">{(line ?? v.lines[0])?.t ?? MT.win.noLine}</p>
           </div>
           <div className={styles.people} data-k="seg" role="group" aria-label={MT.win.tabList}>
             {v.tabs.map((t) => (
@@ -114,7 +118,7 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
 
           {now === "talk" ? (
             <div className={bagCss.acts}>
-              <Button data-k="btn" disabled={v.lines.length < 2} onClick={talk} data-testid="mpc-more">
+              <Button data-k="btn" disabled={v.lines.length < 2 && (!line || line.t === v.lines[0]?.t)} onClick={talk} data-testid="mpc-more">
                 {MT.win.more}
               </Button>
             </div>

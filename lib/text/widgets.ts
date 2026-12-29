@@ -15,7 +15,7 @@ export const WIN = {
   settings: "위젯 설정",
   resize: "끌어서 크기 바꾸기",
   noName: "이름 없는 위젯",
-  nameEdit: "위젯 이름 고치기",
+  nameEdit: "위젯 이름 수정",
   moveHint: "윗줄을 끌거나 화살표 키로 옮겨요",
   /** 서랍이 꺼져 있을 때 — 내 화면에서만(확정 2026-12-05) */
   moveLocalHint: "끌거나 화살표 키로 옮겨요 · 내 화면에서만 · 새로고침하면 원래 자리로",

@@ -56,7 +56,7 @@ describe("목록 틀 글", () => {
   it("쓰던 글 줄(시안 2-5 · D4 3-4)", () => {
     expect(DRAFT_TEXT.new.line("11.28 23:40")).toBe("쓰던 글이 있어요 · 11.28 23:40에 임시저장");
     expect(DRAFT_TEXT.edit.line("11.28 23:40")).toBe("고치던 내용이 있어요 · 11.28 23:40에 임시저장");
-    expect([DRAFT_TEXT.new.resume, DRAFT_TEXT.new.discard, DRAFT_TEXT.edit.resume, DRAFT_TEXT.edit.discard]).toEqual(["이어 쓰기", "새로 쓰기", "이어 고치기", "올린 글대로"]);
+    expect([DRAFT_TEXT.new.resume, DRAFT_TEXT.new.discard, DRAFT_TEXT.edit.resume, DRAFT_TEXT.edit.discard]).toEqual(["이어 쓰기", "새로 쓰기", "이어서 수정", "올린 글대로"]);
   });
 });
 

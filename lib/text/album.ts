@@ -51,7 +51,7 @@ export const VIEWER = {
   noDesc: "설명이 없어요",
   fill: "크게 채워 보기",
   fit: "한 화면에 맞추기",
-  edit: "태그·설명 고치기",
+  edit: "태그·설명 수정",
   recrop: "미리보기 영역 다시 고르기",
   original: "원본 내려받기",
   del: "삭제",

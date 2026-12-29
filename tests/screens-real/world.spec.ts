@@ -104,7 +104,7 @@ test("세계 설정: 고치고 저장 · 그림 · 고칠 것 · 저장 안 하�
   // 저장하지 않고 나가면 물어요
   await page.getByRole("link", { name: "세계 목록" }).click();
   await expect(page.getByTestId("world-leave")).toContainText("바뀐 것 3개가 사라져요");
-  await page.getByTestId("world-leave").getByRole("button", { name: "계속 고치기" }).click();
+  await page.getByTestId("world-leave").getByRole("button", { name: "계속 수정" }).click();
   await page.getByTestId("world-save").click();
   await expect(page.getByTestId("toast")).toContainText("저장했어요");
   await expect(page.getByTestId("world-changes")).toContainText("바뀐 것이 없어요");

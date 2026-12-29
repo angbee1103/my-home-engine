@@ -21,6 +21,7 @@ import type { Loaded2 } from "../board";
 import { done, isFail, stop, type Raw } from "../common";
 import type { WorldKit } from "../sheet";
 import { namesIn, seat, sysDoor, type In, type Work } from "./sysDoor";
+import { shotFace } from "../../fit";
 
 /**
  * 제작 · 키우기의 문(W7-① · 기획서 F장 · 10장 · D11-W7-1 3장 ~ 7장).
@@ -127,7 +128,7 @@ function plotFace(p: PlotRow, f: FarmDef | undefined, w: WorldKit, names: Readon
   const t = plotNow(p, f, now);
   const H = 3_600_000;
   return {
-    id: p.id, n: f?.n ?? "", pic: (f ? f.stages[Math.min(t.stage, f.stages.length - 1)]?.p : null) ?? f?.pic ?? null, stages: f?.stages.map((y) => y.n) ?? [], stage: t.stage, say: f?.stages[Math.min(t.stage, f.stages.length - 1)]?.t ?? "", fac: f?.where === "fac" ? facName(w.kit, f.fac, "시설") : null,
+    id: p.id, n: f?.n ?? "", ...shotFace(f, f?.stages[Math.min(t.stage, f.stages.length - 1)]), stages: f?.stages.map((y) => y.n) ?? [], stage: t.stage, say: f?.stages[Math.min(t.stage, f.stages.length - 1)]?.t ?? "", fac: f?.where === "fac" ? facName(w.kit, f.fac, "시설") : null,
     from: iso(p.from), ends: iso(p.ends), next: iso(now + t.next), ripe: t.ripe, making: t.making,
     care: f?.care ? { n: f.careN || KT.farm.careNo, h: f.careH, b: f.careB, v: f.careV, done: p.care, from: p.careAt === null ? null : iso(p.careAt + f.careH * H), ok: !t.ripe && careWait(p, f, now) === 0 } : null,
     roll: f?.hchk ? { stat: statName(w, f.hs), dc: f.hv, half: f.failY === "half" } : null,

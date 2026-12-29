@@ -6,10 +6,13 @@ import { LK } from "../textKinds";
 import { LT } from "../textList";
 import { ACT_NAME } from "../textTime";
 import { effectSay, optOf, spanOf, titleOf } from "./sum";
+import { shotOf, type Frame, type Shot } from "../fit";
 import { previewMore } from "./more";
+import { FRAME } from "./pics";
 import { at, type ListCtx, type Raw } from "./spec";
 
-export type Preview = { where: string; t: string; chips: { t: string; c?: RarColor }[]; pic: string | null; d: string; kv: [string, string][]; say: { who: string; text: string; /** 말하는 사람의 그림(MPC) */ pic?: string } | null };
+export type Preview = { where: string; t: string; chips: { t: string; c?: RarColor }[]; pic: string | null; /** 그 그림의 맞춤 · 보이는 자리의 모양 */ fit?: Shot; frame?: Frame; d: string; kv: [string, string][]; say: PvSay | null; /** 그 밖의 대사(MPC의 반응) — 언제 */ says?: (PvSay & { when: string })[] };
+export type PvSay = { who: string; text: string; /** 말하는 사람의 그림(MPC) */ pic?: string; fit?: Shot };
 const P = LT.pv;
 const str = (x: unknown) => (typeof x === "string" ? x : "");
 const rows = (x: unknown): Raw[] => (Array.isArray(x) ? (x as Raw[]) : []);
@@ -27,7 +30,7 @@ export function previewOf(kind: ListKind, n: string, d: Raw, c: ListCtx): Previe
     const a = at(d, k) as Partial<Amt> | undefined;
     return a && typeof a === "object" ? dmgText({ n: Number(a.n) || 0, m: Number(a.m) || 0, add: Number(a.add) || 0 }) : P.dash;
   };
-  const out: Preview = { where: whereOf(kind), t: titleOf(kind, n, d, c), chips: [], pic: typeof d.pic === "string" ? d.pic : null, d: str(d.d), kv: [], say: null };
+  const out: Preview = { where: whereOf(kind), t: titleOf(kind, n, d, c), chips: [], pic: typeof d.pic === "string" ? d.pic : null, fit: shotOf(d.pic_fit, FRAME[kind]), frame: FRAME[kind], d: str(d.d), kv: [], say: null };
   const kv = (k: string, v: string) => void out.kv.push([k, v]);
   const sys = (text: unknown) => (out.say = { who: P.sys, text: str(text) || P.noSay });
   switch (kind) {

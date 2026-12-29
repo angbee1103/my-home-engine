@@ -3,6 +3,7 @@ import { say } from "@/features/world/set/fields";
 import { SCREEN_FX_0 } from "@/lib/effects/config";
 import { AL_0, alSetOf, checkAlSet, kindsOf } from "@/lib/world/alarms";
 import { PALETTE_COLORS, SKIN_0, backdropOf, colorsOf, contrast, designDefault, designVars, outerDesign, readDesign, toneOf } from "@/lib/world/design";
+import { checkField } from "@/lib/world/input";
 import { WORLD_PALETTES, W_NOTIFY } from "@/lib/world/keys";
 
 /** 플레이 화면의 배경 · 효과 · 다크 컬러칩 · 알림 기본값(W9-① · D11-W9-1) */
@@ -15,6 +16,14 @@ describe("배경 칸 읽기", () => {
     expect(d({ bg: { file: "f-1", x: 1 }, bgDim: 0, bgTr: 40, fx, dark: { pal: "wine", cust: null, y: 2 } })).toMatchObject({ bg: { file: "f-1" }, bgDim: 0, bgTr: 40, fx, dark: { pal: "wine", cust: null } });
     // 입자도 필터도 없으면 비운 것
     expect(d({ fx: { ...SCREEN_FX_0, p: "none", f: "none", amt: 9 } }).fx).toBeNull();
+  });
+  it("배경 그림의 자리 — PC와 폰 따로 · 손대지 않은 쪽은 안 적고 · 틀린 값은 범위 안으로", () => {
+    const at = (o: object) => ({ zoom: 100, x: 50, y: 50, ...o });
+    expect(d({ bg: { file: "f-1", pc: at({ x: 0 }), mob: at({}), etc: 1 } }).bg).toEqual({ file: "f-1", pc: at({ x: 0 }) });
+    expect(d({ bg: { file: "f-1", pc: "url(x)", mob: at({ y: 100, zoom: 150 }) } }).bg).toEqual({ file: "f-1", mob: at({ y: 100, zoom: 150 }) });
+    expect(d({ bg: { file: "f-1", pc: { zoom: 1, x: -5, y: 999 } } }).bg!.pc).toEqual({ zoom: 100, x: 0, y: 100 });
+    expect(checkField("bg", { file: "f-1", mob: at({ x: 10 }) })).toEqual({ value: { file: "f-1", mob: at({ x: 10 }) } });
+    expect([checkField("bg", null), checkField("bg", "f-1"), checkField("bg", { file: "a b" })]).toEqual([{ value: null }, null, null]);
   });
   it("장소의 그림이 먼저 · 없으면 세계의 그림", () => {
     expect([backdropOf(d({ bg: { file: "w" } }), { file: "p" }), backdropOf(d({ bg: { file: "w" } })), backdropOf(d({}))]).toEqual([{ file: "p" }, { file: "w" }, null]);

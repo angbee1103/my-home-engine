@@ -96,7 +96,7 @@ export const fleeOf = (t: TrackerDef) => ({ stat: t.rs, dc: t.rv });
 
 function card(b: Board, kit: Kit, run: Run, w: HuntWait, st: HuntCard["st"], end: HuntCard["end"]): HuntCard {
   return {
-    v: 1, t: "hunt", run: run.id, block: w.block, st, n: w.tk.n, pic: w.tk.pic, bad: w.tk.fail, ends: st === "wait" && w.ends !== null ? new Date(w.ends).toISOString() : null,
+    v: 1, t: "hunt", run: run.id, block: w.block, st, n: w.tk.n, pic: w.tk.pic, ...(w.tk.fit ? { fit: w.tk.fit } : {}), bad: w.tk.fail, ends: st === "wait" && w.ends !== null ? new Date(w.ends).toISOString() : null,
     how: HT.card.how(statPick(kit.rules, w.tk.rs).n, dieText(dieOf(b.roll, "flee", null)), set(kit).log === "full" ? w.tk.rv : null),
     party: [...w.need, ...w.out].map((id) => { const g = w.got.find((x) => x.id === id); return { id, n: nameOf(b, id), st: g ? (g.ok ? "ok" as const : "fail" as const) : w.out.includes(id) ? "gone" as const : "think" as const }; }),
     res: w.got.map((g): BLine => ({ t: g.t, c: g.ok ? "ok" : "wn" })), end,

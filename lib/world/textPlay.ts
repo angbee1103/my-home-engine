@@ -66,7 +66,7 @@ export const PT = {
   edit: "수정",
   del: "삭제",
   delGm: "지우기 (GM)",
-  editBox: "글 고치기",
+  editBox: "글 수정",
   editSave: "저장",
   cancel: "취소",
   editEmpty: "빈 말풍선으로 수정 불가",

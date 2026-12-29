@@ -1,11 +1,14 @@
 "use client";
 /** 목록 설정 — 아이템의 분류 · 희귀도 / 광기 표를 뽑는 때 / 퀘스트의 게시판 / 유대 설정(시안 11-3 `cfg`). 세계 설정과 같은 규칙 묶음에 저장돼요 */
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import type { BoardDef, CatDef, RarDef } from "@/lib/world/items";
-import { METHODS, RAR_COLORS, type Method, type RarColor } from "@/lib/world/keys";
+import { METHODS, RAR_COLORS, type ListKind, type Method, type RarColor } from "@/lib/world/keys";
 import { BOARDS, BOND, ITEM_LIMITS as I, MAD } from "@/lib/world/limits";
 import { MAD_WHEN, type MadSet } from "@/lib/world/minds";
 import { cfgName, type CfgKind } from "@/lib/world/lists/preview";
+import type { CfgKey, ListUses } from "@/lib/world/lists/types";
+import { rowAt } from "@/lib/world/lists/uses";
 import { LK } from "@/lib/world/textKinds";
 import { LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
@@ -16,9 +19,12 @@ import { Segs, Step } from "../set/parts";
 import world from "../world.module.css";
 import { BackBar } from "./EditPane";
 import styles from "./lists.module.css";
+import { UseList } from "./UseList";
 import type { ListDraft } from "./useListDraft";
 
 const C = LT.cfg;
+const CFG_OF: Record<CfgKind, readonly CfgKey[]> = { item: ["cats", "rars"], quest: ["boards"], bond_stage: ["bond"], madness: ["madness"] };
+type Go = (k: ListKind, it: string) => void;
 const K = LK.cfg;
 /** 안 쓰는 번호 하나(배포 뒤 못 바꾸는 이름이라 지운 번호도 되도록 안 겹치게 큰 쪽으로) */
 const nextId = (l: readonly { id: string }[], p: string) => `${p}${l.reduce((a, x) => Math.max(a, Number(/^[a-z]+(\d+)$/.exec(x.id)?.[1] ?? 0)), 0) + 1}`;
@@ -28,12 +34,19 @@ const freshName = (l: readonly { n: string }[], f: (n: number) => string) => {
   return f(i);
 };
 
-export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: ListDraft; back: () => void; side: Side; setSide: (s: Side) => void }) {
+export function CfgPane({ kind, dr, go, back, side, setSide }: { kind: CfgKind; dr: ListDraft; go: Go; back: () => void; side: Side; setSide: (s: Side) => void }) {
   const { cats, rars, madness, boards, bond } = dr.ctx.lists;
   const bad = dr.cfgBad?.why;
+  const mine = CFG_OF[kind].filter((k) => dr.cfg[k]);
   return (
     <>
-      <BackBar title={cfgName(kind)} back={back} side={side} setSide={setSide} />
+      <BackBar title={cfgName(kind)} back={back} side={side} setSide={setSide}>
+        {mine.length ? (
+          <Button onClick={() => mine.forEach(dr.undoCfg)} data-testid="list-cfg-undo">
+            {LT.undoOne}
+          </Button>
+        ) : null}
+      </BackBar>
       {bad ? (
         <p className={gm.strip} data-bad="1">
           {bad}
@@ -46,6 +59,8 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: 
             <Rows<CatDef>
               list={cats}
               set={(l) => dr.setCfg("cats", l)}
+              ask={(x) => dr.whoUses(rowAt({ k: "cats", id: x.id }), dr.base.lists.cats.some((y) => y.id === x.id))}
+              go={go}
               max={I.cats.max}
               name={I.catName}
               label={C.catN}
@@ -80,6 +95,8 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: 
             <Rows<RarDef>
               list={rars}
               set={(l) => dr.setCfg("rars", l)}
+              ask={(x) => dr.whoUses(rowAt({ k: "rars", id: x.id }), dr.base.lists.rars.some((y) => y.id === x.id))}
+              go={go}
               max={I.rars.max}
               name={I.rarName}
               label={C.rarN}
@@ -108,6 +125,8 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: 
             <Rows<BoardDef>
               list={boards}
               set={(l) => dr.setCfg("boards", l)}
+              ask={(x) => dr.whoUses(rowAt({ k: "boards", id: x.id }), dr.base.lists.boards.some((y) => y.id === x.id))}
+              go={go}
               max={BOARDS.max}
               min={0}
               name={BOARDS.name}
@@ -155,8 +174,21 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: 
   );
 }
 
-type RowsProps<T> = { list: T[]; set: (l: T[]) => void; max: number; /** 남아 있어야 하는 줄(처음 값 1) */ min?: number; name: number; label: string; add: string; make: (l: T[]) => T; testId: string; children: (x: T, put: (o: Partial<T>) => void) => React.ReactNode };
-function Rows<T extends { id: string; n: string }>({ list, set, max, min = 1, name, label, add, make, testId, children }: RowsProps<T>) {
+type RowsProps<T> = { list: T[]; set: (l: T[]) => void; /** 빼기 전에 — 쓰는 곳 */ ask: (x: T) => Promise<ListUses>; go: Go; max: number; /** 남아 있어야 하는 줄(처음 값 1) */ min?: number; name: number; label: string; add: string; make: (l: T[]) => T; testId: string; children: (x: T, put: (o: Partial<T>) => void) => React.ReactNode };
+function Rows<T extends { id: string; n: string }>({ list, set, ask, go, max, min = 1, name, label, add, make, testId, children }: RowsProps<T>) {
+  /** 못 뺀 줄 — 그 줄 바로 아래에 쓰는 곳을 보여요 */
+  const [stop, setStop] = useState<{ id: string; u: ListUses } | null>(null);
+  // 묻는 사이에 다른 줄을 고쳤거나 뺐어도 그것까지 그대로
+  const now = useRef(list);
+  useEffect(() => {
+    now.current = list;
+  }, [list]);
+  const cut = async (x: T) => {
+    const u = await ask(x);
+    if (u.n) return setStop({ id: x.id, u });
+    setStop(null);
+    set(now.current.filter((y) => y.id !== x.id));
+  };
   const move = (i: number, d: number) => {
     const l = [...list];
     [l[i], l[i + d]] = [l[i + d]!, l[i]!];
@@ -179,10 +211,19 @@ function Rows<T extends { id: string; n: string }>({ list, set, max, min = 1, na
                 <Button aria-label={`${x.n} ${LT.down}`} disabled={i === list.length - 1} onClick={() => move(i, 1)}>
                   ↓
                 </Button>
-                <Button aria-label={`${x.n} ${LT.eff.del}`} disabled={list.length <= min} onClick={() => set(list.filter((_, j) => j !== i))}>
+                <Button aria-label={`${x.n} ${LT.eff.del}`} disabled={list.length <= min} onClick={() => void cut(x)}>
                   {LT.eff.del}
                 </Button>
               </span>
+              {stop?.id === x.id ? (
+                <div className={styles.stop} role="alert" data-testid="cfg-stop">
+                  <p className={gm.strip} data-bad="1">
+                    {LT.uses.stopRow(x.n)}
+                  </p>
+                  <UseList refs={stop.u.refs} go={go} />
+                  {stop.u.refs.some((u) => u.at === "entry") ? <p className={world.small}>{LT.uses.stopTogo}</p> : null}
+                </div>
+              ) : null}
             </li>
           );
         })}

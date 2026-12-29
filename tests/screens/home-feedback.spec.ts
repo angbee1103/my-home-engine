@@ -259,7 +259,7 @@ test("투두: 내용 글씨는 15px · 크기는 제어판 › 게시판 › 목
   await become(page, "주인");
   const item = page.getByTestId("todo-item").first();
   await item.locator("button[aria-expanded]").click();
-  await item.getByRole("button", { name: "고치기" }).click();
+  await item.getByRole("button", { name: "수정" }).click();
   await expect(item.locator("[aria-multiline=true]")).toHaveCSS("font-size", "15px");
   await item.locator("[aria-multiline=true]").click();
   await page.keyboard.type("내용을 적어요");

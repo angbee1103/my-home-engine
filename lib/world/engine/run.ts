@@ -12,7 +12,7 @@ import { ENTRY_SYS, ROLL_SYS, type RollKind } from "../keys";
 export const josaOf = (pair: "이/가" | "을/를" | "으로/로", w: string) => josa(w, pair);
 import { DAY_EDGE, LETTER } from "../limits";
 import { DAY_RULES_0, type DayRules } from "../day";
-import { facePic } from "../mpcs";
+import { faceShot } from "../mpcs";
 import type { BaseCard, BoardCard, FlowCard, LetterCard, MpcCard, VoteCard, PuzzleCard } from "../flowCards";
 import { GT, LT, timesOf } from "../textLetter";
 import { ET } from "../textBase";
@@ -49,6 +49,7 @@ import { ACT_SYS, actLeft, actMax, isAct, spendAct, type ActKind } from "./acts"
 import { placeEffects, placeOn } from "./placeFx";
 import { TT } from "../textTime";
 import type { Kit, Sheet } from "./types";
+import { type Shot } from "../fit";
 
 /* ── 판 ── */
 
@@ -127,7 +128,7 @@ export type Board = {
   /** 이 방의 제한시간(w_timers — W4-③) */
   timer: Timer | null;
   /** 엔딩 목록(번호 → 이름 · 카드 글) · 본 엔딩("캐릭터:엔딩" — 방에 든 캐릭터 것만) */
-  endings: Map<string, { n: string; card: string; pic?: string | null }>;
+  endings: Map<string, { n: string; card: string; pic?: string | null; fit?: Shot }>;
   seen: Set<string>;
   /**
    * 장소(W5-①) — place = 이 방이 있는 장소(없으면 장소 없는 방) · places = 판에 실은 장소(이 방의 장소 + 블록이 가리키는 곳)
@@ -178,7 +179,7 @@ export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
   id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask" | "sparask"; scope: "room" | "chars" | "gm"; to: string[];
-  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 */ pic?: string; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
+  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
 export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: string };
@@ -766,14 +767,14 @@ export function sys1(b: Board, kit: Kit, scope: Emit["scope"], text: string, to:
 export function gmNote(b: Board, kit: Kit, run: Run, block: string, text: string): void {
   b.out.lines.push({ id: kit.id(), room: b.room, kind: "sys", scope: "gm", to: [], by: null, name: "", text, gm: { t: "note", entry: run.name, block, text } });
 }
-function speaker(b: Board, kit: Kit, s: Speak): { by: Emit["by"]; name: string; pic?: string } {
+function speaker(b: Board, kit: Kit, s: Speak): { by: Emit["by"]; name: string; pic?: string; fit?: Shot } {
   if (s.who === "name" && s.wname) return { by: "name", name: s.wname };
   if (s.who === "mpc") {
     const n = b.mpcs.get(s.mpc);
     // 그림(W9-②-나) — 블록에서 고른 표정 · 없으면 기본 그림
     const m = n ? kit.mpc?.(s.mpc) : undefined;
-    const pic = m ? facePic(m, s.face) : null;
-    if (n) return { by: "mpc", name: n, ...(pic ? { pic } : {}) };
+    const f = m ? faceShot(m, s.face) : { pic: null, fit: undefined };
+    if (n) return { by: "mpc", name: n, ...(f.pic ? { pic: f.pic, ...(f.fit ? { fit: f.fit } : {}) } : {}) };
   }
   return { by: "acct", name: b.sysName };
 }

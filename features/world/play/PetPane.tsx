@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
-import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { useDoor } from "@/lib/data/useDoor";
 import { w_pet, w_pet_buff, w_pet_feed, w_pet_free, w_pet_name } from "@/lib/world/data";
 import { PET } from "@/lib/world/limits";
@@ -15,8 +14,8 @@ import { LV as T } from "@/lib/world/textPet";
 import type { PetView } from "@/lib/world/types";
 import world from "../world.module.css";
 import play from "./play.module.css";
-import bagCss from "./bag.module.css";
 import styles from "./quest.module.css";
+import { FitPic } from "../FitPic";
 import { Bar, Facts, PaneWait, WhoPick, useFresh, useMake, useWho, type PaneProps } from "./SysParts";
 
 export function PetPane({ v, room, tick, onDone }: PaneProps) {
@@ -73,7 +72,7 @@ function Body({ at, got, p, onDone }: { at: string; got: PetView; p: Pet; onDone
             </span>
           ) : null}
         </div>
-        {p.pic ? <CroppedImage img={{ file: p.pic }} ratio={null} alt={p.stage || p.kind} className={bagCss.pic} /> : null}
+        {p.pic ? <FitPic file={p.pic} fit={p.fit} max={200} alt={p.stage || p.kind} /> : null}
         {p.help ? <p>{p.help}</p> : null}
         <div className={styles.petBar}>
           <small>

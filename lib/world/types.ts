@@ -25,7 +25,7 @@ import type { ImageRef } from "@/lib/media/refs";
 import type { CharPic } from "./char";
 import type { AlSet } from "./alarms";
 import type { WorldDesign } from "./design";
-import type { IntroFit, PicFit } from "./fit";
+import type { IntroFit, PicFit, Shot } from "./fit";
 import type { DiceCard } from "./dice";
 import type { TradeCard } from "./trade";
 import type { EffectKey } from "./engine/effects";
@@ -411,6 +411,8 @@ export type MsgLine = {
   rich?: Rich[] | null;
   /** 말하는 MPC의 그림(W9-②-나 — 고른 표정이나 기본 그림) */
   pic?: string;
+  /** 그 그림의 보일 자리 */
+  fit?: Shot;
   notice?: boolean;
   /** GM 덧칸(판정의 숫자 · 성공 기준) — GM 쪽이 읽는 문으로만 와요(실시간에는 안 실려요 · N8) */
   gm?: GmNote | null;
@@ -440,7 +442,7 @@ export type MutView = { n: string; until: string; eff: string };
 export type MadView = { id: string; n: string; t: string; left: number | null; until: string | null; eff: string };
 /** 상태이상 하나 — mark 표시 글자 · lv 겹 · left 남은 턴 · until 끝나는 때 · eff 효과의 글("턴마다 체력 −2") · act 푸는 행동(보여 주는 글). 푸는 아이템은 여기에 없어요(가진 사람의 가방에서만 — Y162) */
 export type AilView = { id: string; n: string; mark: string; d: string; lv: number; left: number | null; until: string | null; eff: string; act: string };
-export type WornFace = { slot: string; at: number; n: string; pic: string | null };
+export type WornFace = { slot: string; at: number; n: string; pic: string | null; fit?: Shot };
 /** 실시간으로 온 바뀐 겉 하나(영구로 오른 스탯은 원래 점수라 같이 와요) */
 export type FaceNews = { id: string; face: CharFace; stats: Scores; traits: Scores; /** 사망해 있나(W8-①-나 — 부활하면 화면이 바로 바뀌게) */ dead?: boolean };
 /** 캐릭터의 안 — 주인 · GM 쪽에게만 와요 */
@@ -473,7 +475,7 @@ export type ClaimItem = { id: string; item: string; n: string; c: number; cat: s
 export type MyTrade = { id: string; row: string; c: number; to: string; room: string; line: string };
 /** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
 export type BagItem = {
-  id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; d: string;
+  id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; fit?: Shot; d: string;
   when: ItemWhen; aim: boolean; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; /** 변이를 푸는 약 — 변이한 사람을 골라요(W8-②-나) */ mut?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
   /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
   held: number; give: boolean;
@@ -547,9 +549,9 @@ export type TrackView = { on: boolean; off: boolean; rest: boolean; here: { id: 
  * me = 고른 내 캐릭터의 몫(돈 · 가방 · 호감도 — 그 캐릭터의 주인에게만 · Y86). 내 캐릭터가 없는 GM 쪽이 열면 null(보기만)
  */
 export type MpcView = {
-  id: string; name: string; d: string; /** 기본 그림(없으면 null · W9-②-나) */ pic: string | null;
+  id: string; name: string; d: string; /** 기본 그림(없으면 null · W9-②-나) */ pic: string | null; fit?: Shot;
   /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대 · 없으면 평소) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
-  lines: string[];
+  lines: MpcSay[];
   tabs: ("talk" | "buy" | "sell" | "gift" | "quest" | "edu")[];
   coin: string;
   /** 창을 열 수 있는 내 캐릭터(이 방에 든 살아 있는 것) */
@@ -600,7 +602,9 @@ export type QuestDone = { settled: boolean };
 export type EduFace = { id: string; n: string; say: string; up: string; price: string; left: number; day: number; roll: string | null; why: string | null };
 
 /** 사고팔기 · 선물의 답 — 새 창의 겉(밀린 일만 했으면 settled) */
-export type MpcDone = { settled: true } | { settled: false; view: MpcView };
+export type MpcDone = { settled: true } | { settled: false; view: MpcView; /** 방금 한 일에 대한 대사(없으면 하던 말 그대로) */ said: MpcSay | null };
+/** MPC의 대사 한 줄 — pic = 그 대사의 표정 그림(없으면 기본 그림) */
+export type MpcSay = { t: string; pic?: string; fit?: Shot };
 
 /* ── 제작 · 키우기(W7-① · D11-W7-1) ── 그 캐릭터의 주인 · GM 쪽에게만(P5-craft · P5-farm) */
 
@@ -616,7 +620,7 @@ export type JobFace = { id: string; n: string; c: number; grade: string; ends: s
 export type CraftView = { char: { id: string; name: string }; can: boolean; /** 행동 횟수를 쓰는 세계인가 */ act: boolean; die: string; recipes: RecipeFace[]; jobs: JobFace[] };
 /** 심은 것 하나의 겉 — 시각은 서버의 것(화면은 남은 시간만 셈해요) */
 export type PlotFace = {
-  id: string; n: string; /** 지금 단계의 그림 · 없으면 대표 그림(W9-②-나) */ pic: string | null; stages: string[]; stage: number; say: string; fac: string | null; from: string; ends: string; next: string; ripe: boolean; making: boolean;
+  id: string; n: string; /** 지금 단계의 그림 · 없으면 대표 그림(W9-②-나) */ pic: string | null; fit?: Shot; stages: string[]; stage: number; say: string; fac: string | null; from: string; ends: string; next: string; ripe: boolean; making: boolean;
   care: { n: string; h: number; b: "chk" | "amt"; v: number; done: number; from: string | null; /** 지금 돌볼 수 있나(서버의 시계로) */ ok: boolean } | null; roll: { stat: string; dc: number; half: boolean } | null;
   out: { n: string; a: number; b: number }[]; one: boolean; after: "gone" | "regrow" | "prod"; again: number; prodH: number;
 };
@@ -635,7 +639,7 @@ export type MakeDone = { settled: boolean; res?: { win: boolean; text: string };
  * cond = 짓는 조건이 있나 · 지금 맞나 · need = 다른 시설의 레벨이 모자랄 때만 그 글(플래그 이름은 안 보내요) · pays = 낼 수 있는 곳과 지금 못 짓는 까닭 · ask = 부탁해 둔 캐릭터 이름
  */
 export type FacFace = {
-  id: string; n: string; pic: string | null; lv: number; max: number; eff: string; who: "all" | "gm"; cond: "none" | "ok" | "no"; need: string;
+  id: string; n: string; pic: string | null; fit?: Shot; lv: number; max: number; eff: string; who: "all" | "gm"; cond: "none" | "ok" | "no"; need: string;
   next: { lv: number; eff: string; news: string[]; items: { n: string; need: number }[]; coin: number } | null;
   pays: { from: "inv" | "box"; why: string | null }[]; ask: string | null;
 };
@@ -692,7 +696,7 @@ export type WakeLook = { st: "ok" | "off" | "nourl" | "absent" | "denied"; code:
 export type PetView = {
   char: { id: string; name: string }; can: boolean; gone: string | null;
   pet: {
-    n: string; name: string; kind: string; pic: string | null; stage: string; help: string; hp: number; max: number; low: boolean; grow: number; pct: number; left: number; stages: boolean;
+    n: string; name: string; kind: string; pic: string | null; fit?: Shot; stage: string; help: string; hp: number; max: number; low: boolean; grow: number; pct: number; left: number; stages: boolean;
     role: PetRole; buff: string; withN: number; hunger: { when: HungerWhen; every: number; amt: number };
     eats: { n: string; grow: number; hp: number }[]; mine: { item: string; n: string; have: number; grow: number; hp: number }[]; full: boolean;
     to: { id: string; n: string; away: boolean }; mates: { id: string; n: string; own: boolean }[];
@@ -702,7 +706,7 @@ export type PetView = {
 /* ── 유대 · 스킬 · 뽑기(W7-⑤ · D11-W7-5) ── */
 
 /** 스킬의 겉 — kind: none 효과를 아직 안 붙임 · always 늘 붙어 있음 · bat 전투용 · use 누르면 씀 / eff · when · cnt · cost = 글 · aims = 누구에게 쓸지 골라요 */
-export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number; /** 사망한 사람을 고르나(부활) */ back: boolean; /** 변이한 사람을 고르나(변이 풀기 · 유예 늘리기 — W8-②-나) */ mut?: true };
+export type SkillFace = { id: string; n: string; kind: SkillKind; eff: string; when: string; cnt: string; cost: string; pic: string | null; fit?: Shot; /** 주인이 적은 대사 · 설명 */ say: string; desc: string; /** 같은 방에서 몇 명까지 고르나(0 안 고름 · 1 한 명 · 2 이상 여러 명) */ aims: number; /** 사망한 사람을 고르나(부활) */ back: boolean; /** 변이한 사람을 고르나(변이 풀기 · 유예 늘리기 — W8-②-나) */ mut?: true };
 /** GM의 붙이기 창에 채울 칸(효과는 lib/world/engine의 Effect 모양) */
 export type SkillRaw = { /** 이미 있는 스킬의 번호(새로 붙이는 것이면 없음) */ id?: string; n: string; eff: unknown[]; cnt: SkillCnt; cntN: number; cost: SkillCost; costB: BarKey; costI: string; costA: SkillAct; costN: number; stack: number; /** 쓰는 때(W8-①-나 — 없으면 언제나) */ use?: SkillWhen };
 /**

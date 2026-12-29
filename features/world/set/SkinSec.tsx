@@ -8,6 +8,8 @@ import { ScreenFx } from "@/components/effects/ScreenFx";
 import { EffectTab, SetTab } from "@/features/admin/effects/FxPanel";
 import { colorsOf, toneOf, type WorldDesign } from "@/lib/world/design";
 import { SCREEN_FX_0, fxActive, type ScreenFxCfg } from "@/lib/effects/config";
+import { DEFAULT_CROP } from "@/lib/media/refs";
+import { BACK_RATIO, backPic } from "@/lib/world/fit";
 import { SKIN } from "@/lib/world/limits";
 import { ST } from "@/lib/world/textSet";
 import { Backdrop } from "../Backdrop";
@@ -33,7 +35,7 @@ export function BackSub({ dr, onNow }: { dr: WorldDraft; /** 가끔 켜지는 �
   };
   return (
     <>
-      <PicField label={T.pic} hint={T.picHint} value={f.bg} slots={[{ key: "bg", label: T.pic, ratio: null }]} crops={{}} onPick={(img) => ("file" in img ? put({ bg: { file: img.file } }) : undefined)} onDrop={() => put({ bg: null })} testId="set-bg" />
+      <PicField label={T.pic} hint={T.picHint} value={f.bg && { file: f.bg.file }} slots={[{ key: "pc", label: T.pc, ratio: BACK_RATIO.pc }, { key: "mob", label: T.mob, ratio: BACK_RATIO.mob }]} crops={{ pc: f.bg?.pc ?? DEFAULT_CROP, mob: f.bg?.mob ?? DEFAULT_CROP }} onPick={(img, c) => ("file" in img ? put({ bg: backPic(img.file, c) }) : undefined)} onDrop={() => put({ bg: null })} testId="set-bg" />
       {f.bg ? (
         <>
           <Step label={T.dim} value={f.bgDim} min={SKIN.dim.min} max={SKIN.dim.max} step={SKIN.dim.step} unit={T.pct} onChange={(bgDim) => put({ bgDim })} testId="set-bg-dim" />

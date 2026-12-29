@@ -132,7 +132,7 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
       <ListPane key={kind} worldId={d.id} kind={kind} dr={dr} it={it} go={(x) => go(kind, x)} back={() => go(null, null)} all={countOf(kind)} />
       <section className={gm.item} aria-label={isCfg && hasCfg(kind) ? cfgName(kind) : KIND_NAME[kind]}>
         {isCfg && hasCfg(kind) ? (
-          <CfgPane kind={kind} dr={dr} back={() => go(kind, null)} side={side} setSide={setSide} />
+          <CfgPane key={kind} kind={kind} dr={dr} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />
         ) : it ? (
           <EditPane key={it} worldId={d.id} kind={kind} it={it} dr={dr} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />
         ) : (

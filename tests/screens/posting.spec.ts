@@ -193,7 +193,7 @@ test.describe("댓글(D4 4-1)", () => {
     await expect(page.getByTestId("reply-form")).toHaveCount(0);
 
     await mine.getByRole("button", { name: "수정" }).click();
-    await page.getByLabel("댓글 고치기").fill("고친 댓글이에요");
+    await page.getByLabel("댓글 수정").fill("고친 댓글이에요");
     await page.getByRole("button", { name: "저장" }).click();
     const edited = page.getByTestId("comment").filter({ hasText: "고친 댓글이에요" });
     await expect(edited).toContainText("· 수정됨");

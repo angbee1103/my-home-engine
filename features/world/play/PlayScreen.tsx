@@ -271,7 +271,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
 
   return (
     <main ref={box} className={[styles.place, world.themed, lookOf(design.style)].filter(Boolean).join(" ")} style={themedStyle(design)} data-style={design.style} data-tone={dark && design.dark ? "dark" : "light"} data-skin={back || fx ? "1" : undefined} data-blur={back && design.bgTr ? "1" : undefined} data-tab={tab} data-testid="play">
-      {back || fx ? <Backdrop img={back} dim={design.bgDim} /> : null}
+      {back || fx ? <Backdrop img={back} dim={design.bgDim} narrow={narrow} /> : null}
       <ScreenFx cfg={fx} colors={colors} where="page" host={cols} />
       <header className={styles.head} data-k="head">
         <Link href={introHref(v.world.board, v.world.id)} className={styles.ib} aria-label={PT.back}>
