@@ -79,7 +79,7 @@ export const w_list_rows = defineDoor<{ id: unknown; ask: ListAsk }, ListRows>({
     const c = ctxOf(await loadListBase(ctx.tx, w.id));
     const hit = tx`
       l.world_id = ${w.id} and l.kind = ${kind}
-      ${q ? (kind === "threshold" ? tx`and position(${q} in lower(l.data ->> 't')) > 0` : tx`and position(${q} in l.name_key) > 0`) : tx``}
+      ${q ? (kind === "threshold" ? tx`and position(${q} in lower(l.data ->> 't')) > 0` : tx`and (position(${q} in l.name_key) > 0 or position(${q} in lower(coalesce(l.data ->> 'd', l.data ->> 't', ''))) > 0)`) : tx``}
       ${cat && kind === "item" ? tx`and l.data ->> 'cat' = ${cat}` : tx``} ${flt === "draft" ? tx`and l.draft` : flt === "hidden" ? tx`and l.hidden` : tx``}`;
     const cols = tx`select l.id, l.kind, l.name, l.data, l.draft, l.hidden, l.rev, l.owner_char from app.w_list_items l`;
     const order = tx`order by l.ord, l.name, l.id`;
@@ -99,7 +99,7 @@ export const w_list_rows = defineDoor<{ id: unknown; ask: ListAsk }, ListRows>({
     const page = Math.min(ask.page, pages);
     if (flt === "bad") list = list.slice((page - 1) * ask.per, page * ask.per);
     else if (n) list = ((await tx`${cols} where ${hit} ${order} limit ${ask.per} offset ${(page - 1) * ask.per}`) as unknown as Raw[]).map(openOf);
-    return done({ rows: list.map((o) => ({ id: o.id, n: titleOf(kind, o.n, o.d, c), sub: sumOf(kind, o.d, c), draft: o.draft, hidden: o.hidden, bad: isBad(o) })), n, all: Number(a!.n), page, pages });
+    return done({ rows: list.map((o) => ({ id: o.id, n: titleOf(kind, o.n, o.d, c), sub: sumOf(kind, o.d, c), draft: o.draft, hidden: o.hidden, bad: isBad(o), ...(kind === "item" && typeof o.d.rar === "string" ? { rar: o.d.rar } : {}) })), n, all: Number(a!.n), page, pages });
   },
 });
 

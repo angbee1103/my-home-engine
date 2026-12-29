@@ -5,10 +5,8 @@
  * - 고쳐도 [저장] 전에는 세계에 안 걸려요. 〈고칠 것〉이 있으면 저장이 막히고 〈덜 채움〉은 안 막아요.
  */
 import { useState } from "react";
-import Link from "@/components/common/Link";
 import { DoorGate } from "@/components/common/Gate";
 import { replaceQuery, useQueryParam } from "@/components/common/list/useListQuery";
-import { Icon } from "@/components/icons/Icon";
 import { useDoor } from "@/lib/data/useDoor";
 import { ROUTES } from "@/lib/routes";
 import { useDocTitle } from "@/lib/shell/title";
@@ -16,19 +14,18 @@ import { w_get, w_list_base } from "@/lib/world/data";
 import type { ListKind } from "@/lib/world/keys";
 import { KIND_ORDER, KINDS, isListNow } from "@/lib/world/lists/kinds";
 import type { ListBase } from "@/lib/world/lists/spec";
-import { STATUS_NAME, WT } from "@/lib/world/text";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import type { WorldDetail } from "@/lib/world/types";
-import "../fonts";
-import { GmMenu } from "../GmMenu";
+import { ButtonLink } from "@/components/common/Button";
+import { GmFrame, type Side } from "../gm/GmFrame";
+import gm from "../gm/gm.module.css";
 import { WorldOff } from "../WorldOff";
-import set from "../set/set.module.css";
 import { useLeaveAsk } from "../set/useLeaveAsk";
 import { CfgPane } from "./CfgPane";
 import { EditPane } from "./EditPane";
 import { ListPane } from "./ListPane";
 import { ListClash, ListSaveBar } from "./ListSaveBar";
-import styles from "./lists.module.css";
+import { PvPane } from "./PvPane";
 import { useListDraft } from "./useListDraft";
 
 /** 고치는 칸 자리에 목록 설정(분류 · 희귀도 / 뽑는 때)을 연 주소 값 */
@@ -50,6 +47,7 @@ export function ListPlace({ boardId, worldId }: { boardId: string; worldId: stri
 }
 
 function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: string }) {
+  const worldId = d.id;
   const dr = useListDraft(d.id, base);
   const leave = useLeaveAsk(dr.n);
   useDocTitle(`${d.name} · ${LT.title}`);
@@ -68,56 +66,75 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
     setTab({ it: id, id: dr.faults.get(id)?.[0]?.tab ?? "" });
     go(e.now.kind, id);
   };
+  // 고치기 / 미리보기 — 미리보기 칸이 따로 없는 좁은 화면에서만. 다른 항목을 열면 다시 고치기부터
+  const [sideAt, setSideAt] = useState<{ it: string; s: Side }>({ it: "", s: "ed" });
+  const side: Side = sideAt.it === it ? sideAt.s : "ed";
+  const setSide = (s: Side) => setSideAt({ it, s });
+  const isCfg = it === CFG_AT && (kind === "item" || kind === "madness");
+  /** 그 종류의 수 — 이름표가 스킬만 빼고 다 있어서 세기만 해요(스킬은 서버가 센 수에 새것을 더함) */
+  const countOf = (k: ListKind) => (k === "skill" ? base.skills + Object.values(dr.edits).filter((e) => e.now.kind === k && (!e.was || e.del)).reduce((n, e) => n + (e.del ? -1 : 1), 0) : dr.ctx.names[k].size);
   const save = async (run: () => Promise<Record<string, string> | null>) => {
     const ids = await run();
     if (ids?.[it]) go(kind, ids[it]);
   };
+  const off = KIND_ORDER.flatMap((g) => g.kinds).filter((k) => !live(k));
   return (
-    <main className={set.place} data-testid="world-lists">
-      <header className={set.head}>
-        <Link href={`${ROUTES.board(boardId)}?w=${encodeURIComponent(d.id)}&it=gm`} className={set.back} aria-label={WT.back}>
-          <Icon name="arrowLeft" size={18} />
-        </Link>
-        <h1>{LT.title}</h1>
-        <span className={set.chip}>{d.name}</span>
-        <span className={set.chip}>{STATUS_NAME[d.status]}</span>
-        <GmMenu boardId={boardId} worldId={d.id} here="lists" />
-      </header>
-      <div className={styles.cols} data-view={view}>
-        <nav className={styles.nav} aria-label={LT.nav}>
-          {KIND_ORDER.map((g) => {
-            const kinds = g.kinds.filter(live);
-            return kinds.length ? (
-              <div key={g.g}>
-                <h2>{g.g}</h2>
-                {kinds.map((k) => {
-                  const mine = Object.values(dr.edits).filter((e) => e.now.kind === k);
-                  const bad = mine.some((e) => dr.faults.has(e.now.id));
-                  return (
-                    <button key={k} type="button" aria-pressed={k === kind} onClick={() => go(k, null)} data-testid={`list-kind-${k}`}>
-                      <span>{KIND_NAME[k]}</span>
-                      {bad ? <em data-bad="1">{LT.badge.bad}</em> : mine.length ? <em>{mine.length}</em> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null;
-          })}
-        </nav>
-        <ListPane key={kind} worldId={d.id} kind={kind} dr={dr} it={it} go={(x) => go(kind, x)} back={() => go(null, null)} />
-        <section className={styles.edit} aria-label={it === CFG_AT ? LT.cfg[kind === "madness" ? "madness" : "item"] : KIND_NAME[kind]}>
-          {it === CFG_AT && (kind === "item" || kind === "madness") ? (
-            <CfgPane kind={kind} dr={dr} back={() => go(kind, null)} />
-          ) : it ? (
-            <EditPane key={it} worldId={d.id} kind={kind} it={it} dr={dr} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(kind, null)} />
-          ) : (
-            <p className={styles.none}>{LT.pickOne}</p>
-          )}
-        </section>
-      </div>
-      <ListSaveBar dr={dr} onGo={goFault} onSave={() => void save(dr.save)} />
+    <GmFrame boardId={boardId} d={d} here="lists" title={LT.title} testId="world-lists" view={view} side={side} foot={<ListSaveBar dr={dr} live={d.status !== "prep"} onGo={goFault} onStub={(k, id) => go(k, id)} onSave={() => void save(dr.save)} />}>
+      <nav className={gm.nav} data-slim="1" aria-label={LT.nav}>
+        {KIND_ORDER.map((g) => {
+          const kinds = g.kinds.filter(live);
+          return kinds.length ? (
+            <div key={g.g}>
+              <h2>{g.g}</h2>
+              {kinds.map((k) => {
+                const mine = Object.values(dr.edits).filter((e) => e.now.kind === k);
+                const bad = mine.some((e) => dr.faults.has(e.now.id));
+                const stubs = [...dr.ctx.names[k].values()].filter((x) => x.draft).length;
+                return (
+                  <button key={k} type="button" className={gm.pick} aria-pressed={k === kind} onClick={() => go(k, null)} data-testid={`list-kind-${k}`}>
+                    <span>
+                      <b>{KIND_NAME[k]}</b>
+                      <small>{LT.ea(countOf(k))}</small>
+                    </span>
+                    <span className={gm.marks}>
+                      {bad ? (
+                        <em className={gm.mark} data-bad="1">
+                          {LT.badge.bad}
+                        </em>
+                      ) : mine.length ? (
+                        <em className={gm.mark}>{LT.badge.movedN(mine.length)}</em>
+                      ) : stubs ? (
+                        <em className={gm.mark} data-soft="1">
+                          {LT.badge.stub(stubs)}
+                        </em>
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null;
+        })}
+        {off.length ? (
+          <>
+            <p>{LT.offKinds(off.map((k) => KIND_NAME[k]).join(" · "))}</p>
+            <ButtonLink href={`${ROUTES.edit(boardId, worldId)}?sec=sys&sub=on`}>{LT.toSys}</ButtonLink>
+          </>
+        ) : null}
+      </nav>
+      <ListPane key={kind} worldId={d.id} kind={kind} dr={dr} it={it} go={(x) => go(kind, x)} back={() => go(null, null)} all={countOf(kind)} />
+      <section className={gm.item} aria-label={isCfg ? LT.cfg[kind] : KIND_NAME[kind]}>
+        {isCfg ? (
+          <CfgPane kind={kind} dr={dr} back={() => go(kind, null)} side={side} setSide={setSide} />
+        ) : it ? (
+          <EditPane key={it} worldId={d.id} kind={kind} it={it} dr={dr} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />
+        ) : (
+          <p className={gm.none}>{LT.pickOne}</p>
+        )}
+      </section>
+      <PvPane worldId={d.id} kind={kind} it={it} cfg={isCfg} dr={dr} />
       <ListClash dr={dr} onSettle={(keep) => save(() => dr.settle(keep))} />
       {leave}
-    </main>
+    </GmFrame>
   );
 }

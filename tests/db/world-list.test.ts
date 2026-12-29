@@ -275,6 +275,9 @@ describe("목록 관리의 문", () => {
     await sql`update app.w_list_items set data = data || '{"slot":"없는칸"}'::jsonb where id = ${I.knife}`;
     expect((await rows("item", { flt: "bad" })).rows.map((r) => r.id)).toEqual([I.knife]);
     expect((await rows("item", { q: "%_" })).n).toBe(0);
+    // 설명에 적힌 글로도(확정 2026-12-29) · 줄에 희귀도(색 점)가 같이 와요
+    await sql`update app.w_list_items set data = data || '{"d":"Cold 파도 소리"}'::jsonb where id = ${I.knife}`;
+    expect((await rows("item", { q: "cold 파도" })).rows.map((r) => [r.id, typeof r.rar])).toEqual([[I.knife, "string"]]);
   });
 
   it("이름을 서로 맞바꿔 한 번에 저장 · 같은 번호표로 두 번 = 한 번 · 연습실의 표시와 스킬 주인이 넣은 것은 그대로", async () => {

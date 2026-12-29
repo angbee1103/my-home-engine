@@ -1,5 +1,6 @@
 "use client";
 /** 고치는 칸 — 이름 · 탭마다의 칸 · 쓰는 곳 · 숨기기 / 지우기 / 복제 */
+import type { ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { Icon } from "@/components/icons/Icon";
@@ -9,16 +10,18 @@ import type { ListKind } from "@/lib/world/keys";
 import { fill } from "@/lib/world/lists/check";
 import { KINDS, isListNow } from "@/lib/world/lists/kinds";
 import { shown } from "@/lib/world/lists/spec";
-import { sumOf, titleOf } from "@/lib/world/lists/sum";
+import { titleOf } from "@/lib/world/lists/sum";
 import type { ListOpen, ListUse } from "@/lib/world/lists/types";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
+import { SideTabs, type Side } from "../gm/GmFrame";
+import gm from "../gm/gm.module.css";
 import world from "../world.module.css";
 import { FieldView, type Make } from "./FieldView";
 import styles from "./lists.module.css";
 import type { ListDraft } from "./useListDraft";
 
-type Props = { worldId: string; kind: ListKind; it: string; dr: ListDraft; tab: string; setTab: (id: string) => void; go: (k: ListKind | null, it: string | null) => void; back: () => void };
+type Props = { worldId: string; kind: ListKind; it: string; dr: ListDraft; tab: string; setTab: (id: string) => void; go: (k: ListKind | null, it: string | null) => void; back: () => void; side: Side; setSide: (s: Side) => void };
 
 export function EditPane(p: Props) {
   const e = p.dr.edits[p.it];
@@ -30,23 +33,25 @@ export function EditPane(p: Props) {
     return (
       <>
         <BackBar title={LT.lost} back={p.back} />
-        <p className={styles.none}>{LT.lost}</p>
+        <p className={gm.none}>{LT.lost}</p>
       </>
     );
   return <Form {...p} open={was} was={was} gone={false} />;
 }
-export function BackBar({ title, back }: { title: string; back: () => void }) {
+export function BackBar({ title, back, side, setSide, children }: { title: string; back: () => void; side?: Side; setSide?: (s: Side) => void; children?: ReactNode }) {
   return (
-    <div className={styles.head}>
-      <button type="button" className={styles.back} onClick={back} aria-label={LT.toList}>
+    <div className={gm.top}>
+      <button type="button" className={`${gm.ib} ${gm.bk}`} onClick={back} aria-label={LT.toList}>
         <Icon name="arrowLeft" size={18} />
       </button>
       <h2>{title}</h2>
+      {side && setSide ? <SideTabs side={side} set={setSide} /> : null}
+      {children}
     </div>
   );
 }
 
-function Form({ worldId, kind, dr, tab, setTab, go, back, open, was, gone }: Props & { open: ListOpen; was: ListOpen | null; gone: boolean }) {
+function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, was, gone }: Props & { open: ListOpen; was: ListOpen | null; gone: boolean }) {
   const toast = useToast();
   const spec = KINDS[kind]!;
   const c = dr.ctx;
@@ -70,8 +75,7 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, open, was, gone }: Pro
   };
   return (
     <>
-      <BackBar title={title || KIND_NAME[kind]} back={back} />
-      <div className={styles.btns}>
+      <BackBar title={title || KIND_NAME[kind]} back={back} side={side} setSide={setSide}>
         {gone ? null : (
           <>
             <Button onClick={copy} data-testid="list-copy">
@@ -97,40 +101,37 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, open, was, gone }: Pro
             {LT.undoOne}
           </Button>
         ) : null}
-      </div>
+      </BackBar>
       {gone ? (
-        <p className={world.err}>{LT.goneSay}</p>
+        <p className={gm.strip} data-bad="1">
+          {LT.goneSay}
+        </p>
       ) : (
         <>
-          {open.hidden ? <p className={world.small}>{LT.hideSay}</p> : null}
+          {open.hidden ? <p className={gm.strip}>{LT.hideSay}</p> : null}
           {open.draft ? (
-            <div className={styles.draft} data-testid="list-draft">
-              <p className={world.small}>{LT.draftSay}</p>
+            <div className={`${gm.strip} ${styles.draft}`} data-testid="list-draft">
+              <p>{LT.draftSay}</p>
               <Button onClick={() => put({ draft: false })}>{LT.draftDone}</Button>
             </div>
           ) : null}
           {top.map((f) => (
-            <p key={f.k + f.why} className={world.err}>
+            <p key={f.k + f.why} className={gm.strip} data-bad="1">
               {f.why}
             </p>
           ))}
-          {spec.name ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
-          <div className={world.tabs} role="group" aria-label={KIND_NAME[kind]}>
+          <div role="group" aria-label={KIND_NAME[kind]} className={gm.tabs} data-k="tabs">
             {[...spec.tabs, { id: "uses", l: LT.tab.uses }].map((t) => (
               <button key={t.id} type="button" aria-pressed={t.id === at} onClick={() => setTab(t.id)} data-bad={faults.some((f) => f.tab === t.id) ? "1" : undefined} data-testid={`list-tab-${t.id}`}>
                 {t.l}
               </button>
             ))}
           </div>
-          <div className={styles.form}>
+          <div className={`${gm.scroll} ${styles.form}`}>
+            {spec.name && (at === spec.tabs[0]!.id || faults.some((f) => f.k === "n")) ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
             {at === "uses" ? <Uses worldId={worldId} open={open} go={go} /> : null}
             {cur?.fields.map((f, i) => (shown(f, d, c) ? <FieldView key={f.t === "note" ? `n${i}` : f.k} f={f} d={d} c={c} id={open.id} kind={kind} fresh={!was} err={f.t === "note" ? undefined : faults.find((x) => x.k === f.k)?.why} set={(x) => put({ d: x })} make={make} /> : null))}
           </div>
-          {sumOf(kind, d, c) ? (
-            <p className={styles.sum} data-testid="list-sum">
-              <b>{LT.preview}</b> {sumOf(kind, d, c)}
-            </p>
-          ) : null}
         </>
       )}
     </>

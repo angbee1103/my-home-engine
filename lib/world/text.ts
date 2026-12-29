@@ -417,6 +417,7 @@ export const WT = {
     fontHint: "이 세계의 카드와 화면에만 걸려요. 세계 목록의 나머지는 홈 글꼴이에요.",
     fontSample: "달이 지면 문이 열려요. 1일차 · 14:30",
     preview: "미리보기",
+    edit: "고치기",
     gmNow: "지금 GM",
     give: "GM 넘기기",
     giveHint: "받는 사람이 수락하면 넘어가고, 나는 공동 GM으로 남아요.",

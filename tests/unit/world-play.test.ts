@@ -144,6 +144,7 @@ describe("플레이 화면의 '무엇을 보여 줄까'", () => {
   it("주소: 폰에서 홈의 머리줄 · 아래 탭을 접는 화면이에요", () => {
     expect(ROUTES.worldPlay("b 1", "w/2", "r")).toBe("/b/b%201/w%2F2/play?r=r");
     expect(isWritePath(ROUTES.worldPlay("b", "w"))).toBe(true);
+    expect(isWritePath(ROUTES.worldLists("b", "w"))).toBe(true);
     expect(isWritePath(ROUTES.worldChar("b", "w"))).toBe(false);
   });
 });

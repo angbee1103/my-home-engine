@@ -27,6 +27,16 @@ export const ST = {
     sampleLine: "문틈으로 바람이 들어와요.",
     darkOf: (name: string) => `다크 · ${name}`,
   },
+  /* 구역마다의 미리보기와 왼쪽 줄의 작은 글(시안 11-1 `pvTitle` · `nav.sub`) */
+  pv: {
+    where: { basic: "세계 목록 카드", people: "사람 · 시스템 계정", chr: "캐릭터 만들 때", dice: "판정 한 번", time: "화면 위 시간 표시", sys: "켠 시스템", design: "세계 모양", alert: "알림 예시" }, bgm: "들어올 때 깔리는 브금",
+    before: "들어가기 전에", gm: "GM", cogm: "공동 GM", join: "참여", per: "캐릭터", spec: "구경", none: "없음", atMost: (n: number) => `최대 ${n}명`, night: "밤이 되었다. 모두 베이스캠프로 돌아간다.",
+    total: (n: number) => `주스탯 · 총점 ${n}점 (고르게 나눈 예시)`, bars: "상태", pf: "프로필 칸", face: "사진 · 이름", fixed: "고정", one: "한 줄", many: "여러 줄", start: "시작할 때", bag: "가방", eq: "장비칸", items: "시작 아이템", money: "화폐",
+    roll: (kind: string, die: string) => `${kind} 판정 · ${die}`, sum: (r: number, stat: string, v: number, all: number, goal: number, ok: string) => `주사위 ${r} + ${stat} ${v} = ${all} · 성공수치 ${goal} → ${ok}`, ok: "성공", no: "실패",
+    crit: (hi: string, lo: number) => `${hi}이 나오면 대성공 · ${lo} 이하면 대실패`, hi: (n: number) => `${n} 이상`, noCrit: "대성공 · 대실패 없음", coop: (t: string) => `협동: ${t}`, noTime: "일차 · 시간대 표시 없음", sleep: "잠자기를 하면 다음 시간대로, 마지막 다음은 처음 시간대로.",
+    on: (n: number) => `${n}개 켬`, alOn: (n: number, all: number) => `${n} / ${all} 켬`, noAl: "기본으로 켠 알림 없음", dayOn: "일차 표시", tzOf: (n: number) => `시간대 ${n}개`, cust: "직접 고른 색", statOf: (n: number) => `주스탯 ${n}`, barOf: (l: string) => `상태 ${l}`, goalOf: (n: number) => `성공수치 ${n}`,
+    al: { msg: "하나: 천천히 가자.", call: "@하나 — 두리가 부름", story: "다음 일차 시작", battle: "전투 시작 · 행동 선택", vote: "투표: 어디로 갈까?", hand: "편지 도착", done: "버섯 수확 완료", tracker: "추적자 등장" } satisfies Record<WorldAl, string>,
+  },
   al: {
     head: "알림 기본값",
     names: {

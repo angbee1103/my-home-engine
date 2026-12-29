@@ -67,16 +67,19 @@ export const LT = {
     price: "MPC 상점마다 다른 가격 가능. 비우면 여기 값 사용.",
   },
   /* 목록 */
-  search: "이름으로 찾기", searchReach: "문구로 찾기",
-  flt: { all: "모두", bad: "고칠 것", draft: "덜 채움", hidden: "숨김" },
-  allCats: "모든 분류",
+  search: "이름 · 설명에서 찾기", searchReach: "문구로 찾기", fltOf: "거르기",
+  flt: { all: "전체", bad: "고칠 것", draft: "덜 채움", hidden: "숨김" },
   add1: (k: ListKind) => `+ 새 ${KIND_NAME[k]}`,
-  fresh: (k: ListKind, n: number) => `새 ${KIND_NAME[k]} ${num(n)}`,
+  /** 새 항목의 처음 이름 — 종류 이름이 길어 이름 칸을 넘으면 짧게("새 게이지 1") */
+  fresh: (k: ListKind, n: number) => `새 ${k === "gauge" ? "게이지" : KIND_NAME[k]} ${num(n)}`,
   empty: "아직 없음", noHit: "찾는 항목 없음",
-  countOf: (n: number, max: number) => `${num(n)} / ${num(max)}`,
+  countOf: (n: number, max: number) => `${num(n)} / 최대 ${num(max)}`, ea: (n: number) => `${num(n)}개`,
   full: (k: ListKind, max: number) => `${KIND_NAME[k]} 한도 ${num(max)}개`,
-  badge: { bad: "고칠 것", draft: "덜 채움", fresh: "새로", moved: "바뀜", hidden: "숨김", gone: "지움" },
+  badge: { movedN: (n: number) => `바뀐 것 ${num(n)}`, stub: (n: number) => `채울 것 ${num(n)}`, bad: "고칠 것", draft: "덜 채움", fresh: "새로", moved: "바뀜", hidden: "숨김", gone: "지움" },
+  noPic: "그림 없음 — 글자로만 표시",
   pickOne: "왼쪽에서 항목 선택",
+  offKinds: (l: string) => `꺼진 시스템의 목록은 숨김: ${l}`, toSys: "세계 설정 › 시스템",
+  stubs: (n: number) => `채울 것 ${num(n)}개`,
   toList: "목록으로", toKinds: "종류로",
   prev: "이전 쪽",
   /* 편집 */
@@ -86,7 +89,14 @@ export const LT = {
   goneSay: "저장하면 삭제. [되돌리기]로 취소 가능.",
   draftSay: "다른 칸에서 이름만 만든 항목. 비어 있어도 저장 가능.",
   draftDone: "다 채웠음",
-  preview: "이렇게 보임",
+  /* 오른쪽 미리보기(시안 11-3) */
+  pv: {
+    where: { item: "가방 · 아이템 칸", skill: "시스템창 › 유대 · 스킬", coop_skill: "시스템창 › 유대 · 스킬", ailment: "상태창", threshold: "대화창 (처음 한 번)", madness: "광기 증상", gauge: "상태창 · 게이지" } as Partial<Record<ListKind, string>>,
+    sys: "시스템", me: "쓴 캐릭터", eff: "효과", eff1: (g: string) => `효과 (${g})`, slot: "장비칸", left: (n: unknown, u: string) => `남은 ${String(n)}${u}`, stack: "겹치기", upTo: (n: unknown) => `${String(n)}개까지`, price: "가격", noSell: "팔기 불가",
+    trade: (buy: string, sell: string, coin: string) => `살 때 ${buy} · 팔 때 ${sell} ${coin}`, dash: "—", noSay: "(문구 없음)", am: "맞는 탄환", hit: "때릴 때 피해", dmg: "쏠 때 피해", cnt: "횟수", cost: "비용", none: "없음", tick: "효과 나는 때", dur: "지속",
+    auto: (n: unknown) => `저절로 풀릴 확률 ${String(n)}%`, cure: "푸는 법", when: "언제", at: (bar: string, n: unknown, up: boolean) => `${withJosa(bar, "이/가")} ${String(n)} ${up ? "이상으로 올라갈 때" : "이하로 내려갈 때"}`,
+    start: "시작", less: "줄어듦", zero: "0이 되면", fill: "채우기", bondOf: (ppl: string, n: unknown) => `${ppl} · 유대 ${String(n)} 이상`, meth: "쓰는 방식", madWhen: "뽑는 때",
+  },
   on: "켬", off: "끔", yes: "가능", no: "불가", choose: "고르기", clear: "비우기",
   byG: "등급마다 효과 따로", byGSay: "제작 등급마다 다른 효과", gradeNow: "고칠 등급",
   amt: { how: "수치의 꼴", num: "숫자", dice: "주사위", n: "몇 개", m: "몇 면", add: "더하기" },
@@ -108,7 +118,7 @@ export const LT = {
     whens: [["below", "정신력이 N 이하로 떨어질 때마다"], ["zero", "0이 될 때"], ["both", "둘 다"]], n: "N", whenSay: "표에서 무작위로 하나 선택.", back: "목록으로",
   },
   /* 저장 */
-  save: "저장", count: (n: number) => (n ? `바뀐 것 ${num(n)}개` : "바뀐 것 없음"), fix: (n: string) => `고칠 것: ${n}`, saved: "저장 완료", changes: "바뀐 것", revertAll: "모두 되돌리기", close: "닫기", fail: "저장 실패",
+  save: "저장", count: (n: number) => (n ? `바뀐 것 ${num(n)}개` : "바뀐 것 없음"), live: "진행 중 · 저장하면 바로 반영", prep: "준비 중 · 참여자에게는 아직 안 보임", fix: (n: string) => `고칠 것: ${n}`, saved: "저장 완료", changes: "바뀐 것", revertAll: "모두 되돌리기", close: "닫기", fail: "저장 실패",
   what: { new: "새로 만듦", del: "지움", edit: "고침", cfg: "목록 설정" },
   clash: { title: "다른 창에서 바뀐 항목", body: "내가 고치는 동안 다른 GM이 저장한 항목. 하나씩 골라야 저장 가능.", now: "지금 저장된 값", mine: "내 값", keep: "내 값으로 덮기", drop: "내 것 버리기", gone: "다른 GM이 지움", go: "고른 대로 저장", stay: "계속 고치기" },
   why: {

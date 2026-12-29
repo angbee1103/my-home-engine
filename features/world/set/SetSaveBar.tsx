@@ -5,6 +5,8 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { WT } from "@/lib/world/text";
 import type { WorldFieldKey } from "@/lib/world/types";
+import { LT } from "@/lib/world/textList";
+import gm from "../gm/gm.module.css";
 import styles from "../world.module.css";
 import { say } from "./fields";
 import set from "./set.module.css";
@@ -12,7 +14,7 @@ import type { WorldDraft } from "./useWorldDraft";
 
 const S = WT.set;
 
-export function SetSaveBar({ dr, onGo }: { dr: WorldDraft; onGo: (k: WorldFieldKey) => void }) {
+export function SetSaveBar({ dr, live, onGo }: { dr: WorldDraft; /** 진행 중인 세계(저장하면 바로 걸려요) */ live: boolean; onGo: (k: WorldFieldKey) => void }) {
   const [open, setOpen] = useState(false);
   const bad = (Object.keys(dr.errors) as WorldFieldKey[])[0];
   // 떠 있는 동안 알림이 이 줄 위로(공용 저장 줄과 같은 자리 셈)
@@ -24,16 +26,18 @@ export function SetSaveBar({ dr, onGo }: { dr: WorldDraft; onGo: (k: WorldFieldK
     };
   }, []);
   return (
-    <div className={set.bar} role="region" aria-label={S.save} data-testid="world-savebar">
-      <button type="button" className={set.changes} disabled={!dr.changed.length} onClick={() => setOpen(true)} aria-live="polite" data-testid="world-changes">
-        {S.count(dr.changed.length)}
-      </button>
+    <div className={gm.foot} role="region" aria-label={S.save} data-testid="world-savebar">
       {bad ? (
-        <button type="button" className={set.fix} onClick={() => onGo(bad)}>
+        <Button tone="danger" data-bad="1" onClick={() => onGo(bad)}>
           {S.fix(S.field[bad])}
-        </button>
-      ) : null}
+        </Button>
+      ) : (
+        <small>{live ? LT.live : LT.prep}</small>
+      )}
       <span className={styles.space} />
+      <Button disabled={!dr.changed.length} onClick={() => setOpen(true)} aria-live="polite" data-testid="world-changes">
+        {S.count(dr.changed.length)}
+      </Button>
       <Button tone="solid" disabled={!dr.changed.length || !!bad || dr.busy} onClick={dr.save} data-testid="world-save">
         {S.save}
       </Button>

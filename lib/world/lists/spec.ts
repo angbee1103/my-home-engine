@@ -22,6 +22,8 @@ export type ListBase = {
   /** 제작 등급의 이름(등급을 끈 세계면 빈 목록) */
   grades: string[];
   names: Partial<Record<ListKind, NameRow[]>>;
+  /** 스킬의 수(이름표에는 스킬이 없어요 — 주인이 캐릭터라서) */
+  skills: number;
   flags: { id: string; n: string }[];
   places: { id: string; n: string }[];
   /** 시간대 이름(끈 세계면 빈 목록) */

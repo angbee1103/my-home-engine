@@ -64,6 +64,7 @@ export function KindSub({ dr, d }: P) {
         const items = KIND_DICE.includes(cur as never) ? KIND_DICE : ([...KIND_DICE, cur] as const);
         return (
           <div key={k} className={set.kindRow} data-off={sys[ROLL_SYS[k]] ? undefined : "1"}>
+            <p className={styles.small}>{ROLL_KIND_NAME[k]}</p>
             <PickName label={ROLL_KIND_NAME[k]} value={cur} options={items.map((v) => ({ id: v, n: v || S.kindSame(base) }))} onPick={(v) => pick(k, v)} testId={`dice-kind-${k}`} />
           </div>
         );

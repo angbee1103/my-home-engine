@@ -49,8 +49,10 @@ type PicFieldProps = {
   onPick: (img: ImageRef, crops: Record<string, Crop>) => void;
   onDrop: () => void;
   testId?: string;
+  /** 그림이 없을 때 그림 자리 옆의 글(주면 빈 그림 자리도 보여요 — 시안 11-3) */
+  empty?: string;
 };
-export function PicField({ label, hint, value, slots, crops, onPick, onDrop, testId }: PicFieldProps) {
+export function PicField({ label, hint, value, slots, crops, onPick, onDrop, testId, empty }: PicFieldProps) {
   const [open, setOpen] = useState<"pick" | "fit" | null>(null);
   const first = slots[0]!;
   return (
@@ -58,6 +60,12 @@ export function PicField({ label, hint, value, slots, crops, onPick, onDrop, tes
       <p className={set.lab}>{label}</p>
       <div className={set.picRow}>
         {value ? <CroppedImage img={value} ratio={first.ratio} crop={crops[first.key]} alt={label} className={first.ratio ? set.thumb : set.thumbFree} /> : null}
+        {!value && empty ? (
+          <>
+            <i className={set.noPic} aria-hidden="true" />
+            <span className={styles.small}>{empty}</span>
+          </>
+        ) : null}
         {value && first.ratio ? <Button onClick={() => setOpen("fit")}>{WT.set.fit}</Button> : null}
         <Button onClick={() => setOpen("pick")}>{value ? WT.set.change : WT.set.pick}</Button>
         {value ? <Button onClick={onDrop}>{WT.set.drop}</Button> : null}

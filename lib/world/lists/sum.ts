@@ -18,11 +18,11 @@ export const effectSay = (e: unknown, c: ListCtx, coop = false): string => {
     return LT.eff.bad;
   }
 };
-const opt = (k: ListKind, key: string, v: unknown): string => {
+export const optOf = (k: ListKind, key: string, v: unknown): string => {
   const f = fieldsOfKind(k).find((x) => x.f.t === "seg" && x.f.k === key)?.f as Extract<Field, { t: "seg" }> | undefined;
   return f?.opts.find(([x]) => x === v)?.[1] ?? "";
 };
-const span = (k: ListKind, d: Raw): string => opt(k, "dur", d.dur).replace("N", String(d.durN ?? ""));
+export const spanOf = (k: ListKind, d: Raw): string => optOf(k, "dur", d.dur).replace("N", String(d.durN ?? ""));
 const effs = (x: unknown, c: ListCtx, coop?: boolean) => (Array.isArray(x) ? x.map((e) => effectSay(e, c, coop)).join(" + ") : "");
 
 export function sumOf(kind: ListKind, d: Raw, c: ListCtx): string {
@@ -30,11 +30,11 @@ export function sumOf(kind: ListKind, d: Raw, c: ListCtx): string {
     switch (kind) {
       case "item": return [c.lists.cats.find((x) => x.id === d.cat)?.n ?? "", c.lists.rars.find((x) => x.id === d.rar)?.n ?? "", Array.isArray(d.effG) ? LT.byG : effs(d.eff, c)];
       case "skill": return [c.chars.find((x) => x.id === d.owner)?.n ?? "", effs(d.eff, c)];
-      case "coop_skill": return [opt(kind, "ppl", d.ppl), `${LT.f.bond} ${String(d.bond ?? 0)}`, effs(d.eff, c, true)];
-      case "ailment": return [String(d.mark ?? ""), span(kind, d), effs(d.eff, c)];
-      case "madness": return [span(kind, d), String(d.t ?? "")];
+      case "coop_skill": return [optOf(kind, "ppl", d.ppl), `${LT.f.bond} ${String(d.bond ?? 0)}`, effs(d.eff, c, true)];
+      case "ailment": return [String(d.mark ?? ""), spanOf(kind, d), effs(d.eff, c)];
+      case "madness": return [spanOf(kind, d), String(d.t ?? "")];
       case "threshold": return [effs(d.eff, c)];
-      case "gauge": return [opt(kind, "when", d.when).replace("N", String(d.hours ?? "")), `−${String(d.amt ?? "")}`];
+      case "gauge": return [optOf(kind, "when", d.when).replace("N", String(d.hours ?? "")), `−${String(d.amt ?? "")}`];
       default: return [];
     }
   })();

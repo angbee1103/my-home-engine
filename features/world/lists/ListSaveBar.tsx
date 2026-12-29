@@ -3,16 +3,19 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
+import { LIST_NOW } from "@/lib/world/lists/kinds";
 import { sumOf, titleOf } from "@/lib/world/lists/sum";
+import type { ListKind } from "@/lib/world/keys";
 import type { CfgKey, ListOpen } from "@/lib/world/lists/types";
 import { KIND_NAME, LT } from "@/lib/world/textList";
+import gm from "../gm/gm.module.css";
 import set from "../set/set.module.css";
 import world from "../world.module.css";
 import type { ListDraft } from "./useListDraft";
 
 const cfgName: Record<CfgKey, string> = { cats: LT.cfg.cats, rars: LT.cfg.rars, madness: LT.cfg.when };
 
-export function ListSaveBar({ dr, onGo, onSave }: { dr: ListDraft; onGo: (id: string) => void; onSave: () => void }) {
+export function ListSaveBar({ dr, live, onGo, onStub, onSave }: { dr: ListDraft; /** 진행 중인 세계(저장하면 바로 걸려요) */ live: boolean; onGo: (id: string) => void; onStub: (kind: ListKind, id: string) => void; onSave: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
@@ -26,18 +29,26 @@ export function ListSaveBar({ dr, onGo, onSave }: { dr: ListDraft; onGo: (id: st
   const names = (l: readonly { n: string }[]) => l.some((x) => !x.n.trim()) || new Set(l.map((x) => x.n.trim())).size < l.length;
   const cfgBad = (["cats", "rars"] as const).some((k) => dr.cfg[k] && names(dr.ctx.lists[k])) || !!dr.cfgBad;
   const bad = badId !== undefined || cfgBad;
+  /** 이름만 만들어 둔 것 — 누르면 첫 것으로 */
+  const stubs = LIST_NOW.flatMap((k) => [...dr.ctx.names[k]].filter(([, x]) => x.draft).map(([id]) => ({ k, id })));
   const nameOf = (x: ListOpen) => `${KIND_NAME[x.kind]} · ${titleOf(x.kind, x.n, x.d, dr.ctx) || LT.why.empty}`;
   return (
-    <div className={set.bar} role="region" aria-label={LT.save} data-testid="list-savebar">
-      <button type="button" className={set.changes} disabled={!dr.n} onClick={() => setOpen(true)} aria-live="polite" data-testid="list-changes">
-        {LT.count(dr.n)}
-      </button>
+    <div className={gm.foot} role="region" aria-label={LT.save} data-testid="list-savebar">
       {bad ? (
-        <button type="button" className={set.fix} onClick={() => onGo(badId ?? "")} data-testid="list-fix">
+        <Button tone="danger" data-bad="1" onClick={() => onGo(badId ?? "")} data-testid="list-fix">
           {LT.fix(badId !== undefined ? titleOf(dr.edits[badId]!.now.kind, dr.edits[badId]!.now.n, dr.edits[badId]!.now.d, dr.ctx) || KIND_NAME[dr.edits[badId]!.now.kind] : LT.what.cfg)}
-        </button>
-      ) : null}
+        </Button>
+      ) : stubs.length ? (
+        <Button onClick={() => onStub(stubs[0]!.k, stubs[0]!.id)} data-testid="list-stub">
+          {LT.stubs(stubs.length)}
+        </Button>
+      ) : (
+        <small>{live ? LT.live : LT.prep}</small>
+      )}
       <span className={world.space} />
+      <Button disabled={!dr.n} onClick={() => setOpen(true)} aria-live="polite" data-testid="list-changes">
+        {LT.count(dr.n)}
+      </Button>
       <Button tone="solid" disabled={!dr.n || bad || dr.busy} onClick={onSave} data-testid="list-save">
         {LT.save}
       </Button>

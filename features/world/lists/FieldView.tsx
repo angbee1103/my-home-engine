@@ -122,7 +122,7 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
       case "amt":
         return <AmtField label={f.l} hint={f.hint} v={v} set={to} testId={tid} />;
       case "pic":
-        return <PicField label={f.l} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: f.l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />;
+        return <PicField label={f.l} empty={LT.noPic} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: f.l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />;
       case "rows":
         return <RowsField f={f} v={v} c={c} set={to} make={make} testId={tid} />;
       case "eff":

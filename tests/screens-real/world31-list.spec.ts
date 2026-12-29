@@ -188,7 +188,7 @@ test("PC: 나머지 목록 · 총과 탄환 · 그림 · 목록 설정 · 찾기
   await p.getByTestId("list-q").fill("껍데기 12");
   await expect(p.getByTestId("list-row")).toHaveCount(1);
   await p.getByTestId("list-q").fill("");
-  await p.getByTestId("list-flt").getByRole("button", { name: "덜 채움" }).click();
+  await p.getByTestId("list-flt").selectOption("draft");
   await expect(row(p, "조명탄")).toBeVisible();
   // 바뀐 것이 있는 채로 떠나려 하면 물어요
   await row(p, "조명탄").click();
@@ -252,9 +252,62 @@ test("폰: 종류 → 목록 → 고치는 칸 · 가로로 안 넘쳐요 · 누
   expect([await fits(p), await small(p, '[data-testid="eff-win"]')]).toEqual([true, []]);
   await shot(p, "p4-eff");
   await p.getByTestId("eff-win").getByRole("button", { name: "그만두기" }).click();
+  // 폰의 미리보기는 [미리보기]를 눌러서
+  await expect(p.getByTestId("list-pv")).toBeHidden();
+  await p.getByTestId("gm-side-pv").click();
+  await expect(p.getByTestId("list-pv")).toContainText("녹슨 갈고리");
+  expect([await fits(p), await small(p, '[data-testid="world-lists"]')]).toEqual([true, []]);
+  await shot(p, "p5-pv");
+  await p.getByTestId("gm-menu-open").click();
+  await expect(p.getByTestId("gm-menu").getByRole("link", { name: "세계 설정" })).toBeVisible();
+  await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "목록으로" }).click();
   await expect(p.getByTestId("list-q")).toBeVisible();
   await p.getByRole("button", { name: "종류로" }).click();
   await expect(p.getByTestId("list-kind-ailment")).toBeVisible();
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
+});
+
+/** 화면 밖으로 나간 것 · 칸 안에서 옆으로 밀리는 것(틀이 넘침을 가려서 fits만으로는 안 보여요) */
+const wide = (page: Page) => page.locator("main").evaluate((root) => [...root.querySelectorAll<HTMLElement>("*")].flatMap((e) => {
+  const r = e.getBoundingClientRect();
+  if (!r.width || getComputedStyle(e).visibility === "hidden") return [];
+  const side = ["auto", "scroll"].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1;
+  return r.right > window.innerWidth + 1 || side ? [`${e.tagName} ${(e.textContent || "").slice(0, 20)}`] : [];
+}).slice(0, 5));
+
+/** 세계의 테마 · 색 · 라이트 / 다크가 GM 화면에도 그대로(확정 2026-12-29 — D11-W9-2 13장) */
+const LOOKS = [["modern", "light", "teal"], ["sf", "rose", "teal"], ["gothic", "beige", "wine"], ["retro", "beige", "forest"]] as const;
+test("세계의 테마 넷 × 라이트 · 다크가 목록 관리와 세계 설정에 그대로 · 화면을 꽉 채워요 · 넘침 0(PC · 가운데 폭 · 폰)", async ({ browser }) => {
+  const [pc, mid, ph] = [await person(browser, GM), await person(browser, GM, { width: 1000, height: 760 }), await person(browser, GM, phone)];
+  const root = (page: Page, id: string) => page.getByTestId(id);
+  const bg = (page: Page, id: string) => root(page, id).evaluate((e) => getComputedStyle(e).getPropertyValue("--w-bg").trim());
+  for (const [style, pal, dark] of LOOKS) {
+    const now = (await door<{ design: Record<string, unknown> }>(pc.page, "w_get", [world], false)).design;
+    const to: Record<string, unknown> = { style, pal, dark: { pal: dark, cust: null } };
+    await door(pc.page, "w_save", [world, Object.fromEntries(Object.entries(to).map(([k, v]) => [k, { from: now[k], to: v }]))]);
+    for (const tone of ["light", "dark"] as const)
+      for (const [who, name] of [[pc, "pc"], [mid, "mid"], [ph, "phone"]] as const) {
+        const at = `${style} ${tone} ${name}`;
+        await who.page.evaluate((d) => (d ? localStorage.setItem("v2.world.dark", "1") : localStorage.removeItem("v2.world.dark")), tone === "dark");
+        await lists(who.page, "item");
+        await expect(root(who.page, "world-lists")).toHaveAttribute("data-tone", tone);
+        await expect(root(who.page, "world-lists")).toHaveAttribute("data-style", style);
+        await row(who.page, "녹슨 갈고리").first().click();
+        await expect(who.page.getByTestId("lf-n")).toHaveValue("녹슨 갈고리");
+        const color = await bg(who.page, "world-lists");
+        expect([await fits(who.page), await wide(who.page), await small(who.page, '[data-testid="world-lists"]')], at).toEqual([true, [], []]);
+        await shot(who.page, `t-${style}-${tone}-${name}-list`);
+        await who.page.goto(`/b/${board}/${world}/edit`);
+        await expect(root(who.page, "world-settings")).toHaveAttribute("data-tone", tone);
+        expect(await bg(who.page, "world-settings"), at).toBe(color);
+        expect([await fits(who.page), await wide(who.page)], at).toEqual([true, []]);
+        await shot(who.page, `t-${style}-${tone}-${name}-set`);
+      }
+  }
+  // 여기서 바꿔도 이 기기의 플레이 화면과 같은 자리에 남아요
+  await pc.page.getByTestId("world-tint").click();
+  await expect(root(pc.page, "world-settings")).toHaveAttribute("data-tone", "light");
+  expect(await pc.page.evaluate(() => localStorage.getItem("v2.world.dark"))).not.toBe("1");
+  expect([...pc.w.errors, ...pc.w.csp, ...mid.w.errors, ...ph.w.errors]).toEqual([]);
 });

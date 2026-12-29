@@ -147,8 +147,8 @@ export const KINDS: Partial<Record<ListKind, KindSpec>> = {
 };
 /** 화면에 나오는 차례(시안) · 묶음 */
 export const KIND_ORDER: readonly { g: string; kinds: readonly ListKind[] }[] = [
-  { g: LT.group.thing, kinds: ["item"] },
   { g: LT.group.char, kinds: ["skill", "coop_skill", "ailment", "threshold", "madness", "gauge"] },
+  { g: LT.group.thing, kinds: ["item"] },
 ];
 export const LIST_NOW: readonly ListKind[] = KIND_ORDER.flatMap((g) => g.kinds);
 export const isListNow = (k: unknown): k is ListKind => (LIST_NOW as readonly unknown[]).includes(k);

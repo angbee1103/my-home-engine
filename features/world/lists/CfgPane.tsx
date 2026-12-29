@@ -7,6 +7,8 @@ import { ITEM_LIMITS as I, MAD } from "@/lib/world/limits";
 import { MAD_WHEN, type MadSet } from "@/lib/world/minds";
 import { LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
+import type { Side } from "../gm/GmFrame";
+import gm from "../gm/gm.module.css";
 import { PickBox } from "../fx/EffectLine";
 import { Segs, Step } from "../set/parts";
 import world from "../world.module.css";
@@ -23,14 +25,18 @@ const freshName = (l: readonly { n: string }[], f: (n: number) => string) => {
   return f(i);
 };
 
-export function CfgPane({ kind, dr, back }: { kind: "item" | "madness"; dr: ListDraft; back: () => void }) {
+export function CfgPane({ kind, dr, back, side, setSide }: { kind: "item" | "madness"; dr: ListDraft; back: () => void; side: Side; setSide: (s: Side) => void }) {
   const { cats, rars, madness } = dr.ctx.lists;
   const bad = dr.cfgBad?.why;
   return (
-    <div data-testid="list-cfg-pane">
-      <BackBar title={C[kind]} back={back} />
-      {bad ? <p className={world.err}>{bad}</p> : null}
-      <div className={styles.form}>
+    <>
+      <BackBar title={C[kind]} back={back} side={side} setSide={setSide} />
+      {bad ? (
+        <p className={gm.strip} data-bad="1">
+          {bad}
+        </p>
+      ) : null}
+      <div className={`${gm.scroll} ${styles.form}`} data-testid="list-cfg-pane">
         {kind === "item" ? (
           <>
             <h3>{C.cats}</h3>
@@ -103,7 +109,7 @@ export function CfgPane({ kind, dr, back }: { kind: "item" | "madness"; dr: List
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }
 

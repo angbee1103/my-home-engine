@@ -82,7 +82,7 @@ export function toHomeTab(v: string | null | undefined): HomeTab {
   return (HOME_TABS as readonly string[]).includes(v ?? "") ? (v as HomeTab) : "home";
 }
 
-/** 글쓰기 · 고치기 · 세계의 플레이 화면인가 — 폰에서는 머리줄 · 아래 탭 없이 그 화면만 그려요(시안 2-6 · 10-10 · AppShell) */
+/** 글쓰기 · 고치기 · 세계의 플레이 화면 · GM 화면(목록 관리)인가 — 폰에서는 머리줄 · 아래 탭 없이 그 화면만 그려요(시안 2-6 · 10-10 · AppShell) */
 export function isWritePath(pathname: string | null | undefined): boolean {
-  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/play|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
+  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/play|[^/]+\/lists|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
 }

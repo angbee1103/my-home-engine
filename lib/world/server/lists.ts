@@ -14,7 +14,7 @@ import type { Raw } from "./common";
 
 /** 목록 관리의 DB 쪽(W9-② · D6b 5-5 · 13장) — 화면의 바탕 · 항목 열기 · 쓰는 곳. 읽을 수 있는 사람은 문이 봐요(GM · 공동 GM만) */
 
-export function listBaseOf(rules0: unknown, o: { names: readonly Raw[]; flags: readonly Raw[]; places: readonly Raw[]; chars: readonly Raw[] }): ListBase {
+export function listBaseOf(rules0: unknown, o: { skills: number; names: readonly Raw[]; flags: readonly Raw[]; places: readonly Raw[]; chars: readonly Raw[] }): ListBase {
   const raw = (rules0 && typeof rules0 === "object" ? rules0 : {}) as Raw;
   const names: ListBase["names"] = {};
   for (const r of o.names) {
@@ -26,18 +26,19 @@ export function listBaseOf(rules0: unknown, o: { names: readonly Raw[]; flags: r
   const two = (l: readonly Raw[]) => l.map((r) => ({ id: r.id as string, n: r.name as string }));
   return {
     rules: readRules(raw), lists: readLists(raw.lists), sys: readSys(raw.sys), crit: combatSetOf(raw).crEff, craft: craft.craftHow, grades: craft.craftOn ? [...craft.craftN] : [],
-    names, flags: two(o.flags), places: two(o.places), tz: day.tzOn ? [...day.tzN] : [], chars: two(o.chars),
+    names, skills: o.skills, flags: two(o.flags), places: two(o.places), tz: day.tzOn ? [...day.tzN] : [], chars: two(o.chars),
   };
 }
 export async function loadListBase(tx: Tx, world: string, rules?: unknown): Promise<ListBase> {
-  const [p, names, flags, places, chars] = await Promise.all([
+  const [p, names, flags, places, chars, sk] = await Promise.all([
     rules === undefined ? (tx`select rules from app.w_world_private where world_id = ${world}` as unknown as Promise<Raw[]>) : Promise.resolve([{ rules }] as Raw[]),
     tx`select id, kind, name, draft, hidden, case when kind = 'item' then data ->> 'cat' end as cat from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_flag_defs where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_places where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_characters where world_id = ${world} and owner_id is not null and state in ('ok', 'wait') order by name, id` as unknown as Promise<Raw[]>,
+    tx`select count(*)::int as n from app.w_list_items where world_id = ${world} and kind = 'skill'` as unknown as Promise<Raw[]>,
   ]);
-  return listBaseOf(p[0]?.rules, { names, flags, places, chars });
+  return listBaseOf(p[0]?.rules, { skills: Number(sk[0]?.n ?? 0), names, flags, places, chars });
 }
 
 /** 저장된 한 줄 → 화면이 고치는 모양(스킬의 주인은 내용 묶음의 owner로 얹어요 · 연습실의 표시는 안 실어요) */

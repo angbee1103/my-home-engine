@@ -7,7 +7,7 @@ import type { Raw } from "./spec";
 export const LIST_FLT = ["all", "bad", "draft", "hidden"] as const;
 export type ListFlt = (typeof LIST_FLT)[number];
 export type ListAsk = { kind: ListKind; q: string; flt: ListFlt; cat: string; page: number; per: number };
-export type ListRow = { id: string; n: string; sub: string; draft: boolean; hidden: boolean; bad: boolean };
+export type ListRow = { id: string; n: string; sub: string; draft: boolean; hidden: boolean; bad: boolean; /** 아이템의 희귀도 번호(목록의 색 점) */ rar?: string };
 /** all = 그 종류의 항목 수(거르기 전) · n = 거른 뒤 */
 export type ListRows = { rows: ListRow[]; n: number; all: number; page: number; pages: number };
 /** 고치려고 연 항목 하나 — rev = 고친 차례 번호(저장할 때 "내가 본 것"으로 같이 보내요) */

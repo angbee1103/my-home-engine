@@ -8,9 +8,11 @@ import { LISTS_0, readItem } from "@/lib/world/items";
 import { LIST_KINDS, METHODS } from "@/lib/world/keys";
 import { blocks, checkOne, ctxOf, fieldsOfKind, first, newData, reachName } from "@/lib/world/lists/check";
 import { KINDS, LIST_NOW } from "@/lib/world/lists/kinds";
+import { previewCfg, previewOf } from "@/lib/world/lists/preview";
 import { at, shown, type ListBase, type Raw } from "@/lib/world/lists/spec";
 import { sumOf, titleOf } from "@/lib/world/lists/sum";
 import { readMad, readReach } from "@/lib/world/minds";
+import { LT } from "@/lib/world/textList";
 import { readGauge } from "@/lib/world/pets";
 import { readSys } from "@/lib/world/rollRules";
 import { readRules } from "@/lib/world/rules";
@@ -21,6 +23,7 @@ const RULES = readRules({ v: 1, skill: true, bars: { hp: { on: true, n: "체력"
 const METH = METHODS.map((m, i) => ({ id: `k${i}`, n: m, m, a: "" }));
 const base = (o: Partial<ListBase> = {}): ListBase => ({
   rules: RULES, lists: { ...LISTS_0, cats: METH }, sys: readSys({ gauge: true, ailment: true, madness: true, bond: true, pet: true }), crit: "x2", craft: "prob", grades: ["보통", "좋음"],
+  skills: 0,
   names: { item: [["it1", "붕대", 0, "k0"], ["am1", "9mm", 0, `k${METHODS.indexOf("ammo")}`]], ailment: [["ail1", "출혈", 0]], gauge: [["g1", "허기", 0]] }, flags: [{ id: "fl1", n: "문 열림" }], places: [{ id: "pl1", n: "다락" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }], ...o,
 });
 const c = ctxOf(base());
@@ -48,6 +51,9 @@ describe("목록의 칸 정의", () => {
       // 모르는 열쇠는 떨어져 나가요
       expect(checkOne(k, "x1", "이름", { ...d, extra: 1 }, c).d).not.toHaveProperty("extra");
     });
+  it("새 항목의 처음 이름은 이름 칸에 들어가는 길이", () => {
+    for (const k of LIST_NOW) if (KINDS[k]!.name) expect([...LT.fresh(k, 99)].length, k).toBeLessThanOrEqual(KINDS[k]!.name);
+  });
   it("저장한 모양을 놀이 쪽 읽기 함수가 그대로 읽어요", () => {
     const of = (k: Parameters<typeof checkOne>[0], o: Raw) => checkOne(k, "x", "이름", { ...newData(k, c), ...NEED[k], ...o }, c).d;
     const same = (a: object, d: Raw, keys: string[]) => { for (const x of keys) expect((a as Raw)[x], x).toEqual(d[x]); };
@@ -161,5 +167,32 @@ describe("큰 효과 창", () => {
     const d = freshEff("stat", "equip", undefined, pick);
     expect([d.dur, partKinds("equip", d).includes("dice"), partKinds("enemy", d)]).toEqual(["always", false, ["num", "dice"]]);
     expect(validEffect(effectOf(freshEff("hp", "item", "any", pick), "item"), { ctx: "item" }, c.fx).ok).toBe(false);
+  });
+});
+
+describe("미리보기(시안 11-3) — 참여자에게 보일 모습", () => {
+  const see = (k: Parameters<typeof previewOf>[0], n: string, o: Raw = {}) => previewOf(k, n, { ...newData(k, c), ...o }, c);
+  const kv = (p: ReturnType<typeof see>) => Object.fromEntries(p.kv);
+  it("새 항목(빈 칸투성이)도 깨지지 않아요", () => {
+    for (const k of LIST_NOW) {
+      const p = see(k, "");
+      expect(p.where, k).not.toBe("");
+      expect(JSON.stringify(p), k).not.toMatch(/undefined|NaN|null null/);
+    }
+    for (const k of ["item", "madness"] as const) expect(previewCfg(k, c).t).not.toBe("");
+  });
+  it("아이템 — 분류 · 희귀도 · 효과 · 겹치기 · 가격 · 사용 문구 / 총은 때릴 때 피해", () => {
+    const p = see("item", "붕대", { cat: "k0", d: "감는 것", say: "감았다", eff: [hp()], stack: 10, buy: 20, sell: 8 });
+    expect(p.chips[0]!.t).toBe(METHODS[0]);
+    expect([p.d, p.say?.text]).toEqual(["감는 것", "감았다"]);
+    expect(JSON.stringify(p.kv)).toMatch(/체력.*10.*20.*8/);
+    const cat = `k${METHODS.indexOf("gun")}`;
+    expect(Object.values(kv(see("item", "총", { cat, gun: { am: ["am1"], hit: { n: 0, m: 0, add: 3 } } }))).slice(0, 2)).toEqual(["9mm", "3"]);
+    expect(Object.values(kv(see("item", "총", { cat, gun: { am: [], hit: { n: 1, m: 6, add: 2 } } }))).slice(0, 2)).toEqual(["없음", "2 + 1D6"]);
+  });
+  it("지워진 것을 가리켜도 글로 보여요 · 광기 표와 수치 도달 문구는 시스템의 말로", () => {
+    expect(kv(see("ailment", "출혈", { cureI: [{ i: "gone" }] }))).toBeTruthy();
+    expect(see("madness", "웃음", { t: "웃음이 멈추지 않는다" }).say?.text).toBe("웃음이 멈추지 않는다");
+    expect(see("threshold", "", { bar: "hp", at: 30, t: "숨이 가쁘다" })).toMatchObject({ t: "체력 30 ↓", say: { text: "숨이 가쁘다" } });
   });
 });
