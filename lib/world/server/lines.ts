@@ -44,6 +44,7 @@ function cardsOf(r: Raw, gone: boolean): Partial<MsgLine> {
     if (c) {
       out.rich = c.rich;
       if (c.notice) out.notice = true;
+      if (c.pic && r.speaker_kind === "mpc") out.pic = c.pic;
     }
   }
   if (r.gm_note && !gone) out.gm = readGmNote(r.gm_note);

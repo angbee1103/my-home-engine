@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
+import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
 import type { AskCard, BaseCard, BoardCard, LetterCard, QuestCard, RadioCard, EndingCard, MpcCard, PuzzleCard, SendCard, TimerCard, VoteCard } from "@/lib/world/flowCards";
@@ -241,6 +242,7 @@ export function EndingCardView({ c }: { c: EndingCard }) {
           [{T.tag}] {c.name}
         </b>
       </div>
+      {c.pic ? <CroppedImage img={{ file: c.pic }} ratio={null} alt="" className={styles.epic} /> : null}
       {c.card ? <p className={styles.etx}>{c.card}</p> : null}
       {c.extra ? <p className={styles.etx}>{c.extra}</p> : null}
       <p className={styles.rmu} data-testid="ending-to">

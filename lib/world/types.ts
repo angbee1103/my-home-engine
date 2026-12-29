@@ -409,6 +409,8 @@ export type MsgLine = {
   flow?: FlowCard | null;
   /** 이야기 블록의 글(굵게 · 색 — 시스템 계정 · MPC · 이름 직접 줄) · notice = 모든 대화방 공지 */
   rich?: Rich[] | null;
+  /** 말하는 MPC의 그림(W9-②-나 — 고른 표정이나 기본 그림) */
+  pic?: string;
   notice?: boolean;
   /** GM 덧칸(판정의 숫자 · 성공 기준) — GM 쪽이 읽는 문으로만 와요(실시간에는 안 실려요 · N8) */
   gm?: GmNote | null;
@@ -545,7 +547,7 @@ export type TrackView = { on: boolean; off: boolean; rest: boolean; here: { id: 
  * me = 고른 내 캐릭터의 몫(돈 · 가방 · 호감도 — 그 캐릭터의 주인에게만 · Y86). 내 캐릭터가 없는 GM 쪽이 열면 null(보기만)
  */
 export type MpcView = {
-  id: string; name: string; d: string;
+  id: string; name: string; d: string; /** 기본 그림(없으면 null · W9-②-나) */ pic: string | null;
   /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대 · 없으면 평소) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
   lines: string[];
   tabs: ("talk" | "buy" | "sell" | "gift" | "quest" | "edu")[];
@@ -614,7 +616,7 @@ export type JobFace = { id: string; n: string; c: number; grade: string; ends: s
 export type CraftView = { char: { id: string; name: string }; can: boolean; /** 행동 횟수를 쓰는 세계인가 */ act: boolean; die: string; recipes: RecipeFace[]; jobs: JobFace[] };
 /** 심은 것 하나의 겉 — 시각은 서버의 것(화면은 남은 시간만 셈해요) */
 export type PlotFace = {
-  id: string; n: string; stages: string[]; stage: number; say: string; fac: string | null; from: string; ends: string; next: string; ripe: boolean; making: boolean;
+  id: string; n: string; /** 지금 단계의 그림 · 없으면 대표 그림(W9-②-나) */ pic: string | null; stages: string[]; stage: number; say: string; fac: string | null; from: string; ends: string; next: string; ripe: boolean; making: boolean;
   care: { n: string; h: number; b: "chk" | "amt"; v: number; done: number; from: string | null; /** 지금 돌볼 수 있나(서버의 시계로) */ ok: boolean } | null; roll: { stat: string; dc: number; half: boolean } | null;
   out: { n: string; a: number; b: number }[]; one: boolean; after: "gone" | "regrow" | "prod"; again: number; prodH: number;
 };
@@ -633,7 +635,7 @@ export type MakeDone = { settled: boolean; res?: { win: boolean; text: string };
  * cond = 짓는 조건이 있나 · 지금 맞나 · need = 다른 시설의 레벨이 모자랄 때만 그 글(플래그 이름은 안 보내요) · pays = 낼 수 있는 곳과 지금 못 짓는 까닭 · ask = 부탁해 둔 캐릭터 이름
  */
 export type FacFace = {
-  id: string; n: string; lv: number; max: number; eff: string; who: "all" | "gm"; cond: "none" | "ok" | "no"; need: string;
+  id: string; n: string; pic: string | null; lv: number; max: number; eff: string; who: "all" | "gm"; cond: "none" | "ok" | "no"; need: string;
   next: { lv: number; eff: string; news: string[]; items: { n: string; need: number }[]; coin: number } | null;
   pays: { from: "inv" | "box"; why: string | null }[]; ask: string | null;
 };

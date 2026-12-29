@@ -18,7 +18,7 @@ import { W, clearWorlds, seedWorlds } from "../seed/worldSeed";
 import { CANARY, diceOf, makeFlow, rngOf, type Palette } from "../world/fuzz/gen";
 import { readLists } from "@/lib/world/items";
 import { SPAR_SET_0, type SparBet, type SparWant } from "@/lib/world/spars";
-import { Broken, FIGHT_LISTS, Sim, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
+import { Broken, FIGHT_LISTS, Sim, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, exploreRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -55,6 +55,8 @@ const PAL: Palette = {
   live: { turn: "gg-fz-turn", day: "gg-fz-day", pet: "pt-fz-dog", summon: "pt-fz-crow", ghost: "gp-none" },
   // 뽑기 표 · 귀한 아이템(W7-⑤) — 진짜 목록 줄
   bond: { free: "gc-fz-free", coin: "gc-fz-coin", hidden: "gc-fz-hid", ghost: "gc-none", rare: "it-fz-rare" },
+  // 탐색 표 넷(W9-②-나) — 진짜 목록 줄
+  explore: { on: "ex-fz-on", tz: "ex-fz-tz", hidden: "ex-fz-hid", empty: "ex-fz-empty", ghost: "ex-none" },
   // 추적자 셋(W8-②-가) — 진짜 목록 줄
   hunt: { run: "tk-fz-run", fight: "tk-fz-fight", drag: "tk-fz-drag" },
   // 적 둘 · 총 · 탄환 둘(W8-①) — 진짜 목록 줄
@@ -119,6 +121,7 @@ async function setup(seed: number): Promise<void> {
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${id}, ${W.guest}, 'recipe', ${name}, ${name}, ${sql.json({ know, gm: "none", res: PAL.item, mats: [{ i: PAL.item, c: 1 }] } as never)})`;
   for (const x of liveRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   for (const x of bondRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, hidden, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${x.hidden}, ${sql.json(x.data as never)})`;
+  for (const x of exploreRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, hidden, data) values (${x.id}, ${W.guest}, 'explore', ${x.name}, ${x.name}, ${x.hidden}, ${sql.json(x.data as never)})`;
   await sql`update app.w_world_private set rules = rules || jsonb_build_object('lists', coalesce(rules -> 'lists', '{}'::jsonb) || ${sql.json({ boards: [{ id: q.board, n: "알림판", m: "gm", c: 3, h: 24 }] } as never)}) where world_id = ${W.guest}`;
   // 전투(W8-①) — 적 · 총 · 탄환의 목록 줄 · 총과 탄환 분류 · 전투 설정 · 셋에 둘은 하나가, 셋에 하나는 두울도 총을 낀 채로
   for (const x of fightRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
@@ -177,7 +180,7 @@ async function boardNow(room: string = R.open): Promise<{ b: Board; kit: Omit<Ki
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, spar: k.spar, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, explore: k.explore, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, spar: k.spar, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 

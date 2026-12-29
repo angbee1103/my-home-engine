@@ -9,7 +9,7 @@ import { begin, giveItem } from "../../engine/bag";
 import { tidy } from "../../engine/sheet";
 import { readSys } from "../../rollRules";
 import { turnOver } from "../../engine/lively";
-import { LAB_COOP_STAT, LAB_COOPS, LAB_SKILL, LAB_STAGES, labManySkill, labStackSkill, labTables } from "../../labBond";
+import { LAB_COOP_STAT, LAB_COOPS, LAB_SKILL, LAB_STAGES, labExplores, labManySkill, labStackSkill, labTables } from "../../labBond";
 import { LAB_GAUGE_NAME, LAB_PET_NAME, labGauges, labLiveEff, labPets, type LabLiveItemKey } from "../../labLive";
 import { restartClock, tickWorld } from "../lively";
 import type { Sheet } from "../../engine/types";
@@ -364,7 +364,7 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   for (const k of LAB_PLACE_KEYS) ids.set(k, old.get(k) ?? newId());
   const x: LabIds = { place: (k) => ids.get(k)!, flag: (k) => defs.get(LAB_PLACE_FLAGS.find((f) => f.key === k)!.name) ?? "", item: (k) => items.get(k) ?? "", stat: was.stats[0]?.id ?? "s1", look: ([...was.stats, ...was.traits].find((s) => s.n.trim() === "관찰") ?? was.stats[1] ?? was.stats[0])?.id ?? "s1" };
   // 목록 한 줄을 놓아요 — 이름이 같은 줄이 있으면 그 줄의 내용을 이번 모습으로(번호 그대로)
-  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility" | "gauge" | "pet" | "gacha" | "bond_stage" | "coop_skill", name: string, data: Raw, ord: number): Promise<string> => {
+  const putList = async (kind: "mpc" | "training" | "quest" | "recipe" | "farm" | "facility" | "gauge" | "pet" | "gacha" | "explore" | "bond_stage" | "coop_skill", name: string, data: Raw, ord: number): Promise<string> => {
     await tx`
       insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
       values (${newId()}, ${world}, ${kind}, ${name}, ${worldNameKey(name)}, ${tx.json(data as never)}, ${ord}, ${now}::timestamptz, ${now}::timestamptz)
@@ -399,6 +399,10 @@ export async function labPlacesOp(ctx: DoorCtx, world: string, room: string | nu
   const tables = new Map<string, string>();
   for (const [i, t] of labTables({ item: (k) => items.get(k) ?? "" }).entries()) tables.set(t.key, await putList("gacha", t.name, { ...t.data, lab_key: t.key }, 100 + i));
   x.table = (k) => tables.get(k) ?? "";
+  // 탐색 표(W9-②-나)
+  const finds = new Map<string, string>();
+  for (const [i, t] of labExplores({ item: (k) => items.get(k) ?? "" }).entries()) finds.set(t.key, await putList("explore", t.name, { ...t.data, lab_key: t.key }, 100 + i));
+  x.explore = (k) => finds.get(k) ?? "";
   if (room && was.skill)
     for (const c of (await tx`
       select c.id from app.w_characters c join app.w_room_chars rc on rc.character_id = c.id

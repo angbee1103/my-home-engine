@@ -7,13 +7,16 @@ import { LIST_NOW } from "@/lib/world/lists/kinds";
 import { sumOf, titleOf } from "@/lib/world/lists/sum";
 import type { ListKind } from "@/lib/world/keys";
 import type { CfgKey, ListOpen } from "@/lib/world/lists/types";
+import type { BondSet } from "@/lib/world/bonds";
+import type { MadSet } from "@/lib/world/minds";
+import { LK } from "@/lib/world/textKinds";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import gm from "../gm/gm.module.css";
 import set from "../set/set.module.css";
 import world from "../world.module.css";
 import type { ListDraft } from "./useListDraft";
 
-const cfgName: Record<CfgKey, string> = { cats: LT.cfg.cats, rars: LT.cfg.rars, madness: LT.cfg.when };
+const cfgName: Record<CfgKey, string> = { cats: LT.cfg.cats, rars: LT.cfg.rars, madness: LT.cfg.when, boards: LK.cfg.quest, bond: LK.cfg.bond_stage };
 
 export function ListSaveBar({ dr, live, onGo, onStub, onSave }: { dr: ListDraft; /** 진행 중인 세계(저장하면 바로 걸려요) */ live: boolean; onGo: (id: string) => void; onStub: (kind: ListKind, id: string) => void; onSave: () => void }) {
   const [open, setOpen] = useState(false);
@@ -25,10 +28,7 @@ export function ListSaveBar({ dr, live, onGo, onStub, onSave }: { dr: ListDraft;
     };
   }, []);
   const [badId] = dr.faults.keys();
-  // 목록 설정의 빈 이름 · 겹친 이름은 여기서 바로 막아요
-  const names = (l: readonly { n: string }[]) => l.some((x) => !x.n.trim()) || new Set(l.map((x) => x.n.trim())).size < l.length;
-  const cfgBad = (["cats", "rars"] as const).some((k) => dr.cfg[k] && names(dr.ctx.lists[k])) || !!dr.cfgBad;
-  const bad = badId !== undefined || cfgBad;
+  const bad = badId !== undefined || !!dr.cfgBad;
   /** 이름만 만들어 둔 것 — 누르면 첫 것으로 */
   const stubs = LIST_NOW.flatMap((k) => [...dr.ctx.names[k]].filter(([, x]) => x.draft).map(([id]) => ({ k, id })));
   const nameOf = (x: ListOpen) => `${KIND_NAME[x.kind]} · ${titleOf(x.kind, x.n, x.d, dr.ctx) || LT.why.empty}`;
@@ -100,7 +100,11 @@ export function ListClash({ dr, onSettle }: { dr: ListDraft; onSettle: (keep: Re
   const [keep, setKeep] = useState<Record<string, boolean>>({});
   const K = LT.clash;
   const say = (x: ListOpen) => `${titleOf(x.kind, x.n, x.d, dr.ctx)}${sumOf(x.kind, x.d, dr.ctx) ? ` — ${sumOf(x.kind, x.d, dr.ctx)}` : ""}${x.hidden ? ` · ${LT.badge.hidden}` : ""}`;
-  const cfgSay = (v: unknown) => (Array.isArray(v) ? v.map((x) => (x as { n: string }).n).join(" · ") : (() => { const m = v as { when: string; n: number }; return (LT.cfg.whens.find(([k]) => k === m.when)?.[1] ?? "").replace("N", String(m.n)); })());
+  const cfgSay = (v: unknown) => {
+    if (Array.isArray(v)) return v.map((x) => (x as { n: string }).n).join(" · ") || LT.pv.none;
+    const b = v as BondSet | MadSet;
+    return "upChk" in b ? `${b.name} · 0 ~ ${b.max} · ${LK.cfg.upsOf(b.upChk, b.upBat, b.upHeal)}` : (LT.cfg.whens.find(([k]) => k === b.when)?.[1] ?? "").replace("N", String(b.n));
+  };
   const rows = [
     ...(dr.clash?.items ?? []).flatMap((c) => {
       const e = dr.edits[c.id];

@@ -448,6 +448,18 @@
   background: var(--w-sf);
 }
 
+/* 그림이 있는 MPC — 얼굴 옆에 이름과 대사 */
+.npl:has(> span) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+}
+
+.npl > span {
+  grid-row: 1 / span 2;
+}
+
 .npl > p {
   margin: 4px 0 0;
   overflow-wrap: anywhere;

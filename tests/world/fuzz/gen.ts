@@ -64,6 +64,8 @@ export type Palette = {
   live?: { turn: string; day: string; pet: string; summon: string; ghost: string };
   /** 유대 · 뽑기(W7-⑤) — free = 보상으로 바로 나오는 표(천장 있음) · coin = 화폐가 드는 표(열린 카드) · hidden = 숨긴 표 · ghost = 목록에 없는 번호 / rare = 표에 든 귀한 아이템. 없으면 [뽑기]는 늘 없는 표 · 효과와 조건 "유대"도 안 만들어요 */
   bond?: { free: string; coin: string; hidden: string; ghost: string; rare: string };
+  /** 탐색 표(W9-②-나) — on = 물건 · 분류 · 귀한 것 · tz = 시간대마다 다른 표 · hidden = 숨긴 표 · empty = 나올 것이 없는 표 · ghost = 목록에 없는 번호. 없으면 [얻기 · 탐색 표]는 늘 없는 표 */
+  explore?: { on: string; tz: string; hidden: string; empty: string; ghost: string };
   /** 전투(W8-①) — weak = 한 방에 쓰러지는 적 · hard = 잘 안 쓰러지고 세게 때리는 적(맞으면 · 마주치면 · 특수 행동) · ghost = 목록에 없는 번호 / gun = 총 · ammo = 맞는 탄환 · other = 안 맞는 탄환. 없으면 [전투]는 늘 없는 적 */
   fight?: { weak: string; hard: string; ghost: string; gun: string; ammo: string; other: string };
   /** 추적자(W8-②-가) — run = 도주만(핀 없는 위험 지역에 들어올 때 · 쫓아옴) · fight = 싸울 수도(턴마다 · 싸울 적 = weak) · drag = 블록으로만 부르는 것(끌려감) */
@@ -83,6 +85,7 @@ export const PALETTE_MEM: Palette = {
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
+  explore: { on: "ex-on", tz: "ex-tz", hidden: "ex-hid", empty: "ex-empty", ghost: "ex-none" },
   hunt: { run: "tk-run", fight: "tk-fight", drag: "tk-drag" },
   fight: { weak: "en-weak", hard: "en-hard", ghost: "en-none", gun: "it-gun", ammo: "it-ammo", other: "it-ammo2" },
   body: { bleed: "ai-bleed", bone: "ai-bone", daze: "ai-daze", ghost: "ai-none", shot: "it-shot", bomb: "it-bomb" },
@@ -122,6 +125,8 @@ const flagCond = (c: Ctx, f = anyFlag(c)): Raw => ({ what: "flag", name: f, st: 
 const anyMpc = (c: Ctx): string => (c.p.mpc ? c.r.pick([c.p.mpc.on, c.p.mpc.on, c.p.mpc.off, c.p.mpc.ghost]) : "mp1");
 const anyRecipe = (c: Ctx): string => (c.p.recipe ? c.r.pick([c.p.recipe.on, c.p.recipe.on, c.p.recipe.start, c.p.recipe.ghost]) : "rc1");
 const anyPet = (c: Ctx): string => { const l = c.p.live!; return [l.pet, l.summon, l.pet, l.ghost, l.summon][c.seq % 5]!; };
+/** 탐색 표 — 차례로 골라서 옛 씨앗의 다른 자리는 그대로 */
+const anyExplore = (c: Ctx): string => { const e = c.p.explore!; return [e.on, e.tz, e.on, e.hidden, e.tz, e.empty, e.on, e.ghost][c.seq % 8]!; };
 const anyQuest = (c: Ctx): string => (c.p.quest ? c.r.pick([c.p.quest.on, c.p.quest.on, c.p.quest.hard, c.p.quest.ghost]) : "q1");
 const anyFac = (c: Ctx): string => { const f = c.p.fac!; return c.r.pick([f.on, f.on, f.far, f.off, f.hidden, f.ghost]); };
 function cond(c: Ctx): Raw {
@@ -223,7 +228,7 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   gain: (c) => {
     const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "pet", "pet", "recipe", "recipe"]);
     const name = kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost;
-    return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : name, title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
+    return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : kind === "explore" && c.p.explore ? anyExplore(c) : name, ...(kind === "explore" ? { rare: c.seq % 3 === 0 } : {}), title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
   },
   lose: (c) => ({ v: { kind: c.r.pick(["item", "coin"]), name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, cnt: amt(c), who: c.r.pick(WHO5), ...aim(c) } }),
   flag: (c) => ({ v: { name: anyFlag(c), on: c.r.chance(0.7), to: c.r.pick(["presser", "room", "branch", "cond"]), ...aim(c) } }),

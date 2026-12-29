@@ -8,8 +8,9 @@ import { useDoor } from "@/lib/data/useDoor";
 import { w_list_open, w_list_uses } from "@/lib/world/data";
 import type { ListKind } from "@/lib/world/keys";
 import { fill } from "@/lib/world/lists/check";
+import { noPics } from "@/lib/world/lists/pics";
 import { KINDS, isListNow } from "@/lib/world/lists/kinds";
-import { shown } from "@/lib/world/lists/spec";
+import { shown, tabShown } from "@/lib/world/lists/spec";
 import { titleOf } from "@/lib/world/lists/sum";
 import type { ListOpen, ListUse } from "@/lib/world/lists/types";
 import { KIND_NAME, LT } from "@/lib/world/textList";
@@ -63,15 +64,16 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
     toast.show(LT.made(name, k));
     return id;
   };
-  const at = spec.tabs.some((t) => t.id === tab) || tab === "uses" ? tab : spec.tabs[0]!.id;
-  const cur = spec.tabs.find((t) => t.id === at);
+  const tabs = spec.tabs.filter((t) => tabShown(t, d, c));
+  const at = tabs.some((t) => t.id === tab) || tab === "uses" ? tab : tabs[0]!.id;
+  const cur = tabs.find((t) => t.id === at);
   const top = faults.filter((f) => !f.tab && f.k !== "n" && !spec.tabs.some((t) => t.fields.some((x) => x.t !== "note" && x.k === f.k)));
   const title = titleOf(kind, open.n, d, c);
   const mine = !!dr.edits[open.id];
   const copy = () => {
     const n = spec.name ? [...LT.copyName(open.n)].slice(0, spec.name).join("") : "";
-    // 그림은 항목마다 하나라 같이 안 가요
-    go(kind, dr.add(kind, { name: n, d: { ...d, ...("pic" in d ? { pic: null } : {}) } }));
+    // 그림은 그 항목에만 붙어서 같이 안 가요
+    go(kind, dr.add(kind, { name: n, d: noPics(d) }));
   };
   return (
     <>
@@ -121,14 +123,14 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
             </p>
           ))}
           <div role="group" aria-label={KIND_NAME[kind]} className={gm.tabs} data-k="tabs">
-            {[...spec.tabs, { id: "uses", l: LT.tab.uses }].map((t) => (
+            {[...tabs, { id: "uses", l: LT.tab.uses }].map((t) => (
               <button key={t.id} type="button" aria-pressed={t.id === at} onClick={() => setTab(t.id)} data-bad={faults.some((f) => f.tab === t.id) ? "1" : undefined} data-testid={`list-tab-${t.id}`}>
                 {t.l}
               </button>
             ))}
           </div>
           <div className={`${gm.scroll} ${styles.form}`}>
-            {spec.name && (at === spec.tabs[0]!.id || faults.some((f) => f.k === "n")) ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
+            {spec.name && (at === tabs[0]!.id || faults.some((f) => f.k === "n")) ? <CountField label={LT.f.name} value={open.n} max={spec.name} placeholder={spec.ph} err={faults.find((f) => f.k === "n")?.why} onChange={(n) => put({ n })} testId="lf-n" /> : null}
             {at === "uses" ? <Uses worldId={worldId} open={open} go={go} /> : null}
             {cur?.fields.map((f, i) => (shown(f, d, c) ? <FieldView key={f.t === "note" ? `n${i}` : f.k} f={f} d={d} c={c} id={open.id} kind={kind} fresh={!was} err={f.t === "note" ? undefined : faults.find((x) => x.k === f.k)?.why} set={(x) => put({ d: x })} make={make} /> : null))}
           </div>
@@ -144,12 +146,13 @@ function Uses({ worldId, open, go }: { worldId: string; open: ListOpen; go: Prop
   const U = LT.uses;
   if (!open.rev) return <p className={world.small}>{U.fresh}</p>;
   if (!q.data?.ok) return null;
-  const { refs, n, held } = q.data.data;
+  const { refs, n, held, run } = q.data.data;
   const name = (u: ListUse) => (u.at === "set" ? U.at.set : u.at === "list" ? `${KIND_NAME[u.kind!]} · ${u.kind === "threshold" ? KIND_NAME.threshold : u.n}` : `${U.at[u.at]} · ${u.n}`);
   return (
     <div data-testid="list-uses">
-      {n || held ? <p className={world.small}>{U.say}</p> : <p className={world.small}>{U.none}</p>}
-      {held ? <p>{U.held(held)}</p> : null}
+      {n || held || run ? <p className={world.small}>{U.say}</p> : <p className={world.small}>{U.none}</p>}
+      {held ? <p>{open.kind === "facility" ? U.built(held) : U.held(held)}</p> : null}
+      {run ? <p>{U.run(run)}</p> : null}
       {n ? <p className={styles.lab}>{U.count(n)}</p> : null}
       <ul className={styles.uses}>
         {refs.map((u) => (

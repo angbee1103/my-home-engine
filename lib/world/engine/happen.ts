@@ -7,7 +7,7 @@
  *   화폐 잔액 · 가방 칸 수는 어느 줄에도 안 실어요(주인과 GM 쪽만 — 주인은 상태 칸의 돈에서 봐요 · D11-W4-2 6장 4번 · Y53).
  * - 가방이 가득 차면 엔진이 주는 아이템은 〈받을 것〉에(D6b 18장 ③) — 그 줄은 주인에게만.
  */
-import { BAR, BAG, DAY_EDGE } from "../limits";
+import { BAR, BAG, DAY_EDGE, EXPLORE } from "../limits";
 import { applyEffects, bondAmt, effectLater } from "./apply";
 import { bondAll, bondLines, bondOn, bondWith, type BondChange } from "./bond";
 import { AT } from "../textAil";
@@ -25,6 +25,9 @@ import { amtText, type Amt, type Block, type BgmV, type DrawV, type EffectBV, ty
 import { grant } from "./trade";
 import { fxWorld } from "./fxWorld";
 import { validEffect } from "./valid";
+import { explore } from "./explore";
+import { exploreRows } from "../explores";
+import { HT } from "../textHappen";
 import { effectNameOf, fxLine } from "./happenText";
 import { ACT_NAME } from "../textTime";
 import { nextEdge, type ActKind } from "./acts";
@@ -79,6 +82,8 @@ export type Hand = {
   draw?: (v: DrawV, who: readonly string[], card: GiveCard | null) => void;
   /** 탐색 추가 재료(W8-①-나) — 이 사람이 지금 더 받을 수(한 번 부르면 쓴 것) */
   explore?: (id: string) => number;
+  /** 이 방의 시간대(탐색 표의 "시간대마다" — 끈 세계면 null · W9-②-나) */
+  tz?: number | null;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
   /** 소환 판정(W7-④) — 그 캐릭터가 굴려요(판정 줄까지) · 성공했나 */
@@ -187,6 +192,7 @@ function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
   if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
   if (v.kind === "pet") return LV.gain(kit.live?.pet(v.name)?.n ?? "");
+  if (v.kind === "explore") return HT.explore.head; // 표의 이름은 GM의 것이라 방에 안 적어요(Y195)
   // 아이템이 아닌 종류(아직 지원하지 않는 것)의 번호로 아이템을 찾지 않아요 — 판에 실린 것에 따라 이름이 달라졌어요
   const it = v.kind === "item" ? kit.item(v.name) : undefined;
   return `${it?.n ?? ""} ×${amtText(v.cnt)}`;
@@ -194,8 +200,9 @@ function gainLabel(h: Hand, kit: Kit, v: GainV): string {
 function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
   if (v.kind === "recipe") return recipeGain(h, kit, v, who, card);
   if (v.kind === "pet") return petGain(h, kit, v, who, card);
+  if (v.kind === "explore") return exploreGain(h, kit, v, who, card);
   if (v.kind !== "item" && v.kind !== "coin") {
-    // 탐색 표(W5-①) · 정보 · 핸드아웃(W10-①)은 그 묶음에서
+    // 정보 · 핸드아웃은 W10-①에서
     h.note(`아직 지원하지 않는 종류 — 건너뜀(얻기 · ${v.kind})`);
     if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
     return;
@@ -230,6 +237,38 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   const head = card?.head ?? `[얻기] ${gainLabel(h, kit, v)}`;
   const text = rows.length === 1 ? `${rows[0]!.n} — ${v.kind === "coin" ? rows[0]!.t : `${it!.n} ${rows[0]!.t}`} 획득` : `${head} — ${rows.map((r) => `${r.n} ${r.t}`).join(" · ")}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, text);
+}
+
+/**
+ * [얻기 · 탐색 표](W9-②-나 · 09-3) — 받는 사람마다 따로 "뽑는 횟수"를 굴려 그만큼 뽑아요. 카드에는 나온 것만(표 이름 · 줄 · 비율은 안 실어요 — Y195).
+ * 없는 표 · 숨긴 표 · 나올 것이 없는 표는 GM에게만 한 줄(D6b 8-2)
+ */
+function exploreGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
+  const X = HT.explore;
+  const end = () => (card ? h.card({ ...card, st: "done", cands: [] }, card.head) : undefined);
+  const t = kit.explore?.(v.name);
+  if (!t || t.hidden) return h.note(X.gone), end();
+  const list = exploreRows(t, h.tz ?? null);
+  const rows: GiveCard["rows"] = [];
+  const kept: [string, string, number][] = [];
+  for (const id of who) {
+    const s = h.sheet(id);
+    if (!s) continue;
+    const got = explore(list, Math.min(EXPLORE.many, rollAmt(v.cnt, kit)), v.rare, kit);
+    if (!got) return h.note(X.empty(t.n)), end();
+    // 탐색 추가 재료 — 처음 나온 것에 더해요([얻기 · 아이템]과 같은 규칙)
+    if (got[0]) got[0].n += h.explore?.(id) ?? 0;
+    for (const x of got) {
+      const put = grant(h.sheet(id)!, x.it, x.n, kit, "block");
+      h.setSheet(id, put.s);
+      if (put.kept) kept.push([id, x.it.n, put.kept]);
+    }
+    rows.push({ id, n: s.name, t: got.length ? X.list(got.slice(0, EXPLORE.say).map((x) => X.one(x.it.n, x.n)), got.length - EXPLORE.say) : X.none });
+  }
+  if (!rows.length) return end();
+  const head = card?.head ?? `[얻기] ${X.head}`;
+  h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, rows.map((r) => X.line(r.n, r.t)).join(" / "));
+  for (const [id, n, k] of kept) h.say(X.kept(name(h, id), n, k), [id]);
 }
 
 /**

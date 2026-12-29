@@ -56,6 +56,25 @@ export function labTables(x: { item: Item }): { key: LabTableKey; name: string; 
     { key: "machine", name: "뽑기 기계", data: { autoW: true, rows: [{ i: I("candy"), c: 1, w: 1 }, { i: "cat:c3", c: 1, w: 1 }, { i: I("bun"), c: 1, w: 1 }], cost: "item", costI: I("token"), costIN: 1, ceil: false, fx: false } },
   ];
 }
+/** 연습 탐색 표(W9-②-나) — 낮과 밤이 다른 표 · 귀한 것이 섞인 표 */
+export type LabExploreKey = "bush" | "rubble";
+export function labExplores(x: { item: Item }): { key: LabExploreKey; name: string; data: Raw }[] {
+  const it = (ref: string, w: number, min = 1, max = min) => ({ kind: "item", ref, min, max, w });
+  const cat = (ref: string, w: number, min = 1, max = min) => ({ kind: "cat", ref, min, max, w });
+  const day = [it(x.item("candy"), 5, 1, 3), cat("c3", 3, 1, 2), it(x.item("band"), 2)];
+  return [
+    { key: "bush", name: "우거진 수풀", data: { byTz: true, rows: day, rowsT: [day, [it(x.item("band"), 4), it(x.item("ring"), 1)]] } },
+    { key: "rubble", name: "무너진 창고", data: { byTz: false, rows: [it(x.item("band"), 60, 1, 2), cat("c1", 30), it(x.item("ring"), 10)], rowsT: [] } },
+  ];
+}
+/** 탐색 표를 쓰는 진입 둘 — 한 번 뒤지면 두 번 뽑기 / 판정이 좋을수록 많이 · 대성공이면 귀한 것이 더 잘 나오게(시안의 "이렇게 써요" ④) */
+export function labExploreEntries(table: (k: LabExploreKey) => string, p: string, stat: string): { key: string; place: "yard"; name: string; kind: "explore"; data: Raw }[] {
+  const find = (k: string, t: LabExploreKey, cnt: unknown, rare = false) => ({ id: `${p}${k}`, t: "gain", v: { kind: "explore", name: table(t), cnt, rare, to: "presser" } });
+  return [
+    { key: "bush", place: "yard", name: "수풀을 헤집는다", kind: "explore", data: { blocks: [find("xf1", "bush", 2)] } },
+    { key: "rubble", place: "yard", name: "무너진 창고를 뒤진다", kind: "explore", data: { blocks: [{ id: `${p}xf2`, t: "roll", v: { kind: "explore", stat, dc: 8, who: "presser", rule: "any", crit: true }, br: [{ k: "ok", ch: [find("xf3", "rubble", "1d4+1")] }, { k: "great", ch: [find("xf4", "rubble", 5, true)] }, { k: "fail", ch: [find("xf5", "rubble", 1)] }] }] } },
+  ];
+}
 /** p = 블록 번호 앞에 붙는 글 · stat = 같이 판정하는 스탯 */
 export function labBondEntries(x: { item: Item; table: (k: LabTableKey) => string; quest: string }, p: string, stat: string): { key: string; place: "market" | "rest"; name: string; kind: "act" | "search"; data: Raw }[] {
   const b = (k: string) => `${p}${k}`;

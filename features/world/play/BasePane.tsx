@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { CroppedImage } from "@/components/common/media/CroppedImage";
 import { Pager } from "@/components/common/list/Pager";
 import { useDoor } from "@/lib/data/useDoor";
 import { useNarrow } from "@/lib/shell/useNarrow";
@@ -80,6 +81,7 @@ function Fac({ at, me, f, got, pay, onPay, act }: { at: string; me: string; f: F
   const go = () => void act.run(() => w_base_build(at, me, f.id, from!.from), (r) => (r.asked ? ET.ask.sent : n!.lv === 1 ? T.built(f.n) : T.upped(f.n, n!.lv)));
   return (
     <>
+      {f.pic ? <CroppedImage img={{ file: f.pic }} ratio={null} alt="" className={styles.art} /> : null}
       <Facts
         rows={[
           [K.now, f.lv ? `${T.lv(f.lv)} · ${f.eff || T.noEff}` : T.zero],

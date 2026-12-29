@@ -68,7 +68,7 @@ describe("MPC 읽기(시안 KD.mp 열쇠 그대로)", () => {
     expect(m.other).toBe(MPC.other.max);
     expect(m.sell).toEqual([{ i: "band", p: MPC.price.max, k: "inf", n: 1 }]);
     expect(m.adj).toEqual([{ s: "x1", v: MPC.adj.min }]);
-    expect(m.faces).toEqual([{ n: "웃음" }]);
+    expect(m.faces).toEqual([{ n: "웃음", p: null }]);
     // 캐릭터를 보는 조건은 빠져요(시안 ex)
     expect(m.conds.map((c) => c.what)).toEqual(["day"]);
     expect(m.cTalk).toBe(true);

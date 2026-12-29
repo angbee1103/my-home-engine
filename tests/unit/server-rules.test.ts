@@ -123,6 +123,8 @@ describe("DB 변경 파일의 약속", () => {
       "0026_w_state.sql": ["app.files"],
       // 빠진 파일의 자리가 받는 값만 넓히기(세계형 파일 종류 — 되돌리기가 멈추던 고침 · D11-W4-1 · 기준점 시험의 widenedChecks)
       "0028_w_entries.sql": ["app.files_gone"],
+      // 읽기 규칙 하나 더하기만(적 · 추적자 · MPC · 엔딩 · 펫 · 키울 것 · 시설의 그림 — D11-W9-2 14장)
+      "0051_w_pics.sql": ["app.files"],
     };
     const FIRST_WORLD = 18;
     for (const m of migs) {

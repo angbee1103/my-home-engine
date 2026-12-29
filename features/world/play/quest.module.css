@@ -318,3 +318,12 @@
   display: grid;
   gap: 4px;
 }
+
+/* 키울 것 · 시설의 그림(W9-②-나) — 원본 비율 그대로, 창을 다 차지하지 않게 */
+.art {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  width: auto;
+  height: auto;
+}

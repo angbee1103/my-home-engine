@@ -124,7 +124,7 @@ export function recipeRefs(list: readonly Block[]): string[] {
   const out = new Set<string>();
   walk(list, (b) => {
     if (b.t === "draw" && b.v.table) out.add(b.v.table); // 뽑기 표(W7-⑤)
-    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet") && b.v.name) out.add(b.v.name);
+    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet" || b.v.kind === "explore") && b.v.name) out.add(b.v.name); // 탐색 표(W9-②-나)
     if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
   });
   return [...out];
@@ -276,7 +276,7 @@ function timeOn(l: Loaded, sheets: Map<string, Sheet>, x: { place: PlaceDef | nu
 async function endingDefs(tx: Tx, world: string, ids: readonly string[]): Promise<Board["endings"]> {
   if (!ids.length) return new Map();
   const rows = (await tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'ending' and id = any(${[...ids]}) and not hidden`) as unknown as Raw[];
-  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "" }]));
+  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "", pic: typeof (r.data as Raw | null)?.pic === "string" ? ((r.data as Raw).pic as string) : null }]));
 }
 /** 방에 든 캐릭터가 본 엔딩("캐릭터:엔딩") */
 async function seenOf(tx: Tx, ids: readonly string[]): Promise<Set<string>> {
@@ -542,7 +542,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
     return;
   }
   if (e.kind === "acct") {
-    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}) };
+    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.by === "mpc" && e.pic ? { pic: e.pic } : {}) };
     await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
     return;
   }

@@ -53,7 +53,7 @@ export function TextNum({ label, value, onChange, testId, max, dec, sign }: { la
 }
 
 /** 이 창에서 이름만 만들 수 있는 것 → 목록의 종류 */
-const MAKES = { ail: "ailment", gauge: "gauge" } as const;
+const MAKES = { ail: "ailment", gauge: "gauge", recipe: "recipe", pet: "pet", mpc: "mpc" } as const;
 const DUR = (d: string): string => (T.durs as Record<string, string>)[d] ?? (TT.fxWhen as unknown as Record<string, string>)[d] ?? d;
 
 type Props = { d: EffDraft; set: (d: EffDraft) => void; ctx: EffectCtx; when?: ItemWhen; p: FxPick; /** 협동 스킬이면 "나" = 참여한 사람 모두 */ coop?: boolean };

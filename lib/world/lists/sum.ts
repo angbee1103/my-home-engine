@@ -5,12 +5,13 @@ import { validEffect } from "../engine/valid";
 import type { ListKind } from "../keys";
 import { LT } from "../textList";
 import { fieldsOfKind } from "./check";
+import { sumMore } from "./more";
 import type { Field, ListCtx, Raw } from "./spec";
 
 export const effectSay = (e: unknown, c: ListCtx, coop = false): string => {
   const x = e as Effect;
   try {
-    const n = (k: ListKind) => (id: string) => c.names[k].get(id)?.n ?? LT.lost;
+    const n = (k: ListKind) => (id: string) => (id || k !== "ailment" ? (c.names[k].get(id)?.n ?? LT.lost) : LT.eff.anyAil);
     const base = effectText(x, c.rules, n("gauge"), n("ailment"), coop);
     const of = x.k === "flag_on" ? c.flags.find((f) => f.id === x.pick)?.n : x.k === "place_open" ? c.places.find((f) => f.id === x.pick)?.n : x.k === "learn_recipe" ? n("recipe")(x.pick) : x.k === "pet_get" ? n("pet")(x.pick) : x.k === "favor" ? n("mpc")(x.pick) : "";
     return of ? `${of} · ${base}` : base;
@@ -35,7 +36,7 @@ export function sumOf(kind: ListKind, d: Raw, c: ListCtx): string {
       case "madness": return [spanOf(kind, d), String(d.t ?? "")];
       case "threshold": return [effs(d.eff, c)];
       case "gauge": return [optOf(kind, "when", d.when).replace("N", String(d.hours ?? "")), `−${String(d.amt ?? "")}`];
-      default: return [];
+      default: return sumMore(kind, d, c);
     }
   })();
   return parts.filter(Boolean).join(" · ");

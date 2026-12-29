@@ -87,7 +87,7 @@ export const w_base = defineDoor<{ char: unknown; room: unknown }, BaseView>({
       const pays = lv >= f.maxLv ? [] : paysOf(f, b.sys.storage).map((from) => ({ from, no: buildNo(b, kit, f, x.id, from, store) }));
       const cond = pays.map((y) => y.no).find((n) => n?.why === "base_cond") as Extract<BuildNo, { why: "base_cond" }> | undefined;
       return {
-        id: f.id, n: f.n, lv, max: f.maxLv, eff: lv ? sayFx(facEffects(f, lv, kit), s, kit, l.w.rules) : "", who: f.who,
+        id: f.id, n: f.n, pic: f.pic, lv, max: f.maxLv, eff: lv ? sayFx(facEffects(f, lv, kit), s, kit, l.w.rules) : "", who: f.who,
         cond: !f.conds.length ? "none" : cond ? "no" : "ok", need: cond ? needText(cond, kit) : "",
         next: next && lv < f.maxLv ? { lv: lv + 1, eff: sayFx(facEffects(f, lv + 1, kit), s, kit, l.w.rules), news: newEntries(b, kit, b2.entries, f.id, lv, lv + 1), items: next.items.map((i) => ({ n: kit.item(i.i)?.n ?? "", need: i.c })), coin: next.coin } : null,
         pays: pays.map((y) => ({ from: y.from, why: y.no ? sayNo(y.no, y.from, l.w) : null })), ask: asks.get(f.id) ?? null,

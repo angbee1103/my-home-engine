@@ -37,6 +37,7 @@ import type { Raw } from "./common";
 import { dropRefs } from "../enemies";
 import { bondPair, bondSetOf, readStage, sortStages } from "../bonds";
 import { readCoop, readSkill, type SkillDef } from "../skills";
+import { exploreRefs, readExplore } from "../explores";
 import { gachaRefs, readGacha } from "../gacha";
 import { skillRows } from "../engine/skill";
 import { voidWaits } from "./asks";
@@ -71,7 +72,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden, owner_char from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'enemy', 'ailment', 'madness', 'threshold')
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'explore', 'enemy', 'ailment', 'madness', 'threshold')
          and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or kind in ('ailment', 'madness', 'threshold') or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
               or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
               or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
@@ -99,9 +100,11 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   const skills = new Map<string, SkillDef[]>();
   for (const r of lq.filter((x) => x.kind === "skill" && x.hidden !== true)) skills.set(r.owner_char as string, [...(skills.get(r.owner_char as string) ?? []), readSkill(r.id as string, r.name as string, r.data, r.owner_char as string)]);
   const gachas = new Map(lq.filter((r) => r.kind === "gacha").map((r) => [r.id as string, readGacha(r.id as string, r.name as string, r.data, r.hidden === true)]));
+  // 탐색 표(W9-②-나 — 블록이 부르는 것만)
+  const explores = new Map(lq.filter((r) => r.kind === "explore").map((r) => [r.id as string, readExplore(r.id as string, r.name as string, r.data, r.hidden === true)]));
   // 적(W8-① — 블록이 부르는 것만)
   const foes = enemiesOf(lq.filter((r) => r.kind === "enemy"));
-  const drawn = [...gachas.values()].map(gachaRefs);
+  const drawn = [...[...gachas.values()].map(gachaRefs), ...[...explores.values()].map(exploreRefs)];
   // 적의 드롭(W8-②-가) — 나올 수 있는 아이템과 분류
   const drops = dropRefs(foes.values());
   const cats = [...new Set([...drawn.flatMap((g) => g.cats), ...drops.cats])];
@@ -150,7 +153,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
       // 페어(W8-③-가) — 맺은 줄은 캐릭터를 실을 때(loadSheets) 채워요
       pair: { on: sys.pair, set: pairSetOf(raw), of: new Map() },
       spar: sparSetOf(raw), // 대련(W8-③-나)
-      gacha: (id) => gachas.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
+      gacha: (id) => gachas.get(id), explore: (id) => explores.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       ails: ailKit(ails, sys.ailment, seen),
       // 변이 · 광기 · 수치 도달(W8-②-나)
       mind: mindKit(lq, rules, lists.madness, sys.madness, seen),

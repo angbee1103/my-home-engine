@@ -13,7 +13,7 @@ export const LT = {
   title: "목록 관리",
   open: "목록 관리 열기",
   nav: "목록 종류",
-  group: { thing: "물건", char: "캐릭터" },
+  group: { char: "캐릭터", thing: "물건", fight: "전투", people: "사람", base: "거점", rec: "기록" },
   tab: { base: "기본", eff: "효과", cure: "푸는 법", text: "문구", sym: "증상", gauge: "게이지", use: "쓰기 · 장착", trade: "가격 · 거래", uses: "쓰는 곳" },
   f: {
     name: "이름", eff: "효과", effOpt: "효과 (선택)", use: "쓰는 때", cnt: "횟수", cntN: "하루 횟수", cost: "비용", costB: "어느 상태", costI: "비용 아이템", costA: "어느 행동 횟수", costN: "비용 양",
@@ -100,14 +100,15 @@ export const LT = {
   on: "켬", off: "끔", yes: "가능", no: "불가", choose: "고르기", clear: "비우기",
   byG: "등급마다 효과 따로", byGSay: "제작 등급마다 다른 효과", gradeNow: "고칠 등급",
   amt: { how: "수치의 꼴", num: "숫자", dice: "주사위", n: "몇 개", m: "몇 면", add: "더하기" },
-  rowDel: (l: string, i: number) => `${l} ${num(i)}번째 줄 빼기`, up: "위로", down: "아래로",
+  rowDel: (l: string, i: number) => `${l} ${num(i)}번째 줄 빼기`, up: "위로", down: "아래로", rowUp: (l: string, i: number) => `${l} ${num(i)}번째 줄 위로`, rowDown: (l: string, i: number) => `${l} ${num(i)}번째 줄 아래로`,
   mk: (n: string, k: ListKind) => `+ "${n}" ${withJosa(`새 ${KIND_NAME[k]}`, "으로/로")} 만들기`,
   mkSay: "이름만 생성 — 나머지 칸은 목록에서 입력",
   made: (n: string, k: ListKind) => `${KIND_NAME[k]} "${n}" 추가 · 덜 채움`,
+  noName: "이름 없음", always: "평소", atStage: (n: string) => `호감도 "${n}"`, atTz: (n: string) => `시간대 "${n}"`,
   catAll: (n: string) => `${n} 전체`, lost: "없어진 항목", more: (n: number) => `그 밖에 ${num(n)}개 — 이름을 더 입력`,
   /* 쓰는 곳 */
   uses: {
-    none: "쓰는 곳 없음", at: { list: "목록", entry: "진입", place: "장소", set: "세계 설정", held: "캐릭터" }, held: (n: number) => `캐릭터 ${num(n)}명이 가졌거나 진행 중`, count: (n: number) => `쓰는 곳 ${num(n)}곳`,
+    none: "쓰는 곳 없음", at: { list: "목록", entry: "진입", place: "장소", set: "세계 설정", held: "캐릭터" }, held: (n: number) => `캐릭터 ${num(n)}명이 가졌거나 진행 중`, built: (n: number) => `베이스캠프 ${num(n)}곳에 지어짐`, run: (n: number) => `지금 진행 중인 흐름 ${num(n)}개에서 사용`, count: (n: number) => `쓰는 곳 ${num(n)}곳`,
     say: "쓰는 곳이 있는 항목은 삭제 불가 — 그곳에서 먼저 빼거나 숨기기로 전환.", fresh: "저장한 뒤 표시",
   },
   /* 목록 설정 */
@@ -125,6 +126,8 @@ export const LT = {
     empty: "비어 있음", long: "글자 수나 쓸 수 없는 글자 확인 필요", range: (a: number, b: number) => `${num(a)} ~ ${num(b)} 사이`, choice: "다시 선택 필요", gone: "없어진 항목 — 다시 선택 필요", dup: "같은 것이 두 번", eff: "효과 확인 필요", many: "줄이 너무 많음",
     name: "이름 필요", taken: "같은 이름 있음", same: "같은 상태 · 수치 · 방향의 문구 있음", used: "쓰는 곳이 있어 삭제 불가", full: "목록 한도 초과", gauge: (n: number) => `생존 게이지는 ${num(n)}개까지`, mix: "상시 적용 효과와 누르는 효과는 함께 불가", aim: "고르는 대상은 한 스킬에 하나",
     cost: "횟수 · 비용 확인 필요", owner: "주인 캐릭터 없음", perChar: "이 캐릭터의 스킬 한도 초과", pic: "그림 확인 필요", amt: "피해 값 필요", cat: "분류 확인 필요", last: "하나 이상 필요",
+    least: (n: number) => `${num(n)}개 이상 필요`, order: "최소가 최대보다 큼", line: (i: number, why: string) => `${num(i)}번째 줄 — ${why}`, cell: (i: number, l: string, why: string) => `${num(i)}번째 줄 ${l} — ${why}`, cell2: (at: string, l: string, why: string) => `${at} · ${l} — ${why}`,
+    stepped: (a: number, b: number, u: number) => `${num(a)} ~ ${num(b)} 사이 · ${u} 단위`,
   },
   /* 효과 창 */
   eff: {

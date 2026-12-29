@@ -14,6 +14,7 @@ import { fxWorldOf } from "@/lib/world/engine/fxWorld";
 import type { EffectWorld } from "@/lib/world/engine/valid";
 import { ailKit } from "@/lib/world/server/ails";
 import { AT } from "@/lib/world/textAil";
+import { readExplore } from "@/lib/world/explores";
 import { readGacha } from "@/lib/world/gacha";
 import { COMBAT_SET_0, HEAL_SET_0, type CombatSet, type HealSet } from "@/lib/world/battleSet";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
@@ -288,13 +289,27 @@ export const bondRowsOf = (p: Palette): { id: string; kind: "gacha" | "bond_stag
     { id: "cp-fz-4", kind: "coop_skill", name: "둥글게 모여", hidden: false, data: { bond: 0, ppl: "3", eff: [{ ...COOP_FX, k: "hp", parts: [{ sign: 1, kind: "stat", v: p.stat, who: "sum" }] }], cnt: "inf", cost: "none" } },
   ];
 };
+/** 탐색 표 넷의 목록 줄(W9-②-나) — 이름은 GM의 것이라 표식 낱말로(방의 줄에 실리면 안 돼요 · Y195). 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
+export const exploreRowsOf = (p: Palette): { id: string; name: string; hidden: boolean; data: Record<string, unknown> }[] => {
+  const E = p.explore;
+  if (!E) return [];
+  const it = (ref: string, w: number, min = 1, max = min) => ({ kind: "item", ref, min, max, w });
+  const rows = [it(p.item, 5, 1, 3), { kind: "cat", ref: "c1", min: 1, max: 1, w: 3 }, ...(p.bond ? [it(p.bond.rare, 1)] : []), it(p.itemGhost, 100)];
+  return [
+    { id: E.on, name: `${CANARY.hide}-ex1`, hidden: false, data: { byTz: false, rows, rowsT: [] } },
+    { id: E.tz, name: `${CANARY.hide}-ex2`, hidden: false, data: { byTz: true, rows, rowsT: [[it(p.item, 1)], [it(p.item, 1, 2)]] } },
+    { id: E.hidden, name: `${CANARY.hide}-ex3`, hidden: true, data: { byTz: false, rows, rowsT: [] } },
+    { id: E.empty, name: `${CANARY.hide}-ex4`, hidden: false, data: { byTz: false, rows: [it(p.itemGhost, 1)], rowsT: [] } },
+  ];
+};
 function bondKitOf(p: Palette, on: boolean, item: ItemDef): Partial<Kit> {
   const rows = bondRowsOf(p);
   const of = (k: string) => rows.filter((r) => r.kind === k);
+  const finds = new Map(exploreRowsOf(p).map((r) => [r.id, readExplore(r.id, r.name, r.data, r.hidden)]));
   const tables = new Map(of("gacha").map((r) => [r.id, readGacha(r.id, r.name, r.data, r.hidden)]));
   return {
     bond: { on, set: BOND_0, stages: sortStages(of("bond_stage").map((r) => readStage(r.id, r.name, r.data))), coops: of("coop_skill").map((r) => readCoop(r.id, r.name, r.data)) },
-    gacha: (id) => tables.get(id), itemsOf: (c) => (c === "c1" ? [item] : []), hides: () => false, rars: LISTS_0.rars, catName: (c) => LISTS_0.cats.find((x) => x.id === c)?.n ?? "",
+    gacha: (id) => tables.get(id), explore: (id) => finds.get(id), itemsOf: (c) => (c === "c1" ? [item] : []), hides: () => false, rars: LISTS_0.rars, catName: (c) => LISTS_0.cats.find((x) => x.id === c)?.n ?? "",
   };
 }
 
@@ -752,6 +767,11 @@ export class Sim {
     if (c.t === "mpc" && Object.keys(c).some((k) => !["v", "t", "mpc", "name", "what", "tab", "by"].includes(k))) bad("3-비밀", `MPC 카드에 겉 말고 다른 칸이 실렸어요(${Object.keys(c).join(",")})`);
     // 퀘스트 카드(W6-②)에는 겉만 — 진행도 · 호감도 보상이 실리면 안 돼요(Y100)
     if (c.t === "quest" && (Object.keys(c).some((k) => !["v", "t", "st", "name", "who", "goals", "rew"].includes(k)) || JSON.stringify(c.rew).includes("호감도"))) bad("3-비밀", `퀘스트 카드에 겉 말고 다른 것이 실렸어요(${JSON.stringify(c)})`);
+    // [얻기 · 탐색 표](W9-②-나)의 카드에는 나온 것만 — 비율 · 최소와 최대가 실리면 안 돼요(Y195)
+    if (c.act === "gain" && c.head === "[얻기] 찾은 것" && c.st === "done") {
+      if (/%|비율|~/.test(JSON.stringify(c.rows))) bad("3-비밀", `탐색 표 카드에 나온 것 말고 다른 것이 실렸어요(${JSON.stringify(c.rows)})`);
+      this.seen.add((c.rows as { t: string }[]).some((r) => r.t !== "없음") ? "explore:got" : "explore:none");
+    }
     // 뽑기 카드(W7-⑤)에는 겉만 — 천장까지 남은 수 · 가중치가 실리면 안 돼요(P5-pity) · 확률은 더해서 100
     if (c.t === "gacha") {
       const g = c as unknown as { rates: { p: number }[]; rows: { t: number }[]; n: number; st: string };

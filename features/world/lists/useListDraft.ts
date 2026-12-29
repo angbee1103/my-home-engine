@@ -10,8 +10,10 @@ import { w_list_save } from "@/lib/world/data";
 import { sameValue, worldNameKey } from "@/lib/world/input";
 import type { ListKind } from "@/lib/world/keys";
 import { blocks, checkOne, ctxOf, fill, newData, type Fault } from "@/lib/world/lists/check";
+import { noPics } from "@/lib/world/lists/pics";
 import type { ListBase, ListCtx, Raw } from "@/lib/world/lists/spec";
 import type { CfgKey, ListCfg, ListOpen, ListProblem, ListSave } from "@/lib/world/lists/types";
+import { LK } from "@/lib/world/textKinds";
 import { LT } from "@/lib/world/textList";
 import { whyText } from "@/lib/world/text";
 import { reasonOf } from "../useAct";
@@ -121,11 +123,11 @@ export function useListDraft(worldId: string, base: ListBase) {
       return null;
     }
     // 지울 수 없는 것 — "used:번호" · "cats:번호"
-    const used = r && !r.ok ? (r.fields ?? []).filter((f) => /^(used|cats|rars):/.test(f)) : [];
+    const used = r && !r.ok ? (r.fields ?? []).filter((f) => /^(used|cats|rars|boards):/.test(f)) : [];
     if (used.length) {
-      setTold(used.map((f) => (f.startsWith("used:") ? { id: f.slice(5), k: "", why: LT.why.used } : { id: "", k: f.split(":")[0]!, why: LT.cfg.catSay })));
+      setTold(used.map((f) => (f.startsWith("used:") ? { id: f.slice(5), k: "", why: LT.why.used } : { id: "", k: f.split(":")[0]!, why: f.startsWith("boards:") ? LK.cfg.boardUsed : LT.cfg.catSay })));
       setEdits((prev) => Object.fromEntries(Object.entries(prev).map(([k, x]) => [k, used.includes(`used:${k}`) ? { ...x, del: undefined } : x]).filter(([, x]) => (x as Edit).del || !(x as Edit).was || !sameValue((x as Edit).now, (x as Edit).was))) as Record<string, Edit>);
-      toast.show(used[0]!.startsWith("used:") ? LT.why.used : LT.cfg.catSay);
+      toast.show(used[0]!.startsWith("used:") ? LT.why.used : used[0]!.startsWith("boards:") ? LK.cfg.boardUsed : LT.cfg.catSay);
       return null;
     }
     toast.show(r && !r.ok && r.fields?.includes("pic") ? LT.why.pic : whyText(r ? reasonOf(r) : undefined, LT.fail));
@@ -144,7 +146,7 @@ export function useListDraft(worldId: string, base: ListBase) {
         delete next[c.id];
         if (!e.del) {
           const id = fresh();
-          next[id] = { was: null, now: { ...e.now, id, rev: 0 } };
+          next[id] = { was: null, now: { ...e.now, d: noPics(e.now.d), id, rev: 0 } };
         }
       }
     }
@@ -164,7 +166,11 @@ export function useListDraft(worldId: string, base: ListBase) {
   };
 
   const n = all.length + Object.keys(cfg).length;
-  const cfgBad = told.find((p) => p.id === "");
+  // 목록 설정의 고칠 것 — 빈 이름 · 겹친 이름은 여기서 바로, 나머지는 서버가 돌려준 것
+  const names = (l: readonly { n: string }[]) => l.some((x) => !x.n.trim()) || new Set(l.map((x) => x.n.trim())).size < l.length;
+  const own = (["cats", "rars", "boards"] as const).find((k) => cfg[k] && names(ctx.lists[k])) ?? (cfg.bond && !ctx.lists.bond.name.trim() ? ("bond" as const) : undefined);
+  const back = told.find((p) => p.id === "");
+  const cfgBad = back ? { k: back.k as CfgKey, why: back.why } : own ? { k: own, why: "" } : undefined;
   return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
 }
 export type ListDraft = ReturnType<typeof useListDraft>;

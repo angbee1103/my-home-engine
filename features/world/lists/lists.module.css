@@ -92,6 +92,32 @@
   gap: 6px 12px;
 }
 
+/* 여러 칸짜리 줄 — 넓으면 나란히, 좁으면 아래로 */
+.cells > li {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  align-items: end;
+}
+
+.cells .combo {
+  width: 100%;
+}
+
+.cells .wide,
+.cells > li > p,
+.cells > li > .btns {
+  grid-column: 1 / -1;
+}
+
+/* 줄 하나를 골라 그 줄만의 칸들(시설의 레벨 · 펫의 단계 · 시간대) */
+.sub {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--c-line-soft);
+}
+
 .cfgRows > li > p {
   grid-column: 1 / -1;
 }

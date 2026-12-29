@@ -43,11 +43,11 @@ const ALLOWED = {
   addedChecks: ["files.files_world_id_check", "files.files_w_ref_check", "files.files_world_side", "files.files_w_ref_side"],
   addedIndexes: ["files_world"],
   /**
-   * 더한 읽기 규칙(0019 · 0022 · 0026의 아이템 그림 · D11 4장 2 · 4번) — 옛 규칙은 그대로이고, 모두 V1 줄에는 안 걸려요(세계형 게시판 줄 · w_* 파일 줄 ·
+   * 더한 읽기 규칙(0019 · 0022 · 0026의 아이템 그림 · 0051의 목록 그림 · D11 4장 2 · 4번) — 옛 규칙은 그대로이고, 모두 V1 줄에는 안 걸려요(세계형 게시판 줄 · w_* 파일 줄 ·
    * 세계 전용 멤버가 올린 자기 그림만 — 홈에는 그 역할이 올리는 길이 없어요).
    * V1 줄을 읽는 답이 그대로인지는 홈의 정답지 전체가 이 변경을 얹은 DB에서 봐요.
    */
-  addedPolicies: ["boards.read_boards_world", "files.read_files_w_char", "files.read_files_w_item", "files.read_files_w_msg", "files.read_files_w_temp", "files.read_files_world"],
+  addedPolicies: ["boards.read_boards_world", "files.read_files_w_char", "files.read_files_w_item", "files.read_files_w_list", "files.read_files_w_msg", "files.read_files_w_temp", "files.read_files_world"],
 } as const;
 
 type Shape = {

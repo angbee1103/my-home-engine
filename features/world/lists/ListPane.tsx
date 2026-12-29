@@ -13,6 +13,7 @@ import { LIST_VIEW as V } from "@/lib/world/limits";
 import { maxOf } from "@/lib/world/lists/kinds";
 import { sumOf, titleOf } from "@/lib/world/lists/sum";
 import { LIST_FLT, type ListAsk, type ListFlt, type ListRow } from "@/lib/world/lists/types";
+import { cfgName, hasCfg } from "@/lib/world/lists/preview";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import gm from "../gm/gm.module.css";
 import { rarOf } from "./rar";
@@ -54,7 +55,7 @@ export function ListPane({ worldId, kind, dr, it, go, back, all }: Props) {
   ];
   const max = maxOf(kind);
   const turn = <T,>(f: (v: T) => void) => (v: T) => (f(v), setPage(1));
-  const cfg = kind === "item" || kind === "madness" ? kind : null;
+  const cfg = hasCfg(kind) ? kind : null;
   const hint = kind === "threshold" ? LT.searchReach : LT.search;
   return (
     <section className={gm.list} aria-label={KIND_NAME[kind]}>
@@ -90,7 +91,7 @@ export function ListPane({ worldId, kind, dr, it, go, back, all }: Props) {
         </Button>
         {cfg ? (
           <Button aria-pressed={it === "cfg"} onClick={() => go("cfg")} data-testid="list-cfg">
-            {LT.cfg[cfg]}
+            {cfgName(cfg)}
           </Button>
         ) : null}
       </div>

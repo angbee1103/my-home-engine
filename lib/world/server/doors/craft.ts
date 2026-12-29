@@ -127,7 +127,7 @@ function plotFace(p: PlotRow, f: FarmDef | undefined, w: WorldKit, names: Readon
   const t = plotNow(p, f, now);
   const H = 3_600_000;
   return {
-    id: p.id, n: f?.n ?? "", stages: f?.stages.map((y) => y.n) ?? [], stage: t.stage, say: f?.stages[Math.min(t.stage, f.stages.length - 1)]?.t ?? "", fac: f?.where === "fac" ? facName(w.kit, f.fac, "시설") : null,
+    id: p.id, n: f?.n ?? "", pic: (f ? f.stages[Math.min(t.stage, f.stages.length - 1)]?.p : null) ?? f?.pic ?? null, stages: f?.stages.map((y) => y.n) ?? [], stage: t.stage, say: f?.stages[Math.min(t.stage, f.stages.length - 1)]?.t ?? "", fac: f?.where === "fac" ? facName(w.kit, f.fac, "시설") : null,
     from: iso(p.from), ends: iso(p.ends), next: iso(now + t.next), ripe: t.ripe, making: t.making,
     care: f?.care ? { n: f.careN || KT.farm.careNo, h: f.careH, b: f.careB, v: f.careV, done: p.care, from: p.careAt === null ? null : iso(p.careAt + f.careH * H), ok: !t.ripe && careWait(p, f, now) === 0 } : null,
     roll: f?.hchk ? { stat: statName(w, f.hs), dc: f.hv, half: f.failY === "half" } : null,

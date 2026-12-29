@@ -269,4 +269,7 @@ export const Y: Line[] = [
   { id: "Y191-uses", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_list_uses", target: "world:목록 관리", via: ["api"], expect: "denied", leak: ["CANARY-BAG", "CANARY-D"], say: "쓰는 곳(진입 · 장소의 이름)과 가진 캐릭터 수는 GM · 공동 GM만", since: "W9-2" },
   { id: "Y192", who: ["member1"], seat: "gm", action: "w_list_save", target: "list:틀린 항목", via: ["api"], expect: "denied", say: "화면을 건너뛰고 보낸 틀린 항목(범위 밖 · 모르는 효과 · 다른 세계의 번호 · 남의 그림 · 끈 시스템) — 저장 0 · 그대로", since: "W9-2" },
   { id: "Y193", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_list_save", target: "list:쓰는 곳이 있는 항목 지우기", via: ["api"], expect: "blocked", say: "캐릭터가 가졌거나 진행하는 것 · 다른 곳에서 쓰는 것은 GM도 못 지워요(숨기기만) — 캐릭터의 것은 그대로", since: "W9-2" },
+  // ── W9-②-나 나머지 목록 · 그림 읽기 규칙 · 탐색 표(D11-W9-2 14장) — 해 보는 일은 tests/db/world-list2.test.ts ──
+  { id: "Y194", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room"], action: "file_url", target: "file:안 만난 것의 그림", via: ["api", "inner"], expect: "notfound", say: "안 만난 적 · 추적자 · MPC, 안 가진 펫과 안 자란 단계, 안 심은 키울 것, 못 짓는 시설, 안 본 엔딩의 그림 주소 = 0 — 카드에 실려 보인 사람 · 가진 사람 · GM 쪽만(귓속말에 실린 그림은 받은 사람만 · 지운 줄은 안 됨)", since: "W9-2b" },
+  { id: "Y195", who: ["guest", "co", "co2", "owner"], seat: ["watcher", "in_room"], action: "w_msgs", target: "room:탐색 표", via: ["api"], expect: "ok", leak: ["CANARY-EX", "CANARY-FOUND-NOT"], say: "탐색 표의 이름 · 줄 · 비율 · 안 나온 것 = 참여자에게 0 — 카드에는 나온 것과 개수만(숨긴 표 · 빈 표는 GM에게만 한 줄)", since: "W9-2b" },
 ];

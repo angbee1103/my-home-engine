@@ -18,7 +18,7 @@ export function listBaseOf(rules0: unknown, o: { skills: number; names: readonly
   const raw = (rules0 && typeof rules0 === "object" ? rules0 : {}) as Raw;
   const names: ListBase["names"] = {};
   for (const r of o.names) {
-    const row: NameRow = [r.id as string, r.name as string, (r.draft === true ? 1 : 0) + (r.hidden === true ? 2 : 0), ...(typeof r.cat === "string" ? ([r.cat] as const) : [])] as unknown as NameRow;
+    const row: NameRow = [r.id as string, r.name as string, (r.draft === true ? 1 : 0) + (r.hidden === true ? 2 : 0) + (r.by_g === true ? 4 : 0), ...(typeof r.cat === "string" ? ([r.cat] as const) : [])] as unknown as NameRow;
     (names[r.kind as ListKind] ??= []).push(row);
   }
   const craft = craftSetOf(raw);
@@ -26,15 +26,15 @@ export function listBaseOf(rules0: unknown, o: { skills: number; names: readonly
   const two = (l: readonly Raw[]) => l.map((r) => ({ id: r.id as string, n: r.name as string }));
   return {
     rules: readRules(raw), lists: readLists(raw.lists), sys: readSys(raw.sys), crit: combatSetOf(raw).crEff, craft: craft.craftHow, grades: craft.craftOn ? [...craft.craftN] : [],
-    names, skills: o.skills, flags: two(o.flags), places: two(o.places), tz: day.tzOn ? [...day.tzN] : [], chars: two(o.chars),
+    names, skills: o.skills, flags: two(o.flags), places: o.places.map((r) => ({ id: r.id as string, n: r.name as string, ...(r.is_area === true ? { k: "a" as const } : r.kind === "camp" ? { k: "c" as const } : r.kind === "danger" ? { k: "d" as const } : {}) })), tz: day.tzOn ? [...day.tzN] : [], chars: two(o.chars),
   };
 }
 export async function loadListBase(tx: Tx, world: string, rules?: unknown): Promise<ListBase> {
   const [p, names, flags, places, chars, sk] = await Promise.all([
     rules === undefined ? (tx`select rules from app.w_world_private where world_id = ${world}` as unknown as Promise<Raw[]>) : Promise.resolve([{ rules }] as Raw[]),
-    tx`select id, kind, name, draft, hidden, case when kind = 'item' then data ->> 'cat' end as cat from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id` as unknown as Promise<Raw[]>,
+    tx`select id, kind, name, draft, hidden, case when kind = 'item' then data ->> 'cat' end as cat, coalesce(kind = 'item' and jsonb_typeof(data -> 'effG') = 'array', false) as by_g from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_flag_defs where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
-    tx`select id, name from app.w_places where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
+    tx`select id, name, kind, is_area from app.w_places where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_characters where world_id = ${world} and owner_id is not null and state in ('ok', 'wait') order by name, id` as unknown as Promise<Raw[]>,
     tx`select count(*)::int as n from app.w_list_items where world_id = ${world} and kind = 'skill'` as unknown as Promise<Raw[]>,
   ]);
@@ -86,11 +86,39 @@ export async function heldOf(tx: Tx, world: string, kind: ListKind, id: string):
       return n(tx`select count(*)::int as n from app.w_char_state where world_id = ${world} and position(${`"${id}"`} in mads::text) > 0` as unknown as Promise<unknown>);
     case "gauge":
       return n(tx`select count(*)::int as n from app.w_char_state where world_id = ${world} and gauges ? ${id}` as unknown as Promise<unknown>);
+    case "recipe":
+      return n(tx`select count(*)::int as n from (select character_id from app.w_recipes where recipe_id = ${id} union select character_id from app.w_crafting where recipe_id = ${id}) x` as unknown as Promise<unknown>);
+    case "gacha":
+      return n(tx`select count(*)::int as n from app.w_gacha_pity where world_id = ${world} and table_id = ${id} and n > 0` as unknown as Promise<unknown>);
+    case "pet":
+      return n(tx`select count(*)::int as n from (select character_id from app.w_pets where pet_id = ${id} union select character_id from app.w_claims where pet and item_id = ${id}) x` as unknown as Promise<unknown>);
+    case "mpc":
+      return n(tx`select count(*)::int as n from app.w_favor where mpc_id = ${id} and n > 0` as unknown as Promise<unknown>);
+    case "quest":
+      return n(tx`select count(*)::int as n from app.w_quests where quest_id = ${id}` as unknown as Promise<unknown>);
+    case "farm":
+      return n(tx`select count(distinct character_id)::int as n from app.w_farm_slots where farm_id = ${id}` as unknown as Promise<unknown>);
+    // 시설은 지어 둔 베이스캠프의 수(승인을 기다리는 부탁도)
+    case "facility":
+      return n(tx`select count(*)::int as n from (select place_id from app.w_facility_levels where facility_id = ${id} union select place_id from app.w_asks where facility_id = ${id}) x` as unknown as Promise<unknown>);
+    case "ending":
+      return n(tx`select count(*)::int as n from app.w_endings where ending_id = ${id}` as unknown as Promise<unknown>);
     default:
       return 0;
   }
 }
+/** 지금 도는 흐름 · 제한시간 · 따라붙은 추적자가 가리키나 — 전투 중인 적이나 열린 뽑기를 지우면 그 흐름이 길을 잃어서(W9-②-나) */
+async function runningOf(tx: Tx, world: string, id: string): Promise<number> {
+  const q = `"${id}"`;
+  const [r] = (await tx`
+    select (select count(*) from app.w_runs where world_id = ${world} and position(${q} in data::text) > 0)::int
+         + (select count(*) from app.w_timers where world_id = ${world} and position(${q} in data::text) > 0)::int
+         + (select count(*) from app.w_room_marks where world_id = ${world} and position(${q} in hunt::text) > 0)::int as n`) as unknown as Raw[];
+  return Number(r?.n ?? 0);
+}
+/** 지우는 것을 막는 진행 — 가진 캐릭터 + 지금 도는 흐름 */
+export const busyOf = async (tx: Tx, world: string, kind: ListKind, id: string): Promise<number> => (await heldOf(tx, world, kind, id)) || (await runningOf(tx, world, id));
 export async function usesOf(tx: Tx, world: string, kind: ListKind, id: string): Promise<ListUses> {
   const refs = await refsOf(tx, world, [id]);
-  return { refs: refs.slice(0, LIST_VIEW.uses).map(({ ref: _r, ...x }) => (void _r, x)), n: refs.length, held: await heldOf(tx, world, kind, id) };
+  return { refs: refs.slice(0, LIST_VIEW.uses).map(({ ref: _r, ...x }) => (void _r, x)), n: refs.length, held: await heldOf(tx, world, kind, id), run: await runningOf(tx, world, id) };
 }

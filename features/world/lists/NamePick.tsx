@@ -9,9 +9,9 @@ import world from "../world.module.css";
 import styles from "./lists.module.css";
 
 type Opt = { id: string; n: string; hidden?: boolean };
-type Props = { label: string; value: string; options: readonly Opt[]; onPick: (id: string) => void; /** 비울 수 있는 칸 */ clear?: boolean; mk?: { kind: ListKind; make: (name: string) => string }; bad?: boolean; testId?: string };
+type Props = { label: string; value: string; options: readonly Opt[]; onPick: (id: string) => void; /** 비울 수 있는 칸 */ clear?: boolean; /** 비웠을 때의 뜻("어디서나" …) */ none?: string; mk?: { kind: ListKind; make: (name: string) => string }; bad?: boolean; testId?: string };
 
-export function NamePick({ label, value, options, onPick, clear, mk, bad, testId }: Props) {
+export function NamePick({ label, value, options, onPick, clear, none, mk, bad, testId }: Props) {
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function NamePick({ label, value, options, onPick, clear, mk, bad, testId
         aria-autocomplete="list"
         aria-invalid={bad || undefined}
         autoComplete="off"
-        placeholder={LT.choose}
+        placeholder={none ?? LT.choose}
         value={q ?? now?.n ?? (value ? LT.lost : "")}
         onFocus={() => setQ("")}
         onBlur={() => {

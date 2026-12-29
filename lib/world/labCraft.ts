@@ -45,7 +45,7 @@ export function labRecipes(x: Ids): { key: LabRecipeKey; name: string; data: Raw
   const I = x.item;
   return [
     { key: "dump", name: "만두 빚기", data: { gm: "world", g0: I("dumpling"), g1: I("dumpling"), g2: I("dumpling"), gN: 2, fail: I("burnt"), mats: [{ i: I("flour"), c: 2 }, { i: I("mush"), c: 1 }], stat: x.look, succ: 8, okT: "김이 모락모락 난다.", ngT: "반죽이 다 터졌다." } },
-    { key: "soup", name: "버섯 수프 끓이기", data: { gm: "own", own: [{ n: "묽음", p: 50, i: I("soup") }, { n: "진함", p: 40, i: I("soup") }, { n: "특별한 맛", p: 10, i: I("dumpling") }], gN: 1, mats: [{ i: I("mush"), c: 2 }], know: "learn", stat: x.look, succ: 6, okT: "보글보글 끓는다.", ngT: "바닥이 다 탔다." } },
+    { key: "soup", name: "버섯 수프 끓이기", data: { gm: "own", own: [{ n: "묽음", p: 50, i: I("soup") }, { n: "진함", p: 40, i: I("soup") }, { n: "특별한 맛", p: 10, i: I("tonic") }], gN: 1, mats: [{ i: I("mush"), c: 2 }], know: "learn", stat: x.look, succ: 6, okT: "보글보글 끓는다.", ngT: "바닥이 다 탔다." } },
     { key: "wrap", name: "붕대 감기", data: { gm: "none", res: I("band"), resN: 1, mats: [{ i: I("cloth"), c: 1 }, { i: I("leaf"), c: 1 }], know: "learn", stat: x.look, succ: 6, okT: "단단하게 감았다.", ngT: "붕대가 풀려 버렸다." } },
     { key: "torch", name: "횃불 묶기", data: { gm: "none", res: I("torch"), resN: 2, mats: [{ i: I("cloth"), c: 1 }], stat: x.stat, succ: 1, okT: "불이 잘 붙겠다.", ngT: "천이 미끄러졌다." } },
     { key: "dry", name: "버섯 말리기", data: { gm: "none", res: I("dry"), resN: 3, mats: [{ i: I("mush"), c: 2 }], stat: x.look, succ: 1, time: "min", mins: 1, okT: "바람이 잘 든다.", ngT: "" } },

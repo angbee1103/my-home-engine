@@ -114,7 +114,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     // 내가 GM인 다른 세계의 문으로 이 세계의 항목을 — 없는 것
     const mine = (await good<{ id: string }>("member1", "w_create", { board: W.board, name: "빈 세계 하나" }, key())).id;
     expect(await good("member1", "w_list_open", mine, I.kit)).toBeNull();
-    expect(await good("member1", "w_list_uses", mine, I.kit)).toEqual({ refs: [], n: 0, held: 0 });
+    expect(await good("member1", "w_list_uses", mine, I.kit)).toEqual({ refs: [], n: 0, held: 0, run: 0 });
     expect((await save("member1", [{ ...(await open(I.kit)), n: "훔친 이름" }], {}, key(), mine)).data).toMatchObject({ saved: false, clash: [{ id: I.kit, now: null }] });
     expect((await row(I.kit))!.name).toBe("CANARY-BAG 구급상자");
   },
@@ -138,7 +138,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await bad(await fresh("item", " "), "빈 이름");
     await bad(await fresh("skill", "주인 없는 스킬", { eff: [eff("hp", 5)] }), "주인 없음");
     await bad({ ...(await open(I.herb)), id: "i-far", rev: 1 }, "다른 세계의 항목");
-    for (const kind of ["handout", "enemy", "없는 종류"]) expect((await save("member1", [{ ...(await fresh("item", "x")), kind }])).ok, kind).toBe(false);
+    for (const kind of ["handout", "없는 종류"]) expect((await save("member1", [{ ...(await fresh("item", "x")), kind }])).ok, kind).toBe(false);
     const g = await fresh("gauge", "배고픔");
     await setRules({ sys: { ...SYS, gauge: false } });
     await bad(g, "끈 시스템");

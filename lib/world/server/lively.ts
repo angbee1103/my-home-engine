@@ -2,7 +2,7 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { faceOf } from "../bag";
 import { statsOf, traitsOf } from "../char";
-import { gaugeFaces, liveDue, liveRows, splitZero, syncPets } from "../engine/lively";
+import { gaugeFaces, liveDue, liveRows, nextNews, splitZero, syncPets } from "../engine/lively";
 import { bars0 } from "../engine/sheet";
 import type { FxRow, GaugeRow, GaugeUse, Kit, PetRow, Sheet } from "../engine/types";
 import type { EffectWorld } from "../engine/valid";
@@ -127,6 +127,18 @@ export async function savePet(tx: Tx, world: string, char: string, was: PetRow |
     values (${p.id}, ${world}, ${char}, ${p.pet}, ${p.name}, ${p.hp}, ${p.grow}, ${p.buff}, ${new Date(p.at)}, ${new Date(p.t)}, ${p.d}, ${p.low}, ${p.note}, ${p.alertT === null ? null : new Date(p.alertT)}, ${p.alertD})
     on conflict (character_id) do update set name = excluded.name, hp = excluded.hp, grow = excluded.grow, buff_to = excluded.buff_to, hung_at = excluded.hung_at, hung_day = excluded.hung_day,
       low = excluded.low, note = excluded.note, alert_at = excluded.alert_at, alert_day = excluded.alert_day`;
+}
+
+/** 목록 관리에서 펫의 배고픔 · 체력을 바꿨어요(W9-②-나) — 그 펫들의 배고픔을 지금부터 다시 세고 다음에 알릴 때를 새로 정해요(그동안 밀린 몫이 한꺼번에 깎이지 않게) */
+export async function replanPets(tx: Tx, world: string, defs: readonly PetDef[], now: Date): Promise<void> {
+  const c = await readClock(tx, world, now);
+  for (const def of defs) {
+    const rows = (await tx`select id, hp, low from app.w_pets where world_id = ${world} and pet_id = ${def.id} and hp > 0 order by character_id for update`) as unknown as Raw[];
+    for (const r of rows) {
+      const n = nextNews({ hp: Math.min(def.hp, Number(r.hp)), low: r.low === true, t: c.flow, d: c.dayN }, def);
+      await tx`update app.w_pets set hung_at = ${new Date(c.flow)}, hung_day = ${c.dayN}, alert_at = ${n.alertT === null ? null : new Date(n.alertT)}, alert_day = ${n.alertD} where id = ${r.id as string}`;
+    }
+  }
 }
 
 /* ── 안 실린 캐릭터의 밀린 몫 ── */

@@ -8,7 +8,7 @@
 
 import { LAB_TIMBER, LAB_TIMBER_COIN, type LabFacKey } from "./labBase";
 import { labLetterEntries, labLetterQuest } from "./labLetter";
-import { LAB_BOND_ITEMS, labBondEntries, labBondQuest, type LabBondItemKey, type LabTableKey } from "./labBond";
+import { LAB_BOND_ITEMS, labBondEntries, labBondQuest, labExploreEntries, type LabBondItemKey, type LabExploreKey, type LabTableKey } from "./labBond";
 import { LAB_LIVE_ITEMS, labLiveEntries, type LabGaugeKey, type LabLiveItemKey, type LabPetKey } from "./labLive";
 import { LAB_CRAFT_ITEMS, LAB_PARCEL, type LabCraftItemKey, type LabRecipeKey } from "./labCraft";
 
@@ -106,8 +106,8 @@ export function labMpcs(x: LabIds): { key: LabMpcKey; name: string; data: Raw }[
         adj: [{ s: "s2", v: -10 }, { s: "s3", v: -20 }],
         likes: [{ i: I("candy"), v: 10 }], hates: [{ i: I("rot"), v: 5 }], other: 1,
         lines: [{ w: "always", t: "어서 와. 필요한 거 있으면 골라 봐." }, { w: "always", t: "요즘은 붕대가 잘 팔려." }, { w: "st:s2", t: "단골 왔네! 오늘은 뭘 줄까?" }, { w: "st:s3", t: "우리 손주 왔구나." }, { w: "tz:1", t: "밤엔 위험하니 일찍 들어가." }],
-        sell: [{ i: I("band"), p: "", k: "inf", n: 1 }, { i: I("candy"), p: "3", k: "n", n: 3 }, { i: I("pill"), p: "", k: "day", n: 2 }, { i: "cat:c1", p: "", k: "inf", n: 1 }],
-        buy: [{ i: I("band"), p: "" }, { i: I("candy"), p: "" }, { i: I("rot"), p: "" }, { i: I("ledger"), p: "5" }],
+        sell: [{ i: I("band"), p: null, k: "inf", n: 1 }, { i: I("candy"), p: 3, k: "n", n: 3 }, { i: I("pill"), p: null, k: "day", n: 2 }, { i: "cat:c1", p: null, k: "inf", n: 1 }],
+        buy: [{ i: I("band"), p: null }, { i: I("candy"), p: null }, { i: I("rot"), p: null }, { i: I("ledger"), p: 5 }],
       },
     },
     {
@@ -116,7 +116,7 @@ export function labMpcs(x: LabIds): { key: LabMpcKey; name: string; data: Raw }[
     },
     {
       key: "night", name: "밤 손님",
-      data: { d: "밤에만 보따리를 푸는 떠돌이 상인.", place: x.place("market"), conds: night, cShop: true, lines: [{ w: "always", t: "밤에만 문을 열지." }], sell: [{ i: I("bar"), p: "8", k: "inf", n: 1 }], buy: [{ i: I("candy"), p: "2" }] },
+      data: { d: "밤에만 보따리를 푸는 떠돌이 상인.", place: x.place("market"), conds: night, cShop: true, lines: [{ w: "always", t: "밤에만 문을 열지." }], sell: [{ i: I("bar"), p: 8, k: "inf", n: 1 }], buy: [{ i: I("candy"), p: 2 }] },
     },
     {
       key: "keeper", name: "벙커 관리인",
@@ -149,7 +149,7 @@ export const LAB_SECRET_COST = 2;
 export const LAB_START: LabPlaceKey = "yard";
 
 /** stat = 그 세계의 첫 주스탯(쉼터의 "머무는 동안 +1") */
-export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string; /** 연습 게이지 · 펫(W7-④) */ gauge?: (k: LabGaugeKey) => string; pet?: (k: LabPetKey) => string; /** 뽑기 표(W7-⑤) */ table?: (k: LabTableKey) => string };
+export type LabIds = { place: (k: LabPlaceKey) => string; flag: (k: LabFlagKey) => string; item: (k: LabItemKey) => string; stat?: string; /** "관찰" 스탯(약초 감별) */ look?: string; /** 연습 MPC(W6-① — 없으면 빈 번호) */ mpc?: (k: LabMpcKey) => string; /** 연습 퀘스트 · 교육(W6-②) */ quest?: (k: LabQuestKey) => string; train?: (k: LabTrainKey) => string; /** 연습 레시피(W7-①) */ recipe?: (k: LabRecipeKey) => string; /** 연습 시설(W7-②) */ fac?: (k: LabFacKey) => string; /** 연습 게이지 · 펫(W7-④) */ gauge?: (k: LabGaugeKey) => string; pet?: (k: LabPetKey) => string; /** 뽑기 표(W7-⑤) */ table?: (k: LabTableKey) => string; /** 탐색 표(W9-②-나) */ explore?: (k: LabExploreKey) => string };
 /** isArea = 지역 줄 · area = 안쪽 장소가 속한 지역(W5-② — 표의 칸 is_area · area_id) */
 export type LabPlace = { key: LabPlaceKey; name: string; kind: "normal" | "camp" | "danger"; data: Raw; isArea?: boolean; area?: LabPlaceKey };
 /** 지역의 들어가는 조건(오염도) — 이 값 이하만 · 방 전원(P25) */
@@ -351,6 +351,7 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     ...labLetterEntries({ item: I, mpc: M, board: "", stat: x.stat ?? "s1", look: x.look ?? x.stat ?? "s1" }, p),
     // ── 펫 · 생존 게이지(W7-④ · D11-W7-4 10장) ──
     // 유대 · 뽑기(W7-⑤)
+    ...labExploreEntries(x.explore ?? (() => "ex1"), p, stat),
     ...labBondEntries({ item: I, table: x.table ?? (() => "gc1"), quest: x.quest?.("pair") ?? "" }, p, stat),
     ...labLiveEntries({ item: I, gauge: x.gauge ?? (() => "gz1"), pet: x.pet ?? (() => "pt1") }, p),
     // ── 장면 10(10 문서 3장 G 16번): 벙커를 떠나는 방식 — 호감도 높음(허락 · 보급품) · 보통(거절 / 몰래 떠나면 거주증을 잃음) · 낮음(추방) ──

@@ -19,6 +19,7 @@ import { SHOP } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { MT, type MpcTab } from "@/lib/world/textMpc";
 import type { MpcDone, MpcView, PlayRoom, PlayView } from "@/lib/world/types";
+import { Face } from "../char/parts";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
 import styles from "./play.module.css";
@@ -71,6 +72,7 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
       ) : (
         <div className={bagCss.mpc} data-k="mpc">
           <div className={bagCss.npl} data-k="npl">
+            {v.pic ? <Face name={v.name} pic={{ file: v.pic }} /> : null}
             <b>{v.name}</b>
             <p data-testid="mpc-line">{line ?? v.lines[0] ?? MT.win.noLine}</p>
           </div>

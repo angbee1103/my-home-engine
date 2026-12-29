@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { amtText, readAmt, readBlocks, readEntry, type Entry } from "@/lib/world/engine/blocks";
+import { explore } from "@/lib/world/engine/explore";
 import { takeItem } from "@/lib/world/engine/happen";
+import { readExplore } from "@/lib/world/explores";
 import { answer, newOut, boardBase, press, settle, voidRun, type BChar, type Board } from "@/lib/world/engine/run";
 import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { methodOf, LISTS_0 } from "@/lib/world/items";
@@ -244,5 +246,60 @@ describe("브금 바꾸기 · 들리는 차례(D6b 14장)", () => {
     expect(bgmPick(d, { world, rooms: { r1: room } }, "r2")).toMatchObject({ url: null, from: "off" });
     expect(bgmPick(designDefault(), { world: null, rooms: {} }, "r1")).toMatchObject({ url: null, from: "none" });
     expect([readBgmNow({ yt: "nope" }), readBgmNow(null), readBgmNow({ list: "PLabcdefghij" })]).toEqual([null, null, { yt: "", list: "PLabcdefghij", title: "", by: "", fade: "slow" }]);
+  });
+});
+
+describe("[얻기 · 탐색 표](W9-②-나 · D11-W9-2 14장)", () => {
+  const RARS = [{ id: "r1", n: "흔함", c: "gray", w: 100 }, { id: "r3", n: "귀함", c: "purple", w: 8 }] as const;
+  const it1 = (id: string, n: string, o: object = {}): ItemDef => item(id, { n, stack: 99, ...o });
+  const THINGS = [it1("a", "사탕"), it1("b", "가죽", { cat: "c3" }), it1("c", "반지", { rar: "r3" }), it1("z", "숨긴 것")];
+  const row = (ref: string, w: number, min = 1, max = min) => ({ kind: ref.startsWith("cat:") ? "cat" : "item", ref: ref.replace("cat:", ""), min, max, w });
+  const kitX = (rolls: number[], data: object, o: object = {}): Kit => ({
+    ...kitOf(rolls), item: (id: string) => THINGS.find((x) => x.id === id), itemsOf: (cat: string) => THINGS.filter((x) => x.cat === cat && x.id !== "z"), hides: (id: string) => id === "z", rars: RARS,
+    explore: (id: string) => (id === "ex1" ? readExplore("ex1", "CANARY 비밀 창고", data) : id === "ex0" ? readExplore("ex0", "숨긴 표", data, true) : undefined), ...o,
+  } as unknown as Kit);
+  const gain = (v: object) => entry([{ id: "g", t: "gain", v: { kind: "explore", name: "ex1", cnt: "1", to: "presser", ...v } }]);
+  const card = (b: Board) => readGive(b.out.lines.find((l) => l.kind === "item")!.card)!;
+
+  it("뽑는 횟수만큼 · 개수는 최소 ~ 최대 · 같은 것은 합쳐서 한 줄 · 카드에는 나온 것만(표 이름 · 비율 0)", () => {
+    const b = boardOf(["a"]);
+    // 1,000,000 가운데 고르기 → 최소 ~ 최대 굴림을 번갈아
+    press(b, kitX([1, 3, 1, 1, 999_999], { rows: [row("a", 9, 1, 3), row("b", 1)] }), gain({ cnt: "3" }), "a");
+    expect(card(b)).toMatchObject({ act: "gain", head: "[얻기] 찾은 것", st: "done", rows: [{ id: "a", t: "사탕 4개 · 가죽 1개" }] });
+    expect(b.sheets.get("a")!.bag.map((x) => [x.item, x.n])).toEqual([["a", 4], ["b", 1]]);
+    expect(JSON.stringify(b.out.lines)).not.toMatch(/CANARY|"w"/);
+  });
+  it("분류 전체 줄은 그 분류의 하나 · 숨긴 것과 없는 것은 안 나와요 · 귀한 것이 더 잘 나오게는 비율 두 배", () => {
+    const odds = (rare: boolean) => { const kit = kitX([], { rows: [] }); const rolled: number[] = []; const got = explore([row("a", 90), row("c", 10), row("z", 500), row("없음", 500)] as never, 1, rare, { ...kit, roll: (_n: number, m: number) => { rolled.push(m); return 900_000; } } as Kit); return got![0]!.it.n; };
+    expect([odds(false), odds(true)], "10% → 18.2%라서 90% 자리가 귀한 것으로").toEqual(["사탕", "반지"]);
+    const b = boardOf(["a"]);
+    press(b, kitX([1, 1], { rows: [row("cat:c3", 1, 2)] }), gain({}), "a");
+    expect(card(b).rows[0]!.t).toBe("가죽 2개");
+  });
+  it("시간대별 표 — 방의 지금 시간대 것 · 비운 시간대와 시간대를 끈 세계는 기본 표", () => {
+    const data = { byTz: true, rows: [row("a", 1)], rowsT: [[], [row("b", 1)]] };
+    const at = (tz: number, tzOn = true) => { const b = { ...boardOf(["a"]), tz, dayRules: { ...boardOf(["a"]).dayRules, tzOn, tzN: ["낮", "밤"] } } as Board; press(b, kitX([1], data), gain({}), "a"); return card(b).rows[0]!.t; };
+    expect([at(0), at(1), at(1, false)]).toEqual(["사탕 1개", "가죽 1개", "사탕 1개"]);
+  });
+  it("받는 사람마다 따로 · 없는 표 · 숨긴 표 · 나올 것이 없는 표는 GM에게만 한 줄", () => {
+    const b = boardOf(["a", "b"]);
+    press(b, kitX([1, 999_999], { rows: [row("a", 1), row("b", 1)] }), gain({ to: "room" }), "a");
+    expect(card(b).rows.map((r) => [r.id, r.t])).toEqual([["a", "사탕 1개"], ["b", "가죽 1개"]]);
+    for (const [v, data, say] of [[{ name: "ghost" }, {}, "없는 탐색 표"], [{ name: "ex0" }, { rows: [row("a", 1)] }, "없는 탐색 표"], [{}, { rows: [row("z", 1)] }, "나올 것이 없어"]] as const) {
+      const x = boardOf(["a"]);
+      press(x, kitX([1], data), gain(v), "a");
+      expect(x.out.lines.filter((l) => l.kind === "item").length).toBe(0);
+      expect(x.out.lines.filter((l) => l.scope === "gm" && l.text.includes(say)).length, say).toBe(1);
+      expect(JSON.stringify(x.out.lines.filter((l) => l.scope !== "gm"))).not.toContain("CANARY");
+    }
+  });
+  it("방에서 정한 사람 — 기다리는 카드의 머리에도 표 이름이 없어요 · 가방이 가득하면 받을 것으로(본인에게만 한 줄)", () => {
+    const b = boardOf(["a", "b"]);
+    press(b, kitX([1], { rows: [row("a", 1)] }), gain({ to: "picked" }), "a");
+    expect(card(b)).toMatchObject({ st: "wait", head: "[얻기] 찾은 것" });
+    const full = boardOf(["a"]);
+    const kit = kitX([1], { rows: [row("a", 1, 5)] });
+    press(full, { ...kit, rules: { ...kit.rules, bag: 1 } }, gain({}), "a");
+    expect(full.sheets.get("a")!.bag.length).toBeLessThanOrEqual(1);
   });
 });

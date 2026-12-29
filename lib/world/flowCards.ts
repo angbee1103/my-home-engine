@@ -50,7 +50,7 @@ export type TimerCard = {
   st: "run" | "stop" | "end" | "void";
 };
 /** 엔딩 카드 — card = 목록 관리 › 엔딩의 카드 글 · extra = 이 장면에서 덧붙인 글 */
-export type EndingCard = { v: 1; t: "ending"; name: string; card: string; extra: string; to: "room" | "presser" | "world"; who: Who[] };
+export type EndingCard = { v: 1; t: "ending"; name: string; /** 카드 그림(W9-②-나 — 옛 카드에는 없음) */ pic: string | null; card: string; extra: string; to: "room" | "presser" | "world"; who: Who[] };
 /** 일차 띠 — day = 새 일차(화면이 세계 설정의 표기로 그려요) */
 export type DayCard = { v: 1; t: "day"; day: number };
 /** 잠깐 멈춤 — 다음 줄을 sec초 뒤에 보여 줘요(dots = 그동안 "…") · 다 지나면 아무것도 안 그려요 */
@@ -142,7 +142,7 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
         st: one(c.st, ["run", "stop", "end", "void"] as const, "void"),
       };
     case "ending":
-      return { v: 1, t: "ending", name: str(c.name, 40), card: str(c.card, 2000), extra: str(c.extra, 2000), to: one(c.to, ["room", "presser", "world"] as const, "room"), who: whos(c.who) };
+      return { v: 1, t: "ending", name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, card: str(c.card, 2000), extra: str(c.extra, 2000), to: one(c.to, ["room", "presser", "world"] as const, "room"), who: whos(c.who) };
     case "day":
       return { v: 1, t: "day", day: Math.max(1, Math.floor(num(c.day, 1))) };
     case "pause":

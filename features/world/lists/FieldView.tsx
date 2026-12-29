@@ -1,12 +1,11 @@
 "use client";
 /** 목록 항목의 칸 하나를 그려요 — 칸의 종류는 lib/world/lists/spec.ts, 목록마다의 칸은 kinds.ts */
 import { useState } from "react";
-import { Button } from "@/components/common/Button";
 import type { FxPick } from "@/lib/world/engine/effDraft";
 import { EFFECT, HAPPEN } from "@/lib/world/limits";
 import type { ListKind } from "@/lib/world/keys";
-import { at, put, type Col, type Field, type ListCtx, type Raw } from "@/lib/world/lists/spec";
-import { options } from "@/lib/world/lists/check";
+import { at, labelOf, put, type Field, type ListCtx, type Raw } from "@/lib/world/lists/spec";
+import { byName, options } from "@/lib/world/lists/check";
 import { effectSay } from "@/lib/world/lists/sum";
 import { LT } from "@/lib/world/textList";
 import { ACT_NAME } from "@/lib/world/textTime";
@@ -15,7 +14,10 @@ import { EffectList } from "../fx/EffectList";
 import { PickBox, TextNum } from "../fx/EffectLine";
 import { PicField, Segs, Step } from "../set/parts";
 import world from "../world.module.css";
+import { CondField } from "./CondField";
 import { NamePick } from "./NamePick";
+import { PartsField } from "./PartsField";
+import { RowsField, mkOf } from "./RowsField";
 import styles from "./lists.module.css";
 
 export type Make = (kind: ListKind, name: string, d?: Raw) => string;
@@ -25,7 +27,7 @@ type Props = { f: Field; d: Raw; c: ListCtx; id: string; kind: ListKind; fresh: 
 export function fxPickOf(c: ListCtx, make?: Make): FxPick {
   const of = (k: ListKind) => [...c.names[k]].filter(([, x]) => !x.hidden).map(([id, x]) => ({ id, n: x.n }));
   return { rules: c.rules, w: c.fx, of: { ail: of("ailment"), gauge: c.sys.gauge ? of("gauge") : [], recipe: c.sys.craft ? of("recipe") : [], pet: c.sys.pet ? of("pet") : [], mpc: of("mpc"), flag: c.flags, place: c.places }, tz: c.tz,
-    ...(make ? { make: { ...(c.sys.ailment ? { ail: (n: string) => make("ailment", n) } : {}), ...(c.sys.gauge ? { gauge: (n: string) => make("gauge", n) } : {}) } } : {}),
+    ...(make ? { make: { ...(c.sys.ailment ? { ail: (n: string) => make("ailment", n) } : {}), ...(c.sys.gauge ? { gauge: (n: string) => make("gauge", n) } : {}), ...(c.sys.craft ? { recipe: (n: string) => make("recipe", n) } : {}), ...(c.sys.pet ? { pet: (n: string) => make("pet", n) } : {}), mpc: (n: string) => make("mpc", n) } } : {}),
   };
 }
 const unit = (u: string | undefined, c: ListCtx) => (u === "coin" ? c.lists.coin : (u ?? ""));
@@ -38,51 +40,53 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
   const v = at(d, f.k);
   const to = (x: unknown) => set(put(d, f.k, x));
   const tid = `lf-${f.k}`;
+  const l = labelOf(f, c, d);
   const body = (() => {
     switch (f.t) {
       case "txt": case "area":
-        return <CountField label={f.l} value={typeof v === "string" ? v : ""} max={f.max} onChange={to} rows={f.t === "area" ? 3 : undefined} placeholder={f.ph} hint={f.hint} err={err} testId={tid} />;
+        return <CountField label={l} value={typeof v === "string" ? v : ""} max={f.max} onChange={to} rows={f.t === "area" ? 3 : undefined} placeholder={f.ph} hint={f.hint} err={err} testId={tid} />;
       case "num":
         return f.opt ? (
           <div className={styles.opt}>
-            <TextNum label={`${f.l}${f.u ? ` (${unit(f.u, c)})` : ""}`} value={v === null || v === undefined ? "" : String(v)} max={String(f.max).length} onChange={(x) => to(x === "" ? null : Math.min(f.max, Number(x)))} testId={tid} />
+            <TextNum label={`${l}${f.u ? ` (${unit(f.u, c)})` : ""}`} value={v === null || v === undefined ? "" : String(v)} max={String(f.max).length} onChange={(x) => to(x === "" ? null : Math.min(f.max, Number(x)))} testId={tid} />
           </div>
         ) : (
-          <Step label={f.l} value={typeof v === "number" ? v : (f.d ?? f.min)} min={f.min} max={f.max} unit={unit(f.u, c)} onChange={to} testId={tid} />
+          <Step label={l} value={typeof v === "number" ? v : (f.d ?? f.min)} min={f.min} max={f.max} unit={unit(f.u, c)} onChange={to} testId={tid} />
         );
       case "seg":
         return (
           <div>
-            <p className={styles.lab}>{f.l}</p>
-            <Segs label={f.l} items={f.opts} value={String(v)} onPick={to} testId={tid} />
+            <p className={styles.lab}>{l}</p>
+            <Segs label={l} items={f.opts} value={String(v)} onPick={to} testId={tid} />
           </div>
         );
       case "tgl": {
         const off = f.off?.(d, c) ?? "";
         const on = off ? f.k === "noSell" : v === true;
         const yes = f.k === "give";
+        const sub = typeof f.sub === "function" ? f.sub(d, c) : f.sub;
         return (
           <div>
-            <p className={styles.lab}>{f.l}</p>
-            <Segs label={f.l} items={[["1", yes ? LT.yes : LT.on], ["0", yes ? LT.no : LT.off]]} value={on ? "1" : "0"} off={() => !!off} onPick={(x) => to(x === "1")} testId={tid} />
-            {off || f.sub ? <p className={world.small}>{off || f.sub}</p> : null}
+            <p className={styles.lab}>{l}</p>
+            <Segs label={l} items={[["1", yes ? LT.yes : LT.on], ["0", yes ? LT.no : LT.off]]} value={on ? "1" : "0"} off={() => !!off} onPick={(x) => (x === "1") !== on && set({ ...put(d, f.k, x === "1"), ...(x === "1" ? f.fill?.(d, c) : undefined) })} testId={tid} />
+            {off || sub ? <p className={world.small}>{off || sub}</p> : null}
           </div>
         );
       }
       case "dd": {
-        const list = options(f.src, c);
-        if (f.src === "items" || f.src === "items+" || f.src === "ammo")
+        const list = options(f.src, c, d);
+        if (byName(f.src))
           return (
             <div>
-              <p className={styles.lab}>{f.l}</p>
-              <NamePick label={f.l} value={String(v ?? "")} options={list} onPick={to} clear={!f.need} bad={!!err} mk={{ kind: "item", make: (n) => make("item", n) }} testId={tid} />
+              <p className={styles.lab}>{l}</p>
+              <NamePick label={l} value={String(v ?? "")} options={list} onPick={to} clear={!f.need} none={f.none} bad={!!err} mk={mkOf(f.src, c, make)} testId={tid} />
             </div>
           );
         const now = String(v ?? "");
         return (
           <div className={styles.one}>
             {/* 스킬의 주인은 만들 때 한 번만 */}
-            <PickBox label={f.l} value={now} onChange={to} testId={tid} off={kind === "skill" && f.k === "owner" && !fresh}>
+            <PickBox label={l} value={now} onChange={to} testId={tid} off={kind === "skill" && f.k === "owner" && !fresh}>
               {f.none !== undefined || !now ? <option value="">{f.none ?? LT.choose}</option> : null}
               {now && !list.some((o) => o.id === now) ? <option value={now}>{LT.lost}</option> : null}
               {list.map((o) => (
@@ -97,11 +101,12 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
       case "ids": {
         const list = options(f.src, c);
         const on = Array.isArray(v) ? (v as string[]) : [];
-        const ammo = c.lists.cats.find((x) => x.m === "ammo");
+        // 탄환 분류가 없는 세계 · 장소가 없는 세계에는 고를 것이 없어요
+        const can = f.src === "ammo" ? c.lists.cats.some((x) => x.m === "ammo") : list.length > 0;
         const left = list.filter((o) => !on.includes(o.id));
         return (
           <div data-testid={tid}>
-            <p className={styles.lab}>{f.l}</p>
+            <p className={styles.lab}>{l}</p>
             <ul className={styles.chips}>
               {on.map((x) => {
                 const n = list.find((o) => o.id === x)?.n ?? LT.lost;
@@ -115,16 +120,20 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
                 );
               })}
             </ul>
-            {ammo ? on.length < f.max ? <NamePick label={f.l} value="" options={left} onPick={(x) => x && to([...on, x])} mk={{ kind: "item", make: (n) => make("item", n, { cat: ammo.id }) }} /> : null : <p className={world.small}>{f.none}</p>}
+            {can ? on.length < f.max ? <NamePick label={l} value="" options={left} onPick={(x) => x && to([...on, x])} mk={mkOf(f.src, c, make)} testId={`${tid}-pick`} /> : null : <p className={world.small}>{f.none}</p>}
           </div>
         );
       }
       case "amt":
-        return <AmtField label={f.l} hint={f.hint} v={v} set={to} testId={tid} />;
+        return <AmtField label={l} hint={f.hint} v={v} set={to} testId={tid} />;
       case "pic":
-        return <PicField label={f.l} empty={LT.noPic} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: f.l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />;
+        return <PicField label={l} empty={LT.noPic} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />;
       case "rows":
-        return <RowsField f={f} v={v} c={c} set={to} make={make} testId={tid} />;
+        return <RowsField f={f} v={v} d={d} c={c} id={id} kind={kind} set={to} make={make} testId={tid} />;
+      case "parts":
+        return <PartsField label={l} v={v} set={to} testId={tid} />;
+      case "conds":
+        return <CondField label={l} list={v} max={f.max} char={f.char} c={c} set={to} make={make} testId={tid} />;
       case "eff":
         return <EffField f={f} d={d} c={c} id={id} kind={kind} set={set} make={make} testId={tid} />;
     }
@@ -158,36 +167,6 @@ function EffField({ f, d, c, id, kind, set, make, testId }: { f: Extract<Field, 
         </div>
       ) : null}
       <EffectList label={f.l} list={list} set={put1} ctx={f.ctx(d, c)} when={f.when?.(d)} self={id} max={f.max} p={fxPickOf(c, make)} say={(e) => effectSay(e, c, kind === "coop_skill")} coop={kind === "coop_skill"} testId={testId} />
-    </div>
-  );
-}
-
-function RowsField({ f, v, c, set, make, testId }: { f: Extract<Field, { t: "rows" }>; v: unknown; c: ListCtx; set: (x: unknown) => void; make: Make; testId: string }) {
-  const rows = Array.isArray(v) ? (v as Raw[]) : [];
-  const cell = (col: Col, r: Raw, i: number) =>
-    col.t === "dd" ? (
-      <NamePick key={col.k} label={`${col.l} ${i + 1}`} value={String(r[col.k] ?? "")} options={options(col.src, c)} onPick={(x) => set(rows.map((y, j) => (j === i ? { ...y, [col.k]: x } : y)))} mk={{ kind: "item", make: (n) => make("item", n) }} />
-    ) : (
-      <Step key={col.k} label={col.l} value={typeof r[col.k] === "number" ? (r[col.k] as number) : col.d} min={col.min} max={col.max} unit="" onChange={(x) => set(rows.map((y, j) => (j === i ? { ...y, [col.k]: x } : y)))} />
-    );
-  return (
-    <div data-testid={testId}>
-      <p className={styles.lab}>{f.l}</p>
-      <ul className={styles.rows}>
-        {rows.map((r, i) => (
-          <li key={i}>
-            {f.cols.map((col) => cell(col, r, i))}
-            <Button aria-label={LT.rowDel(f.l, i + 1)} onClick={() => set(rows.filter((_, j) => j !== i))}>
-              {LT.eff.del}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {rows.length < f.max ? (
-        <Button onClick={() => set([...rows, Object.fromEntries(f.cols.map((col) => [col.k, col.t === "num" ? col.d : ""]))])} data-testid={`${testId}-add`}>
-          {f.add}
-        </Button>
-      ) : null}
     </div>
   );
 }

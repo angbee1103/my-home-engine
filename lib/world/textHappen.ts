@@ -22,6 +22,12 @@ export const HT = {
     noAct: "구경 중 — 선택 불가",
     head: { gain: "얻기", lose: "잃기", fx: "효과", quest: "퀘스트", letter: "편지", draw: "뽑기" } as const,
   },
+  /* [얻기 · 탐색 표](W9-②-나) — 표의 이름은 GM에게만 */
+  explore: {
+    head: "찾은 것", none: "없음", one: (n: string, c: number) => `${n} ${c.toLocaleString("ko-KR")}개`, list: (l: readonly string[], more: number) => (more > 0 ? `${l.join(" · ")} 외 ${more.toLocaleString("ko-KR")}가지` : l.join(" · ")),
+    line: (who: string, t: string) => (t === "없음" ? `${who} — 찾은 것 없음` : `${who} — ${t} 획득`), kept: (who: string, n: string, c: number) => `${who} — 가방 가득 참, ${n} ${c.toLocaleString("ko-KR")}개 받을 것에 보관`,
+    gone: "목록에 없는 탐색 표 — 건너뜀", empty: (n: string) => `탐색 표 "${n}" — 나올 것이 없어 건너뜀`,
+  },
   /* 세계 설정 › 디자인 › 브금(시안 11-1 · 21 문서 3장) */
   set: {
     on: "세계 브금 깔기",

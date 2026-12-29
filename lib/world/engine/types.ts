@@ -12,6 +12,7 @@ import type { PairSet } from "../pairs";
 import type { SparSet } from "../spars";
 import type { BondSet, BondStage } from "../bonds";
 import type { CoopDef, SkillDef } from "../skills";
+import type { ExploreDef } from "../explores";
 import type { GachaDef } from "../gacha";
 import type { RarDef } from "../items";
 import type { EnemyDef } from "../enemies";
@@ -246,6 +247,8 @@ export type Kit = {
   skillFx?: ReadonlyMap<string, readonly FxRow[]>;
   /** 뽑기 표(W7-⑤ — 실은 것만) · 분류의 아이템(숨긴 것 빼고 · 실은 분류만) · 숨긴 아이템인가 · 희귀도(낮은 것부터) · 분류의 이름 */
   gacha?: (id: string) => GachaDef | undefined;
+  /** 탐색 표(W9-②-나 — 실은 것만 · 블록 [얻기 · 탐색 표]가 가리키는 것) */
+  explore?: (id: string) => ExploreDef | undefined;
   itemsOf?: (cat: string) => readonly ItemDef[];
   hides?: (item: string) => boolean;
   rars?: readonly RarDef[];

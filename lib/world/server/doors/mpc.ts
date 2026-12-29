@@ -133,7 +133,7 @@ function viewOf(m: MpcDef, x: Loaded2, items: readonly ItemDef[], st: Stock, day
   const quests = q.ids.flatMap((id) => kit.quest?.(id) ?? []);
   const boards = q.boards;
   return {
-    id: m.id, name: m.n, d: m.d,
+    id: m.id, name: m.n, d: m.d, pic: m.pic,
     lines: linesNow(m, n, tz, kit.loveW),
     tabs, coin: x.l.w.lists.coin, chars: mine,
     me: s

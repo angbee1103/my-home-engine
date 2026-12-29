@@ -151,7 +151,7 @@ export const TRADE = { want: 40, wait: 5, count: { min: 1, max: 999 } } as const
 /** 목록 한도 — big = 아이템 · 레시피 · 탐색 표 / small = 나머지 */
 export const LIST_MAX = { big: 2000, small: 1000 } as const;
 /** 목록 관리 화면(W9-② · 09-3) — pc · mobile = 한 쪽의 줄 · perMax = 문이 내주는 끝 · save = 한 번에 저장하는 항목 · pick = 고르는 칸이 보여 주는 이름 · load = 한 번에 여는 항목 · note = 최근 고친 것에 적는 이름 수 · uses = 보여 주는 쓰는 곳 · q = 찾는 글자 수 · wait = 적기를 멈추고 찾기까지(ms) */
-export const LIST_VIEW = { pc: 8, mobile: 6, perMax: 20, save: 200, pick: 8, load: 50, note: 30, uses: 100, q: 40, wait: 300 } as const;
+export const LIST_VIEW = { pc: 8, mobile: 6, perMax: 20, /** 고치는 칸 속 줄의 한 쪽 */ rows: 10, save: 200, pick: 8, load: 50, note: 30, uses: 100, q: 40, wait: 300 } as const;
 /**
  * 아이템 한 개의 칸(시안 11-3 › 아이템)
  * - left = 처음 남은 횟수 · stack = 한 칸에 겹치기 · price = 가격 · effects = 효과 줄 수 · cats · rars = 분류 · 희귀도의 수 · weight = 뽑기 가중치 · coin = 화폐 이름
@@ -206,7 +206,7 @@ export const FLOW = {
   timer: { n: { min: 1, max: 9999 }, label: 30, warnSec: 120, warnSecShort: 10 },
   time: { msg: 120, dayMax: 99_999 },
   pause: { min: 1, max: 60 },
-  ending: { body: 2000, card: 2000 },
+  ending: { body: 2000, card: 2000, /** 목록 관리에서 적는 이름 · 카드 글(시안 11-3) */ name: 16, text: 300 },
   dayOwn: 12,
 } as const;
 /** 세계 브금 · [브금 바꾸기]의 "천천히"(밀리초 — D6b 14장 `BGM_FADE` · 시안 "천천히 (2초)") */
@@ -318,7 +318,7 @@ export const CRAFT = {
  * - slots = 효과까지 더한 작물 칸의 안전 끝 · most = 한 번에 거두는 한 가지의 안전 끝 · fast = "성장 시간 줄이기"의 끝(%) · per = 키우기창의 한 쪽
  */
 export const FARM = {
-  name: 12, stages: 6, stageN: 8, stageH: { min: 0.5, max: 168 }, stageT: 40, careN: 8, careH: { min: 1, max: 48 }, careV: { min: 1, max: 20 }, hv: { min: 1, max: 100 },
+  name: 12, stages: 6, stageN: 8, stageH: { min: 0.5, max: 168 }, stageStep: 0.5, stageT: 40, careN: 8, careH: { min: 1, max: 48 }, careV: { min: 1, max: 20 }, hv: { min: 1, max: 100 },
   yield: 6, amt: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, regN: { min: 1, max: 20 }, prodH: { min: 1, max: 168 }, crop: { min: 1, max: 20 }, ani: { min: 0, max: 10 }, crop0: 3, ani0: 2,
   slots: 40, most: 999, fast: 90, per: 4,
 } as const;
@@ -390,6 +390,9 @@ export const GACHA = {
   name: 20, rows: 40, c: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, costN: { min: 1, max: 99_999 }, costIN: { min: 1, max: 20 }, ceilN: { min: 2, max: 300 }, per: 10, merge: 10, parts: 1_000_000,
 } as const;
 
+/** 탐색 표(W9-②-나 · 시안 `KD.ex`) — name = 이름 · rows = 나오는 것 줄 · n = 한 번에 나오는 개수 · w = 비율 · tz = 시간대마다의 표 수(시간대의 끝과 같게) · many = 한 번에 뽑는 횟수의 끝(안전 끝) · say = 카드 한 줄에 적는 물건의 가짓수(넘으면 "외 N가지") */
+export const EXPLORE = { name: 20, rows: 30, n: { min: 1, max: 99 }, w: { min: 1, max: 1000 }, tz: 6, many: 99, say: 6 } as const;
+
 /* ── 상태이상 · 부활(W8-①-나 · 기획서 11장 · 시안 World-Mgr `KD.ai` · World-Set `bars` · `revive` · D11-W8-1b) ── */
 
 /**
@@ -410,7 +413,7 @@ export const REVIVE = { hp: { min: 1, max: 100 }, hp0: 50, regen: { min: 5, max:
  * foes = 한 전투에 나오는 적의 끝 · hits = 한 사람이 한 라운드에 맞는 끝 · turn = 턴 제한시간(분) · warnSec = 끝나기 전 알림 · pct = 크리티컬 확률 · wake = 깨어날 때 체력 · multi = 한 라운드에 때리는 끝(연속 공격) · drops = 드롭 줄 · dropN · dropCoin · dropPct = 개수 · 화폐 · 확률 · rewB = 보상 유대 · am = 총 하나에 맞는 탄환 가지 수
  */
 export const BATTLE = {
-  name: 20, hp: { min: 1, max: 99_999 }, hp0: 20, atkN: { min: 1, max: 5 }, text: 80, lines: 8, eff: 4, weak: 6, weakM: { min: 1, max: 10 }, foes: 20, hits: 3,
+  name: 20, hp: { min: 1, max: 99_999 }, hp0: 20, atkN: { min: 1, max: 5 }, text: 80, lines: 8, eff: 4, weak: 6, weakM: { min: 1, max: 10 }, /** 약점으로 적을 수 있는 가장 작은 배수 · 처음 값 · 눈금 */ weakLow: 1.1, weak0: 1.5, weakStep: 0.1, foes: 20, hits: 3,
   turn: { min: 1, max: 60 }, turn0: 10, warnSec: 120, pct: { min: 1, max: 50 }, pct0: 10, wake: { min: 1, max: 100 }, wake0: 10, am: 6, multi: 5, taken: 1_000_000,
   drops: 10, dropN: { min: 1, max: 99 }, dropCoin: { min: 1, max: 99_999 }, dropPct: { min: 1, max: 100 }, rewB: { min: 0, max: 100 },
 } as const;

@@ -112,8 +112,11 @@ test("드롭: 이기면 결과 카드에 사람마다 한 줄 · 가방에 들�
   // 맨손으로 끝날 때까지(주사위는 진짜 — 라운드 수는 그때그때)
   for (let i = 1; i <= 12; i++) {
     for (const p of [m.page, c.page]) await act(p).getByTestId("battle-send").click();
-    await expect.poll(async () => (await cards(m.page).count()) > i || (await act(m.page).count()) === 0, { timeout: 20_000 }).toBe(true);
-    if ((await act(m.page).count()) === 0) break;
+    // 라운드가 넘어가는 사이에는 단추가 잠깐 없어요 — 끝난 것은 결과 줄(획득)로만 봐요
+    const over = async () => /획득/.test((await cards(m.page).last().textContent()) ?? "");
+    await expect.poll(async () => (await over()) || ((await cards(m.page).count()) > i && (await act(m.page).count()) > 0), { timeout: 20_000 }).toBe(true);
+    if (await over()) break;
+    await expect(act(c.page)).toBeVisible();
   }
   for (const p of [m.page, c.page]) {
     await expect(cards(p).last()).toContainText(/이슬 — .*압박 붕대 ×[12].* 획득/);

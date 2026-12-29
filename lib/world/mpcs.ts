@@ -22,7 +22,7 @@ export type MpcSell = { i: string; p: number | null; k: StockKind; n: number };
 export type MpcBuy = { i: string; p: number | null };
 export type MpcDef = {
   id: string; n: string; d: string;
-  pm: (typeof MPC_PIC)[number]; faces: { n: string }[];
+  pm: (typeof MPC_PIC)[number]; /** 기본 그림(그림을 "없음"으로 두면 null) · 표정마다의 그림(비면 기본 그림) */ pic: string | null; faces: { n: string; p: string | null }[];
   /** 있는 곳(장소 번호 · 빈 글 = 어디서나 — D11-W6-1 6장 2번) · 나타나는 조건(모두 맞아야) */
   place: string; conds: Cond[];
   cTalk: true; cShop: boolean; cGift: boolean; cEdu: boolean; cQuest: boolean;
@@ -42,6 +42,7 @@ const int = (x: unknown, lo: number, hi: number, d: number): number => {
 };
 /** 가격 칸 — 비우면 null(아이템의 기본 가격 · 시안 `opt`) */
 const price = (x: unknown): number | null => (x === null || x === undefined || x === "" ? null : int(x, MPC.price.min, MPC.price.max, -1) < 0 ? null : int(x, MPC.price.min, MPC.price.max, 0));
+const file = (x: unknown): string | null => (typeof x === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(x) ? x : null);
 const text = (x: unknown, max: number): string => (typeof x === "string" ? (lineText(x, max) ?? lineText(x.slice(0, max), max) ?? "") : "");
 
 /** 저장된 MPC 하나를 읽어요(목록 줄의 번호 · 이름 + data) */
@@ -56,7 +57,7 @@ export function readMpc(id: string, name: string, raw: unknown): MpcDef {
   const pm = (MPC_PIC as readonly unknown[]).includes(d.pm) ? (d.pm as MpcDef["pm"]) : "none";
   return {
     id, n: text(name, MPC.name), d: typeof d.d === "string" ? d.d.slice(0, MPC.desc) : "",
-    pm, faces: pm === "many" ? rows(d.faces, MPC.faces).map((f) => ({ n: text(f.n, MPC.faceName) })).filter((f) => f.n) : [],
+    pm, pic: pm === "none" ? null : file(d.pic), faces: pm === "many" ? rows(d.faces, MPC.faces).map((f) => ({ n: text(f.n, MPC.faceName), p: file(f.p) })).filter((f) => f.n) : [],
     place: typeof d.place === "string" && ID.test(d.place) ? d.place : "",
     conds: readConds(d.conds, MPC.conds).filter((c) => !CHAR_CONDS.includes(c.what)),
     cTalk: true, cShop: d.cShop === true, cGift: d.cGift === true, cEdu: d.cEdu === true, cQuest: d.cQuest === true,
@@ -77,3 +78,5 @@ export function readMpc(id: string, name: string, raw: unknown): MpcDef {
     adj: rows(d.adj, MPC.stages).flatMap((a) => (typeof a.s === "string" && stageIds.has(a.s) ? [{ s: a.s, v: int(a.v, MPC.adj.min, MPC.adj.max, 0) }] : [])),
   };
 }
+/** 말할 때의 그림 — 고른 표정(이름으로) · 없거나 비었으면 기본 그림 */
+export const facePic = (m: Pick<MpcDef, "pic" | "faces">, face: string): string | null => (face ? m.faces.find((f) => f.n === face)?.p : null) ?? m.pic;

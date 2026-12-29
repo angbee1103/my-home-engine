@@ -521,6 +521,30 @@
   min-width: 0;
 }
 
+/* 말하는 사람의 그림(MPC) */
+.say > .sayPic {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+}
+
+/* 탐색 표 "한 번 뽑아 보기" */
+.sim {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sim > p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
 .say b {
   font-size: 12.5px;
 }

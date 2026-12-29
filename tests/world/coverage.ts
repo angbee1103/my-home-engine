@@ -254,6 +254,20 @@ export const FX_PARTS: readonly { part: string; bundle: string; key: "one" | "ne
 ];
 
 /**
+ * W9-②-나([얻기 · 탐색 표] — D11-W9-2 14장)의 연습실 몫 — 장소 연습실의 진입 둘(lib/world/labBond.ts의 labExploreEntries)
+ */
+export const EXPLORE_PARTS: readonly { part: string; bundle: string; key: "item" | "cat" | "range" | "tz" | "many" | "dice" | "rare" | "byRoll" }[] = [
+  { part: "탐색 표 — 아이템 줄", bundle: "W9-2b", key: "item" },
+  { part: "탐색 표 — 분류 전체 줄", bundle: "W9-2b", key: "cat" },
+  { part: "탐색 표 — 최소 ~ 최대", bundle: "W9-2b", key: "range" },
+  { part: "탐색 표 — 시간대별 표", bundle: "W9-2b", key: "tz" },
+  { part: "[얻기] — 여러 번 뽑기", bundle: "W9-2b", key: "many" },
+  { part: "[얻기] — 뽑는 횟수를 주사위로", bundle: "W9-2b", key: "dice" },
+  { part: "[얻기] — 희귀한 것이 더 잘 나오게", bundle: "W9-2b", key: "rare" },
+  { part: "[얻기] — 판정의 갈래마다 다르게", bundle: "W9-2b", key: "byRoll" },
+];
+
+/**
  * W8-①-가(회복 · 전투 뼈대 · 총과 탄환 — D11-W8-1)의 연습실 몫 — 블록 연습실(lib/world/labBattle.ts)에 하나씩 있어야 해요
  */
 export const BATTLE_PARTS: readonly { part: string; bundle: string; key: "gun" | "ammo2" | "wrong" | "dice" | "flat" | "weapon" | "item" | "win" | "lose" | "flee" | "noLose" | "many" | "roll" | "intro" | "weak" | "twice" | "hitE" | "meetE" | "spE" | "say" }[] = [

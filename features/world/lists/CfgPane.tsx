@@ -1,10 +1,12 @@
 "use client";
-/** 목록 설정 — 아이템의 분류 · 희귀도 / 광기 표를 뽑는 때(시안 11-3 `cfg`). 세계 설정과 같은 규칙 묶음에 저장돼요 */
+/** 목록 설정 — 아이템의 분류 · 희귀도 / 광기 표를 뽑는 때 / 퀘스트의 게시판 / 유대 설정(시안 11-3 `cfg`). 세계 설정과 같은 규칙 묶음에 저장돼요 */
 import { Button } from "@/components/common/Button";
-import type { CatDef, RarDef } from "@/lib/world/items";
+import type { BoardDef, CatDef, RarDef } from "@/lib/world/items";
 import { METHODS, RAR_COLORS, type Method, type RarColor } from "@/lib/world/keys";
-import { ITEM_LIMITS as I, MAD } from "@/lib/world/limits";
+import { BOARDS, BOND, ITEM_LIMITS as I, MAD } from "@/lib/world/limits";
 import { MAD_WHEN, type MadSet } from "@/lib/world/minds";
+import { cfgName, type CfgKind } from "@/lib/world/lists/preview";
+import { LK } from "@/lib/world/textKinds";
 import { LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
 import type { Side } from "../gm/GmFrame";
@@ -17,6 +19,7 @@ import styles from "./lists.module.css";
 import type { ListDraft } from "./useListDraft";
 
 const C = LT.cfg;
+const K = LK.cfg;
 /** 안 쓰는 번호 하나(배포 뒤 못 바꾸는 이름이라 지운 번호도 되도록 안 겹치게 큰 쪽으로) */
 const nextId = (l: readonly { id: string }[], p: string) => `${p}${l.reduce((a, x) => Math.max(a, Number(/^[a-z]+(\d+)$/.exec(x.id)?.[1] ?? 0)), 0) + 1}`;
 const freshName = (l: readonly { n: string }[], f: (n: number) => string) => {
@@ -25,12 +28,12 @@ const freshName = (l: readonly { n: string }[], f: (n: number) => string) => {
   return f(i);
 };
 
-export function CfgPane({ kind, dr, back, side, setSide }: { kind: "item" | "madness"; dr: ListDraft; back: () => void; side: Side; setSide: (s: Side) => void }) {
-  const { cats, rars, madness } = dr.ctx.lists;
+export function CfgPane({ kind, dr, back, side, setSide }: { kind: CfgKind; dr: ListDraft; back: () => void; side: Side; setSide: (s: Side) => void }) {
+  const { cats, rars, madness, boards, bond } = dr.ctx.lists;
   const bad = dr.cfgBad?.why;
   return (
     <>
-      <BackBar title={C[kind]} back={back} side={side} setSide={setSide} />
+      <BackBar title={cfgName(kind)} back={back} side={side} setSide={setSide} />
       {bad ? (
         <p className={gm.strip} data-bad="1">
           {bad}
@@ -100,6 +103,45 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: "item" | "mad
             <p className={world.small}>{C.wSay}</p>
             <p className={world.small}>{C.catSay}</p>
           </>
+        ) : kind === "quest" ? (
+          <>
+            <Rows<BoardDef>
+              list={boards}
+              set={(l) => dr.setCfg("boards", l)}
+              max={BOARDS.max}
+              min={0}
+              name={BOARDS.name}
+              label={K.boardN}
+              add={K.addBoard}
+              make={(l) => ({ id: nextId(l, "b"), n: freshName(l, K.newBoard), m: "gm", c: 3, h: 24 })}
+              testId="cfg-boards"
+            >
+              {(x, put) => (
+                <>
+                  <PickBox label={K.m} value={x.m} onChange={(m) => put({ m: m as BoardDef["m"] })} testId="cfg-m">
+                    <option value="gm">{K.ms.gm}</option>
+                    <option value="rand">{K.ms.rand}</option>
+                  </PickBox>
+                  {x.m === "rand" ? (
+                    <>
+                      <Step label={K.c} value={x.c} {...BOARDS.n} unit={LK.u.ea} onChange={(c) => put({ c })} />
+                      <Step label={K.h} value={x.h} {...BOARDS.h} unit={LK.u.hour} onChange={(h) => put({ h })} />
+                    </>
+                  ) : null}
+                </>
+              )}
+            </Rows>
+            <p className={world.small}>{K.boardSay}</p>
+          </>
+        ) : kind === "bond_stage" ? (
+          <>
+            <CountField label={K.bondN} value={bond.name} max={BOND.name} placeholder={K.bondPh} onChange={(name) => dr.setCfg("bond", { ...bond, name })} err={bond.name.trim() ? undefined : LT.why.name} testId="cfg-bond-name" />
+            <Step label={K.max} value={bond.max} {...BOND.max} unit="" onChange={(max) => dr.setCfg("bond", { ...bond, max })} testId="cfg-bond-max" />
+            {(["upChk", "upBat", "upHeal"] as const).map((k) => (
+              <Step key={k} label={K[k]} value={bond[k]} {...BOND.up} unit="+" onChange={(n) => dr.setCfg("bond", { ...bond, [k]: n })} testId={`cfg-bond-${k}`} />
+            ))}
+            <p className={world.small}>{K.bondSay}</p>
+          </>
         ) : (
           <>
             <p className={styles.lab}>{C.when}</p>
@@ -113,8 +155,8 @@ export function CfgPane({ kind, dr, back, side, setSide }: { kind: "item" | "mad
   );
 }
 
-type RowsProps<T> = { list: T[]; set: (l: T[]) => void; max: number; name: number; label: string; add: string; make: (l: T[]) => T; testId: string; children: (x: T, put: (o: Partial<T>) => void) => React.ReactNode };
-function Rows<T extends { id: string; n: string }>({ list, set, max, name, label, add, make, testId, children }: RowsProps<T>) {
+type RowsProps<T> = { list: T[]; set: (l: T[]) => void; max: number; /** 남아 있어야 하는 줄(처음 값 1) */ min?: number; name: number; label: string; add: string; make: (l: T[]) => T; testId: string; children: (x: T, put: (o: Partial<T>) => void) => React.ReactNode };
+function Rows<T extends { id: string; n: string }>({ list, set, max, min = 1, name, label, add, make, testId, children }: RowsProps<T>) {
   const move = (i: number, d: number) => {
     const l = [...list];
     [l[i], l[i + d]] = [l[i + d]!, l[i]!];
@@ -137,7 +179,7 @@ function Rows<T extends { id: string; n: string }>({ list, set, max, name, label
                 <Button aria-label={`${x.n} ${LT.down}`} disabled={i === list.length - 1} onClick={() => move(i, 1)}>
                   ↓
                 </Button>
-                <Button aria-label={`${x.n} ${LT.eff.del}`} disabled={list.length <= 1} onClick={() => set(list.filter((_, j) => j !== i))}>
+                <Button aria-label={`${x.n} ${LT.eff.del}`} disabled={list.length <= min} onClick={() => set(list.filter((_, j) => j !== i))}>
                   {LT.eff.del}
                 </Button>
               </span>

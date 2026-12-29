@@ -5,17 +5,20 @@ import { gmSide, worldCan } from "../../can";
 import { sameValue, worldNameKey } from "../../input";
 import { readLists, type Lists } from "../../items";
 import type { ListKind } from "../../keys";
-import { GAUGE, LIST_VIEW as V, SKILL } from "../../limits";
+import { BOND, GAUGE, LIST_VIEW as V, SKILL } from "../../limits";
 import { blocks, checkOne, ctxOf } from "../../lists/check";
+import { picsOf } from "../../lists/pics";
 import { KINDS, isListNow, maxOf } from "../../lists/kinds";
 import type { ListBase, ListCtx } from "../../lists/spec";
 import { sumOf, titleOf } from "../../lists/sum";
 import { CFG_KEYS, LIST_FLT, type CfgKey, type ListAsk, type ListCfg, type ListFlt, type ListOpen, type ListProblem, type ListPut, type ListRows, type ListSaved, type ListUses } from "../../lists/types";
+import { readPet } from "../../pets";
+import { LK } from "../../textKinds";
 import { LT } from "../../textList";
 import { dropCharPics, fileOf } from "../charPics";
 import { done, isFail, lockWorld, onceDoor, peekWorld, refuse, type Raw } from "../common";
-import { restartClock } from "../lively";
-import { heldOf, loadListBase, openOf, refsOf, usesOf } from "../lists";
+import { replanPets, restartClock } from "../lively";
+import { busyOf, loadListBase, openOf, refsOf, usesOf } from "../lists";
 import { noteSkill } from "../note";
 import { attachMatPic, dropSpareMatPics } from "../pics";
 import { noteEdit } from "../recent";
@@ -79,7 +82,7 @@ export const w_list_rows = defineDoor<{ id: unknown; ask: ListAsk }, ListRows>({
     const c = ctxOf(await loadListBase(ctx.tx, w.id));
     const hit = tx`
       l.world_id = ${w.id} and l.kind = ${kind}
-      ${q ? (kind === "threshold" ? tx`and position(${q} in lower(l.data ->> 't')) > 0` : tx`and (position(${q} in l.name_key) > 0 or position(${q} in lower(coalesce(l.data ->> 'd', l.data ->> 't', ''))) > 0)`) : tx``}
+      ${q ? (kind === "threshold" ? tx`and position(${q} in lower(l.data ->> 't')) > 0` : tx`and (position(${q} in l.name_key) > 0 or position(${q} in lower(concat_ws(' ', l.data ->> 'd', l.data ->> 't', l.data ->> 'body', l.data ->> 'say', l.data ->> 'inT'))) > 0)`) : tx``}
       ${cat && kind === "item" ? tx`and l.data ->> 'cat' = ${cat}` : tx``} ${flt === "draft" ? tx`and l.draft` : flt === "hidden" ? tx`and l.hidden` : tx``}`;
     const cols = tx`select l.id, l.kind, l.name, l.data, l.draft, l.hidden, l.rev, l.owner_char from app.w_list_items l`;
     const order = tx`order by l.ord, l.name, l.id`;
@@ -128,7 +131,7 @@ export const w_list_uses = defineDoor<{ id: unknown; item: string }, ListUses>({
     const w = await gmPeek(ctx, id);
     if (isFail(w)) return w;
     const [r] = (await ctx.tx`select id, kind from app.w_list_items where id = ${item} and world_id = ${w.id}`) as unknown as Raw[];
-    return done(r ? await usesOf(ctx.tx, w.id, r.kind as ListKind, r.id as string) : { refs: [], n: 0, held: 0 });
+    return done(r ? await usesOf(ctx.tx, w.id, r.kind as ListKind, r.id as string) : { refs: [], n: 0, held: 0, run: 0 });
   },
 });
 
@@ -206,7 +209,7 @@ export const w_list_save = defineDoor<In, ListSaved>({
       const puts = items.filter((x) => !x.del);
       const dels = items.filter((x) => x.del && had.has(x.id));
       const base = await loadListBase(tx, w.id, { ...rules, lists: nextLists });
-      const c: ListCtx = ctxOf(base, items.filter((x) => x.kind !== "skill").map((x) => ({ kind: x.kind, id: x.id, n: x.n, draft: x.draft, hidden: x.hidden, cat: typeof x.d.cat === "string" ? x.d.cat : "", gone: x.del === true })));
+      const c: ListCtx = ctxOf(base, items.filter((x) => x.kind !== "skill").map((x) => ({ kind: x.kind, id: x.id, n: x.n, draft: x.draft, hidden: x.hidden, cat: typeof x.d.cat === "string" ? x.d.cat : "", byG: Array.isArray(x.d.effG), gone: x.del === true })));
       const say = (x: { tmp: string }, k: string, why: string) => void problems.push({ id: x.tmp, k, why });
       const good = puts.map((x) => {
         const spec = KINDS[x.kind]!;
@@ -228,11 +231,14 @@ export const w_list_save = defineDoor<In, ListSaved>({
       if (moved.length) await tx`update app.w_list_items set name_key = '~' || id where id = any(${moved})`;
       if (Object.keys(input.cfg).length) await tx`update app.w_world_private set rules = ${tx.json({ ...rules, lists: nextLists } as never)} where world_id = ${w.id}`;
       for (const x of good) {
-        const file = typeof x.d.pic === "string" ? x.d.pic : null;
         const was = had.get(x.id);
         const old = obj(was?.data);
-        if (x.kind !== "skill" && file && file !== old.pic && !(await attachMatPic(tx, v.id!, w.id, file, x.id))) {
-          problems.push({ id: x.tmp, k: "pic", why: LT.why.pic });
+        // 그림(대표 · 단계 · 표정마다 — 스킬의 그림은 주인 것) — 새로 넣은 것만 붙여요. 다른 항목에 붙은 그림은 못 가져와요
+        const mine = new Set(picsOf(old).map((f) => f.file));
+        let bad = "";
+        if (x.kind !== "skill") for (const f of picsOf(x.d)) if (!bad && !mine.has(f.file) && !(await attachMatPic(tx, v.id!, w.id, f.file, x.id))) bad = f.k;
+        if (bad) {
+          problems.push({ id: x.tmp, k: bad, why: LT.why.pic });
           continue;
         }
         // 화면에 안 나오는 것은 그대로 — 연습실의 표시 · 스킬의 주인이 넣은 그림과 글
@@ -248,7 +254,7 @@ export const w_list_save = defineDoor<In, ListSaved>({
       if (problems.length) return invalid("pic"); // 여기까지 쓴 것도 통째로 없던 일
 
       // ⑤ 지우기 — 위의 고친 것이 들어간 뒤에 봐요(쓰던 곳을 같이 고쳤으면 지울 수 있게)
-      const cut = (["cats", "rars"] as const).flatMap((k) => (input.cfg[k] ? lists[k].filter((x) => !after[k].some((y) => y.id === x.id)).map((x) => ({ k, id: x.id })) : []));
+      const cut = (["cats", "rars", "boards"] as const).flatMap((k) => (input.cfg[k] ? (lists[k] as readonly { id: string }[]).filter((x) => !(after[k] as readonly { id: string }[]).some((y) => y.id === x.id)).map((x) => ({ k, id: x.id })) : []));
       const used = await usedNow(ctx, w.id, dels, cut);
       if (used.length) return invalid(...used);
       if (dels.length) {
@@ -256,7 +262,7 @@ export const w_list_save = defineDoor<In, ListSaved>({
       }
 
       // ⑥ 뒷정리 — 안 쓰는 그림 · 스킬 주인에게 알림 · 게이지의 시계 · 최근 고친 것
-      await dropSpareMatPics(ctx, w.id, items.filter((x) => x.kind !== "skill").map((x) => x.id), good.flatMap((x) => (typeof x.d.pic === "string" ? [x.d.pic] : [])));
+      await dropSpareMatPics(ctx, w.id, items.filter((x) => x.kind !== "skill").map((x) => x.id), good.flatMap((x) => (x.kind === "skill" ? [] : picsOf(x.d).map((f) => f.file))));
       const owners = new Set([...good.flatMap((x) => (x.owner ? [x.owner] : [])), ...dels.flatMap((x) => (x.kind === "skill" ? [had.get(x.id)!.owner_char as string] : []))]);
       for (const o of owners) {
         const [ch] = (await tx`select owner_id, pic from app.w_characters where id = ${o}`) as unknown as Raw[];
@@ -266,6 +272,8 @@ export const w_list_save = defineDoor<In, ListSaved>({
       // 줄어드는 때가 바뀌었거나 다시 보이는 게이지는 지금부터 세요 — 그동안 밀린 몫이 한꺼번에 깎이지 않게(D11-W7-4 12-9)
       const clock = good.some((x) => x.kind === "gauge" && x.rev && ((had.get(x.id)!.hidden === true && !x.hidden) || obj(had.get(x.id)!.data).when !== x.d.when || obj(had.get(x.id)!.data).hours !== x.d.hours));
       if (clock) await restartClock(tx, [w.id], now);
+      const pets = good.filter((x) => x.kind === "pet" && x.rev && (["hunger", "hp"] as const).some((k) => !sameValue(obj(had.get(x.id)!.data)[k], x.d[k]))).map((x) => readPet(x.id, x.n, x.d, x.hidden));
+      if (pets.length) await replanPets(tx, w.id, pets, now);
       await noteEdit(tx, w.id, v.id!, "list", [...items.map((x) => `${x.kind}:${x.del ? String(had.get(x.id)?.name ?? "") : (good.find((g) => g.id === x.id)?.n ?? x.n)}`), ...Object.keys(input.cfg).map((k) => `cfg:${k}`)].slice(0, V.note), now);
       return done({ saved: true as const, ids: Object.fromEntries(ids) });
     }),
@@ -298,20 +306,33 @@ async function roomFor(ctx: DoorCtx, world: string, good: readonly Good[], dels:
     const fresh = mine.find((x) => !x.rev) ?? mine[0]!;
     if (mine.some((x) => !x.rev) && of.reduce((s, r) => s + Number(r.n), 0) + mine.length > maxOf(kind)) say(fresh, "", LT.why.full);
     if (kind === "gauge" && of.reduce((s, r) => s + Number(r.live), 0) + mine.filter((x) => !x.hidden).length > GAUGE.max) say(fresh, "", LT.why.gauge(GAUGE.max));
+    if (kind === "bond_stage" && of.reduce((s, r) => s + Number(r.n), 0) + mine.length > BOND.stages) say(fresh, "", LK.why.bond(BOND.stages));
     if (kind === "skill")
       for (const o of new Set(mine.map((x) => x.owner)))
         if (mine.some((x) => x.owner === o && !x.rev) && Number(of.find((r) => r.owner_char === o)?.n ?? 0) + mine.filter((x) => x.owner === o).length > SKILL.per) say(mine.find((x) => x.owner === o && !x.rev)!, "owner", LT.why.perChar);
   }
 }
 /** 지우려는 것 가운데 아직 쓰는 것의 번호(목록 설정이면 `cats:c1`) */
-async function usedNow(ctx: DoorCtx, world: string, dels: readonly { id: string; kind: ListKind }[], cut: readonly { k: "cats" | "rars"; id: string }[]): Promise<string[]> {
+async function usedNow(ctx: DoorCtx, world: string, dels: readonly { id: string; kind: ListKind }[], cut: readonly { k: "cats" | "rars" | "boards"; id: string }[]): Promise<string[]> {
   const { tx } = ctx;
   const gone = new Set(dels.map((x) => x.id));
   const out = new Set<string>();
   const cats = cut.filter((x) => x.k === "cats").map((x) => x.id);
   for (const r of await refsOf(tx, world, [...gone, ...cats.map((x) => `cat:${x}`)])) if (!(r.at === "list" && gone.has(r.id))) out.add(r.ref.startsWith("cat:") ? `cats:${r.ref.slice(4)}` : `used:${r.ref}`);
-  for (const x of dels) if (!out.has(`used:${x.id}`) && (await heldOf(tx, world, x.kind, x.id))) out.add(`used:${x.id}`);
+  for (const x of dels) if (!out.has(`used:${x.id}`) && (await busyOf(tx, world, x.kind, x.id))) out.add(`used:${x.id}`);
   for (const x of cut) {
+    if (x.k === "boards") {
+      const [b] = (await tx`
+        select 1 where exists (select 1 from app.w_list_items where world_id = ${world} and kind = 'quest' and data ->> 'from' = 'board' and data ->> 'board' = ${x.id})
+          or exists (select 1 from app.w_entries where world_id = ${world} and position(${`"board": "${x.id}"`}::text in data::text) > 0)`) as unknown as Raw[];
+      if (b) out.add(`boards:${x.id}`);
+      continue;
+    }
+    // 드롭 · 탐색 표의 분류 줄은 { kind: "cat", ref }로 적혀 있어요
+    if (x.k === "cats") {
+      const [c] = (await tx`select 1 from app.w_list_items where world_id = ${world} and kind in ('enemy', 'explore') and jsonb_path_exists(data, '$.** ? (@.kind == "cat" && @.ref == $c)', ${tx.json({ c: x.id } as never)}) limit 1`) as unknown as Raw[];
+      if (c) out.add(`cats:${x.id}`);
+    }
     const [r] = (await tx`select 1 from app.w_list_items where world_id = ${world} and ((kind = 'item' and data ->> ${x.k === "cats" ? "cat" : "rar"} = ${x.id}) ${x.k === "rars" ? tx`or (kind = 'gacha' and data ->> 'ceilR' = ${x.id})` : tx``}) limit 1`) as unknown as Raw[];
     if (r) out.add(`${x.k}:${x.id}`);
   }

@@ -2,15 +2,20 @@
 import type { ListKind, RarColor } from "../keys";
 import type { Amt } from "../engine/types";
 import { dmgText } from "../textBattle";
+import { LK } from "../textKinds";
 import { LT } from "../textList";
 import { ACT_NAME } from "../textTime";
 import { effectSay, optOf, spanOf, titleOf } from "./sum";
+import { previewMore } from "./more";
 import { at, type ListCtx, type Raw } from "./spec";
 
-export type Preview = { where: string; t: string; chips: { t: string; c?: RarColor }[]; pic: string | null; d: string; kv: [string, string][]; say: { who: string; text: string } | null };
+export type Preview = { where: string; t: string; chips: { t: string; c?: RarColor }[]; pic: string | null; d: string; kv: [string, string][]; say: { who: string; text: string; /** 말하는 사람의 그림(MPC) */ pic?: string } | null };
 const P = LT.pv;
 const str = (x: unknown) => (typeof x === "string" ? x : "");
 const rows = (x: unknown): Raw[] => (Array.isArray(x) ? (x as Raw[]) : []);
+
+/** 참여자 화면의 어디에 보이나 */
+export const whereOf = (kind: ListKind): string => P.where[kind] ?? (LK.pv.where as Partial<Record<ListKind, string>>)[kind] ?? "";
 
 export function previewOf(kind: ListKind, n: string, d: Raw, c: ListCtx): Preview {
   const effs = (x: unknown) => (Array.isArray(x) ? x.map((e) => effectSay(e, c, kind === "coop_skill")).join(" / ") : "") || LT.eff.none;
@@ -22,7 +27,7 @@ export function previewOf(kind: ListKind, n: string, d: Raw, c: ListCtx): Previe
     const a = at(d, k) as Partial<Amt> | undefined;
     return a && typeof a === "object" ? dmgText({ n: Number(a.n) || 0, m: Number(a.m) || 0, add: Number(a.add) || 0 }) : P.dash;
   };
-  const out: Preview = { where: P.where[kind] ?? "", t: titleOf(kind, n, d, c), chips: [], pic: typeof d.pic === "string" ? d.pic : null, d: str(d.d), kv: [], say: null };
+  const out: Preview = { where: whereOf(kind), t: titleOf(kind, n, d, c), chips: [], pic: typeof d.pic === "string" ? d.pic : null, d: str(d.d), kv: [], say: null };
   const kv = (k: string, v: string) => void out.kv.push([k, v]);
   const sys = (text: unknown) => (out.say = { who: P.sys, text: str(text) || P.noSay });
   switch (kind) {
@@ -83,16 +88,26 @@ export function previewOf(kind: ListKind, n: string, d: Raw, c: ListCtx): Previe
       kv(P.zero, effs(d.zeroE));
       kv(P.fill, rows(d.fill).map((x) => `${itemN(x.i)} +${String(x.v ?? "")}`).join(", ") || P.none);
       break;
-    default:
+    default: previewMore(kind, n, d, c, out, effs);
   }
   return out;
 }
-/** 목록 설정(분류 · 희귀도 / 뽑는 때)의 미리보기 */
-export function previewCfg(kind: "item" | "madness", c: ListCtx): Preview {
-  const base: Preview = { where: LT.cfg[kind], t: LT.cfg[kind], chips: [], pic: null, d: "", kv: [], say: null };
+/** 목록 설정이 있는 목록 — 분류 · 희귀도 / 뽑는 때 / 게시판 / 유대 설정 */
+export const CFG_KINDS = ["item", "madness", "quest", "bond_stage"] as const;
+export type CfgKind = (typeof CFG_KINDS)[number];
+export const hasCfg = (k: ListKind): k is CfgKind => (CFG_KINDS as readonly string[]).includes(k);
+export const cfgName = (k: CfgKind): string => (k === "quest" || k === "bond_stage" ? LK.cfg[k] : LT.cfg[k]);
+/** 목록 설정의 미리보기 */
+export function previewCfg(kind: CfgKind, c: ListCtx): Preview {
+  const base: Preview = { where: cfgName(kind), t: cfgName(kind), chips: [], pic: null, d: "", kv: [], say: null };
   if (kind === "madness") {
     const m = c.lists.madness;
     return { ...base, kv: [[P.madWhen, (LT.cfg.whens.find(([k]) => k === m.when)?.[1] ?? "").replace("N", String(m.n))]] };
+  }
+  if (kind === "quest") return { ...base, kv: c.lists.boards.length ? c.lists.boards.map((b) => [b.n || LT.why.empty, b.m === "gm" ? LK.cfg.ms.gm : LK.cfg.rand(b.c, b.h)]) : [[LK.cfg.quest, LK.cfg.noBoard]] };
+  if (kind === "bond_stage") {
+    const b = c.lists.bond;
+    return { ...base, t: b.name || cfgName(kind), chips: [...c.names.bond_stage.values()].map((x) => ({ t: x.n })), kv: [[LK.cfg.range, `0 ~ ${b.max}`], [LK.cfg.ups, LK.cfg.upsOf(b.upChk, b.upBat, b.upHeal)]] };
   }
   const n = (cat: string) => [...c.names.item.values()].filter((x) => x.cat === cat).length;
   return { ...base, chips: c.lists.rars.map((r) => ({ t: `${r.n} ${r.w}`, c: r.c })), kv: c.lists.cats.map((x) => [x.n || LT.why.empty, `${LT.method[x.m][0]} · ${LT.ea(n(x.id))}`]) };

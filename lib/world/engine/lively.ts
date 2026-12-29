@@ -200,15 +200,14 @@ function putPet(s: Sheet, p0: PetRow, def: PetDef): Sheet {
   if (p.hp <= 0) return { ...s, pet: { ...p, hp: 0, low: true, note: "dead", alertT: null, alertD: null } };
   if (!isLow(p.hp, def.hp)) [p.low, p.note] = [false, null];
   else if (!p.low) [p.low, p.note] = [true, "low"];
+  return { ...s, pet: { ...p, ...nextNews(p, def) } };
+}
+/** 다음에 알릴 일이 생기는 때 — 아직이면 30% 아래로 내려가는 번 · 이미 배고프면 0이 되는 번 */
+export function nextNews(p: Pick<PetRow, "hp" | "low" | "t" | "d">, def: Pick<PetDef, "hp" | "hunger">): Pick<PetRow, "alertT" | "alertD"> {
   const { when, amt, every } = def.hunger;
-  p.alertT = p.alertD = null;
-  if (amt > 0 && (when === "hour" || when === "day")) {
-    // 다음 소식까지 몇 번 남았나: 아직이면 30% 아래로 내려가는 번 · 이미 배고프면 0이 되는 번
-    const k = p.low ? Math.ceil(p.hp / amt) : Math.floor((p.hp * 100 - PET.low * def.hp) / (100 * amt)) + 1;
-    if (when === "hour") p.alertT = p.t + k * every * H;
-    else p.alertD = p.d + k;
-  }
-  return { ...s, pet: p };
+  if (amt <= 0 || (when !== "hour" && when !== "day")) return { alertT: null, alertD: null };
+  const k = p.low ? Math.ceil(p.hp / amt) : Math.max(1, Math.floor((p.hp * 100 - PET.low * def.hp) / (100 * amt)) + 1);
+  return when === "hour" ? { alertT: p.t + k * every * H, alertD: null } : { alertT: null, alertD: p.d + k };
 }
 /** 펫을 얻어요 — 이미 함께하는 펫이 있으면 〈받을 것〉에 맡아 둬요(D11 2장 ⑤) */
 export function givePet(s: Sheet, kit: Kit, def: PetDef, src: string): { s: Sheet; kept: boolean } {

@@ -4,7 +4,7 @@
  * - PC: 왼쪽 종류 · 가운데 목록 · 오른쪽 고치는 칸 / 폰: 종류 → 목록 → 고치는 칸을 한 화면씩.
  * - 고쳐도 [저장] 전에는 세계에 안 걸려요. 〈고칠 것〉이 있으면 저장이 막히고 〈덜 채움〉은 안 막아요.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DoorGate } from "@/components/common/Gate";
 import { replaceQuery, useQueryParam } from "@/components/common/list/useListQuery";
 import { useDoor } from "@/lib/data/useDoor";
@@ -13,6 +13,8 @@ import { useDocTitle } from "@/lib/shell/title";
 import { w_get, w_list_base } from "@/lib/world/data";
 import type { ListKind } from "@/lib/world/keys";
 import { KIND_ORDER, KINDS, isListNow } from "@/lib/world/lists/kinds";
+import { cfgName, hasCfg } from "@/lib/world/lists/preview";
+import type { CfgKey } from "@/lib/world/lists/types";
 import type { ListBase } from "@/lib/world/lists/spec";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import type { WorldDetail } from "@/lib/world/types";
@@ -60,7 +62,7 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
   const go = (k: ListKind | null, item: string | null) => replaceQuery({ kind: k, it: item });
   const [tab, setTab] = useState<{ it: string; id: string }>({ it: "", id: "" });
   const goFault = (id: string) => {
-    if (!id) return go(dr.cfgBad?.k === "madness" ? "madness" : "item", CFG_AT);
+    if (!id) return go(({ madness: "madness", boards: "quest", bond: "bond_stage" } as Partial<Record<CfgKey, ListKind>>)[dr.cfgBad!.k] ?? "item", CFG_AT);
     const e = dr.edits[id];
     if (!e) return;
     setTab({ it: id, id: dr.faults.get(id)?.[0]?.tab ?? "" });
@@ -70,7 +72,12 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
   const [sideAt, setSideAt] = useState<{ it: string; s: Side }>({ it: "", s: "ed" });
   const side: Side = sideAt.it === it ? sideAt.s : "ed";
   const setSide = (s: Side) => setSideAt({ it, s });
-  const isCfg = it === CFG_AT && (kind === "item" || kind === "madness");
+  // 왼쪽 목록이 길어서 — 주소로 바로 열어도 고른 종류가 보이는 곳까지만 밀어요
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); // 요즘 브라우저는 값을 돌려줘요 — 효과의 끝맺음으로 넘기지 않게 중괄호로
+  }, [kind]);
+  const isCfg = it === CFG_AT && hasCfg(kind);
   /** 그 종류의 수 — 이름표가 스킬만 빼고 다 있어서 세기만 해요(스킬은 서버가 센 수에 새것을 더함) */
   const countOf = (k: ListKind) => (k === "skill" ? base.skills + Object.values(dr.edits).filter((e) => e.now.kind === k && (!e.was || e.del)).reduce((n, e) => n + (e.del ? -1 : 1), 0) : dr.ctx.names[k].size);
   const save = async (run: () => Promise<Record<string, string> | null>) => {
@@ -80,7 +87,7 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
   const off = KIND_ORDER.flatMap((g) => g.kinds).filter((k) => !live(k));
   return (
     <GmFrame boardId={boardId} d={d} here="lists" title={LT.title} testId="world-lists" view={view} side={side} foot={<ListSaveBar dr={dr} live={d.status !== "prep"} onGo={goFault} onStub={(k, id) => go(k, id)} onSave={() => void save(dr.save)} />}>
-      <nav className={gm.nav} data-slim="1" aria-label={LT.nav}>
+      <nav ref={nav} className={gm.nav} data-slim="1" aria-label={LT.nav}>
         {KIND_ORDER.map((g) => {
           const kinds = g.kinds.filter(live);
           return kinds.length ? (
@@ -123,8 +130,8 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
         ) : null}
       </nav>
       <ListPane key={kind} worldId={d.id} kind={kind} dr={dr} it={it} go={(x) => go(kind, x)} back={() => go(null, null)} all={countOf(kind)} />
-      <section className={gm.item} aria-label={isCfg ? LT.cfg[kind] : KIND_NAME[kind]}>
-        {isCfg ? (
+      <section className={gm.item} aria-label={isCfg && hasCfg(kind) ? cfgName(kind) : KIND_NAME[kind]}>
+        {isCfg && hasCfg(kind) ? (
           <CfgPane kind={kind} dr={dr} back={() => go(kind, null)} side={side} setSide={setSide} />
         ) : it ? (
           <EditPane key={it} worldId={d.id} kind={kind} it={it} dr={dr} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />

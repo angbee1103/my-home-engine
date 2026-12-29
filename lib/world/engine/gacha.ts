@@ -14,12 +14,12 @@ import { sumOf, spendNext } from "./sheet";
 import { grant } from "./trade";
 import type { ItemDef, Kit, Sheet } from "./types";
 
-type Cand = { row: number; it: ItemDef; c: number; w: number; r: number };
+export type Cand = { row: number; it: ItemDef; c: number; w: number; r: number };
 const rarAt = (kit: Kit, id: string): number => (kit.rars ?? []).findIndex((r) => r.id === id);
 const rarW = (kit: Kit, id: string): number => Math.max(0, kit.rars?.[rarAt(kit, id)]?.w ?? 0);
 
 /** 나올 수 있는 것 전부와 그 몫(더해서 1이 아니어도 돼요) */
-export function pool(g: GachaDef, kit: Kit): Cand[] {
+export function pool(g: Pick<GachaDef, "autoW" | "rows">, kit: Kit): Cand[] {
   return g.rows.flatMap((r, row): Cand[] => {
     if (!r.i.startsWith("cat:")) {
       const it = kit.item(r.i);
@@ -69,7 +69,7 @@ export const pityLeft = (g: GachaDef, s: Pick<Sheet, "pity">, kit: Kit): number 
   return c ? Math.max(1, c.n - (s.pity?.[g.id] ?? 0)) : null;
 };
 
-function choose(list: readonly Cand[], kit: Kit): Cand {
+export function choose(list: readonly Cand[], kit: Kit): Cand {
   const sum = list.reduce((a, x) => a + x.w, 0);
   let at = ((kit.roll(1, GACHA.parts) - 0.5) / GACHA.parts) * sum;
   return list.find((x) => (at -= x.w) <= 0) ?? list[list.length - 1]!;

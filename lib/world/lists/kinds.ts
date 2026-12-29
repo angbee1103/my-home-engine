@@ -1,10 +1,11 @@
 /**
  * 목록마다의 칸(시안 11-3 `KD` 그대로 + D11-W9-2 3-2의 "코드가 더 가진 칸"). ★ 열쇠 이름은 그 목록의 읽기 함수(items · skills · ailments · minds · pets)의 것이에요.
- * W9-②-가 = 일곱(아이템 · 스킬 · 협동 스킬 · 상태이상 · 도달 문구 · 광기 · 생존 게이지). 나머지 열셋은 W9-②-나, 핸드아웃은 W10-①이 한 줄씩 더해요.
+ * 이 파일 = 일곱(아이템 · 스킬 · 협동 스킬 · 상태이상 · 도달 문구 · 광기 · 생존 게이지 — W9-②-가), ./kindsMore.ts = 나머지 열셋(W9-②-나). 핸드아웃은 W10-①이 한 줄 더해요.
  */
 import { AIL, BATTLE, BOND, CHAR_LIMITS, GAUGE, ITEM_LIMITS as I, LIST_MAX, MAD, PET, REACH, SKILL } from "../limits";
 import type { ListKind } from "../keys";
 import { LT } from "../textList";
+import { KINDS_MORE } from "./kindsMore";
 import type { Field, KindSpec, ListCtx, Raw } from "./spec";
 
 const F = LT.f;
@@ -31,6 +32,7 @@ const USE: readonly Field[] = [
 ];
 
 export const KINDS: Partial<Record<ListKind, KindSpec>> = {
+  ...KINDS_MORE,
   skill: {
     name: CHAR_LIMITS.skill.n, ph: LT.ph.skill, on: (b) => b.rules.skill && b.sys.bond,
     tabs: [{ id: "base", l: LT.tab.base, fields: [{ t: "dd", k: "owner", l: F.owner, src: "chars", need: true }, ...USE, { t: "note", text: LT.note.skillPic }] }],
@@ -66,7 +68,7 @@ export const KINDS: Partial<Record<ListKind, KindSpec>> = {
         { t: "note", text: LT.note.ail },
       ] },
       { id: "cure", l: LT.tab.cure, fields: [
-        { t: "rows", k: "cureI", l: F.cureI, max: AIL.cure, add: LT.add.item, cols: [{ k: "i", l: F.itemOrCat, t: "dd", src: "items+" }] },
+        { t: "rows", k: "cureI", l: F.cureI, max: AIL.cure, uniq: ["i"], add: LT.add.item, cols: [{ k: "i", l: F.itemOrCat, t: "dd", src: "items+" }] },
         { t: "txt", k: "cureA", l: F.cureA, max: AIL.act, ph: LT.ph.cureA, hint: LT.note.cureA },
       ] },
     ],
@@ -103,7 +105,7 @@ export const KINDS: Partial<Record<ListKind, KindSpec>> = {
       { t: "num", k: "hours", l: F.hours, ...GAUGE.hours, d: 6, u: LT.u.hour, show: is("when", "hour") },
       { t: "num", k: "amt", l: F.lessN, ...GAUGE.amt, d: 5 },
       { t: "eff", k: "zeroE", l: F.zeroE, ctx: () => "gauge", max: PET.eff },
-      { t: "rows", k: "fill", l: F.fill, max: GAUGE.fill, add: LT.add.item, cols: [{ k: "i", l: F.itemOrCat, t: "dd", src: "items+" }, { k: "v", l: F.plus, t: "num", ...GAUGE.fillV, d: 30 }] },
+      { t: "rows", k: "fill", l: F.fill, max: GAUGE.fill, uniq: ["i"], add: LT.add.item, cols: [{ k: "i", l: F.itemOrCat, t: "dd", src: "items+" }, { k: "v", l: F.plus, t: "num", ...GAUGE.fillV, d: 30 }] },
       { t: "note", text: LT.note.gauge },
     ] }],
   },
@@ -147,8 +149,12 @@ export const KINDS: Partial<Record<ListKind, KindSpec>> = {
 };
 /** 화면에 나오는 차례(시안) · 묶음 */
 export const KIND_ORDER: readonly { g: string; kinds: readonly ListKind[] }[] = [
-  { g: LT.group.char, kinds: ["skill", "coop_skill", "ailment", "threshold", "madness", "gauge"] },
-  { g: LT.group.thing, kinds: ["item"] },
+  { g: LT.group.char, kinds: ["skill", "coop_skill", "ailment", "threshold", "madness", "gauge", "pet"] },
+  { g: LT.group.thing, kinds: ["item", "recipe", "explore", "gacha"] },
+  { g: LT.group.fight, kinds: ["enemy", "tracker"] },
+  { g: LT.group.people, kinds: ["mpc", "quest", "training", "bond_stage"] },
+  { g: LT.group.base, kinds: ["farm", "facility"] },
+  { g: LT.group.rec, kinds: ["ending"] },
 ];
 export const LIST_NOW: readonly ListKind[] = KIND_ORDER.flatMap((g) => g.kinds);
 export const isListNow = (k: unknown): k is ListKind => (LIST_NOW as readonly unknown[]).includes(k);
