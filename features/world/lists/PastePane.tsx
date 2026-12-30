@@ -146,7 +146,7 @@ export function PastePane({ worldId, kind, dr, back }: { worldId: string; kind: 
                   <p className={world.small}>{PA.sameSay[same]}</p>
                 </div>
               ) : null
-            ) : (
+            ) : t.to.t === "rows" && t.to.f.fix ? null : (
               <div>
                 <p className={styles.lab}>{PA.mode}</p>
                 <Segs label={PA.mode} items={MODE.map((s) => [s, PA.modes[s]] as const)} value={mode} onPick={setMode} testId="paste-mode" />
@@ -193,6 +193,20 @@ export function PastePane({ worldId, kind, dr, back }: { worldId: string; kind: 
         <p className={world.small}>{PA.noPaste}</p>
       </div>
     </>
+  );
+}
+
+/** 넓은 화면의 오른쪽 — 붙여넣는 차례(미리볼 것이 없어서) */
+export function PasteGuide() {
+  return (
+    <aside className={gm.pv} aria-label={PA.steps.title}>
+      <h2 className={gm.pvh}>{PA.steps.title}</h2>
+      <ol className={css.steps}>
+        {PA.steps.list.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+    </aside>
   );
 }
 

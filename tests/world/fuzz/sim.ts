@@ -1153,7 +1153,7 @@ export function validSteps(sim: Sim, r: Rng, slack = 1): Step[] {
           if (m.gun) pool.push(...[1, 2].map((): BattleAct => ({ t: "gun", foe, ammo: m.gun!.ammo[0]?.id ?? null })));
           for (const h of m.heals) if (r.chance(0.4)) pool.push({ t: "heal", k: h.k, to: c, lv: 0 });
           for (const k of m.skills) if (!k.why && !k.back && !k.mut) pool.push({ t: "skill", id: k.id, to: k.aims ? [c] : [], foes: k.foes ? [w.who.find((x) => x !== c)!] : [] });
-          for (const i of m.items ?? []) if (!i.back && !i.mut) pool.push({ t: "item", row: i.row, to: i.aim ? c : null });
+          for (const i of m.items ?? []) if (!i.back && !i.mut) pool.push({ t: "item", row: i.row, ...((i.aims ?? 1) > 1 ? { to: null, tos: [c] } : { to: i.aim ? c : null }) });
           if (r.chance(0.12)) pool.push({ t: "yield" }, { t: "yield" });
           return req(c, { t: "battle", round: w.round, a: r.pick(pool) });
         });

@@ -27,7 +27,7 @@ import { CfgPane } from "./CfgPane";
 import { EditPane } from "./EditPane";
 import { ListPane } from "./ListPane";
 import { ListClash, ListSaveBar } from "./ListSaveBar";
-import { PastePane } from "./PastePane";
+import { PasteGuide, PastePane } from "./PastePane";
 import { PvPane } from "./PvPane";
 import { useListDraft } from "./useListDraft";
 
@@ -144,7 +144,7 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
           <p className={gm.none}>{LT.pickOne}</p>
         )}
       </section>
-      <PvPane worldId={d.id} kind={kind} it={it === PASTE_AT ? "" : it} cfg={isCfg} dr={dr} />
+      {it === PASTE_AT ? <PasteGuide /> : <PvPane worldId={d.id} kind={kind} it={it} cfg={isCfg} dr={dr} />}
       <ListClash dr={dr} onSettle={(keep) => save(() => dr.settle(keep))} />
       {leave}
     </GmFrame>

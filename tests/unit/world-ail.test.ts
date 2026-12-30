@@ -41,7 +41,7 @@ const AILS = new Map<string, AilUse>([
 ].map((a) => [a.id, a]));
 const item = (id: string, n: string, d: Record<string, unknown>): ItemDef => readItem(id, n, { cat: "c1", stack: 10, when: "any", ...d }, LISTS_0, SEEN, RULES.eq);
 const ITEMS = new Map([
-  item("band", "붕대", { eff: [] }), item("shot", "부활약", { eff: [fx("revive", null, { tg: "pick" })] }), item("bomb", "폭탄", { when: "bat", eff: [fx("aoe", 8, { tg: "foes" })] }), item("flash", "섬광탄", { when: "bat", eff: [fx("stun", null, { pick: "battle", tg: "foes", dur: "turn", durN: 1 })] }),
+  item("band", "붕대", { eff: [] }), item("tea", "나눠 먹는 약", { eff: [fx("hp", 10, { tg: "picks", tgN: 2 })] }), item("shot", "부활약", { eff: [fx("revive", null, { tg: "pick" })] }), item("bomb", "폭탄", { when: "bat", eff: [fx("aoe", 8, { tg: "foes" })] }), item("flash", "섬광탄", { when: "bat", eff: [fx("stun", null, { pick: "battle", tg: "foes", dur: "turn", durN: 1 })] }),
 ].map((i) => [i.id, i]));
 const FOES = new Map([
   ["zom", readEnemy("zom", "좀비", { hp: 100, atk: num(20), atkN: 1, weak: [] })],
@@ -278,6 +278,19 @@ describe("전투의 N턴 — 그 효과가 쓰이는 차례 N번", () => {
     expect(s.card().foes[0]!.fx).toEqual(["방어값 −5 · 1턴 동안"]);
     s.all({ a: HIT });
     expect([s.card().foes[0]!.hp, s.card().foes[0]!.fx]).toEqual([65, undefined]);
+  });
+});
+
+describe("전투 중 〈고른 여러 명〉에게 쓰는 물건(W9-②-다)", () => {
+  it("정한 수까지 · 안 고르거나 넘으면 못 내요 · 라운드에 하나만 써지고 한 줄로 적혀요", () => {
+    const low = { bars: { hp: 50, pol: 0, men: 100 } };
+    const s = start(["zom"], {}, ["a", "b", "c"], { a: { ...low, bag: [row("tea", 3)] }, b: low, c: low });
+    const use = (tos?: string[]) => ({ t: "item" as const, row: "b-tea", to: null, ...(tos ? { tos } : {}) });
+    expect(s.card().party.length).toBe(3);
+    for (const bad of [use(), use(["a", "b", "c"]), use(["없는 사람"])]) expect(s.act("a", bad)).toEqual({ ok: false, why: "bad_pick" });
+    s.all({ a: use(["b", "c"]), b: HIT, c: HIT });
+    expect(s.b.sheets.get("a")!.bag[0]!.n).toBe(2);
+    expect(s.log()).toMatch(/나눠 먹는 약.*체력 \+10.*체력 \+10/);
   });
 });
 

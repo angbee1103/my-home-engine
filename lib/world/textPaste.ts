@@ -30,6 +30,10 @@ export const PA = {
   looking: "확인 중…",
   lookFail: "확인 실패",
   retry: "다시 확인",
+  steps: {
+    title: "붙여넣는 순서",
+    list: ["양식 파일을 받거나 칸 이름을 복사해 시트에 붙여넣기", "한 줄에 하나씩 채우기 — 모르는 칸은 비워 두기", "채운 줄을 복사해 가운데 칸에 붙여넣기", "빨간 칸 고치기", "[넣기] — 효과와 여러 줄짜리 칸은 표를 바꿔 이어서"],
+  },
   /** 요약 */
   sum: { ok: (n: number) => `넣을 줄 ${num(n)}`, bad: (n: number) => `고칠 줄 ${num(n)}`, same: (n: number) => `같은 이름 ${num(n)}`, draft: (n: number) => `덜 채움 ${num(n)}`, full: (n: number) => `한도 초과 ${num(n)}` },
   onlyBad: "고칠 줄만 보기",

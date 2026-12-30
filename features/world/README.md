@@ -18,7 +18,7 @@
 | `EnterFoot.tsx` | 소개 칸의 [들어가기] · [구경하기] · [읽기] |
 | `MineTab.tsx` · `JoinFoot.tsx` | 소개 칸의 내 캐릭터 탭 · 참여 버튼 · 세계에서 나가기 |
 | `NumBox.tsx` | 숫자를 바로 적는 칸(− / + 사이) — 점수 · 세계 설정의 수가 같이 써요 |
-| `lists/` | 목록 관리(11-3 · W9-②) — 주소 `/b/<게시판>/<세계>/lists`. 칸은 `lib/world/lists/kinds.ts`(일곱) · `kindsMore.ts`(열셋)의 표에 한 줄씩(화면 · 처음 값 · 검사가 같은 표) |
+| `lists/` | 목록 관리(11-3 · W9-②) — 주소 `/b/<게시판>/<세계>/lists`. 칸은 `lib/world/lists/kinds.ts`(일곱) · `kindsMore.ts`(열셋)의 표에 한 줄씩(화면 · 처음 값 · 검사가 같은 표). 표 붙여넣기(`PastePane` · `PasteUndo` — W9-②-다)의 표 · 읽기는 그 칸 정의에서 저절로(`lib/world/lists/paste.ts` · 셈 `pasteRun.ts` · 양식 `xlsx.ts`) |
 | `fx/` | 큰 효과 창(11-4) — 효과 한 줄의 칸 `EffectLine.tsx`(목록 관리와 스킬 효과 붙이기가 같이) · 효과 줄 목록 `EffectList.tsx` |
 | `gm/` | GM 화면이 같이 쓰는 틀(시안 11-1 · 11-3 — 확정 2026-12-29) — **새 GM 화면은 처음부터 `GmFrame` 안에** 그려요(세계의 테마 · 색 · 글꼴 · 라이트 / 다크 · 머리줄 · 저장 줄 · 폰 꽉 채우기). `GmMenu` = 화면끼리 오가는 메뉴(새 화면이 생기면 한 줄) · `Pv` = 미리보기 조각 · `gmLook.module.css` = 버튼 · 탭 · 글 칸의 테마 넷 |
 | `set/` | 세계 설정(11-1 · 11-2) — 칸은 `set/fields.ts`의 표에 한 줄씩 |

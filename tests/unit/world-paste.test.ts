@@ -97,6 +97,9 @@ describe("기본 표", () => {
     const long = have("item", "i2", "가".repeat(20), band.d);
     expect(run("item", "main", `이름\t설명\n${"가".repeat(20)}\tㅇ`, { had: [long], same: "both" }).puts[0]!.n).toBe(`${"가".repeat(16)} (2)`);
   });
+  it("보이지 않는 글자가 섞인 이름도 같은 이름으로 봐요(겹친 채로 들어가지 않게)", () => {
+    expect(run("item", "main", [["붕\u200b대\u200b", ""], ["\u200b", ""]], { had: [band] }).look.st).toEqual(["skip", "bad"]);
+  });
   it("표 안에서 같은 이름이 두 번 · 한도", () => {
     const two = "이름\t설명\n사탕\t하나\n사탕\t둘";
     expect(run("item", "main", two).look.st).toEqual(["new", "skip"]);

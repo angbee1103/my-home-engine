@@ -10,6 +10,7 @@ import { KINDS, isListNow } from "../lists/kinds";
 import { tablesOf, type PasteTable } from "../lists/paste";
 import { MODE, SAME, nameOf, reachKey, runPaste, type Had, type PasteAsk, type PasteLook, type PastePut } from "../lists/pasteRun";
 import type { ListBase, ListCtx } from "../lists/spec";
+import { lineText } from "../text-clean";
 import { PA } from "../textPaste";
 import type { Raw, WorldLine } from "./common";
 import { loadListBase, openOf } from "./lists";
@@ -43,7 +44,7 @@ export async function planPaste(tx: Tx, world: string, ask: PasteAsk, rules?: un
   const { kind } = ask;
   // 줄에 적힌 이름의 항목만 읽어요(도달 문구는 이름이 내용이라 통째로)
   const at = t.cols.findIndex((x) => x.k === (t.to.t === "main" ? "n" : "@p"));
-  const names = [...new Set(ask.rows.map((r) => worldNameKey(r[at] ?? "")).filter(Boolean))];
+  const names = [...new Set(ask.rows.map((r) => worldNameKey(lineText(r[at] ?? "", PASTE.cell) ?? "")).filter(Boolean))];
   const list = (await tx`
     select id, kind, name, data, draft, hidden, rev, owner_char from app.w_list_items
      where world_id = ${world} and kind = ${kind} ${kind === "threshold" ? tx`` : tx`and (name_key = any(${names}) or ${kind === "skill"})`}`) as unknown as Raw[];

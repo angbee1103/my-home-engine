@@ -5,9 +5,10 @@
  *   칸을 더하면 표 · 양식 · 읽기가 같이 늘어요. 그림 · 조건 · 장소 연결은 표에 없어요(P24 — 붙여넣기로는 못 들어와요).
  * - 여기서는 글자 → 값만 해요. 되는 값인지는 그 뒤에 저장과 같은 검사(check.ts)를 한 번 더 지나요.
  */
-import { EFFECT as FX, HAPPEN } from "../limits";
+import { EFFECT as FX, HAPPEN, PASTE } from "../limits";
 import type { ListKind } from "../keys";
 import { worldNameKey } from "../input";
+import { lineText } from "../text-clean";
 import { effectsFor, freshEff, picksOf, targetsOf, anyPick, effectOf, ALL_GAUGES, PART_0, type EffDraft, type FxPick, type PartDraft } from "../engine/effDraft";
 import { EFFECT_KEYS, durationsOf, isEffect, pickOf, unitOf, type DurKey, type EffectKey } from "../engine/effects";
 import { validEffect, type EffectFault } from "../engine/valid";
@@ -260,10 +261,10 @@ export function tablesOf(kind: ListKind, c: ListCtx): PasteTable[] {
   const K = KIND_NAME[kind];
   const main: { c: PasteCol; tab: string }[] = [];
   const more: PasteTable[] = [];
-  if (spec.name) main.push({ tab: "", c: col({ k: "n", l: PA.l.one, need: true, read: (raw) => ([...raw].length > spec.name ? { why: W.long(spec.name) } : { v: raw }), help: () => PA.help.txt(spec.name), ex: () => spec.ph }) });
+  if (spec.name) main.push({ tab: "", c: col({ k: "n", l: PA.l.one, need: true, read: (raw) => { const n = lineText(raw, spec.name); return n === null ? { why: W.long(spec.name) } : n ? { v: n } : { why: W.empty }; }, help: () => PA.help.txt(spec.name), ex: () => spec.ph }) });
   const par = (): PasteCol[] => [
     ...(kind === "skill" ? [col({ k: "@o", l: PA.l.owner, need: true, opts: (a: PasteAt) => options("chars", a.c, {}), read: (raw: string, a: PasteAt) => byNameOf("chars", raw, a), help: () => PA.help.ref })] : []),
-    col({ k: "@p", l: PA.l.parent(K), need: true, read: (raw) => ({ v: raw }), help: () => PA.help.par(K), ex: (a) => [...a.c.names[kind].values()][0]?.n ?? spec.ph }),
+    col({ k: "@p", l: PA.l.parent(K), need: true, read: (raw) => ({ v: lineText(raw, PASTE.cell) ?? raw }), help: () => PA.help.par(K), ex: (a) => [...a.c.names[kind].values()][0]?.n ?? spec.ph }),
   ];
   const rows = (f: FieldOf<"rows">, host: FieldOf<"rows"> | undefined, l: string) => {
     if (f.k === "rowsT" && !c.tz.length) return;
