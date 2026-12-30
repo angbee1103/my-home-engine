@@ -183,8 +183,9 @@ export const CT = {
       total: "주스탯 총점", totalNote: (n: number) => `주스탯 ${n}개 · 하나에 최소 ${R.stat.min}, 최대 ${R.stat.max} → ${n * R.stat.min} ~ ${n * R.stat.max}점`, totalLock: "진행 중 — 이미 만든 캐릭터와 점수가 달라져서 못 바꿔요.", totalErr: "총점이 주스탯 수와 안 맞아요.", fit: (n: number) => `${n}점으로 맞추기`,
       traits: "특성 시작 포인트", give: "나눌 포인트", approve: "GM 승인", approveName: { auto: "바로 참여", need: "GM 승인 필요" }, skill: "스킬",
       skillOn: "캐릭터를 만들 때 스킬 단계가 생겨요. 효과는 GM이 나중에 붙여요.", skillOff: "스킬 단계와 보기 탭이 없어요.",
+      open: "스킬 공개", openOn: "세계 안을 보는 모두에게 표시", openOff: "캐릭터 주인과 GM에게만 표시 · 대화방에서 쓴 스킬은 모두에게 표시",
       say: "스킬 출력 대사", sayPh: "예: (닉네임)이 (스킬)로 세상을 엽니다.", sayHint: "스킬을 쓰면 대화방에 이 글이 먼저 나와요. (닉네임)과 (스킬) 자리에 이름이 들어가고, 뒤의 조사(이/가 · 으로/로)는 이름에 맞게 바뀌어요. 비우면 처음 글이 나와요.",
-      sayWho: "(닉네임) 넣기", saySkill: "(스킬) 넣기", saySee: "이렇게 나와요", sayWhoEx: "하늘", saySkillEx: "응급처치", sayNone: "처음 글", live: "진행 중: 특성 포인트 · 승인 · 스킬은 새로 만드는 캐릭터부터 바뀌어요.", noTraits: "특성이 하나도 없어서 특성 단계는 안 생겨요.",
+      sayWho: "(닉네임) 넣기", saySkill: "(스킬) 넣기", saySee: "이렇게 나와요", sayWhoEx: "하늘", saySkillEx: "응급처치", sayNone: "처음 글", live: "진행 중: 특성 포인트 · 승인 · 스킬 단계는 새로 만드는 캐릭터부터 바뀌어요.", noTraits: "특성이 하나도 없어서 특성 단계는 안 생겨요.",
     },
     pf: {
       fixed: ["사진 · 고정", "이름 · 고정"], note: `사람마다 적는 칸이에요. 최대 ${R.pf.max}개 · 한 줄은 ${L.line}자, 여러 줄은 ${L.text}자까지.`, add: "프로필 칸 더하기", lock: "진행 중에는 프로필 칸을 더하기만 돼요. 이미 채운 사람이 있어서 지울 수 없어요.", name: "칸 이름",

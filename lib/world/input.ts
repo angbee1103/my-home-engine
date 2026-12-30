@@ -12,9 +12,9 @@ import { checkCommSet } from "./comms";
 import { ROLL_KEYS, checkRoll, checkSys, type RollKey } from "./rollRules";
 import { DAY_KEYS, checkDay, type DayKey } from "./day";
 import { toImageRef, type ImageRef } from "@/lib/media/refs";
-import { SCREEN_FX_0, checkScreenFxPatch } from "@/lib/effects/config";
+import { CURSOR_0, SCREEN_FX_0, checkCursorPatch, checkScreenFxPatch } from "@/lib/effects/config";
 import { checkAlSet } from "./alarms";
-import { LIST_ID, YT_ID, contrast, readCust, readSkin } from "./design";
+import { CURSOR_AT, LIST_ID, YT_ID, contrast, readCur, readCust, readSkin } from "./design";
 import { readIntroFit, readPicFit, shotOf } from "./fit";
 import { RULE_KEYS, checkRule, type RuleKey } from "./rules";
 import { bodyText, lineText } from "./text-clean";
@@ -198,6 +198,12 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
       if (Object.keys(r).length !== 2 || !(r.cust === null || readCust(r.cust))) return null;
       return wrap(readSkin({ dark: r }).dark);
     }
+    case "cur": {
+      const r = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+      if (Object.keys(r).length !== 2 || !(CURSOR_AT as readonly unknown[]).includes(r.at)) return null;
+      const full = r.at === "own" ? checkCursorPatch(r.cfg).ok && Object.keys(CURSOR_0).every((k) => k in (r.cfg as object)) : r.cfg === null;
+      return full ? wrap(readCur(r)) : null;
+    }
     case "pic_fit":
       return raw && typeof raw === "object" && !Array.isArray(raw) ? { value: readPicFit(raw) as WorldFields[K] } : null;
     case "intro_fit":
@@ -213,7 +219,7 @@ export function checkField<K extends WorldFieldKey>(key: K, raw: unknown): { val
 
 export const FIELD_KEYS: readonly WorldFieldKey[] = [
   "name", "one", "intro", "intro_pic", "intro_fit", "pic", "pic_fit", "bright", "notice_on", "notice", "credit", "allow_copy", "allow_reexport",
-  "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark",
+  "join", "max", "per_char", "spec", "sys_name", "sys_pic", "style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark", "cur",
   "approve", ...RULE_KEYS, ...ROLL_KEYS, ...DAY_KEYS, "sys", "map", "shop", "craftSet", "farmSet", "boxSet", "letterSet", "commSet", "combatSet", "healSet", "pairSet", "sparSet", "al",
 ];
 

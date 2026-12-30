@@ -40,7 +40,7 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
   const [big, setBig] = useState(false);
   const [ask, setAsk] = useState<AskSpec | null>(null);
   const [busy, setBusy] = useState(false);
-  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || c.rules.skill || c.skill || c.skills.length > 0);
+  const tabs = (["pf", "stat", "skill"] as const).filter((t) => t !== "skill" || (c.skillTab && (c.rules.skill || c.skill || c.skills.length > 0)));
   const gone = c.owner === null;
   const notes: { t: string; warn?: boolean }[] = [];
   if (c.state === "wait") notes.push({ t: c.mine ? CT.waitMine : CT.waitGm(c.owner ?? "") });

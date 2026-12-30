@@ -103,3 +103,18 @@
 .perm td[data-no] {
   color: var(--c-tx-soft);
 }
+
+/* 커서 미리보기 판(W9-③) — 커서 모양을 켜면 이 판 안에서는 진짜 커서를 숨겨요 */
+.pad[data-own="1"],
+.pad[data-own="1"] * {
+  cursor: none;
+}
+
+.pad .pane > button {
+  min-height: var(--touch);
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background: transparent;
+  color: var(--w-tx);
+  font: inherit;
+}

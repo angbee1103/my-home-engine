@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons/Icon";
 import type { Fail } from "@/lib/data/types";
 import { RULE_LIMITS as R } from "@/lib/world/limits";
 import type { CharRules } from "@/lib/world/rules";
+import { useCursorAt } from "@/lib/shell/cursorRest";
 import type { WorldDesign } from "@/lib/world/design";
 import { CT } from "@/lib/world/textChar";
 import { WT } from "@/lib/world/text";
@@ -32,6 +33,7 @@ export function CharGate({ fail }: { fail: Fail }) {
 }
 
 export function Frame({ title, boardId, w, children, testId }: { title: string; boardId: string; w: { id: string; name: string; design: WorldDesign }; children: ReactNode; testId: string }) {
+  useCursorAt(w.design.cur.at === "home" ? "home" : "rest");
   return (
     <main className={`${styles.place} ${world.themed}`} style={themedStyle(w.design)} data-testid={testId}>
       <header className={styles.head}>

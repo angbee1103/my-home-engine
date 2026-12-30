@@ -38,7 +38,9 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
     const gm = gmSide(w.t.seat);
     const edit = worldCan(v, "char.edit", { ...w.t, own: mine, state });
     const decide = state === "wait" ? worldCan(v, "char.decide", w.t) : null;
+    // 스킬을 공개하지 않는 세계(28 문서 8-9 · 처음 값) — 주인과 GM 쪽이 아니면 신청 때 적은 글까지 0(Y198)
     const sk = ctx.pre.skill as SkillPre | undefined;
+    const shown = gm || mine || sk?.open === true;
     const known = new Set(rules.pf.map((f) => f.id));
     const stopped = edit.result === "blocked" ? edit.reason : decide?.result === "blocked" ? decide.reason : null;
     return done({
@@ -56,8 +58,9 @@ export const w_char_get = defineDoor<{ id: unknown }, CharView>({
       profile: Object.fromEntries(Object.entries((r.profile as Record<string, string>) ?? {}).filter(([k]) => known.has(k))),
       stats: statsOf(r.stats, rules),
       traits: traitsOf(r.traits, rules),
-      skill: (r.skill_req as SkillReq | null) ?? null,
-      skills: (sk?.faces ?? []).map((f) => (gm || mine ? f : { ...f, say: "" })),
+      skill: shown ? ((r.skill_req as SkillReq | null) ?? null) : null,
+      skillTab: shown,
+      skills: (shown ? (sk?.faces ?? []) : []).map((f) => (gm || mine ? f : { ...f, say: "" })),
       skillRaws: gm ? (sk?.raws ?? []) : [],
       asked: iso(r.asked_at),
       can: { edit: edit.result === "ok", decide: decide?.result === "ok", stop: stopped, skill: gm && !!sk?.on && owner !== null && worldCan(v, "skill.set", { ...w.t, state }).result === "ok", need: !!sk?.need },

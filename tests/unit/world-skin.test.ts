@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { say } from "@/features/world/set/fields";
-import { SCREEN_FX_0 } from "@/lib/effects/config";
+import { CURSOR_0, SCREEN_FX_0 } from "@/lib/effects/config";
+import { restsAt } from "@/lib/shell/cursorRest";
 import { AL_0, alSetOf, checkAlSet, kindsOf } from "@/lib/world/alarms";
-import { PALETTE_COLORS, SKIN_0, backdropOf, colorsOf, contrast, designDefault, designVars, outerDesign, readDesign, toneOf } from "@/lib/world/design";
+import { CUR_0, PALETTE_COLORS, SKIN_0, backdropOf, colorsOf, contrast, designDefault, designVars, outerDesign, readDesign, toneOf } from "@/lib/world/design";
 import { checkField } from "@/lib/world/input";
 import { WORLD_PALETTES, W_NOTIFY } from "@/lib/world/keys";
 
@@ -71,4 +72,27 @@ it("바뀐 것 줄의 글", () => {
   expect([say("bg", null), say("bg", { file: "x" }), say("bgDim", 35), say("bgTr", 0)]).toEqual(["없음", "그림", "35%", "0%"]);
   expect([say("fx", null), say("fx", { ...SCREEN_FX_0, p: "petal", f: "scan" }), say("dark", null), say("dark", { pal: "wine", cust: null })]).toEqual(["없음", expect.stringContaining(" · "), "없음", expect.any(String)]);
   expect([say("al", AL_0), say("al", { ...AL_0, call: false })]).toEqual(["모두 켬", "끔: 내 캐릭터 불림 (@이름)"]);
+});
+
+describe("마우스 커서(28 문서 8-11 · 2026-12-30)", () => {
+  const own = { at: "own", cfg: { ...CURSOR_0, shape_on: true, scope: "all", mine: { n: { file: "c-1" }, h: null, p: null } } };
+  it("칸이 없는 세계 · 모르는 값 = 기본 커서 · 이 세계 커서가 아니면 칸과 그림을 안 들고 있어요 · 나오는 곳은 늘 all", () => {
+    for (const x of [undefined, null, "own", { at: "어디나" }, { at: "sys", cfg: own.cfg }]) expect(d({ cur: x }).cur, JSON.stringify(x)).toEqual(CUR_0);
+    expect(d({ cur: { at: "home", cfg: own.cfg } }).cur).toEqual({ at: "home", cfg: null });
+    expect(d({ cur: { at: "own", cfg: { ...own.cfg, scope: "home" } } }).cur).toEqual(own);
+  });
+  it("저장 검사 — 모자란 칸 · 모르는 칸 · 범위 밖 · 기본 커서에 딸려 온 칸 = 거절", () => {
+    expect([checkField("cur", { at: "sys", cfg: null }), checkField("cur", { at: "home", cfg: null }), checkField("cur", own)]).toEqual([{ value: CUR_0 }, { value: { at: "home", cfg: null } }, { value: own }]);
+    const bad = [null, "own", { at: "own" }, { at: "own", cfg: null }, { at: "own", cfg: { shape_on: true } }, { at: "own", cfg: { ...own.cfg, csz: 9999 } }, { at: "own", cfg: { ...own.cfg, url: "x" } }, { at: "sys", cfg: own.cfg }, { ...own, etc: 1 }, { at: "own", cfg: { ...own.cfg, mine: { n: "a.png", h: null, p: null } } }];
+    for (const x of bad) expect(checkField("cur", x), JSON.stringify(x)).toBeNull();
+  });
+  it("플레이 화면 밖에는 그림이 안 가고 \"홈 커서 그대로\"인지만 가요", () => {
+    expect([outerDesign(d({ cur: own })).cur, outerDesign(d({ cur: { at: "home", cfg: null } })).cur]).toEqual([CUR_0, { at: "home", cfg: null }]);
+    expect([say("cur", CUR_0), say("cur", own)]).toEqual(["기본 커서", "이 세계 커서"]);
+  });
+  it("홈 커서가 쉬는 곳 — 세계의 안 주소는 처음부터 쉬고 · 화면이 \"홈 커서 그대로\"라고 하면 나와요 · 게시판 주소는 화면이 알릴 때만", () => {
+    const at = (p: string, home = 0, rest = 0) => restsAt(p, { home, rest });
+    expect(["/b/b1/w1/play", "/b/b1/w1/char", "/b/b1/w1/lists", "/b/b1/w1/places"].map((p) => [at(p), at(p, 1)])).toEqual(Array(4).fill([true, false]));
+    expect([at("/"), at("/b/b1"), at("/b/b1/p1"), at("/b/b1/p1/log"), at("/b/b1", 0, 1)]).toEqual([false, false, false, false, true]);
+  });
 });

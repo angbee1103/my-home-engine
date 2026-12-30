@@ -1,9 +1,9 @@
 /**
  * 세계의 디자인 묶음(테마 모양 · 색 · 글꼴) — 시안의 공통 정의(STYLES · PALETTES · FONTS · themeVars)를 옮긴 것.
- * 저장하는 모양 = { v: 1, style, pal, cust, font, tfont, 브금 다섯, bg, bgDim, bgTr, fx, dark } — font = 본문, tfont = 제목(null이면 본문과 같은 글꼴). 모르는 값 · 빠진 칸은 읽을 때 처음 값이 돼요(readDesign — 옛 묶음 · 남의 백업도 이 문을 지나요).
+ * 저장하는 모양 = { v: 1, style, pal, cust, font, tfont, 브금 다섯, bg, bgDim, bgTr, fx, dark, cur } — font = 본문, tfont = 제목(null이면 본문과 같은 글꼴). 모르는 값 · 빠진 칸은 읽을 때 처음 값이 돼요(readDesign — 옛 묶음 · 남의 백업도 이 문을 지나요).
  */
 import { WORLD_FONTS, WORLD_PALETTES, WORLD_STYLES, type WorldFont, type WorldPalette, type WorldStyle } from "./keys";
-import { fxActive, readScreenFx, type ScreenFxCfg } from "@/lib/effects/config";
+import { fxActive, readCursor, readScreenFx, type CursorCfg, type ScreenFxCfg } from "@/lib/effects/config";
 import { HAPPEN, SKIN } from "./limits";
 import { backPic, type BackPic } from "./fit";
 
@@ -20,7 +20,13 @@ export type WorldTone = { pal: WorldPalette; cust: Omit<WorldColors, "wn"> | nul
  * 플레이 화면의 배경(W9-① · D11-W9-1 4장 ★) — bg = 배경 그림(파일 상태 w_design · w_ref "bg") · bgDim = 바탕색으로 덮는 정도 · bgTr = 칸 투명도 ·
  * fx = 화면 효과(홈의 화면 효과와 같은 모양 · 없으면 null) · dark = 다크 컬러칩(비우면 null — 플레이 화면에 버튼이 안 나와요. 지금 있는 pal · cust가 라이트)
  */
-export type WorldSkin = { bg: BackPic | null; bgDim: number; bgTr: number; fx: ScreenFxCfg | null; dark: WorldTone | null };
+/**
+ * 세계의 마우스 커서(★ `design.cur` · 확정 2026-12-30 · 28 문서 8-11) — at: `sys` 기본 커서(처음 값 — 컴퓨터의 원래 커서 · 홈 커서도 안 나와요) · `own` 이 세계 커서 · `home` 홈 커서 그대로.
+ * cfg = 이 세계 커서의 칸(홈의 커서 설정과 같은 모양 · "어디서 나올까"는 늘 all) — own이 아니면 늘 null
+ */
+export const CURSOR_AT = ["sys", "own", "home"] as const;
+export type WorldCursor = { at: (typeof CURSOR_AT)[number]; cfg: CursorCfg | null };
+export type WorldSkin = { cur: WorldCursor; bg: BackPic | null; bgDim: number; bgTr: number; fx: ScreenFxCfg | null; dark: WorldTone | null };
 export type WorldDesign = { v: 1; style: WorldStyle; font: WorldFont; tfont: WorldFont | null } & WorldTone & WorldBgm & WorldSkin;
 
 export const PALETTE_COLORS: Record<WorldPalette, WorldColors> = {
@@ -54,7 +60,14 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown, d: T): T => (li
 
 /** 새 세계의 디자인(시안의 처음 값 — 현대 · 라이트 블루) */
 export const BGM_0: WorldBgm = { bgmOn: false, bgmYt: "", bgmList: "", bgmT: "", bgmVol: HAPPEN.vol.d };
-export const SKIN_0: WorldSkin = { bg: null, bgDim: SKIN.dim.d, bgTr: SKIN.tr.d, fx: null, dark: null };
+export const CUR_0: WorldCursor = { at: "sys", cfg: null };
+/** 커서 칸 읽기 — 모르는 값은 기본 커서 */
+export function readCur(raw: unknown): WorldCursor {
+  const r = isObj(raw) ? raw : {};
+  const at = oneOf(CURSOR_AT, r.at, "sys");
+  return { at, cfg: at === "own" ? { ...readCursor(r.cfg), scope: "all" } : null };
+}
+export const SKIN_0: WorldSkin = { cur: CUR_0, bg: null, bgDim: SKIN.dim.d, bgTr: SKIN.tr.d, fx: null, dark: null };
 export const designDefault = (font: WorldFont = "noto"): WorldDesign => ({ v: 1, style: "modern", pal: "light", cust: null, font, tfont: null, ...BGM_0, ...SKIN_0 });
 export const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 export const LIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
@@ -78,6 +91,7 @@ export function readSkin(r: Record<string, unknown>): WorldSkin {
   const file = isObj(r.bg) ? r.bg.file : null;
   const fx = isObj(r.fx) ? readScreenFx(r.fx) : null;
   return {
+    cur: readCur(r.cur),
     bg: typeof file === "string" && FILE_ID.test(file) ? backPic(file, r.bg) : null, bgDim: n(r.bgDim, SKIN.dim), bgTr: n(r.bgTr, SKIN.tr), fx: fx && fxActive(fx) ? fx : null,
     dark: isObj(r.dark) && (WORLD_PALETTES as readonly unknown[]).includes(r.dark.pal) ? { pal: r.dark.pal as WorldPalette, cust: readCust(r.dark.cust) } : null,
   };
@@ -94,8 +108,11 @@ export function readDesign(raw: unknown): WorldDesign {
 
 /** 고른 색(라이트 / 다크)으로 — 다크 컬러칩이 없는 세계는 늘 라이트. 바뀌는 것은 색뿐이에요 */
 export const toneOf = (d: WorldDesign, dark: boolean): WorldDesign => (dark && d.dark ? { ...d, ...d.dark } : d);
-/** 플레이 화면 밖(목록 카드 · 소개 · 캐릭터 화면)에 보내는 디자인 — 배경 · 효과 · 다크는 빼요(그 화면들은 라이트 그대로 · 세계 안을 못 읽는 사람에게 그림 번호 0 — Y188) */
-export const outerDesign = (d: WorldDesign): WorldDesign => ({ ...d, ...SKIN_0 });
+/**
+ * 플레이 화면 밖(목록 카드 · 소개 · 캐릭터 화면)에 보내는 디자인 — 배경 · 효과 · 다크 · 이 세계 커서는 빼요(그 화면들은 라이트 그대로 · 세계 안을 못 읽는 사람에게 그림 번호 0 — Y188 · Y199).
+ * 커서는 "홈 커서 그대로"인지만 가요(캐릭터 화면이 홈 커서를 쉬게 할지 정해요)
+ */
+export const outerDesign = (d: WorldDesign): WorldDesign => ({ ...d, ...SKIN_0, cur: d.cur.at === "home" ? { at: "home", cfg: null } : CUR_0 });
 /** 플레이 화면에 깔 그림 — 지금 방의 장소에 그림이 있으면 그것, 없으면 세계의 그림(확정 2026-12-29 · 장소의 그림은 W9-③이 넘겨요) */
 export const backdropOf = (d: WorldDesign, place: BackPic | null = null): BackPic | null => place ?? d.bg;
 

@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCREEN_FX_0, type ScreenFxCfg } from "@/lib/effects/config";
+import { CURSOR_0, SCREEN_FX_0, type ScreenFxCfg } from "@/lib/effects/config";
 import { _setHashCostForTests } from "@/lib/server/password";
 import { _setStorageForTests } from "@/lib/server/storage";
 import { AL_0 } from "@/lib/world/alarms";
+import { CUR_0 } from "@/lib/world/design";
 import { RECENT_EDITS } from "@/lib/world/limits";
-import type { MsgPage, PlayPrefs, PlayView, WorldDetail, WorldList, WorldSaved } from "@/lib/world/types";
+import type { CharView, MsgPage, PlayPrefs, PlayView, WorldDetail, WorldList, WorldSaved } from "@/lib/world/types";
 import { SHEET } from "../access/sheet";
 import { type Person } from "../access/types";
 import { tempPic } from "../seed/charSeed";
@@ -156,6 +157,32 @@ const PROBES: Record<string, () => Promise<void>> = {
       }
     }
   },
+  Y199: async () => {
+    const [N, TR] = ["f-CANARY-CUR-n", "f-CANARY-CUR-t"];
+    for (const f of [N, TR]) await tempPic(sql, f, id("member1"));
+    const own = (n: string | null, t: string | null) => ({ at: "own", cfg: { ...CURSOR_0, scope: "all", shape_on: true, trail_on: true, tr: "mine", sh: { ...CURSOR_0.sh, n: "mine" }, mine: { n: n && { file: n }, h: null, p: null }, tr_mine: t && { file: t } } });
+    await mustSave("member1", { cur: [CUR_0, own(N, TR)] });
+    expect((await good<PlayView>("co", "w_play", W.guest)).world.design.cur.cfg).toMatchObject({ mine: { n: { file: N } }, tr_mine: { file: TR } });
+    for (const f of [N, TR]) expect((await call("co", "file_url", { file: f })).ok, f).toBe(true);
+    // 목록 · 소개 · 캐릭터 화면에는 참여자에게도 번호가 안 실려요
+    expect(JSON.stringify([await call("co", "w_list", W.board), await call("co", "w_get", W.guest), await call("co", "w_char_desk", W.guest), await call("co", "w_char_get", P.one)])).not.toContain("CANARY-CUR");
+    await sql`update app.w_worlds set spec = 'no' where id = ${W.guest}`;
+    for (const who of peopleOf("Y199")) {
+      expect(JSON.stringify([await call(who, "w_list", W.board), await call(who, "w_get", W.guest), await call(who, "w_play", W.guest), await call(who, "w_char_desk", W.guest)]), who).not.toContain(line("Y199").leak![0]!);
+      for (const f of [N, TR]) expect((await call(who, "file_url", { file: f })).ok, `${who} ${f}`).toBe(false);
+    }
+    // 못 붙이는 그림 — 남의 것 · 영상 · 다른 자리의 것
+    await tempPic(sql, "f-co-cur", id("co"));
+    await tempPic(sql, "f-mov-cur", id("member1"), "video/mp4");
+    for (const f of ["f-co-cur", "f-mov-cur", TR, "f-nope"]) expect(await save("member1", { cur: [own(N, TR), own(f, TR)] }), f).toEqual(bad("cur"));
+    for (const who of ["co", "guest"] as const) expect((await save(who, { cur: [own(N, TR), CUR_0] })).ok, who).toBe(false);
+    // 크기만 고치면 그림은 그대로 · "홈 커서 그대로"면 그 말만 밖으로 · 그림은 지워져요
+    await mustSave("member1", { cur: [own(N, TR), { at: "own", cfg: { ...own(N, TR).cfg, csz: 40 } }] });
+    expect((await sql`select 1 from app.files where id in (${N}, ${TR})`).length).toBe(2);
+    await mustSave("member1", { cur: [{ at: "own", cfg: { ...own(N, TR).cfg, csz: 40 } }, { at: "home", cfg: null }] });
+    expect((await sql`select 1 from app.files where id in (${N}, ${TR})`).length).toBe(0);
+    expect((await good<CharView>("co", "w_char_get", P.one)).world.design.cur).toEqual({ at: "home", cfg: null });
+  },
   Y189: async () => {
     await dress();
     const before = JSON.stringify([await design(), await files()]);
@@ -196,7 +223,7 @@ const PROBES: Record<string, () => Promise<void>> = {
 };
 describe("정답지 — 세계 설정(W9-①)", () => {
   for (const [n, probe] of Object.entries(PROBES)) it(`${n} — ${line(n)?.say}`, probe);
-  it("정답지의 이번 줄을 모두 해 봐요", () => expect(SHEET.filter((l) => l.since === "W9-1").map((l) => l.id).sort()).toEqual(Object.keys(PROBES).sort()));
+  it("정답지의 이번 줄을 모두 해 봐요", () => expect(SHEET.filter((l) => l.since === "W9-1" || l.id === "Y199").map((l) => l.id).sort()).toEqual(Object.keys(PROBES).sort()));
 });
 
 describe("배경 · 효과 · 다크", () => {

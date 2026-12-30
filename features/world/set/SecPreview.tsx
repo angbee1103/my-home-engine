@@ -19,6 +19,7 @@ import { WorldCardButton } from "../WorldCardButton";
 import { themedStyle } from "../themed";
 import world from "../world.module.css";
 import { SkinPreview } from "./SkinSec";
+import { CursorPreview } from "./CursorSec";
 import { designOf, say, sysFaceOf, type Sec, type Sub } from "./fields";
 import set from "./set.module.css";
 
@@ -171,6 +172,7 @@ function Dice({ f }: { f: WorldFields }) {
 function Design({ f, sub, nudge }: { f: WorldFields; sub: Sub; nudge: number }) {
   const design = designOf(f);
   if (sub === "bgm") return <Kv rows={[[S.field.bgmOn, say("bgmOn", f.bgmOn)], [S.field.bgmT, f.bgmT || P.none], [S.field.bgmVol, say("bgmVol", f.bgmVol)]]} />;
+  if (sub === "cur") return <CursorPreview design={design} />;
   if (sub !== "font") return <SkinPreview design={design} nudge={nudge} />;
   return (
     <div className={`${set.sample} ${world.themed}`} style={themedStyle(design)}>

@@ -8,6 +8,8 @@ const num = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 
 const sign = (n: number) => `${n < 0 ? "−" : "+"}${num(Math.abs(n))}`;
 
 export const UT = {
+  /** 공개하지 않는 세계에서 늘 붙어 있는 스킬의 출처 */
+  fxHead: "스킬 효과",
   /* 대화방 줄(방 모두) */
   line: {
     move: (a: string, b: string, name: string, by: number, to: number, stage: { n: string; up: boolean } | null, open: readonly string[]) =>

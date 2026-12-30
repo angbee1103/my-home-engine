@@ -4,6 +4,7 @@
  * 테마의 효과를 화면에 거는 곳(F19 ②).
  *
  * - GlobalCursor: 맨 바깥 틀(AppShell)에 하나 — 지금 보는 테마의 커서 이펙트. "홈만"이면 홈 바탕화면(/)에서만, "어디서나"면 모든 화면.
+ *   세계의 안 화면(플레이 · 캐릭터 · 목록 관리 · 장소 · 세계 설정)에서는 쉬어요 — 그 세계가 "홈 커서 그대로"를 골랐을 때만 나와요(lib/shell/cursorRest).
  *   효과 설정 화면(/admin/cursor)의 미리보기 판은 제 커서를 따로 그려요([data-fx-own]).
  * - HomeFx: 홈 바탕화면의 화면 효과(테마의 것).
  * - PageFx: 글 · 프로필 · 페어 화면의 화면 효과 — 글마다 고른 값(lib/fx.ts `{ mode, p, f }`)을 테마에 맞춰 풀어요:
@@ -18,6 +19,7 @@ import { useMemo, type RefObject } from "react";
 import { readCursor, readScreenFx, type CursorCfg, type ScreenFxCfg } from "@/lib/effects/config";
 import { normalizeFx, type PostFx } from "@/lib/fx";
 import { useTheme } from "@/components/shell/ThemeProvider";
+import { useCursorRest } from "@/lib/shell/cursorRest";
 import { useDevicePref } from "@/lib/shell/device";
 import { CursorFx } from "./CursorFx";
 import { ScreenFx, type FxColors } from "./ScreenFx";
@@ -71,7 +73,8 @@ export function GlobalCursor() {
   const pathname = usePathname() ?? "/";
   const { cursor, colors } = useThemeEffects();
   const off = useDevicePref("cursorOff");
-  const here = !off && cursor && (cursor.scope === "all" || pathname === "/");
+  const rest = useCursorRest(pathname);
+  const here = !off && !rest && cursor && (cursor.scope === "all" || pathname === "/");
   return <CursorFx cfg={here ? cursor : null} colors={colors} />;
 }
 

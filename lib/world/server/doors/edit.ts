@@ -36,7 +36,7 @@ import { alSetOf } from "../../alarms";
 import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
-import { attachDesignPic, attachWorldPic, dropSpareDesignPics, dropSparePics } from "../pics";
+import { type DesignPicAt, attachDesignPic, attachWorldPic, dropSpareDesignPics, dropSparePics } from "../pics";
 import { noteEdit } from "../recent";
 
 /** 새 세계 · 설정 저장 · 진행 상태 · 지우기(D6a 13장 "세계" · 시안 10-5 새 세계 만들기 · GM 탭 · 11-1) */
@@ -141,6 +141,7 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
     bgTr: d.bgTr,
     fx: d.fx,
     dark: d.dark,
+    cur: d.cur,
     approve: r.approve as WorldFields["approve"],
     ...rules,
     ...readRoll(p?.rules),
@@ -162,7 +163,10 @@ function fieldsNow(w: WorldLine, p: Raw | undefined): WorldFields {
 }
 
 
-const DESIGN_KEYS: readonly WorldFieldKey[] = ["style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark"];
+type SkinPicAt = Exclude<DesignPicAt, "map">;
+/** 커서의 그림 넷 — 평소 · 버튼 위 · 누를 때 · 따라다니는 내 그림(자리마다 한 장). 이 세계 커서가 아니게 되면 넷 다 지워져요 */
+const curPics = (c: WorldFields["cur"]) => ({ cur_n: c.cfg?.mine.n?.file ?? null, cur_h: c.cfg?.mine.h?.file ?? null, cur_p: c.cfg?.mine.p?.file ?? null, cur_tr: c.cfg?.tr_mine?.file ?? null });
+const DESIGN_KEYS: readonly WorldFieldKey[] = ["style", "pal", "cust", "font", "tfont", "bgmOn", "bgmYt", "bgmList", "bgmT", "bgmVol", "bg", "bgDim", "bgTr", "fx", "dark", "cur"];
 const PRIVATE_KEYS: readonly WorldFieldKey[] = ["allow_copy", "allow_reexport"];
 /** 규칙 묶음(w_world_private.rules)에 적는 칸 — 묶음의 다른 칸(뒤 묶음의 것)은 그대로 둬요 */
 const isRule = (k: WorldFieldKey) => (RULE_KEYS as readonly string[]).includes(k) || (ROLL_KEYS as readonly string[]).includes(k) || isTime(k);
@@ -267,11 +271,14 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       if (mapPic && !(await attachDesignPic(tx, v.id!, w.id, mapPic.file, "map"))) return invalid("map");
       // 배경 그림 · 화면 효과의 그림(W9-①) — 같은 규칙(효과의 "진짜 눈"만 영상도 돼요 · Y189)
       const fx = next.fx as WorldFields["fx"] | undefined;
-      const skin = { ...(change.includes("bg") ? { bg: (next.bg as WorldFields["bg"])?.file ?? null } : {}), ...(change.includes("fx") ? { fx_mine: fx?.mine?.file ?? null, fx_ovl: fx?.ovl?.file ?? null } : {}) };
-      for (const [at, file] of Object.entries(skin) as ["bg" | "fx_mine" | "fx_ovl", string | null][]) {
+      const skin: Partial<Record<SkinPicAt, string | null>> = {
+        ...(change.includes("bg") ? { bg: (next.bg as WorldFields["bg"])?.file ?? null } : {}), ...(change.includes("fx") ? { fx_mine: fx?.mine?.file ?? null, fx_ovl: fx?.ovl?.file ?? null } : {}),
+        ...(change.includes("cur") ? curPics(next.cur as WorldFields["cur"]) : {}),
+      };
+      const was: Partial<Record<SkinPicAt, string | null>> = { bg: now.bg?.file ?? null, fx_mine: now.fx?.mine?.file ?? null, fx_ovl: now.fx?.ovl?.file ?? null, ...curPics(now.cur) };
+      for (const [at, file] of Object.entries(skin) as [SkinPicAt, string | null][]) {
         // 효과의 양 · 색만 고친 저장은 그림을 다시 안 봐요(사진 없는 백업으로 되돌린 세계에서도 고칠 수 있게)
-        const had = at === "bg" ? now.bg : at === "fx_mine" ? now.fx?.mine : now.fx?.ovl;
-        if (file && file !== had?.file && !(await attachDesignPic(tx, v.id!, w.id, file, at))) return invalid(at === "bg" ? "bg" : "fx");
+        if (file && file !== was[at] && !(await attachDesignPic(tx, v.id!, w.id, file, at))) return invalid(at === "bg" ? "bg" : at === "fx_mine" || at === "fx_ovl" ? "fx" : "cur");
       }
       // 그림: 내가 올린 떠도는 그림 · 이미 이 세계의 그림만
       for (const [k, at] of [["pic", "pic"], ["intro_pic", "intro"], ["sys_pic", "sys"]] as const) {
@@ -322,7 +329,7 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       }
       if (change.some((k) => k === "pic" || k === "intro_pic" || k === "sys_pic")) await dropSparePics(ctx, w.id);
       if (mapPic !== undefined) await dropSpareDesignPics(ctx, w.id, "map", mapPic?.file ?? null);
-      for (const [at, file] of Object.entries(skin) as ["bg" | "fx_mine" | "fx_ovl", string | null][]) await dropSpareDesignPics(ctx, w.id, at, file);
+      for (const [at, file] of Object.entries(skin) as [SkinPicAt, string | null][]) await dropSpareDesignPics(ctx, w.id, at, file);
       await noteEdit(tx, w.id, v.id!, "set", change, ctx.now);
       return done({ saved: true as const });
     }),

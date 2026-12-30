@@ -302,6 +302,8 @@ export type BaseKit = { on: boolean; facs: readonly FacilityDef[]; lv: ReadonlyM
 export type EngineRules = {
   /** 스킬을 쓸 때 세계의 대사(전투의 스킬 카드도 — W8-①-나) */
   skillSay?: string;
+  /** 스킬 공개(28 문서 8-9) — 켜져 있을 때만 늘 붙어 있는 스킬의 이름을 걸린 효과에 적어요 */
+  skillOpen?: boolean;
   stats: readonly { id: string; n: string }[];
   traits: readonly { id: string; n: string; e: EffectKey | ""; u: "n" | "p"; v: number }[];
   bars: Record<BarKey, { on: boolean; n: string; start: number; regen?: number; /** 끝에 닿으면(없으면 체력은 사망 · 나머지는 아무 일 없음) · 변이 이름 · 유예 시간 — W8-②-나 */ end?: BarEnd; mut?: string; grace?: number }>;

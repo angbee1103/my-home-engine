@@ -37,6 +37,7 @@ import { GmSub, JoinSub } from "./PeopleSec";
 import { SetSaveBar } from "./SetSaveBar";
 import { AlSub, PermSub } from "./AlertSec";
 import { SecPreview, secSay } from "./SecPreview";
+import { CurSub } from "./CursorSec";
 import { BackSub } from "./SkinSec";
 import { PLACE, SECS, SEC_KEYS, designOf, type Sec, type Sub } from "./fields";
 import set from "./set.module.css";
@@ -155,6 +156,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "theme" ? <ThemeSub dr={dr} /> : null}
             {sub === "font" ? <FontSub dr={dr} /> : null}
             {sub === "back" ? <BackSub dr={dr} onNow={() => setNudge((n) => n + 1)} /> : null}
+            {sub === "cur" ? <CurSub dr={dr} /> : null}
             {sub === "bgm" ? <BgmSub dr={dr} /> : null}
             {sub === "al" ? <AlSub dr={dr} /> : null}
             {sub === "perm" ? <PermSub dr={dr} /> : null}

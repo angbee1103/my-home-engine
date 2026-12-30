@@ -21,7 +21,9 @@ import { w_pref_set } from "@/lib/world/data";
 import type { FaceNews, PlayPrefs, PlayRoom, PlayView, PrefPatch } from "@/lib/world/types";
 import { BellButton } from "@/features/notify/BellButton";
 import { useNarrow } from "@/lib/shell/useNarrow";
+import { CursorFx } from "@/components/effects/CursorFx";
 import { ScreenFx } from "@/components/effects/ScreenFx";
+import { useCursorAt } from "@/lib/shell/cursorRest";
 import { setDevicePref, useDevicePref } from "@/lib/shell/device";
 import { backdropOf, colorsOf, toneOf } from "@/lib/world/design";
 import { ST } from "@/lib/world/textSet";
@@ -267,12 +269,16 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const cols = useRef<HTMLDivElement>(null);
   const back = backdropOf(design);
   const fx = fxOff ? null : design.fx;
+  // 마우스 커서(W9-③) — 이 세계 커서는 여기서만 그려요. 홈 커서는 "홈 커서 그대로"인 세계에서만(lib/shell/cursorRest)
+  const cursorOff = useDevicePref("cursorOff");
+  useCursorAt(design.cur.at === "home" ? "home" : "rest");
   const tint = design.dark ? { dark, set: (on: boolean) => setDevicePref("worldDark", on) } : null;
 
   return (
     <main ref={box} className={[styles.place, world.themed, lookOf(design.style)].filter(Boolean).join(" ")} style={themedStyle(design)} data-style={design.style} data-tone={dark && design.dark ? "dark" : "light"} data-skin={back || fx ? "1" : undefined} data-blur={back && design.bgTr ? "1" : undefined} data-tab={tab} data-testid="play">
       {back || fx ? <Backdrop img={back} dim={design.bgDim} narrow={narrow} /> : null}
       <ScreenFx cfg={fx} colors={colors} where="page" host={cols} />
+      <CursorFx cfg={cursorOff ? null : design.cur.cfg} colors={colors} />
       <header className={styles.head} data-k="head">
         <Link href={introHref(v.world.board, v.world.id)} className={styles.ib} aria-label={PT.back}>
           <Icon name="arrowLeft" size={20} />

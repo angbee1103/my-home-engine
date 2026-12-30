@@ -37,7 +37,7 @@ export const REFILL_BASES = ["real", "day"] as const;
 /** 부활 버튼(★ 시안 `revive`): 끔 · GM만 누름 · 본인도 누름 — 끔이면 부활 아이템과 스킬도 안 돼요 */
 export const REVIVES = ["off", "gm", "self"] as const;
 export type CharRules = {
-  stats: StatDef[]; traits: TraitDef[]; total: number; trMode: TraitMode; trN: number; skill: boolean; /** 스킬을 쓸 때 대화방에 나오는 세계의 대사(★ skillSay.ts — 비우면 처음 글) */ skillSay: string; pf: PfDef[];
+  stats: StatDef[]; traits: TraitDef[]; total: number; trMode: TraitMode; trN: number; skill: boolean; /** 스킬 공개(★ `skillOpen` · 확정 2026-12-30 · 28 문서 8-9) — 켬 = 세계 안을 보는 모두 · 끔(처음 값) = 그 캐릭터의 주인과 GM 쪽만 */ skillOpen: boolean; /** 스킬을 쓸 때 대화방에 나오는 세계의 대사(★ skillSay.ts — 비우면 처음 글) */ skillSay: string; pf: PfDef[];
   bars: Record<BarKey, BarDef>; items: StartItem[]; money: number; /** 0 = 제한 없음 */ bag: number; eq: EqDef[];
   /** 행동 횟수 — 종류마다 하루 몇 번(0 = 무제한) · 채우기 · 채우는 시각(한국 시각) · 채우는 기준 */
   acts: Record<ActKind, number>; refill: (typeof REFILLS)[number]; refillH: number; refillBase: (typeof REFILL_BASES)[number];
@@ -45,7 +45,7 @@ export type CharRules = {
   revive: (typeof REVIVES)[number]; reviveV: number; newChar: boolean;
 };
 export type RuleKey = keyof CharRules;
-export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "skillSay", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase", "revive", "reviveV", "newChar"];
+export const RULE_KEYS: readonly RuleKey[] = ["stats", "traits", "total", "trMode", "trN", "skill", "skillOpen", "skillSay", "pf", "bars", "items", "money", "bag", "eq", "acts", "refill", "refillH", "refillBase", "revive", "reviveV", "newChar"];
 /** 상태의 원래 이름(설정 화면 · 이름을 비웠을 때) */
 export const BAR_NAME: Record<BarKey, string> = { hp: "체력", pol: "오염도", men: "정신력" };
 
@@ -67,6 +67,7 @@ export const RULES_0: CharRules = {
   trMode: "none",
   trN: R.trN0,
   skill: true,
+  skillOpen: false,
   skillSay: "",
   pf: [
     { id: "p1", n: "키", ml: false },
@@ -202,6 +203,7 @@ export function checkRule(key: RuleKey, raw: unknown, stored = false): { value: 
     case "trMode":
       return wrap((TRAIT_MODES as readonly unknown[]).includes(raw) ? (raw as TraitMode) : null);
     case "skill":
+    case "skillOpen":
       return wrap(typeof raw === "boolean" ? raw : null);
     case "skillSay":
       return wrap(lineText(raw, SKILL.head));
@@ -258,7 +260,7 @@ export function readRules(raw: unknown): CharRules {
   };
   const stats = get("stats");
   const lim = totalRange(stats.length);
-  return { stats, traits: get("traits"), total: Math.min(lim.max, Math.max(lim.min, get("total"))), trMode: get("trMode"), trN: get("trN"), skill: get("skill"), skillSay: get("skillSay"), pf: get("pf"), bars: get("bars"), items: get("items"), money: get("money"), bag: get("bag"), eq: get("eq"),
+  return { stats, traits: get("traits"), total: Math.min(lim.max, Math.max(lim.min, get("total"))), trMode: get("trMode"), trN: get("trN"), skill: get("skill"), skillOpen: get("skillOpen"), skillSay: get("skillSay"), pf: get("pf"), bars: get("bars"), items: get("items"), money: get("money"), bag: get("bag"), eq: get("eq"),
     acts: get("acts"), refill: get("refill"), refillH: get("refillH"), refillBase: get("refillBase"),
     revive: get("revive"), reviveV: get("reviveV"), newChar: get("newChar") };
 }

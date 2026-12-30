@@ -152,6 +152,7 @@ export function MakeSub({ dr, d }: P) {
       <Toggle on={f.skill} label={S.make.skill} sub={f.skill ? S.make.skillOn : S.make.skillOff} onChange={(skill) => put({ skill })} testId="rule-skill" />
       {f.skill ? (
         <>
+          <Toggle on={f.skillOpen} label={S.make.open} sub={f.skillOpen ? S.make.openOn : S.make.openOff} onChange={(skillOpen) => put({ skillOpen })} testId="rule-skillopen" />
           <CountField label={S.make.say} value={f.skillSay} max={SKILL.head} placeholder={S.make.sayPh} hint={S.make.sayHint} onChange={(skillSay) => put({ skillSay })} testId="rule-skillsay" />
           <div className={styles.btns}>
             {([[SAY_WHO, S.make.sayWho], [SAY_SKILL, S.make.saySkill]] as const).map(([t, label]) => (

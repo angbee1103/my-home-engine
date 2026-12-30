@@ -66,7 +66,7 @@ export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & 
     cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, ...(d.fit ? { fit: d.fit } : {}), say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}),
   };
 }
-export type SkillPre = { on: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
+export type SkillPre = { on: boolean; /** 스킬을 공개한 세계인가 */ open: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
 /** 캐릭터 보기에 실을 스킬들 — on = 스킬을 쓰는 세계 · need = 아직 하나도 붙이기 전(승인을 기다리는 캐릭터면 승인도 막힘) · 서버 그대로 읽어요 */
 export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> {
   const [c] = (await tx`select c.world_id, c.skill_req, p.rules from app.w_characters c join app.w_world_private p on p.world_id = c.world_id where c.id = ${char}`) as unknown as Raw[];
@@ -78,7 +78,7 @@ export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> 
   const ails = await ailsIn(tx, c.world_id as string, c.rules);
   const faces = on ? list.map((d) => skillFace(d, { rules, ails }, rules, { item: (id) => names.get(id) ?? UT.draw.noItem, gauge: (id) => names.get(id) ?? "", ail: (id) => ails.get(id)?.n ?? "" })).filter((f) => f.kind !== "none") : [];
   return {
-    on, need: on && !!c.skill_req && !faces.length, faces,
+    on, open: rules.skillOpen, need: on && !!c.skill_req && !faces.length, faces,
     raws: list.map((d) => ({ id: d.id, n: d.n, eff: d.eff, cnt: d.cnt, cntN: d.cntN, cost: d.cost, costB: d.costB, costI: d.costI, costA: d.costA, costN: d.costN, stack: d.stack, use: d.use })),
   };
 }

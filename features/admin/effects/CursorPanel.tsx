@@ -16,9 +16,9 @@ import { useImageUrl } from "@/components/common/media/useImageUrl";
 import { ColorRow, Group, ImageSlot, onOff, Range, Segs } from "./parts";
 import styles from "./effects.module.css";
 
-type Props = { value: CursorCfg; set: (p: Partial<CursorCfg>) => void; colors: FxColors; mobile: boolean };
+type Props = { value: CursorCfg; set: (p: Partial<CursorCfg>) => void; colors: FxColors; mobile: boolean; /** "어디서 나올까" 칸을 빼요(세계의 커서 — 늘 플레이 화면) */ noScope?: boolean };
 
-export function CursorPanel({ value: c, set, colors, mobile }: Props) {
+export function CursorPanel({ value: c, set, colors, mobile, noScope }: Props) {
   const [tab, setTab] = useState<"s" | "t" | "k" | "c">("s");
   return (
     <>
@@ -33,7 +33,7 @@ export function CursorPanel({ value: c, set, colors, mobile }: Props) {
         {tab === "s" && <ShapeTab c={c} set={set} colors={colors} mobile={mobile} />}
         {tab === "t" && <TrailTab c={c} set={set} />}
         {tab === "k" && <ClickTab c={c} set={set} />}
-        {tab === "c" && <ColorTab c={c} set={set} />}
+        {tab === "c" && <ColorTab c={c} set={set} noScope={noScope} />}
       </div>
     </>
   );
@@ -212,7 +212,7 @@ function ClickTab({ c, set }: { c: CursorCfg; set: Props["set"] }) {
   );
 }
 
-function ColorTab({ c, set }: { c: CursorCfg; set: Props["set"] }) {
+function ColorTab({ c, set, noScope }: { c: CursorCfg; set: Props["set"]; noScope?: boolean }) {
   return (
     <>
       <Group label={T.color}>
@@ -225,9 +225,11 @@ function ColorTab({ c, set }: { c: CursorCfg; set: Props["set"] }) {
       <Group label={T.dir}>
         <Segs items={(["up", "down", "none"] as const).map((k) => [k, T.cDirs[k]])} value={c.dir} onPick={(v) => set({ dir: v })} />
       </Group>
-      <Group label={T.scope} hint={T.scopeHint}>
-        <Segs items={(["home", "all"] as const).map((k) => [k, T.scopes[k]])} value={c.scope} onPick={(v) => set({ scope: v })} testId="cursor-scope" />
-      </Group>
+      {noScope ? null : (
+        <Group label={T.scope} hint={T.scopeHint}>
+          <Segs items={(["home", "all"] as const).map((k) => [k, T.scopes[k]])} value={c.scope} onPick={(v) => set({ scope: v })} testId="cursor-scope" />
+        </Group>
+      )}
     </>
   );
 }

@@ -109,7 +109,10 @@ describe("스킬", () => {
     const d = SK({ eff: [fx("stat", 0, { pick: "s1", dur: "always", parts: [{ sign: 1, kind: "stat", v: "s2", mul: 1, who: "me" }] })], cost: "none" });
     const s = sheet("a");
     const rows = skillRows([d], s, kitOf());
-    expect(rows).toMatchObject([{ id: "sk:0:0", k: "stat", pick: "s1", amt: 3, from: "응급처치", ends: "perm" }]);
+    // 스킬을 공개하지 않는 세계(처음 값)면 이름 대신 〈스킬 효과〉 · 몇 번째 스킬인지도 모르게 · 공개하면 이름(28 문서 8-9)
+    expect(rows).toMatchObject([{ id: "sk:0", k: "stat", pick: "s1", amt: 3, from: "스킬 효과", ends: "perm" }]);
+    const open = kitOf();
+    expect(skillRows([SK(), d], s, { ...open, rules: { ...open.rules, skillOpen: true } })).toMatchObject([{ id: "sk:1:0", from: "응급처치", amt: 3 }]);
     expect(scoreOf(s, kitOf({ skillFx: new Map([["a", rows]]) }), "stat", "s1")).toBe(8);
     expect([skillRows([d], { ...s, alive: false }, kitOf()), skillRows([SK()], s, kitOf()), skillRows([], s, kitOf())]).toEqual([[], [], []]);
   });

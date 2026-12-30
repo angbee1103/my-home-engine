@@ -171,6 +171,8 @@ export type WorldFields = {
   bgTr: number;
   fx: WorldDesign["fx"];
   dark: WorldDesign["dark"];
+  /** 마우스 커서(W9-③ — 세계 설정 › 디자인 › 커서) */
+  cur: WorldDesign["cur"];
   /** 알림 기본값(W9-① — 세계 설정 › 알림 · 권한 · 규칙 묶음의 `al`) */
   al: AlSet;
   approve: WorldApprove;
@@ -180,6 +182,7 @@ export type WorldFields = {
   trMode: CharRules["trMode"];
   trN: number;
   skill: boolean;
+  skillOpen: boolean;
   skillSay: string;
   pf: CharRules["pf"];
   bars: CharRules["bars"];
@@ -276,6 +279,8 @@ export type CharView = {
   stats: Scores;
   traits: Scores;
   skill: SkillReq | null;
+  /** 이 사람에게 스킬 탭이 있나 — 공개하지 않는 세계면 주인과 GM 쪽만(28 문서 8-9) */
+  skillTab: boolean;
   /** GM이 붙인 스킬(W7-⑤ — 효과의 글 · 쓰는 때 · 횟수 · 비용 · 그림) · 여럿 · 붙인 차례(대사 `say`는 주인과 GM 쪽에게만 — 쓸 때 대화방에 나와요) / raws = 고치는 창에 채울 칸(GM 쪽에게만) */
   skills: SkillFace[];
   skillRaws: SkillRaw[];
@@ -553,7 +558,7 @@ export type TrackView = { on: boolean; off: boolean; rest: boolean; here: { id: 
  */
 export type MpcView = {
   id: string; name: string; d: string; /** 기본 그림(없으면 null · W9-②-나) */ pic: string | null; fit?: Shot;
-  /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대 · 없으면 평소) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
+  /** 지금 말할 수 있는 대사(그 캐릭터의 단계 · 이 방의 시간대가 앞 · 평소가 뒤) — [다른 이야기 듣기]는 이 가운데서 화면이 골라요 */
   lines: MpcSay[];
   tabs: ("talk" | "buy" | "sell" | "gift" | "quest" | "edu")[];
   coin: string;

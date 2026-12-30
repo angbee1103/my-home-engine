@@ -9,6 +9,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 import Link from "@/components/common/Link";
 import { Icon } from "@/components/icons/Icon";
 import { ROUTES } from "@/lib/routes";
+import { useCursorAt } from "@/lib/shell/cursorRest";
 import { setDevicePref, useDevicePref } from "@/lib/shell/device";
 import { toneOf, type WorldDesign } from "@/lib/world/design";
 import { STATUS_NAME, WT } from "@/lib/world/text";
@@ -29,6 +30,7 @@ export type Side = "ed" | "pv";
 export function GmFrame({ boardId, d, here, title, design = d.design, testId, view, side, children, foot }: Props) {
   const box = useRef<HTMLElement>(null);
   usePhoneBox(box);
+  useCursorAt(d.design.cur.at === "home" ? "home" : "rest");
   const dark = useDevicePref("worldDark");
   const skin = useMemo(() => ({ ...toneOf(design, dark), bgTr: 0 }), [design, dark]);
   const tint = design.dark ? { dark, label: dark ? ST.tint.toLight : ST.tint.toDark, flip: () => setDevicePref("worldDark", !dark) } : null;

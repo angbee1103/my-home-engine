@@ -34,10 +34,10 @@ export async function dropSparePics(ctx: Pick<DoorCtx, "tx" | "store" | "afterCo
 
 /**
  * 세계 안에서 보이는 그림(파일 상태 w_design — 세계 안을 읽는 사람이 읽어요 · 0019) — 자리(w_ref ★)마다 한 장:
- * map = 지도 그림(W5-③-나) · bg = 플레이 화면의 배경 그림 · fx_mine = 화면 효과 "내 그림" · fx_ovl = 화면 효과 "진짜 눈"의 사진이나 영상(W9-①).
+ * map = 지도 그림(W5-③-나) · bg = 플레이 화면의 배경 그림 · fx_mine = 화면 효과 "내 그림" · fx_ovl = 화면 효과 "진짜 눈"의 사진이나 영상(W9-①) · cur_n · cur_h · cur_p · cur_tr = 세계 커서의 그림(평소 · 버튼 위 · 누를 때 · 따라다니는 것 — W9-③).
  * 붙일 수 있는 그림 = 이미 이 세계의 그 자리 그림 · 내가 올린 떠도는 그림뿐(겉 그림과 같은 규칙)
  */
-export type DesignPicAt = "map" | "bg" | "fx_mine" | "fx_ovl";
+export type DesignPicAt = "map" | "bg" | "fx_mine" | "fx_ovl" | "cur_n" | "cur_h" | "cur_p" | "cur_tr";
 export async function attachDesignPic(tx: Tx, me: string, worldId: string, fileId: string, at: DesignPicAt): Promise<boolean> {
   const f = await lockFile(tx, fileId);
   if (!f || !(IMAGE.includes(f.type) || (at === "fx_ovl" && VIDEO.includes(f.type)))) return false;

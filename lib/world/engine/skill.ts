@@ -17,6 +17,7 @@ import { payable, takeOpen } from "./quest";
 import { dayKey } from "./dayKey";
 import { fxWorld } from "./fxWorld";
 import type { EffectWorld } from "./valid";
+import { UT } from "../textBond";
 import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
 
 export type SkillWhy = "skill_none" | "skill_later" | "skill_always" | "skill_bat" | "skill_out" | "skill_cnt" | "skill_cost" | "pet_fight" | "need_target" | "no_change";
@@ -123,9 +124,13 @@ function layer(s: Sheet, was: Sheet | undefined, d: Pick<SkillDef, "id" | "stack
 }
 
 /**
- * 늘 붙어 있는 스킬의 줄 — 저장하지 않고 셀 때만 더해요(펫 버프 · 장소 효과와 같은 방식). 값은 그 캐릭터의 원래 점수와 지금 상태로(걸린 효과는 안 봐요 — 서로 부르지 않게 · 보는 화면과 같은 값이 되게)
+ * 늘 붙어 있는 스킬의 줄 — 스킬을 공개하지 않는 세계면 출처를 〈스킬 효과〉로 적고 번호도 몇 번째 스킬인지 모르게 이어 매겨요(28 문서 8-9 · Y198 — 펫의 〈펫 효과〉와 같은 방식).
+ * 화면을 열 때(server/skills.ts skillFaces)와 실시간(kit.skillFx)이 이 함수 하나를 써서 답이 같아요. 저장하지 않고 셀 때만 더해요(펫 버프 · 장소 효과와 같은 방식). 값은 그 캐릭터의 원래 점수와 지금 상태로(걸린 효과는 안 봐요 — 서로 부르지 않게 · 보는 화면과 같은 값이 되게)
  */
-export const skillRows = (list: readonly SkillDef[], s: Sheet, kit: Kit): FxRow[] => list.flatMap((d, i) => rowsOf(d, i, s, kit));
+export const skillRows = (list: readonly SkillDef[], s: Sheet, kit: Kit): FxRow[] => {
+  const rows = list.flatMap((d, i) => rowsOf(d, i, s, kit));
+  return kit.rules.skillOpen ? rows : rows.map((r, i) => ({ ...r, id: `sk:${i}`, from: UT.fxHead }));
+};
 function rowsOf(d: SkillDef, nth: number, s: Sheet, kit: Kit): FxRow[] {
   const eff = effOf(d, kit);
   if (!s.alive || !eff.length || eff.some((e) => e.dur !== "always")) return [];
