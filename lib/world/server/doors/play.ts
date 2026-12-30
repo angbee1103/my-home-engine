@@ -1,3 +1,4 @@
+import { toImageRef } from "@/lib/media/refs";
 import "server-only";
 import { FORBIDDEN, NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
@@ -55,6 +56,12 @@ export async function roomPrep(ctx: DoorCtx, room: unknown): Promise<Record<stri
 
 /** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만. 유대 · 스킬(W7-⑤)의 유대는 모두가 봐요 */
 const panesFor = (on: PlayView["panes"], inside: boolean): PlayView["panes"] => ({ ...on, base: on.base && inside, storage: on.storage && inside, letter: on.letter && inside, comm: on.comm && inside, growth: on.growth && inside, pet: on.pet && inside });
+/** 시스템 계정의 그림 — 고른 그림 · 대표 그림(둘 다 세계를 보는 사람이면 볼 수 있는 겉 그림이에요 — 0019). 대표 그림이 없거나 "기본 마크"면 없음 */
+const sysFace = (row: Raw): string | null => {
+  const p = readSysPic(row.sys_pic);
+  return p?.t === "file" ? p.file : p?.t === "pic" ? (toImageRef(row.pic)?.file ?? null) : null;
+};
+
 /** 화면을 열 때 한 번에: 세계의 머리 · 규칙 · 캐릭터 · 읽을 수 있는 방 · 못 읽는 방의 자리 */
 export const w_play = defineDoor<{ id: unknown }, PlayView>({
   name: "w_play",
@@ -159,7 +166,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     return done({
       day,
       panes: panesFor((ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false }, gm || chars.some((c) => c.mine)),
-      world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" } },
+      world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" }, sys_face: sysFace(w.row) },
       gm,
       revive: (ctx.pre.revive as PlayView["revive"] | undefined) ?? { mode: "off", hp: 50, fresh: false },
       pair: pairN ? { n: pairN, all: pairs.filter((x) => x.ok).map((x): [string, string] => [x.a as string, x.b as string]), asks: pairs.filter((x) => !x.ok).map((x) => ({ from: x.from_char as string, to: (x.from_char === x.a ? x.b : x.a) as string })) } : null,

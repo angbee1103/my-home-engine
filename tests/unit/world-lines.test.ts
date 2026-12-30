@@ -170,7 +170,7 @@ describe("대화의 줄", () => {
   const ch = (id: string, o: Partial<PlayChar> = {}): PlayChar => ({ id, name: id, pic: null, mine: false, body: "ok", gone: false, stats: {}, traits: {}, face: NO_FACE, ...o });
   const rm = (id: string, o: Partial<PlayRoom> = {}): PlayRoom => ({ id, name: id, mode: "all", hidden: false, done_at: null, last_at: "", chars: ["a", "x"], by: null, by_gm: false, mine: false, manage: false, unread: 0, place: null, move: false, tz: "", ...o });
   const view = (o: Partial<PlayView> = {}, status: PlayView["world"]["status"] = "live"): PlayView => ({
-    world: { id: "w", board: "b", name: "세계", design: designDefault(), status, sys_name: "시스템", sys_pic: { t: "mark" } },
+    world: { id: "w", board: "b", name: "세계", design: designDefault(), status, sys_name: "시스템", sys_pic: { t: "mark" }, sys_face: null },
     gm: false, joined: true, panes: { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false }, rules: RULES_0, chars: [ch("a", { mine: true }), ch("d", { mine: true, body: "dead" }), ch("x")], rooms: [], slots: [], create: true, prefs: null, heals: [], pair: null, revive: { mode: "off", hp: 50, fresh: true }, lab: false, bgm: { world: null, rooms: {} }, day: { n: 1, rules: DAY_RULES_0 }, ...o,
   });
 

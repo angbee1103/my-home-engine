@@ -351,7 +351,7 @@ export type PlacesView = {
 };
 /** 플레이 화면이 처음에 받는 것. slots = 못 읽는 "참여자만" 방의 자리(번호뿐 — N1) */
 export type PlayView = {
-  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus; sys_name: string; sys_pic: SysPic };
+  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus; sys_name: string; sys_pic: SysPic; /** 시스템 계정의 지문 옆에 보일 그림(W9-②-다 · 확정 2026-12-30) — "기본 마크"면 null(전처럼 그림 없이) */ sys_face: string | null };
   gm: boolean;
   /** 승인된 내 캐릭터가 있나(사망했어도) */
   joined: boolean;

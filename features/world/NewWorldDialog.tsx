@@ -1,5 +1,5 @@
 "use client";
-/** 새 세계 만들기 창(시안 10-5 isNew) — 시작 방법 넷 가운데 "빈 세계"만 열려요(기본 세트 · 복제 · 파일은 그 묶음에서) */
+/** 새 세계 만들기 창(시안 10-5 isNew) — 시작 방법 넷 가운데 "빈 세계"와 "기본 세트"(W9-②-다). 복제 · 파일은 그 묶음(W10-③)에서 */
 import { useId, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
@@ -14,16 +14,20 @@ import { reasonOf } from "./useAct";
 import styles from "./world.module.css";
 
 const HOW = ["blank", "base", "copy", "file"] as const;
+type Open = "blank" | "base";
+const ready = (h: (typeof HOW)[number]): h is Open => h === "blank" || h === "base";
 
 export function NewWorldDialog({ open, boardId, onClose, onMade }: { open: boolean; boardId: string; onClose: () => void; onMade: (id: string) => void }) {
   const toast = useToast();
   const refresh = useRefreshDoors();
   const how = useId();
+  const [start, setStart] = useState<Open>("blank");
   const [name, setName] = useState("");
   const [one, setOne] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shut = () => {
+    setStart("blank");
     setName("");
     setOne("");
     setErr(null);
@@ -34,7 +38,7 @@ export function NewWorldDialog({ open, boardId, onClose, onMade }: { open: boole
     const n = worldName(name);
     if (!n) return setErr(WT.nameWhy);
     setBusy(true);
-    const r = await w_create({ board: boardId, name: n, one: one.trim() }).catch(() => null);
+    const r = await w_create({ board: boardId, name: n, one: one.trim(), how: start }).catch(() => null);
     setBusy(false);
     if (r?.ok) {
       await refresh();
@@ -65,15 +69,20 @@ export function NewWorldDialog({ open, boardId, onClose, onMade }: { open: boole
       <fieldset className={styles.how}>
         <legend id={how}>{WT.newHow}</legend>
         {HOW.map((h) => (
-          <label key={h} data-off={h === "blank" ? undefined : "1"}>
-            <input type="radio" name={how} defaultChecked={h === "blank"} disabled={h !== "blank"} />
+          <label key={h} data-off={ready(h) ? undefined : "1"}>
+            <input type="radio" name={how} checked={h === start} disabled={!ready(h)} onChange={() => ready(h) && setStart(h)} data-testid={`world-how-${h}`} />
             <span>
               <b>{WT.how[h]}</b>
-              <small>{h === "blank" ? WT.howSub[h] : `${WT.howSub[h]} · ${WT.howLater}`}</small>
+              <small>{ready(h) ? WT.howSub[h] : `${WT.howSub[h]} · ${WT.howLater}`}</small>
             </span>
           </label>
         ))}
       </fieldset>
+      {start === "base" ? (
+        <p className={styles.small} data-testid="world-base-has">
+          {WT.baseHas}
+        </p>
+      ) : null}
       <CountField label={WT.newName} value={name} max={L.name} placeholder={WT.newNamePh} err={err} testId="world-new-name" onChange={(v) => (setName(v), setErr(null))} onEnter={go} />
       <CountField label={WT.newOne} value={one} max={L.one} hint={WT.newOneSub} testId="world-new-one" onChange={setOne} onEnter={go} />
       <p className={styles.small}>{WT.newNote}</p>

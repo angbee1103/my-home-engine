@@ -58,7 +58,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
   const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "sparask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
-  return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
+  return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} sysFace={v.world.sys_face} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
 
 type Props = {
@@ -420,7 +420,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
               </div>
             ) : null}
             {waiting.map((p) => (
-              <PendingLine key={p.key} p={p} char={p.as.t === "char" ? v.chars.find((c) => p.as.t === "char" && c.id === p.as.id) : undefined} />
+              <PendingLine key={p.key} p={p} sysFace={v.world.sys_face} char={p.as.t === "char" ? v.chars.find((c) => p.as.t === "char" && c.id === p.as.id) : undefined} />
             ))}
             {/* 쓰는 중 줄 — 자리를 미리 비워 둬서 나타났다 사라져도 대화가 안 흔들려요 */}
             {live.state !== "off" ? (

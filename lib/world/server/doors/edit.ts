@@ -10,6 +10,7 @@ import { toImageRef } from "@/lib/media/refs";
 import { boardTarget } from "@/lib/data/readCore";
 import { can, isOk } from "@/lib/auth/can";
 import { toBoard } from "@/lib/server/boardRows";
+import { baseSet } from "../../baseSet";
 import { worldCan } from "../../can";
 import { designDefault, readDesign } from "../../design";
 import { readIntroFit, readPicFit } from "../../fit";
@@ -76,6 +77,8 @@ export const w_create = defineDoor<{ raw: unknown; key: unknown }, { id: string 
       const one = r.one === undefined ? "" : worldOne(r.one);
       if (!name || one === null) return invalid(...(!name ? ["name"] : []), ...(one === null ? ["one"] : []));
       if (await nameTaken(tx, name, null)) return invalid("name_taken");
+      const how = r.how === undefined || r.how === "blank" ? "blank" : r.how === "base" ? "base" : null;
+      if (!how) return invalid("how");
       const id = newId();
       const made = await uniqueName(
         tx,
@@ -85,7 +88,14 @@ export const w_create = defineDoor<{ raw: unknown; key: unknown }, { id: string 
           returning id`,
       );
       if (made === "taken") return invalid("name_taken");
-      await tx`insert into app.w_world_private (world_id, started_from) values (${id}, 'blank')`;
+      // 기본 세트(W9-②-다) — 예시 항목 스물넷과 그것을 쓰는 시스템 · 상태를 켠 채로. 만든 뒤에는 보통 항목이에요
+      const set = how === "base" ? baseSet(newId) : null;
+      await tx`insert into app.w_world_private (world_id, started_from, rules) values (${id}, ${how}, ${tx.json({ v: 1, ...set?.rules } as never)})`;
+      if (set)
+        await tx`
+          insert into app.w_list_items (id, world_id, kind, name, name_key, data, ord, created_at, updated_at)
+          select x.id, ${id}, x.kind, x.n, x.k, x.d, x.o, ${ctx.now}::timestamptz, ${ctx.now}::timestamptz
+            from jsonb_to_recordset(${tx.json(set.rows.map((x, i) => ({ ...x, k: worldNameKey(x.n), o: i + 1 })) as never)}::jsonb) as x (id text, kind text, n text, k text, d jsonb, o int)`;
       await writeAudit(tx, ctx.now, v.id, "world.create", { kind: "world", label: name });
       return done({ id });
     }),

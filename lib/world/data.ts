@@ -58,7 +58,7 @@ export const w_link_look = remote<(token: string) => Promise<Result<LinkLook>>>(
 export const w_mine = remote<() => Promise<Result<MyWorld[]>>>("w_mine");
 export const w_owner_list = remote<() => Promise<Result<OwnerWorld[]>>>("w_owner_list");
 
-export const w_create = write<[{ board: string; name: string; one?: string }], { id: string }>("w_create");
+export const w_create = write<[{ board: string; name: string; one?: string; how?: "blank" | "base" }], { id: string }>("w_create");
 export const w_save = write<[string, WorldPatch], WorldSaved>("w_save");
 /* ── 목록 관리(W9-②) ── */
 export const w_list_base = remote<(world: string) => Promise<Result<ListBase>>>("w_list_base");
