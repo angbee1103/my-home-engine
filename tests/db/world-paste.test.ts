@@ -106,6 +106,17 @@ const PROBES: Record<string, () => Promise<void>> = {
     for (const who of ["member1", "member2"] as const) expect((await good<PasteLook>(who, "w_paste_look", W.guest, ask(main({ 이름: `새것 ${who}` })))).st).toEqual(["new"]);
     expect(await all(), "확인만으로는 아무것도 안 바뀌어요").toBe(was);
   },
+  "Y196-undo": async () => {
+    await put(ask(main({ 이름: "방금 것" })));
+    const was = await all();
+    for (const who of peopleOf("Y196-undo")) expect((await call(who, "w_paste_undo", W.guest, key())).ok, who).toBe(false);
+    expect(await all()).toBe(was);
+    // 다른 세계 · 없는 세계의 번호로는 아무것도
+    expect((await call("member1", "w_paste_undo", "no-such", key())).ok).toBe(false);
+    await addBag(sql, "b-just", P.two, (await one("방금 것"))!.id as string, {});
+    expect(await undo()).toEqual({ n: 0, kept: [{ n: "방금 것", why: "held" }], keptN: 1 });
+    expect((await one("방금 것"))!.name).toBe("방금 것");
+  },
   "Y196-bad": async () => {
     const was = await all();
     const no = async (a: unknown, w: string = W.guest) => { const r = await call("member1", "w_paste_put", w, a, key()); expect(r.ok && (r.data as Put).saved, JSON.stringify(a).slice(0, 80)).toBe(false); expect(await all()).toBe(was); return r; };
@@ -315,5 +326,35 @@ describe("방금 넣은 것 되돌리기", () => {
     const file = readFileSync(join(MIGRATIONS, "0053_w_import_undo.sql"), "utf8");
     await sql.unsafe(file);
     await sql.unsafe(file);
+  });
+});
+
+describe("새 세계의 기본 세트 · 시스템 계정의 그림", () => {
+  it("기본 세트로 만든 세계 — 목록이 채워지고 고칠 것 0 · 빈 세계는 그대로 0 · 모르는 시작 방법은 거절", async () => {
+    const board = (await sql`select board_id from app.w_worlds where id = ${W.guest}`)[0]!.board_id as string;
+    const make = (name: string, how?: unknown) => call("member1", "w_create", { board, name, how }, key());
+    const w = ((await make("예시가 든 세계", "base")).data as { id: string }).id;
+    const [p] = await sql`select started_from, rules from app.w_world_private where world_id = ${w}`;
+    expect([p!.started_from, p!.rules.v]).toEqual(["base", 1]);
+    const n = Object.fromEntries((await sql`select kind, count(*)::int as n from app.w_list_items where world_id = ${w} group by 1`).map((r) => [r.kind, r.n]));
+    expect(n).toEqual({ item: 3, ailment: 4, threshold: 4, madness: 4, gauge: 3, bond_stage: 3 });
+    for (const kind of Object.keys(n)) expect((await good<{ n: number }>("member1", "w_list_rows", w, { kind, q: "", flt: "bad", cat: "", page: 1, per: 8 })).n, kind).toBe(0);
+    // 보통 항목이라 붙여넣기로도 이어 써요
+    expect((await good<PasteLook>("member1", "w_paste_look", w, ask(main({ 이름: "붕대" })))).st).toEqual(["skip"]);
+    const blank = ((await make("빈 세계로")).data as { id: string }).id;
+    expect((await sql`select (select count(*) from app.w_list_items where world_id = ${blank})::int as n, started_from, rules from app.w_world_private where world_id = ${blank}`)[0]).toMatchObject({ n: 0, started_from: "blank", rules: { v: 1 } });
+    for (const how of ["copy", "file", "아무거나", 3]) expect((await make(`틀린 ${String(how)}`, how)).ok, String(how)).toBe(false);
+  });
+  it("시스템 계정의 그림 — 고른 그림 · 대표 그림만 놀이 화면에 가고, 기본 마크면 안 가요 · 구경꾼도 그 파일을 볼 수 있어요", async () => {
+    const face = async (who: Person) => (await good<{ world: { sys_face: string | null } }>(who, "w_play", W.guest)).world.sys_face;
+    expect(await face("co")).toBeNull();
+    await sql`insert into app.files (id, owner_id, state, world_id, w_ref, type, bytes, w, h, name, variants) values ('f-sysface', null, 'w_world', ${W.guest}, 'sys', 'image/png', 100, 10, 10, '그림', ${["orig", "view", "thumb"]})`;
+    await sql`update app.w_worlds set sys_pic = ${sql.json({ t: "file", file: "f-sysface" })} where id = ${W.guest}`;
+    expect([await face("co"), await face("co2")]).toEqual(["f-sysface", "f-sysface"]);
+    for (const who of ["co", "co2"] as const) { const r = await asReader(sql, PERSON_ID[who]!, (tx) => tx`select id from app.files where id = 'f-sysface'`); expect(r.kind === "rows" ? r.rows.length : 0, who).toBe(1); }
+    await sql`update app.w_worlds set sys_pic = '{"t":"pic"}', pic = null where id = ${W.guest}`;
+    expect(await face("co")).toBeNull();
+    await sql`update app.w_worlds set pic = ${sql.json({ file: "f-sysface" })} where id = ${W.guest}`;
+    expect(await face("co")).toBe("f-sysface");
   });
 });

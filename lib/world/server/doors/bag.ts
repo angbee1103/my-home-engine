@@ -184,7 +184,7 @@ export const w_item_use = defineDoor<In & { to: string[]; list: boolean; n: numb
     const list = Array.isArray(args[3]);
     const to = (list ? args[3] : args[3] === null || args[3] === undefined ? [] : [args[3]]) as unknown[];
     if (to.length > EFFECT.picks.max || !to.every(isIdLike) || new Set(to).size !== to.length) return { ok: false, fail: invalid("to") };
-    const many = args.length > 5;
+    const many = typeof args[4] === "number"; // 옛 화면은 넷째 다음이 바로 번호표(글자)예요
     if (many && !oneTo(args[4], BAG.use)) return { ok: false, fail: invalid("n") };
     return { ok: true, value: { room: args[0], char: args[1], row: args[2], to: to as string[], list, n: many ? (args[4] as number) : 1, key: args[many ? 5 : 4] } };
   },

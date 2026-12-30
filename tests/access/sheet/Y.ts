@@ -274,5 +274,6 @@ export const Y: Line[] = [
   { id: "Y195", who: ["guest", "co", "co2", "owner"], seat: ["watcher", "in_room"], action: "w_msgs", target: "room:탐색 표", via: ["api"], expect: "ok", leak: ["CANARY-EX", "CANARY-FOUND-NOT"], say: "탐색 표의 이름 · 줄 · 비율 · 안 나온 것 = 참여자에게 0 — 카드에는 나온 것과 개수만(숨긴 표 · 빈 표는 GM에게만 한 줄)", since: "W9-2b" },
   // ── W9-②-다 표 붙여넣기(D11-W9-2 16장) — 해 보는 일은 tests/db/world-paste.test.ts ──
   { id: "Y196", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_paste_look", target: "world:표 붙여넣기", via: ["api"], expect: "denied", leak: ["CANARY-BAG"], say: "표 붙여넣기의 확인 · 넣기 · 되돌리기는 그 세계의 GM · 공동 GM만 — 참여자 · 구경꾼 · 홈 주인은 거절 · 저장 0", since: "W9-2c" },
+  { id: "Y196-undo", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_paste_undo", target: "world:표 붙여넣기", via: ["api"], expect: "denied", say: "방금 넣은 것 되돌리기는 그 세계의 GM · 공동 GM만(자기 것만) — 캐릭터가 얻었거나 다른 곳에서 쓰거나 고친 것은 안 지워져요", since: "W9-2c" },
   { id: "Y196-bad", who: "member1", seat: "gm", action: "w_paste_put", target: "list:틀린 줄이 든 표", via: ["api"], expect: "denied", say: "화면을 건너뛰고 보낸 표에 못 읽는 칸이 하나라도 있으면 저장 0 — 꺼진 시스템 · 없는 표 · 다른 세계의 이름 · 줄 수가 넘는 것도", since: "W9-2c" },
 ];

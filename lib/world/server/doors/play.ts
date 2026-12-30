@@ -1,5 +1,5 @@
-import { toImageRef } from "@/lib/media/refs";
 import "server-only";
+import { toImageRef } from "@/lib/media/refs";
 import { FORBIDDEN, NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
 import { GUN_EQ, NO_FACE, barsOr0, outerOf } from "../../bag";
@@ -59,7 +59,8 @@ const panesFor = (on: PlayView["panes"], inside: boolean): PlayView["panes"] => 
 /** 시스템 계정의 그림 — 고른 그림 · 대표 그림(둘 다 세계를 보는 사람이면 볼 수 있는 겉 그림이에요 — 0019). 대표 그림이 없거나 "기본 마크"면 없음 */
 const sysFace = (row: Raw): string | null => {
   const p = readSysPic(row.sys_pic);
-  return p?.t === "file" ? p.file : p?.t === "pic" ? (toImageRef(row.pic)?.file ?? null) : null;
+  const pic = p?.t === "pic" ? toImageRef(row.pic) : null;
+  return p?.t === "file" ? p.file : pic && "file" in pic ? pic.file : null;
 };
 
 /** 화면을 열 때 한 번에: 세계의 머리 · 규칙 · 캐릭터 · 읽을 수 있는 방 · 못 읽는 방의 자리 */
