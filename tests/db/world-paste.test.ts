@@ -346,15 +346,19 @@ describe("새 세계의 기본 세트 · 시스템 계정의 그림", () => {
     for (const how of ["copy", "file", "아무거나", 3]) expect((await make(`틀린 ${String(how)}`, how)).ok, String(how)).toBe(false);
   });
   it("시스템 계정의 그림 — 고른 그림 · 대표 그림만 놀이 화면에 가고, 기본 마크면 안 가요 · 구경꾼도 그 파일을 볼 수 있어요", async () => {
-    const face = async (who: Person) => (await good<{ world: { sys_face: string | null } }>(who, "w_play", W.guest)).world.sys_face;
+    const face = async (who: Person) => (await good<{ world: { sys_face: { file: string; crop?: unknown } | null } }>(who, "w_play", W.guest)).world.sys_face;
     expect(await face("co")).toBeNull();
     await sql`insert into app.files (id, owner_id, state, world_id, w_ref, type, bytes, w, h, name, variants) values ('f-sysface', null, 'w_world', ${W.guest}, 'sys', 'image/png', 100, 10, 10, '그림', ${["orig", "view", "thumb"]})`;
     await sql`update app.w_worlds set sys_pic = ${sql.json({ t: "file", file: "f-sysface" })} where id = ${W.guest}`;
-    expect([await face("co"), await face("co2")]).toEqual(["f-sysface", "f-sysface"]);
+    expect([await face("co"), await face("co2")]).toEqual([{ file: "f-sysface" }, { file: "f-sysface" }]);
+    // [맞추기]로 정한 자리도 같이
+    const crop = { zoom: 180, x: 20, y: 70 };
+    await sql`update app.w_worlds set sys_pic = ${sql.json({ t: "file", file: "f-sysface", crop })} where id = ${W.guest}`;
+    expect(await face("co")).toEqual({ file: "f-sysface", crop });
     for (const who of ["co", "co2"] as const) { const r = await asReader(sql, PERSON_ID[who]!, (tx) => tx`select id from app.files where id = 'f-sysface'`); expect(r.kind === "rows" ? r.rows.length : 0, who).toBe(1); }
     await sql`update app.w_worlds set sys_pic = '{"t":"pic"}', pic = null where id = ${W.guest}`;
     expect(await face("co")).toBeNull();
     await sql`update app.w_worlds set pic = ${sql.json({ file: "f-sysface" })} where id = ${W.guest}`;
-    expect(await face("co")).toBe("f-sysface");
+    expect(await face("co")).toEqual({ file: "f-sysface" });
   });
 });

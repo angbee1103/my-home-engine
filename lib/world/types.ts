@@ -21,7 +21,7 @@ import type { TimerFace } from "./engine/flow";
 import type { Chip, GmChip, RunFace } from "./engine/run";
 import type { Rich } from "./engine/blocks";
 import type { BoardView } from "@/lib/config/keys";
-import type { ImageRef } from "@/lib/media/refs";
+import type { Crop, ImageRef } from "@/lib/media/refs";
 import type { CharPic } from "./char";
 import type { AlSet } from "./alarms";
 import type { WorldDesign } from "./design";
@@ -31,7 +31,7 @@ import type { TradeCard } from "./trade";
 import type { EffectKey } from "./engine/effects";
 import type { FxEnd } from "./engine/types";
 import type { CharRules } from "./rules";
-import type { BarKey, CharBody, ItemUnit, ItemWhen, Method, RarColor, CharState, MediaKind, Seat, MsgScope, WorldNotify, RoomMode, SpeakerKind, SysPicKind, WorldApprove, WorldBright, WorldFont, WorldJoin, WorldMakers, WorldSpec, WorldStatus } from "./keys";
+import type { BarKey, CharBody, ItemUnit, ItemWhen, Method, RarColor, CharState, MediaKind, Seat, MsgScope, WorldNotify, RoomMode, SpeakerKind, WorldApprove, WorldBright, WorldFont, WorldJoin, WorldMakers, WorldSpec, WorldStatus } from "./keys";
 
 /** 홈의 세계형 설정(누구나 읽어요) */
 export type WorldHome = { on: boolean; makers: WorldMakers; font: WorldFont };
@@ -69,7 +69,8 @@ export type WorldList = { board: { id: string; name: string; view: BoardView }; 
 /** 참여한 사람 한 줄 — 닉네임 · 자리 · 캐릭터 수(사람 번호 · 초대만 받은 사람은 안 와요). names = 캐릭터 이름(세계 안을 읽는 사람에게만 · 아니면 null) */
 export type WorldFace = { nickname: string; seat: "gm" | "cogm" | "in"; me: boolean; chars: number; names: string[] | null };
 
-export type SysPic = { t: Exclude<SysPicKind, "file"> } | { t: "file"; file: string };
+/** 시스템 계정의 그림 — crop = 얼굴 자리(1:1)에 맞춘 곳(손대지 않았으면 칸이 없어요 · 확정 2026-12-30 "모든 그림에") */
+export type SysPic = { t: "mark" } | { t: "pic"; crop?: Crop } | { t: "file"; file: string; crop?: Crop };
 
 /** GM 쪽에게만 오는 것(세계 안쪽 설정 · 공동 GM을 고르는 데 쓰는 번호) */
 export type WorldGmSide = {
@@ -351,7 +352,7 @@ export type PlacesView = {
 };
 /** 플레이 화면이 처음에 받는 것. slots = 못 읽는 "참여자만" 방의 자리(번호뿐 — N1) */
 export type PlayView = {
-  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus; sys_name: string; sys_pic: SysPic; /** 시스템 계정의 지문 옆에 보일 그림(W9-②-다 · 확정 2026-12-30) — "기본 마크"면 null(전처럼 그림 없이) */ sys_face: string | null };
+  world: { id: string; board: string; name: string; design: WorldDesign; status: WorldStatus; sys_name: string; sys_pic: SysPic; /** 시스템 계정의 지문 옆에 보일 그림(W9-②-다 · 확정 2026-12-30) — "기본 마크"면 null(전처럼 그림 없이) */ sys_face: CharPic | null };
   gm: boolean;
   /** 승인된 내 캐릭터가 있나(사망했어도) */
   joined: boolean;
@@ -648,9 +649,9 @@ export type FacFace = {
 /** place = 이 방의 베이스캠프 이름(베이스캠프가 아니거나 그 방에 없으면 null — 시설도 안 와요) · gm = 이 사람이 GM 쪽이라 부탁 없이 바로 짓나 */
 export type BaseView = { char: { id: string; name: string }; can: boolean; gm: boolean; place: string | null; coin: string; facs: FacFace[] };
 /** 창고 · 내 가방의 한 칸 — free = 지금 옮길 수 있는 수 · why = 못 넣는 까닭 */
-export type StoreFace = { id: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string; left: number | null; unit: ItemUnit; free: number; why: string | null };
-/** 기록 한 줄 — k: put 넣기 · take 꺼내기 · pay 거점 비용(fac = 그 시설) */
-export type StoreLog = { at: string; day: number; who: string; k: "put" | "take" | "pay"; items: { n: string; c: number }[]; fac: string };
+export type StoreFace = { id: string; n: string; c: number; cat: string; rar: { n: string; c: RarColor }; pic: string | null; d: string; left: number | null; unit: ItemUnit; free: number; why: string | null; /** 골라 버릴 수 없는 까닭 — 중요 · 교환 중 · 퀘스트(빈 글이면 버릴 수 있어요) */ lock: "" | "key" | "held" | "quest" };
+/** 기록 한 줄 — k: put 넣기 · take 꺼내기 · drop 버리기 · pay 거점 비용(fac = 그 시설) */
+export type StoreLog = { at: string; day: number; who: string; k: "put" | "take" | "drop" | "pay"; items: { n: string; c: number }[]; fac: string };
 /** why = 지금 이 방에서 못 넣고 빼는 까닭(베이스캠프에서만인 세계) · bag = 가방의 전체 칸 수(0이면 제한 없음) */
 export type StoreView = { char: { id: string; name: string }; can: boolean; gm: boolean; why: string | null; slots: number; take: "all" | "gm"; where: "any" | "camp"; bag: number; rows: StoreFace[]; mine: StoreFace[]; /** 이 세계의 분류 이름 — 세계 설정의 차례(든 것이 있는 분류만 · W9-②-다) */ cats: string[]; log: StoreLog[] };
 /** 부탁에 답한 뒤 — void = 그사이 바뀌어서 저절로 취소됐어요 */

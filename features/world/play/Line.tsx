@@ -53,7 +53,7 @@ export type Acts = {
   letter: () => void;
 };
 type Props = {
-  l: MsgLine; char?: PlayChar; /** 시스템 계정의 그림(고른 세계만 — W9-②-다) */ sysFace?: string | null; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
+  l: MsgLine; char?: PlayChar; /** 시스템 계정의 그림(고른 세계만 — W9-②-다) */ sysFace?: PlayChar["pic"]; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
   /** 버튼을 그릴까(lib/world/play.ts lineActs) */
   canEdit: boolean; canDel: "self" | "gm" | null; canOpen: boolean;
   /** 받는 사람 꼬리표(없으면 빈 글) · 내 캐릭터가 불린 글인가 */
@@ -308,7 +308,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
     body = (
       <div className={styles.acct} data-k="acct" data-only={only ? "1" : undefined} data-testid="acct">
         <div className={styles.by} data-k="by">
-          {l.pic && !l.gone ? <Face name={l.name} pic={{ file: l.pic, crop: l.fit?.crop }} small /> : l.by === "acct" && sysFace && !l.gone ? <Face name={l.name} pic={{ file: sysFace }} small /> : null}
+          {l.pic && !l.gone ? <Face name={l.name} pic={{ file: l.pic, crop: l.fit?.crop }} small /> : l.by === "acct" && sysFace && !l.gone ? <Face name={l.name} pic={sysFace} small /> : null}
           <b>{l.name}</b>
           {tags}
           {top}
@@ -346,7 +346,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
 });
 
 /** 보내는 중인 글(흐리게) */
-export function PendingLine({ p, char, sysFace }: { p: Pending; char?: PlayChar; sysFace?: string | null }) {
+export function PendingLine({ p, char, sysFace }: { p: Pending; char?: PlayChar; sysFace?: PlayChar["pic"] }) {
   const pics = p.media?.length ? <Media list={p.media} who={p.name} /> : null;
   return p.as.t === "char" ? (
     <div className={styles.msg} data-k="msg" data-me="1" data-wait="1">
@@ -367,7 +367,7 @@ export function PendingLine({ p, char, sysFace }: { p: Pending; char?: PlayChar;
   ) : (
     <div className={styles.acct} data-k="acct" data-wait="1">
       <div className={styles.by} data-k="by">
-        {p.as.t === "acct" && sysFace ? <Face name={p.name} pic={{ file: sysFace }} small /> : null}
+        {p.as.t === "acct" && sysFace ? <Face name={p.name} pic={sysFace} small /> : null}
         <b>{p.name}</b>
         <Waiting />
       </div>

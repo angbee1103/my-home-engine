@@ -87,17 +87,18 @@ export function PicField({ label, hint, value, slots, crops, onPick, onDrop, tes
   );
 }
 
-/** 맞출 것이 없는 그림 고르기(시스템 계정 그림) */
-export function PicPicker({ open, title, onClose, onPick }: { open: boolean; title: string; onClose: () => void; onPick: (v: ImageRef) => void }) {
+/** 얼굴 자리(1:1)의 그림 고르기 · 맞추기(시스템 계정 그림) — value를 주면 그 그림의 맞추기로 열려요 */
+export function PicPicker({ open, title, value = null, onClose, onPick }: { open: boolean; title: string; value?: { img: ImageRef; crop?: Crop } | null; onClose: () => void; onPick: (v: ImageRef, crop?: Crop) => void }) {
   return (
     <ImagePicker
       open={open}
       onClose={onClose}
       title={title}
-      slots={[{ key: "pic", label: title, ratio: null }]}
+      slots={[{ key: "pic", label: title, ratio: 1 }]}
+      value={value ? { img: value.img, crops: value.crop ? { pic: value.crop } : {} } : null}
       album={false}
       onPick={(v) => {
-        onPick(v.img);
+        onPick(v.img, v.crops.pic);
         onClose();
       }}
     />

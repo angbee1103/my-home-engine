@@ -122,7 +122,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   // 말할 이 — 이 방에 든 살아 있는 내 캐릭터 · GM이면 시스템 계정도(모두에게 한 줄 쓸 때 — 시안의 "관측자")
   const voices: Voice[] = [
     ...(closed ? [] : speakersOf(v, room).map((c): Voice => ({ key: c.id, as: { t: "char", id: c.id }, name: c.name, pic: c.pic }))),
-    ...(gmSay ? [{ key: "acct", as: { t: "acct" } as const, name: v.world.sys_name, pic: null }] : []),
+    ...(gmSay ? [{ key: "acct", as: { t: "acct" } as const, name: v.world.sys_name, pic: v.world.sys_face }] : []),
   ];
 
   // GM 모드 — 지금 말하는 이가 시스템 계정일 때만 GM 도구(gmMode.tsx). 캐릭터 모드면 이 대화창 아래는 참여자 화면처럼(v.gm을 끈 모습)

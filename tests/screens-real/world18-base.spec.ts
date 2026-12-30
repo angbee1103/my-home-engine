@@ -193,6 +193,17 @@ test("공동 창고: 넣기(개수) → 다른 사람이 새로 고침 없이 �
   await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("이슬 · 고철 ×6 넣음");
   await expect(pane(c.page, "storage").getByTestId("store-log")).toContainText("새벽 · 나무판자 ×1 꺼냄");
   await shot(c.page, "07-store-log");
+  // 창고에서 바로 버리기 — 한 칸의 일부 · 휴지통으로 골라서(2026-12-30)
+  const box = pane(c.page, "storage");
+  await cell(c.page, "고철").click();
+  await box.getByTestId("store-drop").click();
+  await expect(box.getByTestId("store-picked")).toContainText("되돌릴 수 없음");
+  await box.getByTestId("store-drop").click();
+  await expect(cell(c.page, "고철")).toContainText("×5");
+  await expect(box.getByTestId("store-log")).toContainText("새벽 · 고철 ×1 버림");
+  await box.getByTestId("store-find-bin").click();
+  await shot(c.page, "07b-store-bin");
+  await box.getByTestId("drop-many-close").click();
   // 비용 내는 곳을 공동 창고로 — 모자란 까닭도 창고 기준
   await goSys(m.page, "base");
   const bench = await facOf(m.page, "작업대");

@@ -148,6 +148,10 @@ describe("값 검사 · 디자인", () => {
     expect(checkField("one", "")).toBeNull();
     expect(checkField("pic", null)).toEqual({ value: null });
     expect(checkField("sys_pic", { t: "file", file: "f1", url: "x" })).toEqual({ value: { t: "file", file: "f1" } });
+    // 맞춘 자리(손대지 않은 값이면 칸이 없어요 · 기본 마크에는 안 남아요)
+    expect(checkField("sys_pic", { t: "file", file: "f1", crop: { zoom: 150, x: 10, y: 90, z: 1 } })).toEqual({ value: { t: "file", file: "f1", crop: { zoom: 150, x: 10, y: 90 } } });
+    expect(checkField("sys_pic", { t: "pic", crop: { zoom: 100, x: 50, y: 50 } })).toEqual({ value: { t: "pic" } });
+    expect(checkField("sys_pic", { t: "mark", crop: { zoom: 150, x: 10, y: 90 } })).toEqual({ value: { t: "mark" } });
     expect(checkWorldHome({ on: true, makers: "co" })).toEqual({ ok: true, value: { on: true, makers: "co" } });
     expect(checkWorldHome({})).toMatchObject({ ok: false });
     expect(checkWorldHome({ font: "comic" })).toEqual({ ok: false, field: "font" });

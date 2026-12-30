@@ -104,4 +104,5 @@ export const R: Line[] = [
   { id: "R16-list", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_list_save", target: "list:두 GM이 같은 항목", via: ["api"], expect: "ok", say: "두 GM이 같은 목록 항목을 저장 — 덮어쓰지 않고 그 항목만 물음 · 다른 항목은 둘 다 들어감 · 동시에 눌러도 하나만", since: "W9-2" },
   { id: "R57", who: ["member1", "co"], seat: ["gm", "in_room"], action: "w_list_save", target: "list:지우기와 얻기", via: ["api"], expect: "ok", say: "GM이 항목을 지우는 것과 참여자가 그것을 받는 것이 겹침 — 하나만 · 이름 없는 물건이 안 남아요", since: "W9-2" },
   { id: "R58", who: ["co", "co2"], seat: "in_room", action: "w_item_use", target: "item:여러 개 쓰기가 겹침", via: ["api"], expect: "ok", say: "여러 개 쓰기 · 여러 개 버리기를 두 기기에서 동시에 · 같은 번호표로 두 번 — 가진 수를 안 넘고 실제로 쓴 수만 줄어듦", since: "W9-2c" },
+  { id: "R59", who: ["co", "co2"], seat: "in_room", action: "w_store_drop", target: "item:버리기와 꺼내기", via: ["api"], expect: "ok", say: "공동 창고의 같은 물건을 한 사람은 버리고 한 사람은 꺼냄 · 같은 번호표로 두 번 버림 — 하나만 되고, 물건이 늘거나 두 번 줄지 않음", since: "W9-2d" },
 ];

@@ -91,6 +91,6 @@ export async function storeLog(ctx: DoorCtx, world: string, l: { day: number; ch
 }
 export async function storeLogs(tx: Tx, world: string): Promise<StoreLog[]> {
   return ((await tx`select at, day, char_name, kind, items, fac_name from app.w_storage_log where world_id = ${world} order by at desc, id desc limit ${STORE.log}`) as unknown as Raw[]).map((r) => ({
-    at: iso(r.at), day: Number(r.day), who: r.char_name as string, k: r.kind as StoreLog["k"], items: (Array.isArray(r.items) ? r.items : []).slice(0, 12).map((x: Raw) => ({ n: String(x.n ?? ""), c: Number(x.c ?? 0) })), fac: r.fac_name as string,
+    at: iso(r.at), day: Number(r.day), who: r.char_name as string, k: r.kind as StoreLog["k"], items: (Array.isArray(r.items) ? r.items : []).slice(0, STORE.logItems).map((x: Raw) => ({ n: String(x.n ?? ""), c: Number(x.c ?? 0) })), fac: r.fac_name as string,
   }));
 }

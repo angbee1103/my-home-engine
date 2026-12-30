@@ -128,13 +128,13 @@ test("효과의 표 · 양식 받기 · 저장 안 한 고침이 있으면 막�
   await expect(toast(p)).toContainText("3줄 넣기 완료");
   await p.getByTestId("list-paste").click();
   await p.getByTestId("paste-table").selectOption({ label: "아이템 › 효과" });
-  await box(p).fill("모둠 약\t체력 ±\t\t고른 여러 명\t2\t10\t바로\n모둠 약\t하늘 날기\t\t\t\t1");
+  await box(p).fill("모둠 약\t체력 ±\t\t고른 여러 명\t2\t10\t바로\n모둠 약\t주스탯 ±\t힘\t고른 여러 명\t2\t1D6\tN턴 동안\t3\n모둠 약\t하늘 날기\t\t\t\t1");
   await expect(p.getByTestId("paste-sum")).toContainText("고칠 줄 1");
   await shot(p, "05-eff");
   const [file] = await Promise.all([p.waitForEvent("download"), p.getByTestId("paste-form").click()]);
   expect(file.suggestedFilename()).toMatch(/(\.xlsx|^download)$/);
   await p.getByTestId("paste-go").click();
-  await expect(toast(p)).toContainText("1줄 넣기 완료");
+  await expect(toast(p)).toContainText("2줄 넣기 완료");
   await row(p, "모둠 약").first().click();
   await p.getByTestId("list-tab-eff").click();
   await expect(p.getByTestId("world-lists")).toContainText("고른 여러 명");
@@ -180,9 +180,16 @@ test("가방: 찾기와 분류 · 여러 개 사용(가득 차면 멈춤) · 여
   await find.getByRole("searchbox").fill("없는 물건");
   await expect(find).toContainText("찾는 아이템 없음");
   await find.getByRole("searchbox").fill("");
-  await find.getByRole("button", { name: "재료", exact: true }).click();
+  // [전체]를 누르면 아래에 분류가 펼쳐져요
+  await expect(find.getByRole("menu")).toHaveCount(0);
+  await find.getByRole("button", { name: "분류: 전체" }).click();
+  await expect(find.getByRole("menuitemradio").last()).toBeInViewport();
+  await shot(p, "06b-cats");
+  await find.getByRole("menuitemradio", { name: /재료/ }).click();
+  await expect(find.getByRole("menu")).toHaveCount(0);
   await expect(slot(p, "붕대")).toHaveCount(0);
-  await find.getByRole("button", { name: "전체", exact: true }).click();
+  await find.getByRole("button", { name: "분류: 재료" }).click();
+  await find.getByRole("menuitemradio", { name: /전체/ }).click();
   // 여러 개 사용 — 주사위 없이 +10씩, 가득 차면 남은 것은 그대로
   const had = await count(p, "물결", "붕대");
   await findInBag(p, slot(p, "붕대"));
@@ -199,7 +206,7 @@ test("가방: 찾기와 분류 · 여러 개 사용(가득 차면 멈춤) · 여
   // 여러 개 골라 버리기 — 중요 아이템은 못 골라요 · 확인 한 번
   await p.keyboard.press("Escape");
   if (await picked.count()) await picked.getByRole("button", { name: "아이템 닫기" }).click();
-  await p.getByTestId("drop-many-open").click();
+  await p.getByTestId("bag-find-bin").click();
   const cells = p.getByTestId("bag").getByRole("button", { name: /고르기$/ });
   const names = [await cells.nth(0).getAttribute("aria-label"), await cells.nth(1).getAttribute("aria-label")];
   await cells.nth(0).click();
@@ -234,11 +241,14 @@ test("고른 여러 명에게 한 번에 · 대화창에는 한 줄", async ({ b
   await who.nth(1).click();
   await expect(p.getByTestId("picked")).toContainText("2명까지 · 지금 2명");
   await shot(p, "09-many-who");
-  // 둘 다 가득이라 "바뀔 것 없음" — 물건은 그대로
+  // 체력은 둘 다 가득 — 걸린 버프가 사람마다 한 줄로 보여요
   await p.getByTestId("item-go-many").click();
-  await expect(toast(p)).toBeVisible();
-  expect(await count(p, "물결", "모둠 약")).toBe(6);
-  void b;
+  await expect.poll(() => count(p, "물결", "모둠 약")).toBe(5);
+  const said = b.page.getByTestId("log").getByTestId("sys").filter({ hasText: "모둠 약" });
+  await play(b.page);
+  await expect(said).toContainText(/물결 힘 \+\d · 3턴 동안/);
+  await expect(said).toContainText(/조약돌 힘 \+\d · 3턴 동안/);
+  await shot(b.page, "09b-many-said");
   expect([...a.w.errors, ...a.w.csp]).toEqual([]);
 });
 
@@ -258,7 +268,7 @@ test("받을 것: 확인은 누른 줄 바로 아래 · 여러 개 골라 버리
   await expect(p.getByTestId("claim-ask")).toHaveCount(0);
   const n0 = await list.count();
   if (n0 > 1) {
-    await p.getByTestId("claim-many-open").click();
+    await p.getByTestId("claim-bin").click();
     await p.getByTestId("claim-pick").nth(0).click();
     await p.getByTestId("claim-pick").nth(1).click();
     await p.getByTestId("drop-many-ask").click();
@@ -284,11 +294,24 @@ test("시스템 계정의 그림: 고르면 지문의 이름 옆에 작게 · �
   await p.locator('input[type="file"]').first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await sharp({ create: { width: 200, height: 200, channels: 3, background: "#c08030" } }).png().toBuffer() });
   const ok = p.getByRole("dialog").getByRole("button", { name: /^(이 그림으로|고르기|확인|넣기|저장|완료)/ }).last();
   if (await ok.isVisible().catch(() => false)) await ok.click();
+  // [맞추기] — 얼굴 자리에 보일 곳
+  await expect(p.getByTestId("set-sys-face").getByRole("img")).toBeVisible();
+  await p.getByTestId("set-sys-fit").click();
+  await shot(p, "12a-sysfit");
+  await p.getByRole("dialog").getByRole("slider", { name: /확대/ }).fill("180");
+  await p.getByRole("dialog").getByRole("button", { name: /^(이 그림으로|고르기|확인|넣기|저장|완료)/ }).last().click();
+  await shot(p, "12b-sysset");
   await p.getByRole("button", { name: "저장", exact: true }).last().click();
   await expect(toast(p)).toContainText(/저장/);
+  const face = (await door<{ world: { sys_face: { file: string; crop?: { zoom: number } } | null } }>(p, "w_play", [world], false)).world.sys_face;
+  expect(face?.crop?.zoom ?? 0).toBeGreaterThan(100);
   await play(a.page);
   await expect(line.getByRole("img")).toBeVisible();
   await shot(a.page, "12-sysface");
+  // GM이 글 쓰는 칸의 말하는 이에도 같은 그림
+  await play(p);
+  await expect(p.getByTestId("speaker").getByRole("img")).toBeVisible();
+  await shot(p, "12c-speaker");
   expect([...a.w.errors, ...a.w.csp]).toEqual([]);
 });
 
@@ -314,7 +337,13 @@ test("테마 넷 · PC와 폰: 붙여넣기 칸과 가방이 안 넘치고 · �
     const open = p.getByTestId("status");
     if (!(await open.isVisible().catch(() => false))) await p.getByRole("button", { name: /상태/ }).first().click();
     await p.getByTestId("bag-find").scrollIntoViewIfNeeded();
-    await p.getByTestId("drop-many-open").click();
+    await p.getByTestId("bag-find").getByRole("button", { name: /^분류/ }).click();
+    await expect(p.getByRole("menuitemradio").last()).toBeInViewport();
+    await shot(p, `21-${style}-cats`);
+    expect(await fits(p), `${style} 분류`).toBe(true);
+    expect(await small(p, '[data-testid="bag-find"]'), `${style} 분류 칸`).toEqual([]);
+    await p.keyboard.press("Escape");
+    await p.getByTestId("bag-find-bin").click();
     await shot(p, `21-${style}-bag`);
     expect(await fits(p), `${style} 가방`).toBe(true);
     expect(await small(p, '[data-testid="bag-find"]'), `${style} 찾기`).toEqual([]);

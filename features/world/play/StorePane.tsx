@@ -1,6 +1,7 @@
 "use client";
 /**
  * 공동 창고창(W7-② · 시안 World-Sys `sxStoreV` `sxMove` · D11-W7-2 4장 · 5장) — 세계에 하나 · 어느 대화방에서나 넣고 꺼내요.
+ * - 찾기 줄(분류 · 이름 · 휴지통)은 가방과 같은 조각. 휴지통 = 골라 버리기 — [창고] 탭이면 창고에서 바로, [내 가방에서 넣기] 탭이면 내 가방에서(2026-12-30).
  * - 탭 [창고 5/50] / [내 가방에서 넣기] · 칸 20개씩 · 칸을 누르면 개수를 고르고 [꺼내기] / [창고에 넣기]. 아래에 접힌 기록.
  * - 못 넣는 물건(주고받을 수 없음 · 퀘스트 · 교환이 잠근 것)은 보이되 막힘 + 까닭. 마지막 답은 서버(누가 먼저 꺼냈으면 알려 주고 새로 받아요).
  */
@@ -9,14 +10,18 @@ import { Button } from "@/components/common/Button";
 import { Pager } from "@/components/common/list/Pager";
 import { useDoor } from "@/lib/data/useDoor";
 import { dayLabel } from "@/lib/world/day";
-import { w_store, w_store_put, w_store_take } from "@/lib/world/data";
+import { w_item_drop, w_store, w_store_drop, w_store_put, w_store_take } from "@/lib/world/data";
 import { STORE } from "@/lib/world/limits";
 import { stampText } from "@/lib/text/date";
 import { ET } from "@/lib/world/textBase";
+import { WORLD_WHY } from "@/lib/world/text";
+import { BT } from "@/lib/world/textBag";
 import { KT } from "@/lib/world/textCraft";
-import type { PlayView, StoreFace, StoreView } from "@/lib/world/types";
+import type { MakeDone, PlayView, StoreFace, StoreView } from "@/lib/world/types";
+import type { Result } from "@/lib/data/types";
 import world from "../world.module.css";
 import { FindRow, useFind } from "./BagFind";
+import { DropManyBar, lockWhy } from "./DropMany";
 import bagCss from "./bag.module.css";
 import play from "./play.module.css";
 import styles from "./quest.module.css";
@@ -56,7 +61,15 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
   const from = (p - 1) * STORE.per;
   const shown = Array.from({ length: Math.min(STORE.per, Math.max(0, cells - from)) }, (_, i) => list[from + i] ?? null);
   const it = src.find((x) => x.id === sel);
-  const go = (t: Tab) => (setTab(t), setPage(1), setSel(""), f.set({ q: "", cat: "" }));
+  /** 골라 버리기 — null = 끔 */
+  const [bin, setBin] = useState<string[] | null>(null);
+  const drops = (bin ?? []).flatMap((id) => src.filter((x) => x.id === id && !lockWhy(x)));
+  // 꺼내기에 승인을 받는 창고는 버리기도 GM 쪽만 — 내 가방의 것은 어디서나 버릴 수 있어요
+  const noDrop = !got.can ? KT.away : tab === "in" ? "" : (got.why ?? (got.take === "gm" && !got.gm ? WORLD_WHY.store_drop_gm : ""));
+  const me = got.char.id;
+  const drop = (rows: { id: string; n: number }[], said: string) => act.run(() => (tab === "out" ? w_store_drop(at, me, rows) : bagDrop(at, me, rows)), () => said);
+  const go = (t: Tab) => (setTab(t), setPage(1), setSel(""), setBin(null), f.set({ q: "", cat: "" }));
+  const flip = (x: StoreFace) => (bin ? setBin(bin.includes(x.id) ? bin.filter((y) => y !== x.id) : [...bin, x.id]) : setSel(x.id === sel ? "" : x.id));
   return (
     <>
       <div className={`${play.seg} ${styles.tabs}`} data-k="seg" role="group" aria-label={T.tabList}>
@@ -68,14 +81,14 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
       </div>
       {got.why ? <p className={world.small}>{got.why}</p> : !got.can ? <p className={world.small}>{KT.away}</p> : null}
       {!src.length ? <p className={world.small}>{tab === "out" ? T.empty : T.emptyBag}</p> : null}
-      <FindRow f={f} rows={src} cats={got.cats} testId="store-find" />
+      <FindRow f={f} rows={src} cats={got.cats} testId="store-find" bin={{ on: bin !== null, off: act.busy, why: noDrop, onFlip: () => (setSel(""), setBin(bin ? null : [])) }} />
       <ul className={bagCss.inv} data-k="inv" data-testid="store-grid" aria-label={T.grid[tab]} style={{ counterReset: `slot ${from}` }}>
         {shown.map((x, i) => (
           <li key={x?.id ?? `e${i}`}>
             {x ? (
-              <button type="button" className={bagCss.is} data-k="is" data-rar={x.rar.c} aria-pressed={x.id === sel} aria-label={T.cell(x.n, x.c)} onClick={() => setSel(x.id === sel ? "" : x.id)} data-testid="store-cell">
+              <button type="button" className={bagCss.is} data-k="is" data-rar={x.rar.c} aria-pressed={bin ? bin.includes(x.id) : x.id === sel} disabled={bin !== null && x.lock !== ""} aria-label={bin ? [BT.many.pick(x.n), lockWhy(x)].filter(Boolean).join(" · ") : T.cell(x.n, x.c)} onClick={() => flip(x)} data-testid="store-cell">
                 <b>{x.n}</b>
-                <em>×{x.c}</em>
+                <em>{bin && x.lock ? lockWhy(x) : `×${x.c}`}</em>
               </button>
             ) : (
               <span className={bagCss.is} data-k="is" data-empty="1" aria-hidden="true" />
@@ -85,7 +98,8 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
       </ul>
       <Pager page={p} pages={pages} onGo={setPage} />
       {/* 답을 기다리는 동안 다른 칸을 골랐으면 그 칸은 안 닫아요 */}
-      {it ? <Picked key={it.id} at={at} got={got} it={it} tab={tab} act={act} onClose={() => setSel((now) => (now === it.id ? "" : now))} /> : null}
+      {bin && !noDrop ? <DropManyBar hint={tab === "out" ? BT.many.boxNote : undefined} list={drops} busy={act.busy} onClose={() => setBin(null)} onGo={() => (setBin(null), void drop(drops.map((x) => ({ id: x.id, n: x.c })), BT.many.did(drops.length)))} /> : null}
+      {it && !bin ? <Picked key={it.id} at={at} got={got} it={it} tab={tab} act={act} noDrop={noDrop || lockWhy(it)} onDrop={(n) => drop([{ id: it.id, n }], T.dropped)} onClose={() => setSel((now) => (now === it.id ? "" : now))} /> : null}
       <button type="button" className={styles.back} aria-expanded={log} onClick={() => setLog((x) => !x)} data-testid="store-log-open">
         {T.log(got.log.length)} {log ? "▲" : "▼"}
       </button>
@@ -95,7 +109,15 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
   );
 }
 
-function Picked({ at, got, it, tab, act, onClose }: { at: string; got: StoreView; it: StoreFace; tab: Tab; act: ReturnType<typeof useMake>; onClose: () => void }) {
+/** 내 가방에서 버리기(가방의 문 그대로) — 이 창의 답 모양으로 */
+async function bagDrop(at: string, me: string, rows: { id: string; n: number }[]): Promise<Result<MakeDone>> {
+  const r = await w_item_drop(at, me, rows, 1);
+  return r.ok ? { ok: true, data: { settled: false } } : r;
+}
+
+type PickedProps = { at: string; got: StoreView; it: StoreFace; tab: Tab; act: ReturnType<typeof useMake>; /** 창고에서 바로 버리기(2026-12-30) — 못 버리는 까닭 */ noDrop: string; onDrop: (n: number) => Promise<MakeDone | null>; onClose: () => void };
+function Picked({ at, got, it, tab, act, noDrop, onDrop, onClose }: PickedProps) {
+  const [ask, setAsk] = useState(false);
   const [want, setN] = useState(1);
   const n = Math.max(1, Math.min(want, it.free));
   const me = got.char.id;
@@ -138,6 +160,21 @@ function Picked({ at, got, it, tab, act, onClose }: { at: string; got: StoreView
       <Button data-k="btn pri" className={bagCss.main} tone="solid" disabled={act.busy || !got.can || !!why} onClick={() => void go()} data-testid="store-go">
         {asks ? T.ask : tab === "out" ? T.take : T.put}
       </Button>
+      {tab === "out" && !noDrop ? (
+        <>
+          {ask ? <p role="alert">{BT.dropAsk(T.times(it.n, n))}</p> : null}
+          <div className={bagCss.acts}>
+            <Button data-k="btn" tone={ask ? "danger" : undefined} disabled={act.busy} onClick={() => (ask ? void onDrop(n).then((d) => d && onClose()) : setAsk(true))} data-testid="store-drop">
+              {BT.drop}
+            </Button>
+            {ask ? (
+              <Button data-k="btn" onClick={() => setAsk(false)}>
+                {BT.cancel}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
       {why ? (
         <p className={bagCss.hint} data-testid="store-why">
           {why}

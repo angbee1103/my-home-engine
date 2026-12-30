@@ -15,7 +15,7 @@ import { toImageRef, type ImageRef } from "@/lib/media/refs";
 import { SCREEN_FX_0, checkScreenFxPatch } from "@/lib/effects/config";
 import { checkAlSet } from "./alarms";
 import { LIST_ID, YT_ID, contrast, readCust, readSkin } from "./design";
-import { readIntroFit, readPicFit } from "./fit";
+import { readIntroFit, readPicFit, shotOf } from "./fit";
 import { RULE_KEYS, checkRule, type RuleKey } from "./rules";
 import { bodyText, lineText } from "./text-clean";
 import { SYS_PIC, WORLD_APPROVE, WORLD_BRIGHT, WORLD_FONTS, WORLD_JOIN, WORLD_MAKERS, WORLD_PALETTES, WORLD_SPEC, WORLD_STYLES } from "./keys";
@@ -46,8 +46,11 @@ function pic(raw: unknown): { v: ImageRef | null } | null {
 export function readSysPic(raw: unknown): SysPic | null {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (!(SYS_PIC as readonly unknown[]).includes(r.t)) return null;
-  if (r.t !== "file") return { t: r.t as "mark" | "pic" };
-  return typeof r.file === "string" && r.file.length > 0 && r.file.length <= 120 ? { t: "file", file: r.file } : null;
+  if (r.t === "mark") return { t: "mark" };
+  const fit = shotOf({ crop: r.crop }, "sq");
+  const crop = fit ? { crop: fit.crop } : {};
+  if (r.t === "pic") return { t: "pic", ...crop };
+  return typeof r.file === "string" && r.file.length > 0 && r.file.length <= 120 ? { t: "file", file: r.file, ...crop } : null;
 }
 
 /** 칸 하나의 값 검사 — 됨이면 { value } · 틀리면 null */

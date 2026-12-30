@@ -38,6 +38,7 @@ export const ET = {
       ].filter((x) => x).join(" · "),
     /* 그 사람(과 GM 쪽)에게만 */
     put: (who: string, n: string, c: number) => `${who} — 공동 창고에 ${c > 1 ? `${n} ${num(c)}개` : n} 넣음`,
+    dropped: (who: string, items: readonly Count[]) => `${who} — 공동 창고의 ${list(items.slice(0, 5))}${items.length > 5 ? ` 외 ${num(items.length - 5)}가지` : ""} 버림`,
     took: (who: string, n: string, c: number) => `${who} — 공동 창고에서 ${c > 1 ? `${n} ${num(c)}개` : n} 꺼냄`,
   },
 
@@ -120,6 +121,7 @@ export const ET = {
     ask: "GM에게 요청하기",
     took: "꺼내기 완료",
     did: "창고에 넣기 완료",
+    dropped: "버리기 완료",
     why: {
       camp: "베이스캠프 대화방에서만 넣기 · 꺼내기 가능",
       nogive: "양도 불가 물건 — 넣기 불가",
@@ -131,9 +133,9 @@ export const ET = {
     log: (n: number) => `기록 ${num(n)}`,
     logNone: "넣고 꺼낸 기록 없음.",
     /** 기록 한 줄 — 누가 · 무엇을 */
-    did1: (k: "put" | "take" | "pay", items: readonly Count[], fac: string) => (k === "pay" ? `${fac} 비용으로 ${list(items)} 사용` : `${list(items)} ${k === "put" ? "넣음" : "꺼냄"}`),
+    did1: (k: "put" | "take" | "drop" | "pay", items: readonly Count[], fac: string) => (k === "pay" ? `${fac} 비용으로 ${list(items)} 사용` : `${list(items)} ${k === "put" ? "넣음" : k === "drop" ? "버림" : "꺼냄"}`),
     day: (label: string) => label,
-    foot: (take: "all" | "gm", where: "any" | "camp") => `꺼내기: ${take === "gm" ? "GM 승인" : "누구나"} · ${where === "camp" ? "베이스캠프에서만" : "어디서나"} 넣기 · 꺼내기 가능. 기록은 항상 남음.`,
+    foot: (take: "all" | "gm", where: "any" | "camp") => `꺼내기: ${take === "gm" ? "GM 승인" : "누구나"} · 버리기: ${take === "gm" ? "GM만" : "누구나"} · ${where === "camp" ? "베이스캠프에서만" : "어디서나"} 넣기 · 꺼내기 가능. 기록은 항상 남음.`,
   },
 
   /* 키우기창의 베이스캠프 칸(W7-①의 창에 더해요) */

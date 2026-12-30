@@ -16,6 +16,9 @@ import { CountField } from "../Field";
 import { PickMemberDialog } from "../PickMemberDialog";
 import { useAct } from "../useAct";
 import styles from "../world.module.css";
+import { Face } from "../char/parts";
+import { readSysPic } from "@/lib/world/input";
+import { sysFaceOf } from "./fields";
 import { PicPicker, Segs, Step } from "./parts";
 import set from "./set.module.css";
 import type { WorldDraft } from "./useWorldDraft";
@@ -96,7 +99,8 @@ export function JoinSub({ dr, d }: { dr: WorldDraft; d: WorldDetail }) {
   // 지금 한 사람이 가장 많이 가진 캐릭터 수 밑으로는 못 줄여요(그 수가 고를 수 있는 끝을 넘으면 제한을 못 켜요 — 서버가 까닭을 말해 줘요)
   const most = d.gm_side?.most ?? 0;
   const least = Math.min(L.perChar.max, Math.max(1, most));
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"pick" | "fit" | null>(null);
+  const face = sysFaceOf(f);
   return (
     <>
       <h3>{S.field.join}</h3>
@@ -120,9 +124,26 @@ export function JoinSub({ dr, d }: { dr: WorldDraft; d: WorldDetail }) {
         items={SYS_PIC.map((x) => [x, SYS_PIC_NAME[x]] as const)}
         value={f.sys_pic.t}
         off={(x) => x === "pic" && !f.pic}
-        onPick={(x) => (x === "file" ? setPicking(true) : put({ sys_pic: { t: x } }))}
+        onPick={(x) => (x === "file" ? setPicking("pick") : x !== f.sys_pic.t && put({ sys_pic: { t: x } }))}
+        testId="set-sys-pic"
       />
-      <PicPicker open={picking} title={S.field.sys_pic} onClose={() => setPicking(false)} onPick={(v) => ("file" in v ? put({ sys_pic: { t: "file", file: v.file } }) : undefined)} />
+      {face ? (
+        <div className={set.picRow} data-testid="set-sys-face">
+          <Face name={f.sys_name} pic={face} />
+          <Button onClick={() => setPicking("fit")} data-testid="set-sys-fit">
+            {S.fit}
+          </Button>
+          {f.sys_pic.t === "file" ? <Button onClick={() => setPicking("pick")}>{S.change}</Button> : null}
+        </div>
+      ) : null}
+      <p className={styles.small}>{S.sysPicHint}</p>
+      <PicPicker
+        open={picking !== null}
+        title={picking === "fit" ? S.fitTitle(S.field.sys_pic) : S.field.sys_pic}
+        value={picking === "fit" && face ? { img: { file: face.file }, crop: face.crop } : null}
+        onClose={() => setPicking(null)}
+        onPick={(v, crop) => "file" in v && put({ sys_pic: readSysPic(f.sys_pic.t === "pic" && picking === "fit" && v.file === face?.file ? { t: "pic", crop } : { t: "file", file: v.file, crop })! })}
+      />
     </>
   );
 }

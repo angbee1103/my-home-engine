@@ -12,10 +12,10 @@ import { facLv, facName } from "../../engine/facLv";
 import { tidyTimer } from "../../engine/flow";
 import { moveFree } from "../../engine/quest";
 import { emit, settle, type Board } from "../../engine/run";
-import { storePut, storeTake, type StoreRow } from "../../engine/store";
+import { storeDrop, storePut, storeTake, type StoreRow } from "../../engine/store";
 import type { BagRow, Effect, Kit, Sheet } from "../../engine/types";
 import type { AskCard } from "../../flowCards";
-import { ASK, TRADE } from "../../limits";
+import { ASK, STORE, TRADE } from "../../limits";
 import type { CharRules } from "../../rules";
 import { ET } from "../../textBase";
 import { fxText } from "../../textEffect";
@@ -116,11 +116,11 @@ export const w_store = defineDoor<{ char: unknown; room: unknown }, StoreView>({
     if (isFail(x)) return x;
     const { s, w } = x;
     const [box, rows, log] = await Promise.all([boxOf(ctx, w.world), storeRows(ctx.tx, w.world), storeLogs(ctx.tx, w.world)]);
-    const face = (r: Pick<BagRow, "id" | "item" | "n" | "left" | "grade">, free: number, why: string | null): StoreFace[] => {
+    const face = (r: Pick<BagRow, "id" | "item" | "n" | "left" | "grade">, free: number, why: string | null, lock: StoreFace["lock"] = ""): StoreFace[] => {
       const it = w.kit.item(r.item);
       if (!it) return [];
       const rar = w.lists.rars.find((y) => y.id === it.rar);
-      return [{ id: r.id, n: it.n, c: r.n, cat: w.lists.cats.find((c) => c.id === it.cat)?.n ?? "", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, left: r.left, unit: it.unit, free, why }];
+      return [{ id: r.id, n: it.n, c: r.n, cat: w.lists.cats.find((c) => c.id === it.cat)?.n ?? "", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, d: it.d, left: r.left, unit: it.unit, free, why, lock: w.kit.method(it.cat) === "key" ? "key" : lock }];
     };
     const W = ET.store.why;
     return done({
@@ -129,7 +129,7 @@ export const w_store = defineDoor<{ char: unknown; room: unknown }, StoreView>({
       mine: s.bag.filter((r) => r.slot === null).sort((a, b) => a.ord - b.ord).flatMap((r) => {
         const free = Math.min(freeOf(s, r.id), moveFree(s, r.id, w.kit));
         const why = w.kit.item(r.item)?.give === false ? W.nogive : freeOf(s, r.id) < 1 ? W.held : free < 1 ? W.quest : null;
-        return face(r, why ? 0 : free, why);
+        return face(r, why ? 0 : free, why, freeOf(s, r.id) < r.n ? "held" : moveFree(s, r.id, w.kit) < r.n ? "quest" : "");
       }),
       cats: catsIn(w.lists, [...rows, ...s.bag.filter((r) => r.slot === null)].flatMap((r) => w.kit.item(r.item)?.cat ?? [])),
       log,
@@ -261,6 +261,37 @@ export const w_store_take = defineDoor<Move, MakeDone>({
         return ask(ctx, w, { what: "take", name: got.it.n, n: input.n }, "", { kind: "take", row: input.what, n: input.n });
       }
       return (await takeOut(ctx, x, rows, me, input.what, input.n)) ?? {};
+    }),
+});
+
+/**
+ * 창고에서 바로 버리기(2026-12-30) — rows = 창고의 줄마다 화면에서 본 수. 하나라도 못 버리면 아무것도 안 버려요.
+ * 꺼내기에 GM 승인을 받는 세계는 버리기도 GM 쪽만(승인 없이 물건을 없애지 못하게 · Y197). 버린 것은 되돌릴 수 없어서 기록에 누가 버렸는지 남아요
+ */
+export const w_store_drop = defineDoor<In & { rows: { id: string; n: number }[] }, MakeDone>({
+  ...io,
+  name: "w_store_drop",
+  input: (args) => {
+    const list = Array.isArray(args[2]) ? (args[2] as unknown[]) : [];
+    const rows = list.flatMap((x) => { const o = x as Raw | null; return o && typeof o === "object" && isIdLike(o.id) && count(o.n) ? [{ id: o.id as string, n: o.n as number }] : []; });
+    if (!rows.length || rows.length !== list.length || rows.length > STORE.slots.max || new Set(rows.map((x) => x.id)).size !== rows.length) return { ok: false, fail: invalid("rows") };
+    return { ok: true, value: { room: args[0], char: args[1], what: rows[0]!.id, rows, key: args[3] } };
+  },
+  run: (ctx, input) =>
+    sysDoor(ctx, "w_store_drop", "storage", input, (world) => storeItems(ctx.tx, world), async ({ x, me, s, gm }) => {
+      const { b, l } = x;
+      const box = await boxOf(ctx, l.w.world);
+      if (!storeOpen(box, l.w.kit, b.place)) return stop("store_camp");
+      if (box.take === "gm" && !gm) return stop("store_drop_gm");
+      const rows = await fresh(ctx, x);
+      const got = storeDrop(rows, input.rows, l.w.kit);
+      if (!got.ok) return stop(got.why);
+      await saveStore(ctx.tx, l.w.world, rows, got.rows);
+      // 기록 한 줄에 담는 가짓수가 정해져 있어서 나눠 적어요
+      for (let i = 0; i < got.gone.length; i += STORE.logItems) await storeLog(ctx, l.w.world, { day: b.day, char: s.name, kind: "drop", items: got.gone.slice(i, i + STORE.logItems) });
+      tell(b, l.w.kit, ET.line.dropped(s.name, got.gone), me);
+      await sendRoomNews(ctx.tx, { room: b.room });
+      return {};
     }),
 });
 

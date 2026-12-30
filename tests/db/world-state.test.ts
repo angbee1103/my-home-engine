@@ -252,8 +252,8 @@ const PROBES: Record<string, () => Promise<void>> = {
     }
     const lines = (await good<MsgPage>("guest", "w_msgs", R.open, null)).lines.slice(-3).map((m) => m.text);
     expect(lines[0]).toBe("하나 — 붕대 사용 · 붕대를 감았다 · 체력 +10 (60 / 100)");
-    expect(lines[1], "버프의 숫자와 턴은 안 적어요").toBe("하나 — 힘의 물약 사용");
-    expect(lines[2]).toContain("두울의 체력");
+    expect(lines[1], "걸린 버프도 — 상태 칸에서 모두가 보는 것과 같은 만큼(확정 2026-12-30)").toBe("하나 — 힘의 물약 사용 · 힘 +2 · 3턴 동안");
+    expect(lines[2]).toContain("두울 체력");
   },
   Y50: async () => {
     const save = async (patch: Record<string, unknown>) => {

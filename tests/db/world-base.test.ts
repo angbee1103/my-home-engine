@@ -80,6 +80,7 @@ const build = async (name: string, o: { who?: Person; char?: string | null; room
 type Mv = { who?: Person; char?: string | null; room?: string; key?: string };
 const putIn = (row: string, n: number, o: Mv = {}) => call(o.who ?? "co", "w_store_put", o.room ?? R.open, o.char === undefined ? P.one : o.char, row, n, o.key ?? key());
 const takeOut = (row: string, n: number, o: Mv = {}) => call(o.who ?? "co", "w_store_take", o.room ?? R.open, o.char === undefined ? P.one : o.char, row, n, o.key ?? key());
+const dropBox = (rows: unknown, o: Mv = {}) => call(o.who ?? "co", "w_store_drop", o.room ?? R.open, o.char === undefined ? P.one : o.char, rows, o.key ?? key());
 const answer = (who: Person, id: string, act: string, k = key()) => call(who, "w_ask_answer", id, act, k);
 const lvs = async () => Object.fromEntries((await sql`select i.name, p.name as at, l.lv from app.w_facility_levels l join app.w_list_items i on i.id = l.facility_id join app.w_places p on p.id = l.place_id order by 1, 2`).map((r) => [`${r.name}@${r.at}`, r.lv]));
 /** 바로 그 레벨로(문을 거치지 않고) */
@@ -418,6 +419,48 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(JSON.stringify(await texts("co2"))).not.toContain("공동 창고");
     expect((await sv("co2", P.two)).log.map((l) => [l.who, l.k, l.items])).toEqual([["하나", "take", [{ n: "고철", c: 2 }]]]);
   },
+  Y197: async () => {
+    const [a, b] = [await stock("고철", 3), await stock("천 조각", 2)];
+    const [keyCat] = await sql`select x ->> 'id' as id from app.w_world_private p, jsonb_array_elements(coalesce(p.rules -> 'lists' -> 'cats', '[]'::jsonb)) x where p.world_id = ${W.guest} and x ->> 'm' = 'key'`;
+    await setList("item", "이름표", { cat: keyCat?.id ?? "c4" });
+    const k = await stock("이름표", 1);
+    await no(() => dropBox([{ id: "no-such", n: 1 }]), stop("store_gone"), "없는 것");
+    await no(() => dropBox([{ id: a, n: 4 }]), stop("store_gone"), "있는 수보다 많이");
+    await no(() => dropBox([{ id: a, n: 1 }, { id: k, n: 1 }]), stop("item_key"), "하나가 중요 아이템");
+    await no(() => dropBox([{ id: a, n: 1 }], { char: P.two }), FORBID, "남의 캐릭터");
+    await still(async () => {
+      for (const bad of [[], null, "x", [{ id: a }], [{ id: a, n: 0 }], [{ id: a, n: 1.5 }], [{ id: a, n: 1 }, { id: a, n: 1 }], [{ id: a, n: 1 }, 3]]) expect((await dropBox(bad)).ok, JSON.stringify(bad)).toBe(false);
+      expect((await dropBox([{ id: a, n: 1 }], { room: R.gm })).ok, "방에 없음").toBe(false);
+      expect((await dropBox([{ id: a, n: 1 }], { who: "guest" })).ok, "구경꾼").toBe(false);
+      expect((await dropBox([{ id: a, n: 1 }], { who: "member1", char: null })).ok, "GM 모드").toBe(false);
+    });
+    // 꺼내기에 승인을 받는 세계 — 참여자는 버리기도 안 돼요
+    await setBox({ take: "gm" });
+    await no(() => dropBox([{ id: a, n: 1 }]), stop("store_drop_gm"), "승인이 필요한 창고");
+    await setBox({ where: "camp" });
+    await putAt(R.open, await placeOf("yard"));
+    await no(() => dropBox([{ id: a, n: 1 }]), stop("store_camp"), "마당에서");
+    await setBox({});
+    await setSys({ storage: false });
+    await no(() => dropBox([{ id: a, n: 1 }]), stop("store_off"), "꺼짐");
+    await setSys({ storage: true });
+    // 여러 줄 · 일부만 — 기록에 버린 사람이 남아요 · 가방은 그대로
+    expect(await dropBox([{ id: a, n: 2 }, { id: b, n: 2 }])).toEqual(OK);
+    expect([(await box()).map((r) => [r.name, r.n]), await countOf(P.one, "고철")]).toEqual([[["고철", 1], ["이름표", 1]], 0]);
+    expect((await sv("co2", P.two)).log.map((l) => [l.who, l.k, l.items])).toEqual([["하나", "drop", [{ n: "고철", c: 2 }, { n: "천 조각", c: 2 }]]]);
+    expect((await sv()).rows.map((r) => [r.n, r.lock])).toEqual([["고철", ""], ["이름표", "key"]]);
+    expect([(await texts("co")).at(-1), JSON.stringify(await texts("co2")).includes("공동 창고")]).toEqual(["하나 — 공동 창고의 고철 ×2 · 천 조각 ×2 버림", false]);
+  },
+  R59: async () => {
+    const id = await stock("고철", 1);
+    const got = await atOnce([() => dropBox([{ id, n: 1 }]), () => takeOut(id, 1, { who: "co2", char: P.two })]);
+    expect(got.filter((r) => r.ok).length).toBe(1);
+    expect([await box(), await countOf(P.two, "고철")]).toEqual([[], got[1]!.ok ? 1 : 0]);
+    const two = await stock("고철", 5);
+    const same = key();
+    expect((await atOnce([() => dropBox([{ id: two, n: 2 }], { key: same }), () => dropBox([{ id: two, n: 2 }], { key: same })])).every((r) => r.ok)).toBe(true);
+    expect((await box()).map((r) => r.n)).toEqual([3]);
+  },
   Y121: async () => {
     await setLv("작업대", "market", 2);
     await put(P.one, "천 조각", 1, "b-cloth");
@@ -552,8 +595,8 @@ const PROBES: Record<string, () => Promise<void>> = {
   },
 };
 
-describe("정답지 — W7-②(거점 · 공동 창고)", () => {
-  for (const l of SHEET.filter((x) => x.since === "W7-2")) it(`${l.id}: ${l.say}`, async () => {
+describe("정답지 — W7-②(거점 · 공동 창고) · W9-②-다 확인 고침(창고에서 바로 버리기)", () => {
+  for (const l of SHEET.filter((x) => x.since === "W7-2" || x.since === "W9-2d")) it(`${l.id}: ${l.say}`, async () => {
     const probe = PROBES[l.id];
     expect(probe, `${l.id}를 해 볼 길이 없어요`).toBeDefined();
     await probe!();

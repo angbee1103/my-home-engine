@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validEffect } from "@/lib/world/engine/valid";
 import { dropMany, foldChanges, useMany } from "@/lib/world/engine/bag";
+import { gotTexts } from "@/lib/world/engine/happen";
 import { targetsOf } from "@/lib/world/engine/effDraft";
 import { dropClaims } from "@/lib/world/engine/trade";
 import type { Change, Effect, ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
@@ -60,6 +61,25 @@ describe("한 번에 여러 개 쓰기", () => {
     expect(use(all, tea, 1)).toEqual({ ok: false, why: "need_target" });
     expect(readBattleAct({ t: "item", row: "r1", to: null, tos: ["b", "c"] })).toEqual({ t: "item", row: "r1", to: null, tos: ["b", "c"] });
     expect(readBattleAct({ t: "item", row: "r1", to: null, tos: ["b", "b"] })).toBeNull();
+  });
+  it("걸린 버프 · 너프도 사람마다 — 여러 개면 더한 값과 하나하나의 값(2026-12-30 확인 고침)", () => {
+    rolls = [3, 6, 5, 1, 2, 4];
+    const trait = { ...RULES_0.traits[0]!, id: "t9", n: "의술" };
+    const kit = { rules: { ...RULES_0, traits: [trait] } };
+    const candy = item("사탕", { eff: [{ ...eff("trait", null, { pick: "t9", tg: "picks", tgN: 3, dur: "turn", durN: 3 }), parts: [{ sign: 1, kind: "dice", v: 1, m: 6 }] }] });
+    const all = map(sheet("a", { name: "물결", bag: [row("r1", "사탕", 3)] }), sheet("b", { name: "조약돌" }));
+    const name = (id: string) => all.get(id)!.name;
+    const got = use(all, candy, 3, { picks: ["a", "b"] }, kit);
+    expect(got).toMatchObject({ ok: true, used: 3 });
+    const texts = got.ok ? gotTexts(got.changes, "a", name, kitOf([candy], kit)) : [];
+    const sum = (id: string) => (got.ok ? got.all.get(id)!.fx.reduce((n, f) => n + f.amt, 0) : 0);
+    expect(texts.map((t) => t.replace(/\(.*\)/, "()"))).toEqual([`물결 의술 +${sum("a")} () · 3턴 동안`, `조약돌 의술 +${sum("b")} () · 3턴 동안`]);
+    expect(texts[0]).toMatch(/\(\+\d, \+\d, \+\d\)/);
+    expect(BT.line.use("물결", "사탕", "", texts, 3).split("\n")).toEqual(["물결 — 사탕 3개 사용", ...texts]);
+    // 하나만 · 나만이면 이름도 하나하나의 값도 없이 한 줄
+    rolls = [4];
+    const one = use(map(sheet("a", { name: "물결", bag: [row("r1", "사탕", 3)] })), candy, 1, { picks: ["a"] }, kit);
+    expect(one.ok && gotTexts(one.changes, "a", () => "물결", kitOf([candy], kit))).toEqual(["의술 +4 · 3턴 동안"]);
   });
   it("대화창에는 한 번처럼 — 막대는 더하고 · 상태이상은 마지막 · 오르내려 제자리면 0", () => {
     const bar = (by: number, to: number): Change => ({ t: "bar", who: "a", k: "hp", by, to });

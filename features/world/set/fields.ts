@@ -20,6 +20,7 @@ import { ROLL_KIND_NAME, RT } from "@/lib/world/textRun";
 import { BT } from "@/lib/world/textBag";
 import { HT } from "@/lib/world/textHappen";
 import { CT, TRAIT_MODE_NAME } from "@/lib/world/textChar";
+import type { CharPic } from "@/lib/world/char";
 import type { WorldDetail, WorldFieldKey, WorldFields } from "@/lib/world/types";
 import { PLT } from "@/lib/world/textPlace";
 import { ACTS } from "@/lib/world/engine/effects";
@@ -289,4 +290,11 @@ export function errorsOf(f: WorldFields, edits: Edits, taken: string | null): Pa
   if ((edits.notice_on || edits.notice) && f.notice_on && !f.notice.trim()) out.notice = S.noticeErr;
   if ((edits.bgmOn || edits.bgmYt || edits.bgmList) && f.bgmOn && !f.bgmYt && !f.bgmList) out.bgmYt = HT.set.urlErr;
   return out;
+}
+
+/** 지금 고른 시스템 계정 그림(저장 전 값으로) — 기본 마크거나 대표 그림이 없으면 없음 */
+export function sysFaceOf(f: Pick<WorldFields, "sys_pic" | "pic">): CharPic | null {
+  const p = f.sys_pic;
+  const file = p.t === "file" ? p.file : p.t === "pic" && f.pic && "file" in f.pic ? f.pic.file : null;
+  return file ? { file, ...(p.t !== "mark" && p.crop ? { crop: p.crop } : {}) } : null;
 }

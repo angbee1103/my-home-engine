@@ -85,7 +85,7 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_facility_levels: (r) => okId(r.world_id) && okId(r.facility_id) && okId(r.place_id) && int(r.lv, BASE.lv.min, BASE.lv.max) && orNull(r.updated_at, isTime),
   w_storage: (r) => okId(r.id) && okId(r.world_id) && okId(r.item_id) && int(r.n, 1, 999) && orNull(r.grade, (x) => int(x, 0, 9)) && orNull(r.left_n, (x) => int(x, 1, LEFT_MAX)) && int(r.ord ?? 0, 0, 2_000_000_000),
   w_storage_log: (r) =>
-    okId(r.id) && okId(r.world_id) && isTime(r.at) && int(r.day, 1, 1_000_000) && lineText(r.char_name, 60) !== null && ["put", "take", "pay"].includes(r.kind as string) && lineText(r.fac_name ?? "", 60) !== null &&
+    okId(r.id) && okId(r.world_id) && isTime(r.at) && int(r.day, 1, 1_000_000) && lineText(r.char_name, 60) !== null && ["put", "take", "drop", "pay"].includes(r.kind as string) && lineText(r.fac_name ?? "", 60) !== null &&
     Array.isArray(r.items) && r.items.length <= 12 && r.items.every((x: Raw) => !!x && typeof x === "object" && lineText(x.n, 60) !== null && int(x.c, 1, 100_000) && Object.keys(x).length === 2),
   // 편지 · 훈련 기록(W7-③ · 0040의 검사와 같은 끝)
   w_letters: (r) =>

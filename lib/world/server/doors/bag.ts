@@ -8,7 +8,6 @@ import { bagOf, faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
 import { aimAt, aimFits, aimsOf, dropMany, effectsOf, equipItem, unequipItem, useMany } from "../../engine/bag";
 import { dies } from "../../engine/body";
-import { BDT } from "../../textBody";
 import { stunned } from "../../engine/sheet";
 import { syncPets, takeSay, turnOver } from "../../engine/lively";
 import { LV } from "../../textPet";
@@ -18,7 +17,7 @@ import { petNews } from "../lively";
 import { anyFighting, fallIn, fightingAnywhere } from "../battle";
 import { ringDue } from "../letters";
 import { deathRooms } from "../regroup";
-import type { Change, Sheet } from "../../engine/types";
+import type { Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
 import { BAG, EFFECT } from "../../limits";
 import { readLists } from "../../items";
@@ -170,7 +169,7 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
 }
 
 /** 행동 횟수를 채우는 때(세계 설정 › 채우는 시각 · 처음 값 새벽 5시)까지 — "오늘 하루" 효과가 끝나는 때(엔진의 dayEnd와 같은 셈 · W5-③-가) */
-import { dayEnd } from "../../engine/happen";
+import { dayEnd, gotTexts } from "../../engine/happen";
 export { dayEnd };
 
 /**
@@ -207,7 +206,7 @@ export const w_item_use = defineDoor<In & { to: string[]; list: boolean; n: numb
         const got = useMany(l.now, { me, pick: to[0] ?? null, picks: to, room }, String(input.row), input.n, l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
         if (!got.ok) return stop(got.why);
         const name = (id: string) => got.all.get(id)!.name;
-        await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n), got.used));
+        await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, gotTexts(got.changes, me, name, l.w.kit), got.used));
         // 호감도(W6-① — 효과 "호감도")는 그 캐릭터의 주인 · GM 쪽에게만(Y86)
         // 써서 남을 낫게 했으면 유대(W8-①-나 — 바뀐 것이 보일 때만 한 줄)
         for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), name, l.w.kit)) await sysLine(ctx.tx, r.id, ctx.now, t);
@@ -238,9 +237,6 @@ export const w_item_use = defineDoor<In & { to: string[]; list: boolean; n: numb
       },
     ),
 });
-
-const barSays = (changes: readonly Change[], me: string, name: (id: string) => string, bar: (k: "hp" | "pol" | "men") => string): string[] =>
-  changes.flatMap((c) => (c.t === "bar" ? [BT.line.bar(c.who === me ? null : name(c.who), bar(c.k), c.by, c.to)] : c.t === "gauge" ? [BT.line.bar(c.who === me ? null : name(c.who), c.n, c.by, c.to)] : c.t === "pet" ? [LV.take(c.n, c.kept)] : c.t === "ail" || c.t === "revive" || c.t === "mut" ? [`${c.who === me ? "" : `${name(c.who)} `}${c.t === "ail" ? AT.change(c.n, c.how, c.lv) : c.t === "mut" ? (c.how === "cure" ? BDT.cured(c.n) : BDT.delayed(c.left)) : AT.revived(c.to)}`] : []));
 
 /** 장착 — at = 다 찬 장비칸에서 몇 번째 것과 바꿀지(안 적으면 첫 칸) */
 export const w_item_equip = defineDoor<In & { at: number | null }, BagDone>({

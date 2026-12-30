@@ -5,7 +5,6 @@
 import { josa, withJosa } from "@/lib/text/josa";
 import type { EqKind, ItemUnit } from "./keys";
 import { BAG, BAR } from "./limits";
-import { signed } from "./textEffect";
 
 const num = (n: number) => n.toLocaleString("ko-KR");
 const left = (unit: ItemUnit, n: number): string => {
@@ -17,8 +16,8 @@ const left = (unit: ItemUnit, n: number): string => {
 export const BT = {
   /* 대화방의 줄(모두가 봐요) */
   line: {
-    use: (who: string, item: string, say: string, bars: string[], n = 1) => `${who} — ${item}${n > 1 ? ` ${num(n)}개` : ""} 사용${say ? ` · ${say}` : ""}${bars.length ? ` · ${bars.join(" · ")}` : ""}`,
-    bar: (who: string | null, n: string, by: number, to: number) => `${who ? `${who}의 ` : ""}${n} ${signed(by)} (${to} / ${BAR.max})`,
+    /** got = 사람마다 받은 것 한 덩어리(engine/happen.ts gotTexts) — 둘 이상이면 한 사람에 한 줄씩 */
+    use: (who: string, item: string, say: string, got: string[], n = 1) => `${who} — ${item}${n > 1 ? ` ${num(n)}개` : ""} 사용${say ? ` · ${say}` : ""}${got.length > 1 ? `\n${got.join("\n")}` : got.length ? ` · ${got[0]}` : ""}`,
     equip: (who: string, item: string, slot: string, off: string | null) => `${who} — ${item} 장착 (${slot}${off ? ` · ${withJosa(off, "은/는")} 가방으로` : ""})`,
     unequip: (who: string, item: string) => `${who} — ${item} 장착 해제`,
   },
@@ -68,7 +67,7 @@ export const BT = {
   dropAsk: (n: string) => `${n} 버리기 — 버린 물건은 되돌릴 수 없음.`,
   /* 여러 개 골라 버리기(W9-②-다) */
   many: {
-    open: "여러 개 버리기",
+    open: "골라 버리기",
     close: "고르기 끝",
     note: "버릴 물건 선택 — 고른 칸의 물건 전부",
     go: (n: number) => (n ? `${num(n)}칸 버리기` : "버리기"),
@@ -77,10 +76,12 @@ export const BT = {
     pick: (n: string) => `${n} 고르기`,
     /** 못 고르는 까닭 — 칸 아래 작은 글 */
     why: { key: "중요", held: "교환 중", quest: "퀘스트" },
+    /** 공동 창고에서 */
+    boxNote: "중요 아이템은 선택 불가. 버린 사람은 기록에 남음.",
     whyNote: "중요 아이템 · 교환 대기 · 퀘스트에 건넬 물건은 선택 불가. 장착한 것은 해제 후 가능.",
   },
   /* 찾기 · 분류 탭(W9-②-다) */
-  find: { label: "아이템 이름 찾기", none: "찾는 아이템 없음", cats: "분류", all: "전체", got: (n: number) => `${num(n)}개 찾음` },
+  find: { label: "아이템 이름 찾기", ph: "이름 찾기", kinds: (n: number) => `${num(n)}칸`, none: "찾는 아이템 없음", cats: "분류", all: "전체", got: (n: number) => `${num(n)}개 찾음` },
   whoN: (max: number, n: number) => `사용 대상 — ${num(max)}명까지 · 지금 ${num(n)}명`,
   dropped: (n: string, c: number) => `${n} ${num(c)}개 버림`,
   less: "하나 줄이기",

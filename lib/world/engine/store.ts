@@ -34,6 +34,20 @@ export function storeTake(rows: readonly StoreRow[], s: Sheet, row: string, n: n
   const next = put(s, { item: it.id, grade: r.grade, n, left: r.left }, it, kit);
   return next ? { ok: true, s: next, rows: rowsOf(take(shelf(rows), row, n)), it } : { ok: false, why: "no_room" };
 }
+/** 버리기(2026-12-30) — 하나라도 못 버리면 아무것도 안 버려요. 그사이 누가 꺼내 모자라면 store_gone · 중요 아이템은 가방에서와 같이 못 버려요 */
+export function storeDrop(rows: readonly StoreRow[], list: readonly { id: string; n: number }[], kit: Kit): No | { ok: true; rows: StoreRow[]; gone: { n: string; c: number }[] } {
+  let s = shelf(rows);
+  const gone = new Map<string, number>();
+  for (const x of list) {
+    const r = s.bag.find((b) => b.id === x.id);
+    const it = r && kit.item(r.item);
+    if (!r || !it || r.n < x.n) return { ok: false, why: "store_gone" };
+    if (kit.method(it.cat) === "key") return { ok: false, why: "item_key" };
+    s = take(s, x.id, x.n);
+    gone.set(it.n, (gone.get(it.n) ?? 0) + x.n);
+  }
+  return { ok: true, rows: rowsOf(s), gone: [...gone].map(([n, c]) => ({ n, c })) };
+}
 /** 창고에 있는 그 물건의 수 · 거점 비용으로 빼기(모자라지 않는지는 부르는 쪽이 먼저) */
 export const storeHave = (rows: readonly StoreRow[], item: string, kit: Kit): number => payable(shelf(rows), item, kit);
 export const storePay = (rows: readonly StoreRow[], items: readonly { i: string; c: number }[]): StoreRow[] => rowsOf(items.reduce((s, x) => takeOpen(s, x.i, x.c), shelf(rows)));

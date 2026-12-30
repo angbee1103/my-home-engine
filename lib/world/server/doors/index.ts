@@ -31,7 +31,7 @@ import { w_pair } from "./pair";
 import { w_draw, w_draw_look } from "./gacha";
 import { w_skill_del, w_skill_pic, w_skill_set, w_skill_text } from "./skill";
 import { w_pet, w_pet_buff, w_pet_feed, w_pet_free, w_pet_name } from "./pet";
-import { w_ask_answer, w_base, w_base_build, w_store, w_store_put, w_store_take } from "./base";
+import { w_ask_answer, w_base, w_base_build, w_store, w_store_drop, w_store_put, w_store_take } from "./base";
 import { w_board, w_quest_answer, w_quest_done, w_quest_invite, w_quest_quit, w_quest_take, w_quests } from "./quest";
 import { w_list_base, w_list_open, w_list_rows, w_list_save, w_list_uses } from "./lists";
 import { w_paste_look, w_paste_put, w_paste_undo } from "./paste";
@@ -61,7 +61,7 @@ export const WORLD_DOORS = {
   w_list_base, w_list_rows, w_list_open, w_list_uses, w_list_save, w_paste_look, w_paste_put, w_paste_undo,
   w_mpc, w_shop_buy, w_shop_sell, w_gift, w_edu,
   w_craft, w_craft_make, w_craft_take, w_farm, w_farm_plant, w_farm_care, w_farm_reap, w_farm_clear, w_due,
-  w_base, w_base_build, w_store, w_store_put, w_store_take, w_ask_answer,
+  w_base, w_base_build, w_store, w_store_put, w_store_take, w_store_drop, w_ask_answer,
   w_letters, w_letter_send, w_letter_read, w_letter_take, w_radio, w_radio_send, w_growth, w_wake_look,
   w_pet, w_pet_feed, w_pet_name, w_pet_buff, w_pet_free,
   w_bond, w_bond_pin, w_skill_use, w_heal, w_revive, w_pair, w_skill_set, w_skill_del, w_skill_pic, w_skill_text, w_draw_look, w_draw,

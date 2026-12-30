@@ -11,14 +11,16 @@ export function effectNameOf(k: unknown, kit: Pick<Kit, "rules">): string {
 }
 
 const H = 3_600_000;
+/** 이 수까지는 하나하나의 값도 적어요(더 많으면 더한 값만) */
+const EACH = 6;
 /** 걸린 효과 한 줄 — "힘 +2 · 3턴 동안" · "행동 못 함 (아이템 쓰기) · 2턴 동안" */
-export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "left" | "until" | "uses">, kit: Pick<Kit, "rules" | "now">): string {
+export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "left" | "until" | "uses">, kit: Pick<Kit, "rules" | "now">, /** 여러 번 쓴 것을 더한 줄이면 하나하나의 값 */ each: readonly number[] = []): string {
   const k = f.k as EffectKey;
   const kind = pickOf(k);
   const base = effectNameOf(k, kit);
   const of = kind === "stat" ? kit.rules.stats.find((s) => s.id === f.pick)?.n : kind === "trait" ? kit.rules.traits.find((s) => s.id === f.pick)?.n : undefined;
   const head = kind === "block" ? `${base} (${BLOCK_NAME[f.pick as BlockKey] ?? f.pick})` : k === "stat" || k === "trait" ? (of ?? base) : of ? `${of} ${base.replace("스탯 ", "")}` : base;
-  const amt = unitOf(k) === "x" ? "" : ` ${signed(f.amt, f.unit)}`;
+  const amt = unitOf(k) === "x" ? "" : ` ${signed(f.amt, f.unit)}${each.length > 1 && each.length <= EACH ? ` (${each.map((n) => signed(n, f.unit)).join(", ")})` : ""}`;
   const end =
     f.ends === "turn" && f.left !== null ? `${f.left}턴 동안`
     : f.ends === "time" && f.until !== null ? `${Math.max(1, Math.round((f.until - kit.now) / H))}시간 동안`

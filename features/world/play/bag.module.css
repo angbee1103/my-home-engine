@@ -134,33 +134,111 @@
   min-width: 0;
 }
 
-/* 찾기 · 분류(W9-②-다) — PC는 줄바꿈, 폰은 옆으로 밀기 */
+/* 찾기 줄 — [전체 ▾] [이름 찾기] [휴지통] (2026-12-30) */
 .find {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: 6px;
   margin-bottom: 8px;
 }
 
-.cats > button {
+.claimBtn + .find {
+  margin-top: 8px;
+}
+
+.find > div:first-child {
+  position: relative;
   flex: none;
+  max-width: 45%;
+}
+
+/* 분류가 많아도(12개) 창 안에서 넘겨 보게 */
+.find [role="menu"] {
+  z-index: 5;
+  top: calc(100% + 4px);
+  min-width: 168px;
+  max-width: 240px;
+  max-height: 264px;
+  scroll-margin-bottom: 12px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background: var(--w-sf);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--w-tx) 18%, transparent);
+  color: var(--w-tx);
+}
+
+.find > input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  border: var(--w-bd) solid var(--ln);
+}
+
+.find > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.cat,
+.bin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  background: none;
+  color: inherit;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cat {
   max-width: 100%;
+  padding: 0 8px 0 10px;
+}
+
+.cat > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
-  .find > .cats {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
+.cat[aria-expanded="true"],
+.bin[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 16%, var(--w-sf));
 }
 
-.many {
-  width: 100%;
-  margin-top: 8px;
+.bin {
+  flex: none;
+  width: var(--touch);
+  padding: 0;
+}
+
+.bin:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 〈받을 것〉의 안내 + 휴지통 */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.top > p {
+  min-width: 0;
+  margin: 0;
 }
 
 .is:disabled {

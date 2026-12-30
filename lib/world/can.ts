@@ -103,7 +103,7 @@ export type WorldReason =
   | "base_place" /** 베이스캠프가 아님 */
   | "base_max" | "base_cond" | "base_pay" | "base_cost" /** 최대 레벨 · 짓는 조건 · 못 내는 곳 · 비용 모자람(Y115) */
   | "ask_wait" | "ask_many" | "ask_gone" /** 이미 부탁이 걸려 있음 · 기다리는 부탁이 너무 많음 · 이미 끝난 부탁(Y121) */
-  | "store_gone" | "store_full" | "store_camp" /** 창고에 그만큼 없음 · 창고에 자리 없음 · 베이스캠프에서만 쓰는 창고(Y119 · Y120) */
+  | "store_gone" | "store_full" | "store_camp" | "store_drop_gm" /** 창고에 그만큼 없음 · 창고에 자리 없음 · 베이스캠프에서만 쓰는 창고(Y119 · Y120) · 꺼내기에 승인을 받는 창고는 버리기도 GM만(Y197) */
   /* ── 편지 · 통신(W7-③ · D11-W7-3) ── */
   | "letter_off" | "comm_off" /** 그 시스템을 끈 세계 */
   | "letter_to" | "letter_when" | "letter_att" | "letter_many" /** 받을 수 없는 사람 · 고를 수 없는 때 · 물건을 못 넣는 세계 · 하루 끝(Y123 · Y124 · Y126) */

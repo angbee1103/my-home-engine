@@ -340,7 +340,7 @@ export const BASE = {
   name: 12, lv: { min: 1, max: 10 }, conds: 6, coin: { min: 0, max: 99_999 }, items: 6, itemN: { min: 1, max: 99 }, eff: 12, camps: 300, per: 6, perMobile: 5,
 } as const;
 /** 공동 창고 — slots = 칸 수(열 칸씩 · 처음 값 slots0) · log = 남기는 기록 줄 수 · per = 창고창의 한 쪽(칸) · logPer = 기록의 한 쪽 */
-export const STORE = { slots: { min: 10, max: 500, step: 10 }, slots0: 50, log: 300, per: 20, logPer: 20 } as const;
+export const STORE = { slots: { min: 10, max: 500, step: 10 }, slots0: 50, log: 300, per: 20, logPer: 20, logItems: 12 } as const;
 /** 승인을 기다리는 부탁 — max = 한 캐릭터가 같이 걸 수 있는 수(교환의 끝과 같게) */
 export const ASK = { max: 5 } as const;
 

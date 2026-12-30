@@ -116,7 +116,7 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
           {TT.claims(bag.claims.reduce((n, x) => n + x.c, 0))}
         </button>
       ) : null}
-      <FindRow f={f} rows={bag.bag} cats={bag.cats} testId="bag-find" />
+      <FindRow f={f} rows={bag.bag} cats={bag.cats} testId="bag-find" bin={canDrop ? { on: sel !== null, off: api.busy, onFlip: () => (onPick(""), setSel(sel ? null : [])) } : undefined} />
       <ul className={bagCss.inv} data-k="inv" data-testid="bag" style={{ counterReset: `slot ${(at - 1) * bagCells(show, 1).length}` }}>
         {(f.on && !f.got.length ? [] : bagCells(show, at)).map((i, k) => (
           <li key={i?.id ?? `e${k}`}>
@@ -141,11 +141,6 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
             ›
           </Button>
         </div>
-      ) : null}
-      {canDrop && !sel && !chosen && bag.bag.length > 1 ? (
-        <Button data-k="btn" className={bagCss.many} disabled={api.busy} onClick={() => (onPick(""), setSel([]))} data-testid="drop-many-open">
-          {BT.many.open}
-        </Button>
       ) : null}
       {sel && canDrop ? <DropManyBar list={drops} busy={api.busy} onClose={() => setSel(null)} onGo={() => (setSel(null), void api.run(() => w_item_drop(room!.id, c.id, drops.map((x) => ({ id: x.id, n: x.c })), 1), BT.many.did(drops.length)))} /> : null}
       {chosen ? <Picked key={chosen.id} v={v} c={c} room={room} api={api} now={now} i={chosen} onClose={() => onPick("")} onGive={(mode) => setGive({ row: chosen.id, mode })} /> : null}

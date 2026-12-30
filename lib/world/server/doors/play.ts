@@ -18,6 +18,7 @@ import type { CharBody, RoomMode } from "../../keys";
 import { GM_MSG_MAX, MSG_MAX, MSG_PAGE, MSG_PHOTOS, ROOM_LIMITS, UNREAD } from "../../limits";
 import { callsIn } from "../../play";
 import { bodyText } from "../../text-clean";
+import type { CharPic } from "../../char";
 import type { CharFace, MsgPage, MsgSent, PlayChar, PlayRoom, PlayView, SpeakAs, WornFace } from "../../types";
 import { done, isFail, iso, onceDoor, peekWorld, type Raw } from "../common";
 import { addLine, lineCols, lineOf } from "../lines";
@@ -57,10 +58,12 @@ export async function roomPrep(ctx: DoorCtx, room: unknown): Promise<Record<stri
 /** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만. 유대 · 스킬(W7-⑤)의 유대는 모두가 봐요 */
 const panesFor = (on: PlayView["panes"], inside: boolean): PlayView["panes"] => ({ ...on, base: on.base && inside, storage: on.storage && inside, letter: on.letter && inside, comm: on.comm && inside, growth: on.growth && inside, pet: on.pet && inside });
 /** 시스템 계정의 그림 — 고른 그림 · 대표 그림(둘 다 세계를 보는 사람이면 볼 수 있는 겉 그림이에요 — 0019). 대표 그림이 없거나 "기본 마크"면 없음 */
-const sysFace = (row: Raw): string | null => {
+const sysFace = (row: Raw): CharPic | null => {
   const p = readSysPic(row.sys_pic);
-  const pic = p?.t === "pic" ? toImageRef(row.pic) : null;
-  return p?.t === "file" ? p.file : pic && "file" in pic ? pic.file : null;
+  if (!p || p.t === "mark") return null;
+  const pic = p.t === "pic" ? toImageRef(row.pic) : null;
+  const file = p.t === "file" ? p.file : pic && "file" in pic ? pic.file : null;
+  return file ? { file, ...(p.crop ? { crop: p.crop } : {}) } : null;
 };
 
 /** 화면을 열 때 한 번에: 세계의 머리 · 규칙 · 캐릭터 · 읽을 수 있는 방 · 못 읽는 방의 자리 */

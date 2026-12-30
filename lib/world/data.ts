@@ -203,6 +203,7 @@ export const w_store = remote<(char: string, room: string | null) => Promise<Res
 export const w_base_build = write<[string, string, string, "inv" | "box"], MakeDone>("w_base_build");
 export const w_store_put = write<[string, string, string, number], MakeDone>("w_store_put");
 export const w_store_take = write<[string, string, string, number], MakeDone>("w_store_take");
+export const w_store_drop = write<[string, string, { id: string; n: number }[]], MakeDone>("w_store_drop");
 export const w_ask_answer = write<[string, "ok" | "no" | "cancel"], AskDone>("w_ask_answer");
 
 /* ── 편지 · 통신 · 성장(W7-③) ── */

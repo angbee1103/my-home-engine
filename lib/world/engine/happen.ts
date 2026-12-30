@@ -32,7 +32,7 @@ import { effectNameOf, fxLine } from "./happenText";
 import { ACT_NAME } from "../textTime";
 import { nextEdge, type ActKind } from "./acts";
 import { ALL_GAUGES } from "./effects";
-import type { Change, Effect, Kit, Sheet } from "./types";
+import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
 import type { GiveCard } from "../runCards";
 import type { PetDef } from "../pets";
 
@@ -533,6 +533,36 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
     })
     .filter((t) => t)
     .join(" · ");
+}
+
+/**
+ * 아이템을 쓴 결과를 사람마다 한 덩어리로 — "의술 +10 (+3, +5, +2) · 3턴 동안"(2026-12-30 확인 고침: 걸린 버프 · 너프도 누가 얼마를 받았는지 보이게).
+ * 여러 개를 써서 같은 효과가 여러 줄 걸렸으면 더한 값과 하나하나의 값을 한 번에. 쓴 사람만 바뀌었으면 이름을 안 적어요.
+ */
+export function gotTexts(changes: readonly Change[], me: string, name: (id: string) => string, kit: Kit): string[] {
+  const seen = changes.filter((c) => c.t !== "bond" && c.t !== "favor" && c.t !== "foe");
+  const whos = [...new Set(seen.map((c) => c.who))];
+  return whos.flatMap((id) => {
+    const fx = new Map<string, FxRow[]>();
+    const parts: (Change | string)[] = [];
+    for (const c of seen) {
+      if (c.who !== id) continue;
+      if (c.t !== "fx") {
+        parts.push(c);
+        continue;
+      }
+      const f = c.row;
+      const key = [f.k, f.pick, f.unit, f.ends, f.left, f.until, f.uses].join(" ");
+      if (!fx.has(key)) parts.push(key);
+      fx.set(key, [...(fx.get(key) ?? []), f]);
+    }
+    const t = parts.map((p) => {
+      if (typeof p !== "string") return changeText([p], kit);
+      const rows = fx.get(p)!;
+      return fxLine({ ...rows[0]!, amt: Math.round(rows.reduce((a, f) => a + f.amt, 0) * 100) / 100 }, kit, rows.map((f) => f.amt));
+    }).filter((x) => x).join(" · ");
+    return t ? [whos.length === 1 && id === me ? t : `${name(id)} ${t}`] : [];
+  });
 }
 
 /* ── 플래그 ── */

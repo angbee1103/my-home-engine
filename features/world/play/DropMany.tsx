@@ -6,20 +6,23 @@
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { BT } from "@/lib/world/textBag";
-import type { BagItem } from "@/lib/world/types";
+import type { BagItem, StoreFace } from "@/lib/world/types";
 import bagCss from "./bag.module.css";
 
 const T = BT.many;
 /** 버리려고 고를 수 없는 까닭(없으면 빈 글) — 개수의 일부만 잠긴 칸도 여기서는 못 골라요(하나씩 버리기로) */
 export const dropWhy = (i: Pick<BagItem, "m" | "held" | "quest">): string => (i.m === "key" ? T.why.key : i.held > 0 ? T.why.held : i.quest > 0 ? T.why.quest : "");
 
-export function DropManyBar({ list, busy, onGo, onClose, claim = false }: { /** 〈받을 것〉에서 — 못 고르는 것이 없어서 그 안내를 안 적어요 */ claim?: boolean; list: readonly { id: string; n: string; c: number }[]; busy: boolean; onGo: () => void; onClose: () => void }) {
+/** 공동 창고창의 칸 — 서버가 까닭의 갈래만 줘요 */
+export const lockWhy = (x: Pick<StoreFace, "lock">): string => (x.lock ? T.why[x.lock] : "");
+
+export function DropManyBar({ list, busy, onGo, onClose, hint = T.whyNote }: { /** 못 고르는 것의 안내(〈받을 것〉은 없음) */ hint?: string; list: readonly { id: string; n: string; c: number }[]; busy: boolean; onGo: () => void; onClose: () => void }) {
   const [ask, setAsk] = useState(false);
   const on = ask && list.length > 0;
   return (
     <section className={bagCss.pick} data-k="pick" data-testid="drop-many">
       <p role={on ? "alert" : undefined}>{on ? T.ask(list) : T.note}</p>
-      {on || claim ? null : <p className={bagCss.hint}>{T.whyNote}</p>}
+      {on || !hint ? null : <p className={bagCss.hint}>{hint}</p>}
       <div className={bagCss.acts}>
         <Button data-k="btn" tone={on ? "danger" : undefined} disabled={busy || !list.length} onClick={() => (on ? (setAsk(false), onGo()) : setAsk(true))} data-testid={on ? "drop-many-go" : "drop-many-ask"}>
           {T.go(list.length)}

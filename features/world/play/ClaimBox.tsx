@@ -13,6 +13,7 @@ import { TT } from "@/lib/world/textTrade";
 import type { CharBag, ClaimItem } from "@/lib/world/types";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
+import { BinButton } from "./BagFind";
 import { DropManyBar } from "./DropMany";
 import type { useBag } from "./useBag";
 
@@ -28,7 +29,10 @@ export function ClaimBox({ name, bag, api, can, onClose }: { name: string; bag: 
   const free = roomy(bag);
   return (
     <Dialog open onClose={onClose} title={TT.claimTitle(name)} testId="claims">
-      <p className={world.small}>{TT.claimNote}</p>
+      <div className={bagCss.top}>
+        <p className={world.small}>{TT.claimNote}</p>
+        {can && bag.claims.length > 1 ? <BinButton testId="claim-bin" bin={{ on: sel !== null, off: api.busy, onFlip: () => (setAsk(""), setSel(sel ? null : [])) }} /> : null}
+      </div>
       {!bag.claims.length ? <p className={world.small}>{TT.claimEmpty}</p> : null}
       <ul className={bagCss.gl} data-k="gl" data-testid="claim-list">
         {bag.claims.map((c) => (
@@ -59,12 +63,7 @@ export function ClaimBox({ name, bag, api, can, onClose }: { name: string; bag: 
         ))}
       </ul>
       {can && !free && bag.claims.length ? <p className={bagCss.hint}>{TT.claimNoRoom}</p> : null}
-      {can && !sel && bag.claims.length > 1 ? (
-        <Button data-k="btn" className={bagCss.many} disabled={api.busy} onClick={() => (setAsk(""), setSel([]))} data-testid="claim-many-open">
-          {BT.many.open}
-        </Button>
-      ) : null}
-      {can && sel && bag.claims.length ? <DropManyBar claim list={drops} busy={api.busy} onClose={() => setSel(null)} onGo={() => (setSel(null), void api.run(() => w_claim_drop(bag.char, drops.map((x) => x.id)), BT.many.did(drops.length)))} /> : null}
+      {can && sel && bag.claims.length ? <DropManyBar hint="" list={drops} busy={api.busy} onClose={() => setSel(null)} onGo={() => (setSel(null), void api.run(() => w_claim_drop(bag.char, drops.map((x) => x.id)), BT.many.did(drops.length)))} /> : null}
     </Dialog>
   );
 }

@@ -19,7 +19,7 @@ import { WorldCardButton } from "../WorldCardButton";
 import { themedStyle } from "../themed";
 import world from "../world.module.css";
 import { SkinPreview } from "./SkinSec";
-import { designOf, say, type Sec, type Sub } from "./fields";
+import { designOf, say, sysFaceOf, type Sec, type Sub } from "./fields";
 import set from "./set.module.css";
 
 const S = WT.set;
@@ -41,13 +41,14 @@ export function secSay(sec: Sec, f: WorldFields, d: WorldDetail): string {
 }
 
 export function SecPreview({ d, f, sec, sub, nudge }: { d: WorldDetail; f: WorldFields; sec: Sec; sub: Sub; nudge: number }) {
+  const sysFace = sysFaceOf(f);
   return (
     <Pv where={sec === "design" && sub === "bgm" ? P.bgm : P.where[sec]} testId="set-pv" wide>
       {sec === "basic" ? <Basic d={d} f={f} sub={sub} /> : null}
       {sec === "people" ? (
         <>
           <Kv rows={[[P.gm, d.gm ?? P.none], [P.cogm, d.gm_side?.cogms.map((x) => x.nickname).join(", ") || P.none], [P.join, `${JOIN_NAME[f.join]} · ${P.atMost(f.max)}`], [P.per, WT.perLine(f.per_char)], [P.spec, SPEC_NAME[f.spec]]]} />
-          <SayBox who={f.sys_name || S.empty} text={P.night} />
+          <SayBox who={f.sys_name || S.empty} text={P.night} pic={sysFace?.file} fit={sysFace?.crop ? { shape: "sq", crop: sysFace.crop } : undefined} />
         </>
       ) : null}
       {sec === "chr" ? <Chr f={f} /> : null}

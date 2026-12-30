@@ -276,4 +276,6 @@ export const Y: Line[] = [
   { id: "Y196", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_paste_look", target: "world:표 붙여넣기", via: ["api"], expect: "denied", leak: ["CANARY-BAG"], say: "표 붙여넣기의 확인 · 넣기 · 되돌리기는 그 세계의 GM · 공동 GM만 — 참여자 · 구경꾼 · 홈 주인은 거절 · 저장 0", since: "W9-2c" },
   { id: "Y196-undo", who: ["guest", "pending", "world_only", "co", "co2", "owner"], seat: ["watcher", "in_room", "dead"], action: "w_paste_undo", target: "world:표 붙여넣기", via: ["api"], expect: "denied", say: "방금 넣은 것 되돌리기는 그 세계의 GM · 공동 GM만(자기 것만) — 캐릭터가 얻었거나 다른 곳에서 쓰거나 고친 것은 안 지워져요", since: "W9-2c" },
   { id: "Y196-bad", who: "member1", seat: "gm", action: "w_paste_put", target: "list:틀린 줄이 든 표", via: ["api"], expect: "denied", say: "화면을 건너뛰고 보낸 표에 못 읽는 칸이 하나라도 있으면 저장 0 — 꺼진 시스템 · 없는 표 · 다른 세계의 이름 · 줄 수가 넘는 것도", since: "W9-2c" },
+  // ── 공동 창고에서 바로 버리기(2026-12-30 확인 고침 · D11-W9-2 17장) — 해 보는 일은 tests/db/world-base.test.ts ──
+  { id: "Y197", who: ["co", "guest", "member1"], seat: ["in_room", "out_room", "watcher", "gm"], action: "w_store_drop", target: "item:창고에서 못 버리는 것", via: ["api"], expect: "blocked", say: "공동 창고에서 버리기: 꺼내기에 승인을 받는 세계의 참여자 · 중요 아이템 · 없는 것 · 있는 수보다 많이 · 하나라도 틀린 목록 · 남의 캐릭터 · 방에 없음 · 구경꾼 · \"베이스캠프에서만\"인 세계의 다른 장소 · 꺼진 시스템 = 거절 · 창고와 기록 그대로 / 되면 기록에 버린 사람이 남음", since: "W9-2d" },
 ];
