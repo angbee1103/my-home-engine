@@ -204,6 +204,23 @@ test("지역: 만들기 · 안쪽 지도에서 새 장소 · 처음 장소 고�
   await save(p);
   const area = await placeN(p, "가라앉은 배");
   expect((await placeN(p, "기관실")).d.area).toBe(area.id);
+  await pick(p, "실험 마당");
+  await tab(p, "move");
+  await p.getByTestId("place-reach").getByRole("button", { name: "가라앉은 배 (오가기)" }).click();
+  await expect(p.getByTestId("lf-links-row")).toHaveCount(1);
+  // 고른 지역의 핀을 한 번 더 누르면 안쪽 지도 · 끌어 놓은 것은 누름이 아니에요
+  const pin = p.getByTestId("map-pin").filter({ hasText: "가라앉은 배" });
+  const box = (await pin.boundingBox())!;
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 4 });
+  await p.mouse.up();
+  await expect(p.getByTestId("place-changes")).toBeEnabled();
+  await expect(p.getByTestId("map-to-out")).toHaveCount(0);
+  await pin.click();
+  await expect(p.getByTestId("map-to-out")).toBeVisible();
+  await p.getByTestId("map-to-out").click();
+  await p.getByTestId("place-undo").click();
   await pick(p, "가라앉은 배");
   await expect(p.getByTestId("place-stuck")).toHaveCount(0);
   await p.getByTestId("place-del").click();

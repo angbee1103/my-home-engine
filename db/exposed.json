@@ -91,6 +91,7 @@
     "app.w_claim_notes()",
     "app.w_face_chars(p_world text)",
     "app.w_gm_rooms()",
+    "app.w_place_pics()",
     "app.w_gm_worlds()",
     "app.w_inside_worlds()",
     "app.w_my_chars()",

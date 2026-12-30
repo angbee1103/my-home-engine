@@ -45,7 +45,8 @@ export function PlaceCard({ o, dr }: { o: PlaceOpen; dr: PlaceDraft }) {
         {p.pic ? <FitPic file={p.pic} fit={p.picFit} max={180} className={gm.pvPic} /> : null}
         <b>{o.n || LT.noName}</b>
         <div className={gm.chips}>
-          <span className={gm.chip}>{p.isArea ? PLT.areaTag : PLACE_KIND_NAME[p.kind]}</span>
+          <span className={gm.chip}>{PLACE_KIND_NAME[p.kind]}</span>
+          {p.isArea ? <span className={gm.chip}>{PLT.areaTag}</span> : null}
           {flag ? <span className={gm.chip}>{T.q}</span> : null}
           {p.pin.m === "none" ? <span className={gm.chip}>{T.none}</span> : p.pin.m === "cond" ? <span className={gm.chip}>{T.cond}</span> : null}
         </div>

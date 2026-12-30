@@ -24,9 +24,9 @@ import world from "../world.module.css";
 import css from "./placeEdit.module.css";
 import { usedNow, type PlaceDraft } from "./usePlaceDraft";
 
-type Props = { worldId: string; dr: PlaceDraft; open: PlaceOpen; tab: string; setTab: (id: string) => void; go: (id: string | null) => void; back: () => void; side: Side; setSide: (s: Side) => void };
+type Props = { worldId: string; dr: PlaceDraft; open: PlaceOpen; tab: string; setTab: (id: string) => void; go: (id: string | null) => void; /** 다른 장소로 — 보던 탭 그대로 */ jump: (id: string) => void; back: () => void; side: Side; setSide: (s: Side) => void };
 
-export function PlaceForm({ worldId, dr, open, tab, setTab, go, back, side, setSide }: Props) {
+export function PlaceForm({ worldId, dr, open, tab, setTab, go, jump, back, side, setSide }: Props) {
   const toast = useToast();
   const e = dr.edits[open.id];
   const c = placeCtx(dr.ctx, open);
@@ -129,7 +129,18 @@ export function PlaceForm({ worldId, dr, open, tab, setTab, go, back, side, setS
             {cur?.fields.map((f, i) => (shown(f, d, c) ? <FieldView key={f.t === "note" ? `n${i}` : f.k} f={f} d={d} c={c} id={open.id} fresh={!open.rev} err={f.t === "note" ? undefined : faults.find((x) => x.k === f.k)?.why} set={set} make={make} /> : null))}
             {at === MOVE_TAB ? (
               <div data-testid="place-reach">
-                {inn.length ? <p className={world.small}>{PE.inn(inn.map((l) => (l.dir === "both" ? PE.inBoth : PE.inOne)(nameOf(l.a))).join(" · "))}</p> : null}
+                {inn.length ? (
+                  <>
+                    <p className={styles.lab}>{PE.inn}</p>
+                    <ul className={styles.uses}>
+                      {inn.map((l) => (
+                        <li key={l.a}>
+                          <Button onClick={() => jump(l.a)}>{(l.dir === "both" ? PE.inBoth : PE.inOne)(nameOf(l.a))}</Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
                 <p className={world.small}>{PE.reach(reachOf(open.id, links).map(nameOf).join(" · "))}</p>
               </div>
             ) : null}

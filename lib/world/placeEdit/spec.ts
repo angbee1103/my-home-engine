@@ -87,6 +87,7 @@ const PLACE_TABS: readonly Tab[] = [
 ];
 const AREA_TABS: readonly Tab[] = [
   { id: "base", l: T.base, fields: [
+    { t: "seg", k: "kind", l: F.kind, opts: PLACE_KINDS.map((k) => [k, PLACE_KIND_NAME[k]] as const), d: "normal", hint: N.areaKind },
     { t: "dd", k: "area_start", l: F.areaStart, src: "inner", none: LT.choose, show: (_d, c) => !!c.pl?.rows.some((p) => p.area === c.pl!.id), keep: true, hint: N.areaStart },
     { t: "note", text: N.areaIn },
     { t: "back", k: "area_map", l: F.areaMap, plain: true, hint: N.areaMap },

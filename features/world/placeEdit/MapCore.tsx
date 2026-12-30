@@ -102,6 +102,8 @@ export function MapCore({ dr, layer, setLayer, sel, onPick, onView, big, onBig }
       setDrag(null);
       const o = live.current.list.find((y) => y.id === id);
       if (!at || !o || x.type === "pointercancel") return;
+      dropped.current = true;
+      setTimeout(() => (dropped.current = false), 0);
       live.current.put(o, { d: { ...o.d, pin: { ...(o.d.pin as Raw), ...at } } });
       onPick(id);
     };
@@ -110,6 +112,13 @@ export function MapCore({ dr, layer, setLayer, sel, onPick, onView, big, onBig }
     window.addEventListener("pointercancel", end);
   };
 
+  // 고른 지역의 핀을 한 번 더 누르면 그 안의 지도로(끌어 놓은 뒤에 따라오는 누름은 빼고)
+  const dropped = useRef(false);
+  const press = (id: string) => {
+    if (dropped.current) return;
+    if (here?.id === id && here.isArea) setLayer(id);
+    else onPick(id);
+  };
   const step = (by: 1 | -1) => {
     const z = cur.current.z;
     const to = by > 0 ? Z.find((x) => x > z + 0.01) : [...Z].reverse().find((x) => x < z - 0.01);
@@ -162,7 +171,7 @@ export function MapCore({ dr, layer, setLayer, sel, onPick, onView, big, onBig }
         ) : null}
       </div>
       <div ref={setEl} className={`${map.vp} ${css.vp}`} data-pan={zoom.z > 1 && !put1 ? "1" : undefined} data-placing={put1 ? "1" : undefined} {...hands} onPointerDownCapture={(e) => void (down.current = { x: e.clientX, y: e.clientY })} onClickCapture={place} data-testid="map-vp">
-        {art.w ? <MapArt pins={pins} lines={face.lines} url={url} ratio={ratio} vp={vp} art={art} zoom={zoom} sel={here?.id ?? null} mine={NONE} gm labels={full} onPick={onPick} onGrab={grab} /> : null}
+        {art.w ? <MapArt pins={pins} lines={face.lines} url={url} ratio={ratio} vp={vp} art={art} zoom={zoom} sel={here?.id ?? null} mine={NONE} gm labels={full} onPick={press} onGrab={grab} /> : null}
       </div>
       {put1 ? (
         <p className={css.placing} role="status">

@@ -125,6 +125,7 @@ describe("DB 변경 파일의 약속", () => {
       "0028_w_entries.sql": ["app.files_gone"],
       // 읽기 규칙 하나 더하기만(적 · 추적자 · MPC · 엔딩 · 펫 · 키울 것 · 시설의 그림 — D11-W9-2 14장)
       "0051_w_pics.sql": ["app.files"],
+      "0055_w_place_pics.sql": ["app.files"],
     };
     const FIRST_WORLD = 18;
     for (const m of migs) {

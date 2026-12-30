@@ -39,7 +39,7 @@ export function checkPlace(o: PlaceOpen, c0: ListCtx, w: PlaceWorld): { n: strin
   const n = lineText(o.n, PLACE.name);
   if (!n) add("", "n", n === null ? LT.why.long : LT.why.name);
   else if (w.list.some((x) => x.id !== o.id && worldNameKey(x.n) === worldNameKey(n))) add("", "n", LT.why.taken);
-  const d: Raw = { ...(o.isArea ? { kind: "normal" } : {}), ...out };
+  const d: Raw = { ...out };
   const pin = d.pin as Raw;
   if (pin.m === "cond" && !(pin.conds as unknown[] | undefined)?.length) add("pin", "pin.conds", W.pinConds, true);
   const conds = (Array.isArray(d.conds) ? d.conds : []) as Raw[];

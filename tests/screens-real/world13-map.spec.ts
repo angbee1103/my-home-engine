@@ -149,21 +149,21 @@ test("작은 지도 → 크게 보기: 자동 지도의 선 · \"?\" 핀 · 핀�
   expect([...m.w.errors, ...m.w.csp]).toEqual([]);
 });
 
-test("세계 설정 › 시스템 › 지도: 지도 그림을 올리면 그림 위 핀(선 없음) · 빼면 자동 지도 · 종류 기본 핀", async ({ browser }) => {
+test("장소 · 지도 › 지도 · 공통: 지도 그림을 올리면 그림 위 핀(선 없음) · 빼면 자동 지도 · 종류 기본 핀", async ({ browser }) => {
   const g = await person(browser, GM);
   await quiet(g.page);
-  await g.page.goto(`/b/${board}/${world}/edit?sec=sys&sub=map`);
-  const pins = g.page.getByTestId("set-map-pins");
-  await expect(pins.getByTestId("set-pin-s-normal")).toHaveValue("circle");
-  await expect(pins.getByTestId("set-pin-s-camp")).toHaveValue("square");
-  await expect(pins.getByTestId("set-pin-s-danger")).toHaveValue("diamond");
-  await pins.getByTestId("set-pin-s-normal").selectOption("cross");
-  await g.page.getByTestId("set-map-pic").getByRole("button", { name: "그림 고르기" }).click();
+  await g.page.goto(`/b/${board}/${world}/places?it=cfg`);
+  const pins = g.page.getByTestId("cfg-pins");
+  await expect(pins.getByTestId("cfg-pin-s-normal")).toHaveValue("circle");
+  await expect(pins.getByTestId("cfg-pin-s-camp")).toHaveValue("square");
+  await expect(pins.getByTestId("cfg-pin-s-danger")).toHaveValue("diamond");
+  await pins.getByTestId("cfg-pin-s-normal").selectOption("cross");
+  await g.page.getByTestId("cfg-pic").getByRole("button", { name: "그림 고르기" }).click();
   await g.page.locator("dialog[open] input[type=file]").setInputFiles({ name: "field.png", mimeType: "image/png", buffer: solidPng(900, 600, [150, 170, 120]) });
   await g.page.locator("dialog[open]").getByRole("button", { name: "넣기", exact: true }).click();
   await shot(g.page, "04-set-map");
-  await g.page.getByTestId("world-save").click();
-  await expect(g.page.getByTestId("toast")).toContainText("저장했어요");
+  await g.page.getByTestId("place-save").click();
+  await expect(g.page.getByTestId("place-changes")).toBeDisabled();
   const m = await person(browser, M2);
   await open(m.page);
   await mapTab(m.page);
@@ -180,10 +180,10 @@ test("세계 설정 › 시스템 › 지도: 지도 그림을 올리면 그림 
   await shot(m.page, "05-big-pic");
   await m.page.keyboard.press("Escape");
   // 빼면 자동 지도
-  await g.page.getByTestId("set-map-pic").getByRole("button", { name: "빼기" }).click();
-  await g.page.getByTestId("set-map-pins").getByRole("button", { name: "처음 색 · 모양으로" }).click();
-  await g.page.getByTestId("world-save").click();
-  await expect(g.page.getByTestId("toast")).toContainText("저장했어요");
+  await g.page.getByTestId("cfg-pic").getByRole("button", { name: "빼기" }).click();
+  await g.page.getByTestId("cfg-pins").getByRole("button", { name: "처음 색 · 모양으로" }).click();
+  await g.page.getByTestId("place-save").click();
+  await expect(g.page.getByTestId("place-changes")).toBeDisabled();
   await open(m.page);
   await mapTab(m.page);
   await expect(m.page.getByTestId("map-thumb").getByTestId("map-art")).toHaveAttribute("data-auto", "1");

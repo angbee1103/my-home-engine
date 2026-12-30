@@ -3,7 +3,7 @@ import { person } from "./helpers";
 
 /**
  * 세계형 W5-① 화면 시험(진짜 서버 + 흉내 실시간 서버) — 지도 탭 · 장소 카드 · 이동 확인 창 · 위치 줄 · 해금 전 "?" · 막힌 장소의 문구 ·
- * [이동](떼어 보내기 카드) · 새 방 창의 장소 줄 · 세계 설정 › 시스템 › 지도 · 테마 넷(PC · 폰). 이름과 글은 지어낸 것이에요.
+ * [이동](떼어 보내기 카드) · 새 방 창의 장소 줄 · 지도 · 공통 · 테마 넷(PC · 폰). 이름과 글은 지어낸 것이에요.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 15_000 });
@@ -93,31 +93,26 @@ test("준비: 세계 · 두 캐릭터 · 방 · 장소 연습실(방이 실험 �
   await door(g.page, "w_lab", [hall, "places", null]);
 });
 
-test("세계 설정 › 시스템 › 지도: 연결된 곳만 · 처음 장소 — 저장하면 그대로", async ({ browser }) => {
+test("장소 · 지도 › 지도 · 공통: 연결된 곳만 · 처음 장소 — 저장하면 그대로(W9-③에서 세계 설정에서 옮겨 옴)", async ({ browser }) => {
   const g = await person(browser, GM);
   await quiet(g.page);
-  await g.page.goto(`/b/${board}/${world}/edit?sec=sys&sub=map`);
-  const tgl = g.page.getByTestId("set-map-link");
-  await expect(tgl).toHaveAttribute("aria-checked", "true");
-  const start = g.page.getByTestId("set-map-start");
-  await expect(start.locator("option")).toContainText(["실험 마당"]);
-  await expect(start.locator("option:checked")).toHaveText("실험 마당");
+  await g.page.goto(`/b/${board}/${world}/places?it=cfg`);
+  await expect(g.page.getByTestId("cfg-link")).toHaveAttribute("aria-checked", "true");
+  const start = g.page.getByTestId("cfg-start").getByRole("combobox");
+  await expect(start).toHaveValue("실험 마당");
   type G = { gm_side: { map: { linkOnly: boolean; start: string } } };
-  const first = (await door<G>(g.page, "w_get", [world], false)).gm_side.map;
+  const map = async () => (await door<G>(g.page, "w_get", [world], false)).gm_side.map;
+  const first = await map();
   expect(first.linkOnly).toBe(true);
-  await start.selectOption({ label: "검문소" });
-  await shot(g.page, "01-set-map");
-  const save = g.page.getByRole("button", { name: "저장", exact: true }).first();
-  await save.click();
-  // 저장이 끝나야(처음 장소가 바뀌어야) 다음으로 — 연결된 곳만은 그대로
-  await expect.poll(async () => (await door<G>(g.page, "w_get", [world], false)).gm_side.map.start).not.toBe(first.start);
-  expect((await door<G>(g.page, "w_get", [world], false)).gm_side.map.linkOnly).toBe(true);
-  await expect(save).toBeDisabled(); // 화면도 저장된 값을 새 기준으로 받았어요
-  // 처음 장소를 마당으로 되돌려요(뒤 시험은 마당에서 시작)
-  await start.selectOption({ label: "실험 마당" });
-  await expect(save).toBeEnabled();
-  await save.click();
-  await expect.poll(async () => (await door<G>(g.page, "w_get", [world], false)).gm_side.map.start).toBe(first.start);
+  const save = g.page.getByTestId("place-save");
+  for (const [name, check] of [["검문소", (x: string) => x !== first.start], ["실험 마당", (x: string) => x === first.start]] as const) {
+    await start.fill(name);
+    await g.page.getByRole("option", { name }).click();
+    await save.click();
+    await expect.poll(async () => check((await map()).start)).toBe(true);
+    await expect(g.page.getByTestId("place-changes")).toBeDisabled(); // 화면도 저장된 값을 새 기준으로 받았어요
+  }
+  expect((await map()).linkOnly).toBe(true);
   expect(g.w.errors).toEqual([]);
 });
 
@@ -228,14 +223,11 @@ test("새 방 창: 내 캐릭터가 있는 장소만 고를 수 있어요", asyn
   expect([...m.w.errors, ...m.w.csp]).toEqual([]);
 });
 
-test("GM 비상구 · 나가는 길 점검: GM은 이어지지 않은 곳으로도 옮기고 · 막다른 곳을 알려 줘요(GM에게만)", async ({ browser }) => {
+test("GM 비상구: GM은 이어지지 않은 곳으로도 옮겨요 · 나가는 길 점검은 장소 · 지도 편집에", async ({ browser }) => {
   const g = await person(browser, GM);
   await open(g.page);
   await mapTab(g.page);
-  await expect(g.page.getByTestId("map-gm")).toContainText("GM 비상구");
-  // 벙커 내부는 W6-①부터 호감도 조건이 걸린 [이동] 진입(떠나는 방식 — 장면 10)이 나가는 길이에요
-  await expect(g.page.getByTestId("map-stuck")).toContainText("나갈 길이 없는 장소: 뒷골목");
-  await expect(g.page.getByTestId("map-stuck")).toContainText(/조건이 걸린 길만 있는 장소: (격리실 · 벙커 내부|벙커 내부 · 격리실)/);
+  // 긴 안내와 점검은 장소 · 지도 편집으로 옮겼어요(W9-③)
   // 핀 없는 곳 · 해금 전 곳도 GM에게는 이름째(플레이어에게 어떻게 보이는지 꼬리표)
   await expect(row(g.page, "뒷골목")).toBeVisible();
   const iso = await openRow(g.page, "격리실");
@@ -250,7 +242,6 @@ test("GM 비상구 · 나가는 길 점검: GM은 이어지지 않은 곳으로�
   const m = await person(browser, M2);
   await open(m.page);
   await mapTab(m.page);
-  await expect(m.page.getByTestId("map-gm")).toHaveCount(0);
   await expect(m.page.getByTestId("place-seen")).toHaveCount(0);
   const back = await openRow(g.page, "실험 마당");
   await back.getByTestId("place-move").click();

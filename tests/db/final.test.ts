@@ -168,7 +168,7 @@ async function readCalls(s: Sql): Promise<Call[]> {
     calls.push(["list_album_photos", [{ board: b }]]);
   }
   for (const b of boards) calls.push(["w_list", [b]]);
-  for (const w of [...worlds, "no-such"]) calls.push(["w_get", [w]], ["w_member_pick", [w]], ["w_invite_people", [w]], ["w_link_list", [w]], ["w_char_desk", [w, null]], ["w_items", [w]], ["w_list_base", [w]], ["w_list_rows", [w, { kind: "item" }]], ["w_list_rows", [w, { kind: "skill", flt: "bad" }]], ["w_paste_look", [w, { kind: "item", table: "main", same: "skip", mode: "add", rows: [["붕대"], ["CANARY"]] }]]);
+  for (const w of [...worlds, "no-such"]) calls.push(["w_get", [w]], ["w_member_pick", [w]], ["w_invite_people", [w]], ["w_link_list", [w]], ["w_char_desk", [w, null]], ["w_items", [w]], ["w_list_base", [w]], ["w_place_base", [w]], ["w_place_uses", [w, "no-such"]], ["w_list_rows", [w, { kind: "item" }]], ["w_list_rows", [w, { kind: "skill", flt: "bad" }]], ["w_paste_look", [w, { kind: "item", table: "main", same: "skip", mode: "add", rows: [["붕대"], ["CANARY"]] }]]);
   const items = [...((await s`select id from app.w_list_items order by id limit 20`).map((x) => x.id as string)), "no-such"];
   for (const w of [...worlds, "no-such"]) for (const it of items) calls.push(["w_list_open", [w, it]], ["w_list_uses", [w, it]]);
   for (const c of [...((await s`select id from app.w_characters`).map((r) => r.id as string)), "no-such"]) calls.push(["w_char_get", [c]], ["w_bag", [c]]);

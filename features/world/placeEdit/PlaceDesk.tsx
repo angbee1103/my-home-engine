@@ -93,7 +93,7 @@ function Desk({ d, base, boardId }: { d: WorldDetail; base: PlaceBase; boardId: 
         {cfg ? (
           <MapCfg boardId={boardId} worldId={d.id} dr={dr} back={() => go(null)} side={side} setSide={setSide} />
         ) : open ? (
-          <PlaceForm key={open.id} worldId={d.id} dr={dr} open={open} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(null)} side={side} setSide={setSide} />
+          <PlaceForm key={open.id} worldId={d.id} dr={dr} open={open} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} jump={pick} back={() => go(null)} side={side} setSide={setSide} />
         ) : (
           <p className={gm.none}>{PE.pickOne}</p>
         )}

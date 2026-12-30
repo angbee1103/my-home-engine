@@ -28,6 +28,16 @@ export const SERVER_READS: { door: string; why: string; since: string }[] = [
     since: "W9-2",
   },
   {
+    door: "w_place_base",
+    why: "장소 표(조건 · 해금 플래그 · 덜 채운 장소)는 안쪽 읽기 역할에도 안 열어요(Y66). 문이 그 세계의 GM · 공동 GM인지(worldCan world.config) 먼저 보고 아니면 거절해요(Y200)",
+    since: "W9-3b",
+  },
+  {
+    door: "w_place_uses",
+    why: "그 장소를 쓰는 곳을 세려면 진입 · 도는 흐름 · 시설 표를 봐야 해요. 겉은 이름과 수뿐 · GM · 공동 GM만(Y200)",
+    since: "W9-3b",
+  },
+  {
     door: "w_entries",
     why: "횟수 기록(w_counters) · 도는 흐름(w_runs)은 안쪽 읽기 역할에도 안 열고, 진입 · 플래그 표는 GM 쪽에게만 열어요(P1 · P3). 진입 버튼 줄은 참여자에게도 '겉'(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구)을 줘야 해서 서버 그대로 읽고, 주는 칸은 lib/world/engine/run.ts의 chipsFor · gmChipsFor · runFace 하나예요. 방을 읽을 수 있나는 peekRoom(D6a 9-2)이 먼저 봐요 — 정답지 P2 · P3이 서버 문으로 지켜요",
     since: "W4-1",
