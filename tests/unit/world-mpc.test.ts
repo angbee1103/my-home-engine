@@ -169,11 +169,11 @@ describe("나타나 있나 · 대사 · 진입 잇기", () => {
     expect(mpcHere(GUARD, condCtx(boardOf({ place: "pl-other", tz: 0 }), k, null))).toBe(false);
     expect(mpcHere(GUARD, condCtx(boardOf({ place: "pl-other", tz: 1 }), k, null))).toBe(true);
   });
-  it("대사 — 지금 단계 + 이 방의 시간대 · 없으면 평소", () => {
+  it("대사 — 지금 단계 + 이 방의 시간대가 앞 · 평소는 늘 뒤에 섞임 · 다른 단계와 시간대는 안 섞임", () => {
     const say = (...a: Parameters<typeof linesNow>) => linesNow(...a).map((l) => l.t);
     expect(say(GRAN, 0, 0, true)).toEqual(["어서 와."]);
-    expect(say(GRAN, 25, 0, true)).toEqual(["단골 왔네!"]);
-    expect(say(GRAN, 25, 1, true)).toEqual(["단골 왔네!", "밤엔 위험해."]);
+    expect(say(GRAN, 25, 0, true)).toEqual(["단골 왔네!", "어서 와."]);
+    expect(say(GRAN, 25, 1, true)).toEqual(["단골 왔네!", "밤엔 위험해.", "어서 와."]);
     expect(say(GRAN, 25, null, false)).toEqual(["어서 와."]);
   });
   it("표정과 반응 — 대사마다 그 표정의 그림(없으면 안 실음) · 사고판 뒤 · 선물한 뒤의 대사는 평소 대사에 안 섞여요", () => {

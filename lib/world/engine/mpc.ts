@@ -124,12 +124,15 @@ export function mpcHere(m: Pick<MpcDef, "place" | "conds">, c: CondCtx): boolean
   if (m.place && m.place !== c.place && m.place !== c.area) return false;
   return check(m.conds, { ...c, char: null });
 }
-/** 지금 말할 수 있는 대사 — 그 캐릭터의 지금 단계 대사 + 이 방의 시간대 대사 · 없으면 평소(시안 "같은 때의 대사가 여러 줄이면 무작위로 하나") */
+/**
+ * 지금 말할 수 있는 대사 — 그 캐릭터의 지금 단계 대사 + 이 방의 시간대 대사 + 평소(확정 2026-12-31 · D11-W9-2 17-5 — 친해질수록 들을 말이 줄지 않게 셋을 섞어요).
+ * 창은 첫 줄로 시작해서, 단계 · 시간대 대사를 앞에 두고 평소를 뒤에 둬요(단골이 늘 평소 대사로 시작하지 않게)
+ */
 export function linesNow(m: MpcDef, favor: number, tz: number | null, loveW: boolean | undefined): MpcSay[] {
   const st = favorOn(m, loveW) ? stageAt(m, favor) : -1;
   const keys = new Set<string>([...(st >= 0 ? [`st:${m.stages[st]!.id}`] : []), ...(tz !== null ? [`tz:${tz}`] : [])]);
   const now = m.lines.filter((l) => keys.has(l.w));
-  return (now.length ? now : m.lines.filter((l) => l.w === "always")).map((l) => sayFace(m, l));
+  return [...now, ...m.lines.filter((l) => l.w === "always")].map((l) => sayFace(m, l));
 }
 const sayFace = (m: MpcDef, l: MpcDef["lines"][number]): MpcSay => {
   const f = l.face ? faceShot(m, l.face) : { pic: null };
