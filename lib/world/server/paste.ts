@@ -170,7 +170,10 @@ export async function undoPaste(ctx: DoorCtx, w: WorldLine): Promise<PasteUndone
     // 남기는 것이 가리키는 것도 남겨요 — 더 안 바뀔 때까지
     for (let again = true; again; ) {
       again = false;
-      for (const t of by) if (t.id === null || !drop.has(t.id)) for (const id of t.uses) if (id !== t.id && drop.delete(id)) (keep(id, "used"), (again = true));
+      for (const t of by) if (t.id === null || !drop.has(t.id)) for (const id of t.uses) if (id !== t.id && drop.delete(id)) {
+        keep(id, "used");
+        again = true;
+      }
     }
   }
   const owners = new Set<string>();

@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LISTS_0 } from "@/lib/world/items";
 import { ctxOf } from "@/lib/world/lists/check";
@@ -9,6 +10,7 @@ import type { ListKind } from "@/lib/world/keys";
 import { GAUGE } from "@/lib/world/limits";
 import { RULES_0 } from "@/lib/world/rules";
 import { PA } from "@/lib/world/textPaste";
+import { colName, formOf, sheetNames } from "@/lib/world/lists/xlsx";
 
 /** 표 붙여넣기의 읽기와 셈(W9-②-다 · D11-W9-2 3-4) — DB 없이. 진짜 문으로 하는 일은 tests/db/world-paste.test.ts */
 const SYS = Object.fromEntries(["ailment", "gauge", "madness", "bond", "craft", "explore", "gacha", "battle", "quest", "growth", "pet", "farm", "base", "shop", "storage", "letter", "endings"].map((k) => [k, true]));
@@ -169,4 +171,23 @@ it("2,000줄도 금방 — 이름표를 줄마다 다시 만들지 않아요", (
   const t0 = performance.now();
   expect(run("item", "main", rows, { base: b, n: 0 }).look.ok).toBe(2000);
   expect(performance.now() - t0).toBeLessThan(3000);
+});
+
+describe("양식(.xlsx)", () => {
+  it("시트 이름은 31자까지 · 못 쓰는 글자 빼기 · 안 겹치게 / 열 이름", () => {
+    expect(sheetNames(["가/나", "가 나", "x".repeat(40), "x".repeat(40)])).toEqual(["가 나", "가 나 2", "x".repeat(31), `${"x".repeat(29)} 2`]);
+    expect([0, 25, 26, 701, 702].map(colName)).toEqual(["A", "Z", "AA", "ZZ", "AAA"]);
+  });
+  it("스무 목록 모두 만들어지고 · 첫 줄을 그대로 붙여넣으면 칸 이름으로 알아봐요", () => {
+    const c = ctxOf(baseOf({ item: [["i1", "A & B <\"특수\">", 0, "c1"]] }));
+    for (const k of LIST_NOW) {
+      const z = new TextDecoder().decode(formOf(k, c));
+      expect(z.startsWith("PK"), k).toBe(true);
+      for (const t of tablesOf(k, c)) {
+        const got = readPasted(`${t.cols.map((x) => x.l).join("\t")}\n${t.cols.map(() => "가").join("\t")}`, t, 10);
+        expect([got.head, got.lost, got.rows.length], `${k} ${t.id}`).toEqual([t.cols.length > 1 || got.head, [], 1]);
+      }
+    }
+    if (process.env.FORM_OUT) for (const k of ["item", "facility", "threshold"] as const) writeFileSync(`${process.env.FORM_OUT}/${k}.xlsx`, formOf(k, c));
+  });
 });

@@ -27,11 +27,14 @@ import { CfgPane } from "./CfgPane";
 import { EditPane } from "./EditPane";
 import { ListPane } from "./ListPane";
 import { ListClash, ListSaveBar } from "./ListSaveBar";
+import { PastePane } from "./PastePane";
 import { PvPane } from "./PvPane";
 import { useListDraft } from "./useListDraft";
 
 /** 고치는 칸 자리에 목록 설정(분류 · 희귀도 / 뽑는 때)을 연 주소 값 */
 export const CFG_AT = "cfg";
+/** 표 붙여넣기를 연 주소 값(W9-②-다) */
+export const PASTE_AT = "paste";
 
 export function ListPlace({ boardId, worldId }: { boardId: string; worldId: string }) {
   const q = useDoor("w_get", [worldId], () => w_get(worldId), true, true);
@@ -133,13 +136,15 @@ function Lists({ d, base, boardId }: { d: WorldDetail; base: ListBase; boardId: 
       <section className={gm.item} aria-label={isCfg && hasCfg(kind) ? cfgName(kind) : KIND_NAME[kind]}>
         {isCfg && hasCfg(kind) ? (
           <CfgPane key={kind} kind={kind} dr={dr} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />
+        ) : it === PASTE_AT ? (
+          <PastePane key={kind} worldId={d.id} kind={kind} dr={dr} back={() => go(kind, null)} />
         ) : it ? (
           <EditPane key={it} worldId={d.id} kind={kind} it={it} dr={dr} tab={tab.it === it ? tab.id : ""} setTab={(id) => setTab({ it, id })} go={go} back={() => go(kind, null)} side={side} setSide={setSide} />
         ) : (
           <p className={gm.none}>{LT.pickOne}</p>
         )}
       </section>
-      <PvPane worldId={d.id} kind={kind} it={it} cfg={isCfg} dr={dr} />
+      <PvPane worldId={d.id} kind={kind} it={it === PASTE_AT ? "" : it} cfg={isCfg} dr={dr} />
       <ListClash dr={dr} onSettle={(keep) => save(() => dr.settle(keep))} />
       {leave}
     </GmFrame>

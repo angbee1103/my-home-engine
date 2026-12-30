@@ -15,7 +15,9 @@ import { sumOf, titleOf } from "@/lib/world/lists/sum";
 import { LIST_FLT, type ListAsk, type ListFlt, type ListRow } from "@/lib/world/lists/types";
 import { cfgName, hasCfg } from "@/lib/world/lists/preview";
 import { KIND_NAME, LT } from "@/lib/world/textList";
+import { PA } from "@/lib/world/textPaste";
 import gm from "../gm/gm.module.css";
+import { PasteUndo } from "./PasteUndo";
 import { rarOf } from "./rar";
 import { useLater } from "./useLater";
 import type { ListDraft } from "./useListDraft";
@@ -89,12 +91,16 @@ export function ListPane({ worldId, kind, dr, it, go, back, all }: Props) {
         <Button tone="solid" disabled={all >= max} onClick={() => go(dr.add(kind))} data-testid="list-add">
           {LT.add1(kind)}
         </Button>
+        <Button aria-pressed={it === "paste"} onClick={() => go("paste")} data-testid="list-paste">
+          {PA.open}
+        </Button>
         {cfg ? (
           <Button aria-pressed={it === "cfg"} onClick={() => go("cfg")} data-testid="list-cfg">
             {cfgName(cfg)}
           </Button>
         ) : null}
       </div>
+      {dr.ctx.undo?.kind === kind ? <PasteUndo key={dr.ctx.undo.until} worldId={worldId} u={dr.ctx.undo} busy={dr.n > 0} /> : null}
       {all >= max ? <p className={gm.strip}>{LT.full(kind, max)}</p> : null}
       <ul className={gm.lines} data-testid="list-rows">
         {rows.map((x) => (

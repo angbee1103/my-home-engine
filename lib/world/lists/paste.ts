@@ -34,6 +34,8 @@ export type PasteCol = {
   help: (a: PasteAt) => string;
   /** 이 줄에서 쓰는 칸인가(아니면 적은 것은 무시하고 알려요) */
   on?: (a: PasteAt) => boolean;
+  /** 양식의 펼침 목록 — 앞 칸에 따라 달라지는 칸은 모두를(효과의 대상 · 지속) */
+  form?: readonly string[];
   /** 양식의 예시 값 */
   ex?: (a: PasteAt) => string;
 };
@@ -188,11 +190,11 @@ function effCols(f: FieldOf<"eff">, c: ListCtx): PasteCol[] {
     col({ k: "k", l: L.kind, need: true, opts: kinds, read: (raw, a) => { const got = choose(raw, kinds(a)); return "v" in got ? got : ALL_KINDS(a.c).some((o) => bare(o.n) === bare(raw)) ? { why: W.here } : got; }, help: () => PA.help.eff, ex: (a) => kinds(a)[0]?.n ?? "" }),
     col({ k: "pick", l: L.pick, need: false, opts: what, read: (raw, a) => choose(raw, what(a)), on: (a) => what(a).length > 0, help: () => PA.help.pick }),
     ...(["item", "skill", "pet", "enemy", "place"].includes(f.ctx({ cat: "" }, c)) ? [
-      col({ k: "tg", l: L.tg, need: false, opts: tgs, read: (raw, a) => choose(raw, tgs(a)), help: () => names(Object.values(UT.set.tgs).map((n) => ({ id: n, n }))), ex: (a) => tgs(a)[0]?.n ?? "" }),
+      col({ k: "tg", l: L.tg, need: false, opts: tgs, form: Object.values(UT.set.tgs), read: (raw, a) => choose(raw, tgs(a)), help: () => names(Object.values(UT.set.tgs).map((n) => ({ id: n, n }))), ex: (a) => tgs(a)[0]?.n ?? "" }),
       col({ k: "tgN", l: L.tgN, need: false, read: (raw) => readNum(raw, FX.foes.min, FX.picks.max), on: many, help: () => PA.help.num(FX.picks.min, FX.picks.max) }),
     ] : []),
     col({ k: "val", l: L.val, need: false, read: (raw, a) => { const got = readParts(raw, [...a.c.rules.stats, ...a.c.rules.traits]); return got ? { v: got } : { why: W.val }; }, on: (a) => { const e = k(a); return !e || unitOf(e) !== "x"; }, help: () => PA.help.val, ex: () => "10" }),
-    col({ k: "dur", l: L.dur, need: false, opts: durs, read: (raw, a) => choose(raw, durs(a)), help: () => names(Object.values(PA.durs).map((n) => ({ id: n, n }))), ex: (a) => durs(a)[0]?.n ?? "" }),
+    col({ k: "dur", l: L.dur, need: false, opts: durs, form: Object.values(PA.durs), read: (raw, a) => choose(raw, durs(a)), help: () => names(Object.values(PA.durs).map((n) => ({ id: n, n }))), ex: (a) => durs(a)[0]?.n ?? "" }),
     col({ k: "durN", l: L.durN, need: false, read: (raw) => readNum(raw, FX.dur.min, FX.dur.max), on: timed, help: () => PA.help.durN }),
     ...(enemy ? [col({ k: "pct", l: L.pct, need: false, read: (raw: string) => readNum(raw.replace(/%$/, ""), FX.pct.min, FX.pct.max), help: () => PA.help.num(FX.pct.min, FX.pct.max), ex: () => "100" })] : []),
   ];
@@ -227,11 +229,11 @@ export function effectFrom(f: FieldOf<"eff">, a: PasteAt, self: string): { v: un
 /* ── 표 ── */
 
 /** 부모 줄의 번호 칸(시설의 레벨 · 펫의 단계 · 시간대) — 번호나 이름으로 */
-function indexCol(h: FieldOf<"rows">): PasteCol {
+function indexCol(h: FieldOf<"rows">, c: ListCtx): PasteCol {
   const rows = (a: PasteAt): Raw[] => { const x = a.d[h.k]; const l = Array.isArray(x) ? x : []; const n = h.fix ? h.fix(a.d, a.c) : l.length; return Array.from({ length: n }, (_, i) => (h.wrap ? {} : ((l[i] ?? {}) as Raw))); };
   const opts = (a: PasteAt): Opt[] => rows(a).map((r, i) => ({ id: String(i), n: h.sub!.name(i, r, a.d, a.c) }));
   return col({
-    k: "@i", l: h.sub!.l.replace(/^고칠 /, ""), need: true, opts,
+    k: "@i", l: h.sub!.l.replace(/^고칠 /, ""), need: true, opts, form: h.wrap ? c.tz : h.fix ? Array.from({ length: h.max }, (_, i) => h.sub!.name(i, {}, {}, c)) : [],
     read: (raw, a) => { const n = numOf(raw.replace(/^(레벨|lv\.?|단계)\s*/i, "").replace(/(단계|레벨|번)$/, "")); const o = opts(a); if (n !== null) return Number.isInteger(n) && n >= 1 && n <= o.length ? { v: String(n - 1) } : { why: W.idx(o.length) }; return choose(raw, o); },
     help: () => PA.help.idx, ex: () => "1",
   });
@@ -268,13 +270,13 @@ export function tablesOf(kind: ListKind, c: ListCtx): PasteTable[] {
     const own = f.cols.flatMap((x) => cell(x, c) ?? []);
     const subs = (f.sub?.fields ?? []).filter(isScalar).map((x) => { const s = scalar(x, c); return { ...s, on: (a: PasteAt) => (!f.sub!.show || f.sub!.show(a.d, a.c)) && s.on!(a) }; });
     const id = `r:${host ? `${host.k}/` : ""}${f.k}`;
-    if (own.length + subs.length) more.push({ id, l, to: { t: "rows", f, ...(host ? { host } : {}) }, cols: unique([...par(), ...(host ? [indexCol(host)] : []), ...(f.fix ? [indexCol(f)] : []), ...own, ...subs].map((x) => ({ c: x, tab: "" }))) });
+    if (own.length + subs.length) more.push({ id, l, to: { t: "rows", f, ...(host ? { host } : {}) }, cols: unique([...par(), ...(host ? [indexCol(host, c)] : []), ...(f.fix ? [indexCol(f, c)] : []), ...own, ...subs].map((x) => ({ c: x, tab: "" }))) });
     for (const x of f.sub?.fields ?? []) {
       if (x.t === "rows") rows(x, f, f.wrap ? l : PA.tables.sub(short(l), short(labelOf(x, c, {}))));
       if (x.t === "eff") effs(x, f, PA.tables.sub(short(l), short(labelOf(x, c, {}))));
     }
   };
-  const effs = (f: FieldOf<"eff">, host: FieldOf<"rows"> | undefined, l: string) => void more.push({ id: `e:${host ? `${host.k}/` : ""}${f.k}`, l, to: { t: "eff", f, ...(host ? { host } : {}) }, cols: unique([...par(), ...(host ? [indexCol(host)] : []), ...effCols(f, c)].map((x) => ({ c: x, tab: "" }))) });
+  const effs = (f: FieldOf<"eff">, host: FieldOf<"rows"> | undefined, l: string) => void more.push({ id: `e:${host ? `${host.k}/` : ""}${f.k}`, l, to: { t: "eff", f, ...(host ? { host } : {}) }, cols: unique([...par(), ...(host ? [indexCol(host, c)] : []), ...effCols(f, c)].map((x) => ({ c: x, tab: "" }))) });
   for (const t of spec.tabs)
     for (const f of t.fields) {
       if (isScalar(f)) {

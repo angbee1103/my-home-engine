@@ -1,0 +1,111 @@
+/* 표 붙여넣기(W9-②-다) — 색은 그 세계의 것 */
+.pick {
+  max-width: 420px;
+}
+
+.box {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 6px 14px;
+  margin: 8px 0 4px;
+  padding-left: 26px;
+  font-size: 13px;
+}
+
+.cols small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.sum [data-bad],
+.why {
+  color: var(--c-warn);
+}
+
+.why {
+  display: block;
+  font-size: 12.5px;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch, 44px);
+}
+
+.tick input {
+  width: 20px;
+  height: 20px;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.cells > div {
+  min-width: 0;
+}
+
+.cells > div[data-bad] {
+  padding-left: 8px;
+  border-left: 3px solid var(--c-warn);
+}
+
+.cells > div[data-off] {
+  opacity: 0.7;
+}
+
+.cells dt {
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.cells dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cells small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 11.5px;
+}
+
+.go {
+  justify-self: start;
+  min-width: 160px;
+}
+
+.undo {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--w-ac);
+}
+
+.undo p {
+  margin: 0;
+  font-size: 12.5px;
+}
