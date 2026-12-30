@@ -136,15 +136,17 @@ export const w_place_save = defineDoor<In, PlaceSaved>({
       const sys = base.base.sys;
       const world: PlaceWorld = { list, ways: base.ways, opened: new Set(base.opened), mapOn: sys.map, linkOnly: !sys.map || next.linkOnly };
       const c = placeBaseCtx(base.base, list, newFlags);
-      const rooms = new Set(((await tx`select distinct place_id from app.w_rooms where world_id = ${w.id} and place_id = any(${keep.map((x) => x.id)})`) as unknown as Raw[]).map((r) => r.place_id as string));
+      // 방이 있는 장소 — 그 장소나 그 장소가 든 지역이 덜 채움이 되면 그 방이 갈 곳을 잃어요
+      const rooms = new Set(((await tx`select distinct place_id from app.w_rooms where world_id = ${w.id} and place_id is not null`) as unknown as Raw[]).map((r) => r.place_id as string));
+      const off = new Set(list.filter((x) => x.draft).map((x) => x.id));
+      const lost = (x: PlaceOpen) => (off.has(x.id) && rooms.has(x.id)) || (x.isArea ? off.has(x.id) && list.some((y) => areaOf(y) === x.id && rooms.has(y.id)) : off.has(areaOf(x)) && rooms.has(x.id));
       const good = keep.map((x) => {
         const was = had.get(x.id);
         const say = (k: string, why: string) => void problems.push({ id: x.tmp, k, why });
         if (was && was.isArea !== x.isArea) say("", LT.why.choice);
         const got = checkPlace(open(x), c, world);
         for (const f of placeBlocks(got.faults, x.draft)) say(f.k, f.why);
-        // 방이 있는 장소를 덜 채움으로 돌리면 그 방이 갈 곳을 잃어요
-        if (x.draft && !was?.draft && rooms.has(x.id)) say("", PE.why.rooms);
+        if (lost(open(x))) say("", PE.why.rooms);
         return { ...x, n: got.n, d: got.d };
       });
       if (list.length > PLACE.max && keep.some((x) => !x.rev)) problems.push({ id: keep.find((x) => !x.rev)!.tmp, k: "", why: PE.why.over });

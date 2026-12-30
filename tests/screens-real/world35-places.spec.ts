@@ -57,12 +57,22 @@ const save = async (page: Page) => {
 };
 const tab = (page: Page, k: string) => page.getByTestId(`place-tab-${k}`).click();
 
+/** 화면 밖으로 나간 것 · 칸 안에서 옆으로 밀리는 것(틀이 넘침을 가려서 fits만으로는 안 보여요) */
+const wide = (page: Page) => page.locator("main").evaluate((root) => [...root.querySelectorAll<HTMLElement>("*")].flatMap((e) => {
+  const r = e.getBoundingClientRect();
+  if (!r.width || getComputedStyle(e).visibility === "hidden") return [];
+  const side = ["auto", "scroll"].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1;
+  return r.right > window.innerWidth + 1 || side ? [`${e.tagName} ${(e.textContent || "").slice(0, 20)}`] : [];
+}).slice(0, 5));
+
+const small = (page: Page, sel: string) => page.locator(sel).evaluate((root) => [...root.querySelectorAll("button, select, input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height < 40; }).map((e) => (e.textContent || e.getAttribute("aria-label") || e.tagName).slice(0, 20)));
+
 test("준비: 세계 · 캐릭터 · 방 · 장소 연습실", async ({ browser }) => {
   const o = await person(browser, OWNER);
   await door(o.page, "w_home_set", [{ on: true, makers: "member" }], false);
   board = await worldBoard(o.page, "지도를 그리는 세계");
   const g = await person(browser, GM);
-  world = (await door<{ id: string }>(g.page, "w_create", [{ board, name: "안개 낀 항구", one: "등대까지 걸어서 십 분" }])).id;
+  world = (await door<{ id: string }>(g.page, "w_create", [{ board, name: "소금 내음 부두", one: "등대까지 걸어서 십 분" }])).id;
   await door(g.page, "w_save", [world, { approve: { from: "need", to: "auto" } }]);
   await door(g.page, "w_status", [world, "prep", "live"]);
   const m = await person(browser, M2);
@@ -83,7 +93,7 @@ test("테마 넷 · PC · 폰: 목록 · 고치는 칸 · 지도 · 넘침 없�
     for (const t of ["in", "open", "move", "eff", "pin", "uses"]) {
       await tab(g.page, t);
       if (style === "modern") await shot(g.page, `91-tab-${t}`);
-      expect(await fits(g.page), `${style} ${t}`).toBe(true);
+      expect([await fits(g.page), await wide(g.page), await small(g.page, '[data-testid="world-places"]')], `${style} ${t}`).toEqual([true, [], []]);
     }
     await g.page.getByTestId("place-cfg").click();
     await shot(g.page, `92-${style}-cfg`);
@@ -93,7 +103,10 @@ test("테마 넷 · PC · 폰: 목록 · 고치는 칸 · 지도 · 넘침 없�
     await shot(p.page, `94-${style}-phone-edit`);
     await p.page.getByTestId("gm-side-pv").click();
     await shot(p.page, `95-${style}-phone-map`);
-    expect(await fits(p.page), `${style} phone`).toBe(true);
+    expect([await fits(p.page), await wide(p.page), await small(p.page, '[data-testid="world-places"]')], `${style} phone`).toEqual([true, [], []]);
+    await p.page.getByTestId("map-big-open").click();
+    await shot(p.page, `96-${style}-phone-big`);
+    expect([await fits(p.page), await small(p.page, "dialog[open]")], `${style} phone big`).toEqual([true, []]);
   }
   for (const x of [g, p]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });

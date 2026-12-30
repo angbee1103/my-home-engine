@@ -67,6 +67,7 @@ describe("점검 · 길 · 쓰는 곳", () => {
     const cost = mk("hub", { ...hub.d, cost: { on: true, rows: [{ k: "coin", x: "", n: 3 }] } });
     expect(placeMarks(world([cost, lock])).get("lock")).toBe("cond");
     expect(placeMarks(world([mk("a", to(["b"])), mk("b", {}, { draft: true })])).size).toBe(0);
+    expect(placeMarks(world([mk("a"), mk("r", { area_start: "in" }, { isArea: true, draft: true }), mk("in", { area: "r" })])).size, "덜 채운 지역의 안쪽도 없는 셈").toBe(0);
   });
   it("갈 수 있는 곳 · 이어 온 길 · 쓰는 곳", () => {
     const list = [mk("a", to(["b"], ["c", "one"])), mk("b"), mk("c", { kick: true, kick_to: "b", ...to(["b"]) }), mk("r", { area_start: "in" }, { isArea: true }), mk("in", { area: "r" })];

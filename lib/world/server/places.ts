@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { CondCtx } from "../engine/cond";
-import { inLayer, layerOf, lookIn, nearIds, readBack, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink } from "../engine/places";
+import { inLayer, layerOf, lookIn, nearIds, readBack, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink, inPlay } from "../engine/places";
 import { readEntry, type Block } from "../engine/blocks";
 import type { Sheet } from "../engine/types";
 import { PLACE } from "../limits";
@@ -24,7 +24,8 @@ export async function placeSet(tx: Tx, world: string, draft = false): Promise<Pl
     tx`select a, b, dir from app.w_place_links where world_id = ${world} order by a, b`,
     tx`select rules from app.w_world_private where world_id = ${world}`,
   ])) as unknown as [Raw[], Raw[], Raw[]];
-  const raw = rows.map(rowPlace).filter((p) => draft || !p.draft);
+  const read = rows.map(rowPlace);
+  const raw = draft ? read : inPlay(read);
   const linksRaw = raw.length
     ? linkRows.flatMap((r) => {
         const l = readLink({ a: r.a as string, b: r.b as string, dir: r.dir as string });
@@ -55,7 +56,7 @@ export async function placesById(tx: Tx, world: string, ids: readonly string[]):
        or p.id in (select area_id from w where area_id is not null)
        or p.area_id in (select coalesce(area_id, case when is_area then id end) from w))
      order by ord, id`) as unknown as Raw[];
-  return new Map(rows.map(rowPlace).filter((p) => !p.draft).map((p) => [p.id, p]));
+  return new Map(inPlay(rows.map(rowPlace)).map((p) => [p.id, p]));
 }
 
 /**
@@ -168,7 +169,7 @@ export async function prepPlaces(tx: Tx, world: string, viewer: string | null, g
   const seen = gm ? [] : await seenRooms(tx, world, viewer, now);
   const rows = (await tx`
     select distinct p.id, p.name, jsonb_build_object('bg', p.data -> 'bg', 'bg_at', p.data -> 'bg_at', 'bg_tz', p.data -> 'bg_tz', 'bg_tz_at', p.data -> 'bg_tz_at') as back from app.w_places p left join app.w_places a on a.id = p.area_id
-     where p.world_id = ${world} and (
+     where p.world_id = ${world} and coalesce(p.data ->> 'draft', '') <> 'true' and (
        ${gm} or app.w_place_open2(p.data, p.area_id, a.data, a.is_area)
        or p.id in (select r.place_id from app.w_rooms r where r.id = any(${seen}))
        or p.id in (select r.place_id from app.w_rooms r join app.w_room_chars rc on rc.room_id = r.id join app.w_characters c on c.id = rc.character_id

@@ -97,7 +97,8 @@ export const w_radio = defineDoor<{ char: unknown; room: unknown }, RadioView>({
     if (set.use === "place")
       for (const p of (await tx`
         select p.name from app.w_places p left join app.w_places a on a.id = p.area_id
-         where p.world_id = ${world} and p.id = any(${set.pl}) and app.w_place_open2(p.data, p.area_id, a.data, a.is_area) order by p.ord, p.id`) as unknown as Raw[])
+         where p.world_id = ${world} and p.id = any(${set.pl}) and app.w_place_open2(p.data, p.area_id, a.data, a.is_area)
+           and coalesce(p.data ->> 'draft', a.data ->> 'draft', '') <> 'true' order by p.ord, p.id`) as unknown as Raw[])
         seen.add(p.name as string);
     const { pl: _pl, ...rest } = set;
     void _pl;

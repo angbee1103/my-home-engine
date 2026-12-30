@@ -143,6 +143,19 @@ const PROBES: Record<string, () => Promise<void>> = {
     expect(JSON.stringify(await places("member1", R.open))).not.toContain("CANARY-DR");
     expect(await move("member1", R.open, dr, yard)).toEqual(NONE);
     expect((await call("co", "w_room_make", W.guest, { name: "몰래", mode: "all", hidden: false, chars: [P.one], place: dr }, key())).ok).toBe(false);
+    for (const door of ["w_play", "w_list_base"]) expect(JSON.stringify(await call("co", door, W.guest)), door).not.toContain("CANARY-DR");
+    // 덜 채운 지역의 안쪽 장소도 — 바깥 지도로 나오지 않아요
+    const deep = await must({ items: [await fresh("CANARY-DR 동굴", { area_start: "tmp-deep2" }, { id: "tmp-deep1", isArea: true, draft: true }), await fresh("CANARY-DR 동굴 입구", { area: "tmp-deep1" }, { id: "tmp-deep2" })] });
+    for (const who of ["co", "member1"] as const) expect(JSON.stringify(await places(who, R.open)), who).not.toContain("CANARY-DR");
+    expect(await move("member1", R.open, deep["tmp-deep2"]!, yard)).toEqual(NONE);
+    // 방이 든 지역 · 방이 있는 장소를 옮겨 넣은 지역은 덜 채움으로 못 돌려요
+    const y = await open(yard);
+    expect(problems(await save("member1", { items: [{ ...y, d: { ...y.d, area: deep["tmp-deep1"]!, links: [] } }] })).some((p) => p.why.includes("대화방"))).toBe(true);
+    const inside = (await base()).places.find((p) => p.d.area && !p.n.startsWith("CANARY"))!;
+    const area = await open(inside.d.area as string);
+    await putAt(R.open, inside.id);
+    expect(problems(await save("member1", { items: [{ ...area, draft: true }] })).map((p) => p.id)).toEqual([area.id]);
+    await putAt(R.open, yard);
     // 다 채우면 보여요
     await must({ items: [{ ...(await open(dr)), draft: false }] });
     expect(JSON.stringify(await places("co", R.open))).toContain("CANARY-DR");

@@ -2,7 +2,7 @@
  * 장소 하나의 검사 · 점검(W9-③ · 시안 11-5 `errsOf` · D6c 3장) — 화면이 미리 보고, 서버가 저장하기 전에 **같은 함수로 한 번 더** 봐요.
  * 〈고칠 것〉은 저장을 막고(덜 채움이면 빈 칸은 빼고), 점검(나가는 길 · 안쪽이 빈 지역)은 알리기만 해요.
  */
-import { stuckPlaces, tidyAreas, type ExitWay, type PlaceDef, type PlaceLink, type Stuck } from "../engine/places";
+import { inPlay, stuckPlaces, tidyAreas, type ExitWay, type PlaceDef, type PlaceLink, type Stuck } from "../engine/places";
 import { worldNameKey } from "../input";
 import { PLACE } from "../limits";
 import { blocks, checkFields, fillAll, type Fault } from "../lists/check";
@@ -70,4 +70,4 @@ export function placeMarks(w: PlaceWorld): Map<string, PlaceMark> {
   return out;
 }
 /** 고치는 중의 장소들 → 노는 화면이 볼 모습(덜 채운 곳은 빼고) */
-export const playSet = (list: readonly PlaceOpen[]): { list: PlaceDef[]; links: PlaceLink[] } => tidyAreas(list.filter((o) => !o.draft).map(placeDefOf), placeLinksOf(list));
+export const playSet = (list: readonly PlaceOpen[]): { list: PlaceDef[]; links: PlaceLink[] } => tidyAreas(inPlay(list.map((o) => placeDefOf(o))), placeLinksOf(list));

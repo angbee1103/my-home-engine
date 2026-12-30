@@ -202,6 +202,11 @@ export const startOf = (a: PlaceDef, by: ReadonlyMap<string, PlaceDef>): PlaceDe
   const s = a.isArea ? by.get(a.areaStart) : undefined;
   return s && s.area === a.id ? s : undefined;
 };
+/** 노는 화면에 있는 장소만 — 덜 채운 장소와 **덜 채운 지역의 안쪽 장소**를 빼요(지역만 빼면 안쪽 장소가 바깥 지도로 나와요 — W9-③) */
+export function inPlay(list: readonly PlaceDef[]): PlaceDef[] {
+  const off = new Set(list.filter((p) => p.draft).map((p) => p.id));
+  return off.size ? list.filter((p) => !off.has(p.id) && !(p.area && off.has(p.area))) : [...list];
+}
 /**
  * 읽을 때 지역 칸을 맞춰요 — 없는 지역 · 지역이 아닌 줄을 가리키는 안쪽 장소는 바깥으로 · 지역 안의 지역은 못 만들어요(두 겹).
  * 다른 겹끼리의 연결(바깥 장소 ↔ 안쪽 장소 · 다른 지역의 안쪽끼리)은 버려요(P24 · D6c 3장)
