@@ -134,6 +134,41 @@
   min-width: 0;
 }
 
+/* 찾기 · 분류(W9-②-다) — PC는 줄바꿈, 폰은 옆으로 밀기 */
+.find {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cats > button {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .find > .cats {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+}
+
+.many {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.is:disabled {
+  border-style: dashed;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .is {
   position: relative;
   display: flex;
@@ -356,7 +391,13 @@
 }
 
 .cask {
-  margin-top: 10px;
+  flex: 1 1 100%;
+  padding: 2px 0 6px;
+}
+
+.cask p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
 }
 
 .gl ~ .hint {

@@ -16,6 +16,7 @@ import { ET } from "@/lib/world/textBase";
 import { KT } from "@/lib/world/textCraft";
 import type { PlayView, StoreFace, StoreView } from "@/lib/world/types";
 import world from "../world.module.css";
+import { FindRow, useFind } from "./BagFind";
 import bagCss from "./bag.module.css";
 import play from "./play.module.css";
 import styles from "./quest.module.css";
@@ -47,13 +48,15 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
   const act = useMake(onDone);
   const src = tab === "out" ? got.rows : got.mine;
   // 빈칸까지 보여요(시안) — 칸 수를 줄인 세계면 든 것이 더 많을 수 있어요 · 가방에 제한이 없으면 든 것만
-  const cells = Math.max(src.length, tab === "out" ? got.slots : got.bag);
+  const f = useFind(src, () => setPage(1));
+  const list = f.on ? f.got : src;
+  const cells = f.on ? list.length : Math.max(src.length, tab === "out" ? got.slots : got.bag);
   const pages = Math.max(1, Math.ceil(cells / STORE.per));
   const p = Math.min(page, pages);
   const from = (p - 1) * STORE.per;
-  const shown = Array.from({ length: Math.min(STORE.per, Math.max(0, cells - from)) }, (_, i) => src[from + i] ?? null);
+  const shown = Array.from({ length: Math.min(STORE.per, Math.max(0, cells - from)) }, (_, i) => list[from + i] ?? null);
   const it = src.find((x) => x.id === sel);
-  const go = (t: Tab) => (setTab(t), setPage(1), setSel(""));
+  const go = (t: Tab) => (setTab(t), setPage(1), setSel(""), f.set({ q: "", cat: "" }));
   return (
     <>
       <div className={`${play.seg} ${styles.tabs}`} data-k="seg" role="group" aria-label={T.tabList}>
@@ -65,6 +68,7 @@ function Body({ v, at, got, onDone }: { v: PlayView; at: string; got: StoreView;
       </div>
       {got.why ? <p className={world.small}>{got.why}</p> : !got.can ? <p className={world.small}>{KT.away}</p> : null}
       {!src.length ? <p className={world.small}>{tab === "out" ? T.empty : T.emptyBag}</p> : null}
+      <FindRow f={f} rows={src} cats={got.cats} testId="store-find" />
       <ul className={bagCss.inv} data-k="inv" data-testid="store-grid" aria-label={T.grid[tab]} style={{ counterReset: `slot ${from}` }}>
         {shown.map((x, i) => (
           <li key={x?.id ?? `e${i}`}>

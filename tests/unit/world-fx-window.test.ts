@@ -120,10 +120,10 @@ describe("말이 안 되는 조합(M · B2 · B5 · S2)", () => {
 
 describe("고른 여러 명(G)", () => {
   const picks = (o: object = {}) => base("hp", { tg: "picks", tgN: 3, ...o });
-  it("수의 범위 · 스킬에만 · 한 스킬에 고르는 대상은 하나씩", () => {
+  it("수의 범위 · 스킬 · 아이템에만 · 한 스킬에 고르는 대상은 하나씩", () => {
     expect([save(picks({ tgN: 2 })), save(picks({ tgN: 99 })), save(picks({ tgN: 1 })), save(picks({ tgN: 100 })), save(picks({ tgN: "3" })), save(picks({ tgN: undefined })), save(picks({ tgN: 2.5 }))]).toEqual(["ok", "ok", "tgn", "tgn", "tgn", "tgn", "tgn"]);
     expect([save(base("hp", { tg: "foeN", tgN: 1 })), save(base("hp", { tg: "foeN", tgN: 0 }))]).toEqual(["ok", "tgn"]);
-    for (const c of ["item", "pet", "reward"] as const) expect(why({ ...picks(), dur: "now" }, { ctx: c, when: "any" }), c).toEqual(["target"]);
+    for (const c of ["pet", "reward"] as const) expect(why({ ...picks(), dur: "now" }, { ctx: c, when: "any" }), c).toEqual(["target"]);
     const one = base("hp", { tg: "pick" });
     expect([save(one, picks()), save(picks(), picks({ tgN: 2 })), save(picks(), picks()), save(one, one), save(picks(), base("hp", { tg: "me" }), base("hp", { tg: "room" }))]).toEqual(["aim", "aim", "ok", "ok", "ok"]);
     const foe = (tg: string, tgN?: number) => base("hp", { tg, ...(tgN ? { tgN } : {}) });

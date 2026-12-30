@@ -113,10 +113,10 @@ export const w_room_done = write<[string, boolean], { done: true }>("w_room_done
 /* ── 가방 · 장비(W3-①) ── 무엇을 · 누구에게만 보내요(효과의 값 · 주사위 · 남은 개수는 서버가) */
 export const w_bag = remote<(char: string) => Promise<Result<CharBag>>>("w_bag");
 export const w_items = remote<(world: string) => Promise<Result<{ items: ItemPick[]; coin: string; gauges: { id: string; n: string }[]; ails: { id: string; n: string }[] | null; revive: boolean; mut: boolean; crit: CombatSet["crEff"] }>>>("w_items");
-export const w_item_use = write<[string, string, string, string | null], BagDone | null>("w_item_use");
+export const w_item_use = write<[string, string, string, string | string[] | null, number], BagDone | null>("w_item_use");
 export const w_item_equip = write<[string, string, string, number | null], BagDone | null>("w_item_equip");
 export const w_item_unequip = write<[string, string, string], BagDone | null>("w_item_unequip");
-export const w_item_drop = write<[string, string, string, number], BagDone | null>("w_item_drop");
+export const w_item_drop = write<[string, string, string | { id: string; n: number }[], number], BagDone | null>("w_item_drop");
 /* ── 주기 · 교환 · 받을 것(W3-②) ── 무엇을 · 몇 개 · 누구에게만 보내요(이름 · 자리 · 잠김은 서버가) */
 /** 주기: 방 · 내 캐릭터 · 가방 줄 · 받는 캐릭터 · 개수 */
 export const w_give = write<[string, string, string, string, number], BagDone | null>("w_give");
@@ -126,7 +126,7 @@ export const w_trade_offer = write<[string, string, string, string, number, stri
 export const w_trade_answer = write<[string, "ok" | "no" | "cancel", { row: string; n: number } | null], BagDone | null>("w_trade_answer");
 /** 받을 것: 캐릭터 · 받을 것의 번호 */
 export const w_claim_take = write<[string, string], BagDone | null>("w_claim_take");
-export const w_claim_drop = write<[string, string], BagDone | null>("w_claim_drop");
+export const w_claim_drop = write<[string, string | string[]], BagDone | null>("w_claim_drop");
 /** 시스템 연습실(시험용 홈의 GM만) */
 export const w_lab = write<[string, LabOp, string | null], { n: number }>("w_lab");
 export const w_lab_bgm = write<[string, string], { n: number }>("w_lab_bgm");

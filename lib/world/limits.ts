@@ -139,7 +139,7 @@ export const BAR = { min: 0, max: 100, name: 6, step: 5, low: 20, high: 80 } as 
  * - items = 시작 아이템의 가짓수 · itemN = 개수 · money = 시작 화폐(step씩) · moneyMax = 한 캐릭터가 가질 수 있는 끝
  */
 export const BAG = {
-  bag: { min: 1, max: 60 }, bag0: 20, page: 20, safe: 500,
+  bag: { min: 1, max: 60 }, bag0: 20, page: 20, safe: 500, /** 한 번에 쓰는 개수의 끝(한 칸에 겹치는 끝과 같게 · W9-②-다) */ use: 99,
   eq: { min: 0, max: 5 }, eqN: { min: 1, max: 3 }, eqName: 8,
   items: { min: 0, max: 6 }, itemN: { min: 1, max: 20 }, money: { min: 0, max: 1000 }, moneyStep: 10, moneyMax: 9_999_999,
 } as const;

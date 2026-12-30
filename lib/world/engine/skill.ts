@@ -10,6 +10,7 @@ import { SKILL } from "../limits";
 import { skillEffects, skillKind, type CoopDef, type SkillDef, type SkillKind, type SkillUse } from "../skills";
 import { actLeft, spendAct } from "./acts";
 import { amountOf, applyEffects, type Cast } from "./apply";
+import { aimsOf } from "./bag";
 import { bondHeal } from "./bond";
 import { alivePet, fightsPet } from "./lively";
 import { payable, takeOpen } from "./quest";
@@ -24,7 +25,7 @@ export const worldOf = (kit: FxKit): EffectWorld => fxWorld(kit);
 export const effOf = (u: Pick<SkillUse, "eff">, kit: FxKit): Effect[] => skillEffects(u, worldOf(kit));
 export const kindOf = (d: SkillUse | undefined, kit: FxKit): SkillKind => (d ? skillKind(d, effOf(d, kit)) : "none");
 /** 같은 방에서 몇 명까지 고르나 — 0 안 고름 · 1 한 명 · 2 이상 여러 명(그 수까지 · 덜 골라도 돼요). 한 스킬에 하나뿐이에요(skills.ts aimsFit) */
-export const skillAims = (eff: readonly Effect[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "picks" ? (e.tgN ?? 1) : e.tg === "pick" ? 1 : 0), 0);
+export const skillAims = aimsOf;
 
 /**
  * 횟수 기록의 열쇠(없으면 안 세요) — `k:<스킬>:c:<캐릭터>` + 하루면 그날(세계 설정의 채우는 기준 — kit.today: "r:날짜" / "d:일차").

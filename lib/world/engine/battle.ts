@@ -19,7 +19,7 @@ import { FT } from "../textBattle";
 import { HT } from "../textHunt";
 import { LV } from "../textPet";
 import { ailsOf, takeAil } from "./ail";
-import { aimAt, aimFits, effectsOf, flagItem, foeAims, needsTarget, revives, useWhy as usableWhy } from "./bag";
+import { aimAt, aimFits, aimsOf, effectsOf, flagItem, foeAims, needsTarget, revives, useWhy as usableWhy } from "./bag";
 import { bondAll, bondHeal, bondLine, bondLines } from "./bond";
 import { deadLines, fallOne, falls, reap, rise, wakeOne } from "./death";
 import { foeAils, foeEnd, foeFxText, foeMarks, foeStunned, type FoeRow } from "./foe";
@@ -223,7 +223,9 @@ function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad
       if (why || !it || flagItem(it, row.grade)) return why === "item_gone" ? "item_gone" : "item_no";
       const eff = effectsOf(it, row.grade);
       if (!live(a.foes ?? [], foeAims(eff)) || (foeAims(eff) > 1 && !a.foes?.length)) return "bad_pick";
-      return needsTarget(it, row.grade) ? (a.to !== null && who(a.to, eff) ? null : "bad_pick") : null;
+      const aims = aimsOf(eff);
+      if (aims > 1) return a.tos?.length && a.tos.length <= aims && a.tos.every((id) => who(id, eff)) ? null : "bad_pick";
+      return aims ? (a.to !== null && who(a.to, eff) ? null : "bad_pick") : null;
     }
     case "skill": {
       const d = kit.skills?.(s.id).find((k) => k.id === a.id);
@@ -608,7 +610,7 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
         id, n: s.name, act: W.acts[id] ?? null, out: (mu ? (W.mut!.out === "free" ? "gone" : W.mut!.out) : W.out[id]) ?? null, ...((mu && side) || sp ? { side: { foes: (sp ? W : side!).foes.map((f) => ({ id: f.id, n: f.n })), who: [{ id, n: s.name }] } } : {}), weapon: arm?.n ?? "",
         atk: `${st.n} ${scoreOf(s, K, st.k, st.id)} + ${dieText(die)}${atk.n ? ` ${atk.n > 0 ? "+" : "−"} ${Math.abs(atk.n)}` : ""}${atk.p ? ` (${atk.p > 0 ? "+" : "−"}${Math.abs(atk.p)}%)` : ""}`, crit: cr,
         gun: gun ? { n: gun.n, hit: gun.gun!.hit, ammo: ammoOf(s, gun, K).map((x) => ({ id: x.it.id, n: x.it.n, c: x.c, dmg: x.it.ammo!.dmg })) } : null,
-        items: set(K).item ? s.bag.flatMap((r) => { const it = r.slot === null ? K.item(r.item) : undefined; return it && !flagItem(it, r.grade) && usableWhy(s, r.id, K) === null ? [{ row: r.id, n: it.n, c: r.n - (s.held[r.id] ?? 0), aim: needsTarget(it, r.grade), ...(revives(effectsOf(it, r.grade)) ? { back: true } : {}), ...(aimAt(effectsOf(it, r.grade)) === "mut" ? { mut: true as const } : {}), ...(foeAims(effectsOf(it, r.grade)) ? { foes: foeAims(effectsOf(it, r.grade)) } : {}) }] : []; }) : null,
+        items: set(K).item ? s.bag.flatMap((r) => { const it = r.slot === null ? K.item(r.item) : undefined; return it && !flagItem(it, r.grade) && usableWhy(s, r.id, K) === null ? [{ row: r.id, n: it.n, c: r.n - (s.held[r.id] ?? 0), aim: needsTarget(it, r.grade), ...(aimsOf(effectsOf(it, r.grade)) > 1 ? { aims: aimsOf(effectsOf(it, r.grade)) } : {}), ...(revives(effectsOf(it, r.grade)) ? { back: true } : {}), ...(aimAt(effectsOf(it, r.grade)) === "mut" ? { mut: true as const } : {}), ...(foeAims(effectsOf(it, r.grade)) ? { foes: foeAims(effectsOf(it, r.grade)) } : {}) }] : []; }) : null,
         skills: (K.skills?.(id) ?? []).flatMap((d) => {
           const eff = effOf(d, K);
           // 늘 붙어 있는 것 · 효과를 아직 안 붙인 것은 누를 것이 없어서 빼요

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dropItem, equipItem, freeOf, useItem } from "@/lib/world/engine/bag";
-import { dropClaim, giveTo, grant, pick, swap, takeClaim } from "@/lib/world/engine/trade";
+import { dropClaims, giveTo, grant, pick, swap, takeClaim } from "@/lib/world/engine/trade";
 import type { ItemDef, Kit, Sheet } from "@/lib/world/engine/types";
 import { LISTS_0, methodOf } from "@/lib/world/items";
 import { RULES_0, type CharRules } from "@/lib/world/rules";
@@ -110,8 +110,8 @@ describe("받을 것", () => {
     const got = takeClaim(roomy, "c1", kitOf());
     expect(got.ok && [count(got.s, "band"), got.s.claims]).toEqual([2, []]);
     expect(takeClaim(s, "no", kitOf())).toEqual({ ok: false, why: "item_gone" });
-    expect(dropClaim(s, "c1")).toEqual({ ok: true, s: { ...s, claims: [] } });
-    expect(dropClaim(s, "no")).toEqual({ ok: false, why: "item_gone" });
+    expect(dropClaims(s, ["c1"])).toEqual({ ok: true, s: { ...s, claims: [] } });
+    expect(dropClaims(s, ["c1", "no"])).toEqual({ ok: false, why: "item_gone" });
   });
 });
 

@@ -19,6 +19,7 @@ import { ASK, TRADE } from "../../limits";
 import type { CharRules } from "../../rules";
 import { ET } from "../../textBase";
 import { fxText } from "../../textEffect";
+import { catsIn } from "../../bag";
 import type { AskDone, BaseView, FacFace, MakeDone, StoreFace, StoreView } from "../../types";
 import { addAsk, askCount, askOf, closeAsk, sweepAsk, waitingBuilds, type AskRow } from "../asks";
 import { campNews, levelsNow, lockBase, saveLevel, saveStore, storeItems, storeLog, storeLogs, storeRows } from "../base";
@@ -130,6 +131,7 @@ export const w_store = defineDoor<{ char: unknown; room: unknown }, StoreView>({
         const why = w.kit.item(r.item)?.give === false ? W.nogive : freeOf(s, r.id) < 1 ? W.held : free < 1 ? W.quest : null;
         return face(r, why ? 0 : free, why);
       }),
+      cats: catsIn(w.lists, [...rows, ...s.bag.filter((r) => r.slot === null)].flatMap((r) => w.kit.item(r.item)?.cat ?? [])),
       log,
     });
   },

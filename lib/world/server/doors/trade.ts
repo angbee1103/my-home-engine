@@ -3,9 +3,9 @@ import type { Fail } from "@/lib/data/types";
 import { NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/server/door";
 import { isIdLike, newId } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
-import { dropClaim, giveTo, pick, swap, takeClaim } from "../../engine/trade";
+import { dropClaims, giveTo, pick, swap, takeClaim } from "../../engine/trade";
 import type { CharBody } from "../../keys";
-import { TRADE } from "../../limits";
+import { BAG, TRADE } from "../../limits";
 import { lineText } from "../../text-clean";
 import { TT } from "../../textTrade";
 import type { TradeCard } from "../../trade";
@@ -176,7 +176,7 @@ export const w_trade_answer = defineDoor<Answer, BagDone>({
 });
 
 /** 〈받을 것〉의 [받기] · [버리기] — 그 캐릭터의 주인만 · 어느 방에 있든(방을 안 받아요) */
-type ClaimIn = { char: unknown; claim: unknown; key: unknown };
+type ClaimIn = { char: unknown; claims: string[]; key: unknown };
 async function claimDoor(ctx: DoorCtx, act: "claim.take" | "claim.drop", input: ClaimIn): Promise<BagDone | Fail> {
   const { tx, viewer: v, now } = ctx;
   const [c] = isIdLike(input.char) ? ((await tx`select id, world_id, owner_id from app.w_characters where id = ${input.char} and state = 'ok'`) as unknown as Raw[]) : [];
@@ -191,16 +191,20 @@ async function claimDoor(ctx: DoorCtx, act: "claim.take" | "claim.drop", input: 
   if (can.result !== "ok") return refuse(can);
   const l = await loadSheets(tx, w.id, [c.id as string], now);
   const s = l.now.get(c.id as string)!;
-  const got = act === "claim.take" ? takeClaim(s, String(input.claim), l.w.kit) : dropClaim(s, String(input.claim));
+  const got = act === "claim.take" ? takeClaim(s, input.claims[0]!, l.w.kit) : dropClaims(s, input.claims);
   if (!got.ok) return stop(got.why);
   return settle(ctx, l, new Map(l.now).set(s.id, got.s), s.id);
 }
-const claimInput = (args: unknown[]) => ({ ok: true as const, value: { char: args[0], claim: args[1], key: args[2] } });
+/** 버리기는 고른 줄들의 목록도(W9-②-다 — 하나라도 없어졌으면 아무것도 안 버려요) */
+const claimInput = (many: boolean) => (args: unknown[]) => {
+  const list = many && Array.isArray(args[1]) ? (args[1] as unknown[]) : [args[1]];
+  return list.length && list.length <= BAG.safe && new Set(list).size === list.length && (list.length === 1 || list.every(isIdLike)) ? { ok: true as const, value: { char: args[0], claims: list.map(String), key: args[2] } } : { ok: false as const, fail: invalid("claims") };
+};
 export const w_claim_take = defineDoor<ClaimIn, BagDone>({
   name: "w_claim_take",
   mode: "write",
   open: "signed_in",
-  input: claimInput,
+  input: claimInput(false),
   run: (ctx, input) => onceDoor<BagDone>(ctx, "w_claim_take", input.key, async () => {
     const out = await claimDoor(ctx, "claim.take", input);
     return isFail(out) ? out : done(out);
@@ -210,7 +214,7 @@ export const w_claim_drop = defineDoor<ClaimIn, BagDone>({
   name: "w_claim_drop",
   mode: "write",
   open: "signed_in",
-  input: claimInput,
+  input: claimInput(true),
   run: (ctx, input) => onceDoor<BagDone>(ctx, "w_claim_drop", input.key, async () => {
     const out = await claimDoor(ctx, "claim.drop", input);
     return isFail(out) ? out : done(out);

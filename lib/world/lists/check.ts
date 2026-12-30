@@ -11,7 +11,7 @@ import { validEffect, type EffectFault } from "../engine/valid";
 import { checkItem, methodOf, type ItemFault } from "../items";
 import { BARS, LIST_KINDS, type ListKind } from "../keys";
 import { ENTRY_LIMITS, EFFECT, HAPPEN } from "../limits";
-import { checkSkill } from "../skills";
+import { aimsFit, checkSkill } from "../skills";
 import { bodyText, lineText } from "../text-clean";
 import { LT } from "../textList";
 import { shotOf, type Frame } from "../fit";
@@ -145,7 +145,9 @@ export function checkEffects(list: readonly unknown[], f: Extract<Field, { t: "e
   const bad: { i: number; why: EffectFault }[] = [];
   list.forEach((e, i) => {
     const r = validEffect(e, spot, c.fx);
-    if (r.ok) eff.push(r.value);
+    // 고르는 대상은 한 벌에 아군 쪽 하나 · 적 쪽 하나(스킬 창과 같은 규칙 — aimsFit)
+    if (r.ok && spot.ctx === "item" && !aimsFit([...eff, r.value])) bad.push({ i, why: "mix" });
+    else if (r.ok) eff.push(r.value);
     else bad.push({ i, why: r.why[0]! });
   });
   return { eff, bad };

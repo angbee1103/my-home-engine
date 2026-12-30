@@ -7,7 +7,7 @@ import { type SkillDef } from "../skills";
 import { skillHead } from "../skillSay";
 import { FT } from "../textBattle";
 import { amountOf, applyEffects, effectLater } from "./apply";
-import { aimAt, aimFits, effectsOf, foeAims, useItem as spend } from "./bag";
+import { aimAt, aimFits, aimsOf, effectsOf, foeAims, useItem as spend } from "./bag";
 import type { Block } from "./blocks";
 import { onChars } from "./mutBattle";
 import type { SparWait } from "./spar";
@@ -129,15 +129,18 @@ export function item(r: Round, kit0: Kit, w: BattleWait, id: string, a: Extract<
   const row = s.bag.find((x) => x.id === a.row);
   const it = row && r.kit.item(row.item);
   const eff = it ? effectsOf(it, row.grade) : [];
-  const pick = it && eff.some((e) => e.tg === "pick") ? a.to : null;
+  const aims = aimsOf(eff);
+  const pick = it && aims === 1 ? a.to : null;
+  // 고른 여러 명 — 그사이 빠진 사람만 빼고 써요(한 명도 안 남으면 못 써요 · 스킬과 같게)
+  const picks = aims > 1 ? (a.tos ?? []).filter((x) => aimOk(b, w, eff, x)) : [];
   // 부활은 지금 사망해 있는 사람에게만 · 나머지는 아직 싸우는 사람에게만(그사이 달라졌으면 못 써요 — 물건은 그대로)
-  if (!it || (pick !== null && !aimOk(b, w, eff, pick))) return add(FT.line.itemNo(nameOf(b, id), it?.n ?? ""));
+  if (!it || (pick !== null && !aimOk(b, w, eff, pick)) || (aims > 1 && !picks.length)) return add(FT.line.itemNo(nameOf(b, id), it?.n ?? ""));
   withDowns(r, () => {
     const kit = inBattle(kit0, w, { b, me: id, picks: aimFoes(w, r.kit, eff, a.foes ?? []), from: it.n });
-    const got = spend(b.sheets, { me: id, pick, room: fighters(w) }, a.row, kit, dayEnd(kit.now, kit.dayH));
+    const got = spend(b.sheets, { me: id, pick, picks, room: fighters(w) }, a.row, kit, dayEnd(kit.now, kit.dayH));
     if (!got.ok) return add(FT.line.itemNo(nameOf(b, id), it.n));
     for (const [k, t] of got.all) if (b.sheets.get(k) !== t) put(b, k, t);
-    add(FT.line.item(nameOf(b, id), it.n, pick !== null && pick !== id ? nameOf(b, pick) : null, whatText(b, kit, id, got.changes)), "ok");
+    add(FT.line.item(nameOf(b, id), it.n, pick !== null && pick !== id ? nameOf(b, pick) : picks.length ? picks.map((x) => nameOf(b, x)).join(" · ") : null, whatText(b, kit, id, got.changes)), "ok");
     for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), (x) => nameOf(b, x), kit)) add(t, "ok");
   });
 }

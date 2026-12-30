@@ -79,7 +79,11 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
   /** 고를 적 — 1마리면 공격 대상과 같은 값(안 고르면 무작위) · 여러 마리면 따로 고른 것 */
   const foesOf = (n: number) => (n > 1 ? many(n) : n === 1 && foe ? [foe] : []);
   const itemFoes = foesOf(item?.foes ?? 0);
-  const itemOk = !!item && !(item.back && !back) && !(item.mut && !cured) && !((item.foes ?? 0) > 1 && !itemFoes.length);
+  // 고른 여러 명에게 쓰는 물건(W9-②-다) — 스킬과 같은 고르기
+  const itemMany = (item?.aims ?? 1) > 1;
+  const itemPool = item?.back ? bt.downs : item?.mut ? muts : bt.who;
+  const itemTos = itemMany ? (sp ? [me.id] : tos).filter((id) => itemPool.some((x) => x.id === id)).slice(0, item!.aims) : [];
+  const itemOk = !!item && !(itemMany && !itemTos.length) && !(item.back && !itemMany && !back) && !(item.mut && !itemMany && !cured) && !((item.foes ?? 0) > 1 && !itemFoes.length);
   const skTo = !sk?.aims ? [] : sk.aims > 1 ? picks : sk.back ? (back ? [back] : []) : sk.mut ? (cured ? [cured] : []) : [to];
   const skOk = !!sk && !sk.why && teamOk && !(sk.aims && !skTo.length) && !(sk.foes > 1 && !many(sk.foes).length);
   const tabs = ([["hit", true], ["item", me.items !== null], ["heal", me.heals.length > 0], ["skill", me.skills.length + me.coops.length > 0], ["flee", !sp], ["yield", !!sp]] as const).filter(([, on]) => on).map(([k]) => k);
@@ -87,7 +91,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
   const healTo = h?.to ? (h.to.includes(to) ? to : (h.to[0] ?? "")) : to;
   const act: BattleAct | null =
     tab === "hit" ? (way === "gun" && gun ? { t: "gun", foe, ammo: shot?.id ?? null } : { t: "hit", foe })
-    : tab === "item" ? (item && itemOk ? { t: "item", row: item.row, to: item.aim ? (item.back ? back : item.mut ? cured : to) : null, ...(itemFoes.length ? { foes: itemFoes } : {}) } : null)
+    : tab === "item" ? (item && itemOk ? { t: "item", row: item.row, ...(itemMany ? { tos: itemTos } : {}), to: item.aim && !itemMany ? (item.back ? back : item.mut ? cured : to) : null, ...(itemFoes.length ? { foes: itemFoes } : {}) } : null)
     : tab === "skill" ? (co ? (skOk ? { t: "coop", id: co.id, with: team, to: skTo, foes: foesOf(co.foes) } : null) : sk && skOk ? { t: "skill", id: sk.id, to: skTo, foes: foesOf(sk.foes) } : null)
     : tab === "heal" ? (h && healTo ? { t: "heal", k: h.k, to: healTo, lv: Math.min(lv, h.dice.length - 1) } : null)
     : { t: tab };
@@ -191,7 +195,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
               me.items?.length ? (
                 <>
                   <PickName label={T.pickItem} value={row} options={me.items.map((i) => ({ id: i.row, n: T.itemOf(i.n, i.c) }))} onPick={setRow} testId="battle-item" />
-                  {item?.aim ? (item.back ? downRow : item.mut ? mutRow : people) : null}
+                  {item && itemMany ? (sp ? null : multi(T.toMany(item.aims!, itemTos.length), itemPool, itemTos, item.aims!, setTos, "battle-item-many")) : item?.aim ? (item.back ? downRow : item.mut ? mutRow : people) : null}
                   {item?.foes ? foeRow(item.foes) : null}
                   <p className={css.say}>{sp ? SPT.act.itemNote : T.itemNote}</p>
                 </>
@@ -260,7 +264,7 @@ function sayOf(a: BattleAct, me: BattleMine, bt: BattleView): string {
     const f = bt.foes.find((x) => x.id === a.foe);
     return `${how} · ${f ? (bt.spar ? SPT.act.foe(f.n) : T.aimed(f.n)) : T.random}`;
   }
-  if (a.t === "item") return [T.tab.item, me.items?.find((i) => i.row === a.row)?.n ?? "", who(a.to), ...foes(a.foes ?? [])].filter(Boolean).join(" · ");
+  if (a.t === "item") return [T.tab.item, me.items?.find((i) => i.row === a.row)?.n ?? "", ...(a.tos ? a.tos.map(who) : [who(a.to)]), ...foes(a.foes ?? [])].filter(Boolean).join(" · ");
   if (a.t === "skill") return [T.tab.skill, me.skills.find((k) => k.id === a.id)?.n ?? "", ...a.to.map(who), ...foes(a.foes)].filter(Boolean).join(" · ");
   if (a.t === "coop") return [PRT.coop, me.coops.find((k) => k.id === a.id)?.n ?? "", ...a.with.map(who)].filter(Boolean).join(" · ");
   if (a.t === "heal") return [T.tab.heal, me.heals.find((h) => h.k === a.k)?.n ?? "", who(a.to), FT.heal.lvN(a.lv + 1)].filter(Boolean).join(" · ");

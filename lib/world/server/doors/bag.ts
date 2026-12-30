@@ -6,7 +6,7 @@ import { FORBIDDEN, NOT_FOUND, defineDoor, invalid, type DoorCtx } from "@/lib/s
 import { isIdLike } from "@/lib/server/ids";
 import { bagOf, faceOf } from "../../bag";
 import { gmSide, worldCan } from "../../can";
-import { aimAt, aimFits, dropItem, effectsOf, equipItem, unequipItem, useItem } from "../../engine/bag";
+import { aimAt, aimFits, aimsOf, dropMany, effectsOf, equipItem, unequipItem, useMany } from "../../engine/bag";
 import { dies } from "../../engine/body";
 import { BDT } from "../../textBody";
 import { stunned } from "../../engine/sheet";
@@ -20,6 +20,7 @@ import { ringDue } from "../letters";
 import { deathRooms } from "../regroup";
 import type { Change, Sheet } from "../../engine/types";
 import type { CharBody } from "../../keys";
+import { BAG, EFFECT } from "../../limits";
 import { readLists } from "../../items";
 import { readSys } from "../../rollRules";
 import { mutates, readRules } from "../../rules";
@@ -136,6 +137,7 @@ export async function myChar(ctx: DoorCtx, r: RoomLock, char: unknown, act: Act)
   return mine ? refuse(worldCan(v, act, { ...base, own: true, in_room: false, body: mine.body as CharBody })) : FORBIDDEN;
 }
 
+const oneTo = (x: unknown, max: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= max;
 type In = { room: unknown; char: unknown; row: unknown; key: unknown };
 /** 문 하나의 겉: 번호표 → 방 잠금 → 내 캐릭터인가 → 캐릭터 잠금 → 읽기 → 일 */
 function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: RoomLock, l: Loaded, id: string) => Promise<BagDone | Fail>, others: (r: RoomLock, id: string) => Promise<string[]> = async () => [], notice: () => Promise<boolean> = async () => false) {
@@ -171,14 +173,20 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
 import { dayEnd } from "../../engine/happen";
 export { dayEnd };
 
-/** 쓰기 — to = 고른 캐릭터(그럴 물건일 때만). 바뀔 것이 없으면 안 쓴 것으로(막힘 + 까닭 · 물건은 그대로) */
-export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
+/**
+ * 쓰기 — to = 고른 캐릭터(그럴 물건일 때만 · "고른 여러 명"은 번호 목록) · n = 몇 개(안 적으면 하나 — 그사이 열려 있던 옛 화면).
+ * 여러 개는 하나씩 차례로 쓰는 것과 같고 더 바뀔 것이 없으면 멈춰요 — 실제로 쓴 수만 줄고, 대화방에는 한 줄(R58). 바뀔 것이 없으면 안 쓴 것으로(막힘 + 까닭 · 물건은 그대로) */
+export const w_item_use = defineDoor<In & { to: string[]; list: boolean; n: number }, BagDone>({
   name: "w_item_use",
   mode: "write",
   open: "signed_in",
   input: (args) => {
-    const to = args[3] ?? null;
-    return to === null || isIdLike(to) ? { ok: true, value: { room: args[0], char: args[1], row: args[2], to, key: args[4] } } : { ok: false, fail: invalid("to") };
+    const list = Array.isArray(args[3]);
+    const to = (list ? args[3] : args[3] === null || args[3] === undefined ? [] : [args[3]]) as unknown[];
+    if (to.length > EFFECT.picks.max || !to.every(isIdLike) || new Set(to).size !== to.length) return { ok: false, fail: invalid("to") };
+    const many = args.length > 5;
+    if (many && !oneTo(args[4], BAG.use)) return { ok: false, fail: invalid("n") };
+    return { ok: true, value: { room: args[0], char: args[1], row: args[2], to: to as string[], list, n: many ? (args[4] as number) : 1, key: args[many ? 5 : 4] } };
   },
   run: (ctx, input) =>
     bagDoor(
@@ -188,15 +196,18 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         const b = l.now.get(me)!.bag.find((x) => x.id === input.row && x.slot === null);
         const it = b && l.w.kit.item(b.item);
         // 안 고르는 물건에 대상을 보낸 것은 무시해요. 고른 사람이 그사이 빠졌거나 사망했으면 막아요
-        const pick = it && b && effectsOf(it, b.grade).some((e) => e.tg === "pick") ? input.to : null;
+        const aims = it && b ? aimsOf(effectsOf(it, b.grade)) : 0;
+        const to = aims ? input.to : [];
+        // 고른 여러 명 — 정한 수를 넘거나, 한 명짜리에 목록이 오면 통째로 거절(스킬과 같게 · Y145)
+        if (to.length > Math.max(1, aims) || (aims === 1 && input.list)) return stop("target_many");
         // 부활이 든 물건은 같은 방의 사망한 캐릭터에게만(Y10 — W8-①-나) · 변이를 푸는 물건은 같은 방의 변이한 캐릭터에게만(유예가 끝난 사람은 이미 사망한 사람 — W8-②-나 · R50)
         const at = it && b ? aimAt(effectsOf(it, b.grade)) : "live";
-        const s0 = pick === null ? undefined : l.now.get(pick);
-        if (pick !== null && !(at === "live" ? room.includes(pick) : r.chars.some((c) => c.id === pick && c.owner !== null) && aimFits(s0, at) && !dies(s0!, l.w.kit))) return stop("target_gone");
-        const got = useItem(l.now, { me, pick, room }, String(input.row), l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
+        const fits = (id: string) => { const s0 = l.now.get(id); return at === "live" ? room.includes(id) : r.chars.some((c) => c.id === id && c.owner !== null) && aimFits(s0, at) && !dies(s0!, l.w.kit); };
+        if (!to.every(fits)) return stop("target_gone");
+        const got = useMany(l.now, { me, pick: to[0] ?? null, picks: to, room }, String(input.row), input.n, l.w.kit, dayEnd(l.w.kit.now, l.w.kit.dayH));
         if (!got.ok) return stop(got.why);
         const name = (id: string) => got.all.get(id)!.name;
-        await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n)));
+        await sysLine(ctx.tx, r.id, ctx.now, BT.line.use(name(me), got.item.n, got.item.say, barSays(got.changes, me, name, (k) => l.w.rules.bars[k].n), got.used));
         // 호감도(W6-① — 효과 "호감도")는 그 캐릭터의 주인 · GM 쪽에게만(Y86)
         // 써서 남을 낫게 했으면 유대(W8-①-나 — 바뀐 것이 보일 때만 한 줄)
         for (const t of bondLines(got.changes.filter((c): c is BondChange => c.t === "bond"), name, l.w.kit)) await sysLine(ctx.tx, r.id, ctx.now, t);
@@ -204,7 +215,7 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
         const res = await settle(ctx, l, got.all, me);
         // 장소 열기 · 플래그 켜기(W5-②) — 범위대로 켜고, 새로 열린 장소는 알림 줄
         if (got.flags.length) await itemFlags(ctx, r.w.id, r.id, got.flags);
-        return res;
+        return { ...res, used: got.used };
       },
       async (r, me) => {
         // 잠글 사람: 고른 캐릭터 · "같은 방 전원" 물건이면 그 방의 모두
@@ -214,7 +225,7 @@ export const w_item_use = defineDoor<In & { to: string | null }, BagDone>({
           : [];
         const downs = r.chars.filter((c) => c.owner !== null && c.body === "dead").map((c) => c.id);
         const all = x && /"tg"\s*:\s*"room"/.test(JSON.stringify(x.data));
-        return all ? alive : input.to !== null && (alive.includes(input.to) || downs.includes(input.to)) ? [input.to] : [];
+        return all ? [...new Set([...alive, ...input.to.filter((id) => downs.includes(id))])] : input.to.filter((id) => alive.includes(id) || downs.includes(id));
       },
       async () => {
         // 세계 범위 해금 플래그를 켜는 물건이면 열린 방을 모두 먼저 잠가요(알림 줄)
@@ -263,15 +274,20 @@ export const w_item_unequip = defineDoor<In, BagDone>({
     }),
 });
 
-/** 버리기 — 대화방에는 안 적어요(가방 속은 남이 못 보는 것이라서). 버린 물건은 사라져요 */
-export const w_item_drop = defineDoor<In & { n: number }, BagDone>({
+/** 버리기 — row = 가방 줄 하나(n개) · 또는 고른 줄들의 목록(줄마다 화면에서 본 수 · W9-②-다). 목록은 하나라도 못 버리면 아무것도 안 버려요. 대화방에는 안 적어요(가방 속은 남이 못 보는 것이라서). 버린 물건은 사라져요 */
+export const w_item_drop = defineDoor<In & { rows: { id: string; n: number }[] }, BagDone>({
   name: "w_item_drop",
   mode: "write",
   open: "signed_in",
-  input: (args) => (typeof args[3] === "number" && Number.isInteger(args[3]) && args[3] > 0 ? { ok: true, value: { room: args[0], char: args[1], row: args[2], n: args[3], key: args[4] } } : { ok: false, fail: invalid("n") }),
+  input: (args) => {
+    const list = Array.isArray(args[2]) ? (args[2] as unknown[]) : [{ id: args[2], n: args[3] }];
+    const rows = list.flatMap((x) => { const o = x as Raw | null; return o && typeof o === "object" && typeof o.id === "string" && isIdLike(o.id) && oneTo(o.n, BAG.safe) ? [{ id: o.id, n: o.n as number }] : []; });
+    if (!rows.length || rows.length !== list.length || rows.length > BAG.safe || new Set(rows.map((x) => x.id)).size !== rows.length) return { ok: false, fail: invalid(Array.isArray(args[2]) ? "rows" : "n") };
+    return { ok: true, value: { room: args[0], char: args[1], row: rows[0]!.id, rows, key: args[4] } };
+  },
   run: (ctx, input) =>
     bagDoor(ctx, "w_item_drop", "item.drop", input, async (_r, l, me) => {
-      const got = dropItem(l.now.get(me)!, String(input.row), input.n, l.w.kit);
+      const got = dropMany(l.now.get(me)!, input.rows, l.w.kit);
       return got.ok ? settle(ctx, l, new Map(l.now).set(me, got.s), me) : stop(got.why);
     }),
 });

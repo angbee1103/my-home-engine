@@ -28,7 +28,8 @@ export type EffectFault =
   | "dur" /** 이 자리에 안 맞는 지속 */
   | "bat_when" /** "이번 전투"는 전투 중에만 쓰는 아이템에만 */
   | "cond" /** 조건이 틀림 */
-  | "pct"; /** 확률이 틀림 */
+  | "pct" /** 확률이 틀림 */
+  | "mix"; /** 고르는 대상이 줄마다 다름(고른 한 명 + 고른 여러 명 · 수가 다른 여러 명 — 한 벌에 하나만) */
 
 /** 세계가 아는 것 — 고를 것이 진짜 있는지 볼 때. 안 적은 갈래는 글자 모양만 봐요(그 목록이 생기는 묶음이 채워요) */
 export type EffectWorld = {
@@ -138,8 +139,8 @@ export function validEffect(raw: unknown, at: EffectSpot, w: EffectWorld): { ok:
     if (k === "revive" && tg === "me") why.add("self_revive");
     // 대신 맞아 줄 사람을 골라야 해요 — 장착 · 특성처럼 나에게만 걸리는 자리에는 못 넣어요(D11-W8-1b 5장)
     if (k === "cover" && tg === "me" && ctx !== "enemy") why.add("self_cover");
-    // 고른 여러 명은 지금은 스킬에만(아이템은 큰 효과 창이 생기는 W9-②)
-    if (tg === "picks" && ctx !== "skill") why.add("target");
+    // 고른 여러 명은 스킬과 쓰는 아이템에만(아이템은 W9-②-다부터)
+    if (tg === "picks" && ctx !== "skill" && ctx !== "item") why.add("target");
     if (COMBO.includes(ctx)) {
       if (isFoe(tg) && !foeOk(k)) why.add("foe");
       if (!isFoe(tg) && FOE_ONLY.has(k)) why.add("foe_only");

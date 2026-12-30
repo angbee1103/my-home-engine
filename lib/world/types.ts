@@ -457,6 +457,8 @@ export type CharBag = {
   used: number;
   max: number;
   bag: BagItem[];
+  /** 가방에 든 것의 분류 이름 — 세계 설정의 차례(찾기의 분류 단추 · W9-②-다) */
+  cats: string[];
   worn: BagItem[];
   /** 〈받을 것〉(W3-② — 가방이 가득 차서 맡아 둔 것) */
   claims: ClaimItem[];
@@ -476,7 +478,7 @@ export type MyTrade = { id: string; row: string; c: number; to: string; room: st
 /** 가진 물건 한 칸 — 화면에 보이는 칸만(효과의 수치 · 확률은 안 와요). left = 장비의 남은 횟수(시간제는 초) · aim = 누구에게 쓸지 골라요 */
 export type BagItem = {
   id: string; item: string; n: string; c: number; cat: string; m: Method; rar: { n: string; c: RarColor }; pic: string | null; fit?: Shot; d: string;
-  when: ItemWhen; aim: boolean; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; /** 변이를 푸는 약 — 변이한 사람을 골라요(W8-②-나) */ mut?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
+  when: ItemWhen; aim: boolean; /** 고른 여러 명 — 몇 명까지(W9-②-다) */ aims?: number; /** 한 번에 하나만 쓰는 물건(플래그 · 장소 열기) */ one?: true; /** 부활약 — 살아 있는 사람 대신 사망한 사람을 골라요(W8-①-나) */ back?: true; /** 변이를 푸는 약 — 변이한 사람을 골라요(W8-②-나) */ mut?: true; slot: string; at: number; unit: ItemUnit; left: number | null; until: string | null; full: number; grade: number | null;
   /** 교환을 기다리는 개수(잠김 — W3-②) · 남에게 넘길 수 있는 물건인가(아이템의 "주고받기" 칸) */
   held: number; give: boolean;
   /** 퀘스트가 잠근 만큼(버리기 · 주기 · 교환 · 팔기 · 선물에서만 빠져요 — W6-②) · 그 퀘스트의 이름 */
@@ -487,7 +489,7 @@ export type BagItem = {
 /** 걸린 효과 한 줄 — on = 지금 조건이 맞아 듣고 있나 */
 export type FxView = { id: string; k: EffectKey; pick: string; amt: number; unit: "n" | "p"; from: string; ends: FxEnd; left: number | null; until: string | null; /** "다음 N번"의 남은 번(한 번이면 없음) */ uses?: number; /** 스킬로 건 줄(W7-⑦) — [이 캐릭터에게 걸린 스킬 가운데 몇 번째 스킬, 몇 번째로 쓴 것]. 상태 칸이 겹을 한 줄로 묶어요. 스킬 번호는 안 나가요 */ cast?: [number, number]; good: boolean; on: boolean };
 /** 쓰기 · 장착 · 해제 · 버리기의 답 — stuck = "행동 못 함"에 걸려 못 했어요(그래도 한 턴이 지나요) */
-export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간을 안 쓰는 홈에서도 내 화면이 바로 바뀌게) */ news: FaceNews[]; stuck?: true };
+export type BagDone = { bag: CharBag; /** 바뀐 캐릭터들의 겉(실시간을 안 쓰는 홈에서도 내 화면이 바로 바뀌게) */ news: FaceNews[]; stuck?: true; /** 여러 개를 써 달라고 했을 때 실제로 쓴 수(W9-②-다) */ used?: number };
 /** (GM) 세계 설정에서 고르는 아이템 한 줄 */
 export type ItemPick = { id: string; n: string; cat: string };
 /** places = 장소 연습실 열기(W5-①) */
@@ -650,7 +652,7 @@ export type StoreFace = { id: string; n: string; c: number; cat: string; rar: { 
 /** 기록 한 줄 — k: put 넣기 · take 꺼내기 · pay 거점 비용(fac = 그 시설) */
 export type StoreLog = { at: string; day: number; who: string; k: "put" | "take" | "pay"; items: { n: string; c: number }[]; fac: string };
 /** why = 지금 이 방에서 못 넣고 빼는 까닭(베이스캠프에서만인 세계) · bag = 가방의 전체 칸 수(0이면 제한 없음) */
-export type StoreView = { char: { id: string; name: string }; can: boolean; gm: boolean; why: string | null; slots: number; take: "all" | "gm"; where: "any" | "camp"; bag: number; rows: StoreFace[]; mine: StoreFace[]; log: StoreLog[] };
+export type StoreView = { char: { id: string; name: string }; can: boolean; gm: boolean; why: string | null; slots: number; take: "all" | "gm"; where: "any" | "camp"; bag: number; rows: StoreFace[]; mine: StoreFace[]; /** 이 세계의 분류 이름 — 세계 설정의 차례(든 것이 있는 분류만 · W9-②-다) */ cats: string[]; log: StoreLog[] };
 /** 부탁에 답한 뒤 — void = 그사이 바뀌어서 저절로 취소됐어요 */
 export type AskDone = { settled: boolean; st: "ok" | "no" | "cancel" | "void" | null };
 

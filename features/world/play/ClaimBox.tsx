@@ -13,6 +13,7 @@ import { TT } from "@/lib/world/textTrade";
 import type { CharBag, ClaimItem } from "@/lib/world/types";
 import world from "../world.module.css";
 import bagCss from "./bag.module.css";
+import { DropManyBar } from "./DropMany";
 import type { useBag } from "./useBag";
 
 type Api = ReturnType<typeof useBag>;
@@ -20,7 +21,10 @@ type Api = ReturnType<typeof useBag>;
 const roomy = (b: CharBag) => b.max === 0 || b.used < b.max;
 
 export function ClaimBox({ name, bag, api, can, onClose }: { name: string; bag: CharBag; api: Api; can: boolean; onClose: () => void }) {
-  const [ask, setAsk] = useState<ClaimItem | null>(null);
+  const [ask, setAsk] = useState("");
+  /** 여러 개 버리기(W9-②-다) — null = 끔 */
+  const [sel, setSel] = useState<string[] | null>(null);
+  const drops = (sel ?? []).flatMap((id) => bag.claims.filter((x) => x.id === id));
   const free = roomy(bag);
   return (
     <Dialog open onClose={onClose} title={TT.claimTitle(name)} testId="claims">
@@ -35,43 +39,49 @@ export function ClaimBox({ name, bag, api, can, onClose }: { name: string; bag: 
                 {(c.pet ? [LV.claim, c.pet.free ? "" : LV.claimWait] : [c.cat, c.rar.n, BT.count(c.c)]).filter(Boolean).join(" · ")}
               </small>
             </span>
-            {can ? (
+            {can && sel ? (
+              <Button data-k="btn" aria-pressed={sel.includes(c.id)} aria-label={BT.many.pick(c.n)} onClick={() => setSel(sel.includes(c.id) ? sel.filter((x) => x !== c.id) : [...sel, c.id])} data-testid="claim-pick">
+                {sel.includes(c.id) ? TT.claimOn : TT.claimOff}
+              </Button>
+            ) : can ? (
               <>
                 <Button data-k="btn pri" disabled={api.busy || c.pet?.free === false} aria-label={TT.claimTakeOf(c.n)} onClick={() => void api.run(() => w_claim_take(bag.char, c.id), TT.claimTaken(c.n, c.c))} data-testid="claim-take">
                   {TT.claimTake}
                 </Button>
-                <Button data-k="btn" disabled={api.busy} aria-label={TT.claimDropOf(c.n)} onClick={() => setAsk(c)}>
+                <Button data-k="btn" disabled={api.busy} aria-label={TT.claimDropOf(c.n)} aria-expanded={ask === c.id} onClick={() => setAsk(ask === c.id ? "" : c.id)}>
                   {TT.claimDrop}
                 </Button>
               </>
             ) : null}
+            {/* 확인은 누른 줄 바로 아래(W9-②-다 — 전에는 목록 맨 아래라 긴 목록에서는 안 보였어요) */}
+            {can && !sel && ask === c.id ? <Ask c={c} busy={api.busy} onNo={() => setAsk("")} onGo={() => (setAsk(""), void api.run(() => w_claim_drop(bag.char, c.id), TT.claimDropped))} /> : null}
           </li>
         ))}
       </ul>
       {can && !free && bag.claims.length ? <p className={bagCss.hint}>{TT.claimNoRoom}</p> : null}
-      {ask ? (
-        <div className={bagCss.cask} role="alert">
-          <p>{TT.claimDropAsk(ask.n, ask.c)}</p>
-          <div className={bagCss.acts}>
-            <Button
-              data-k="btn"
-              tone="danger"
-              disabled={api.busy}
-              onClick={() => {
-                const c = ask;
-                setAsk(null);
-                void api.run(() => w_claim_drop(bag.char, c.id), TT.claimDropped);
-              }}
-              data-testid="claim-drop-go"
-            >
-              {TT.claimDrop}
-            </Button>
-            <Button data-k="btn" onClick={() => setAsk(null)}>
-              {TT.cancel}
-            </Button>
-          </div>
-        </div>
+      {can && !sel && bag.claims.length > 1 ? (
+        <Button data-k="btn" className={bagCss.many} disabled={api.busy} onClick={() => (setAsk(""), setSel([]))} data-testid="claim-many-open">
+          {BT.many.open}
+        </Button>
       ) : null}
+      {can && sel && bag.claims.length ? <DropManyBar claim list={drops} busy={api.busy} onClose={() => setSel(null)} onGo={() => (setSel(null), void api.run(() => w_claim_drop(bag.char, drops.map((x) => x.id)), BT.many.did(drops.length)))} /> : null}
     </Dialog>
+  );
+}
+
+/** 버리기 전에 한 번 — 되돌릴 수 없어서 */
+function Ask({ c, busy, onGo, onNo }: { c: ClaimItem; busy: boolean; onGo: () => void; onNo: () => void }) {
+  return (
+    <div className={bagCss.cask} role="alert" data-testid="claim-ask">
+      <p>{TT.claimDropAsk(c.n, c.c)}</p>
+      <div className={bagCss.acts}>
+        <Button data-k="btn" tone="danger" disabled={busy} onClick={onGo} data-testid="claim-drop-go">
+          {TT.claimDrop}
+        </Button>
+        <Button data-k="btn" onClick={onNo}>
+          {TT.cancel}
+        </Button>
+      </div>
+    </div>
   );
 }

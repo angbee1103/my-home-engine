@@ -4,6 +4,7 @@ import { BAG } from "../limits";
 import { aimed, applyEffects, effectLater, type Cast } from "./apply";
 import { cureAil, curesNow } from "./ail";
 import { bondHeal } from "./bond";
+import { dies, turnsBy } from "./body";
 import { alivePet, fillsOf, gauges0, moveGauge } from "./lively";
 import { moveFree } from "./quest";
 import { bars0 } from "./sheet";
@@ -61,7 +62,9 @@ function whenOk(it: ItemDef, kit: Kit): BagWhy | null {
 }
 
 /** 이 물건을 쓸 때 누구에게 쓸지 골라야 하나 */
-export const needsTarget = (it: ItemDef, grade: number | null): boolean => effectsOf(it, grade).some((e) => e.tg === "pick");
+export const needsTarget = (it: ItemDef, grade: number | null): boolean => aimsOf(effectsOf(it, grade)) > 0;
+/** 같은 방에서 몇 명까지 고르나 — 0 안 고름 · 1 한 명 · 2 이상 여러 명(그 수까지 · 덜 골라도 돼요). 스킬 · 아이템이 같은 답(W9-②-다) */
+export const aimsOf = (eff: readonly Pick<Effect, "tg" | "tgN">[]): number => eff.reduce((a, e) => Math.max(a, e.tg === "picks" ? (e.tgN ?? 1) : e.tg === "pick" ? 1 : 0), 0);
 
 /** 부활이 든 효과인가 — 그러면 고를 사람이 **사망한 캐릭터**예요(산 사람은 못 골라요 — D11 8-2 · Y10) */
 export const revives = (eff: readonly Pick<Effect, "k">[]): boolean => eff.some((e) => e.k === "revive");
@@ -98,15 +101,16 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
   const all0 = effectsOf(it, b.grade);
   const flagFx = all0.filter(isFlagFx);
   const effects = all0.filter((e) => !isFlagFx(e));
-  if (all0.some((e) => e.tg === "pick") && !cast.pick) return no("need_target");
+  const aims = aimsOf(all0);
+  if (aims === 1 ? !cast.pick : aims > 1 && !cast.picks?.length) return no("need_target");
   const aim = (e: Effect): string[] => aimed(e.tg, cast);
   // 알(효과 "펫 얻기") — 받을 사람이 이미 펫과 함께면 막아요(물건은 그대로 — Y11)
   if (effects.some((e) => e.k === "pet_get" && aim(e).some((id) => { const s = all.get(id); return !!s && alivePet(s, kit) !== null; }))) return no("pet_have");
   const got = applyEffects(effects, all, cast, { ctx: "item", from: it.n, ref: it.id }, kit, dayEnd);
   // 생존 게이지의 "채우는 아이템"(W7-④ · 분류 전체도) — 고른 사람이 있으면 그 사람 · 없으면 쓴 사람
   const fills = fillsOf(it, kit);
-  const eater = cast.pick && all0.some((e) => e.tg === "pick") ? cast.pick : cast.me;
-  for (const f of fills) {
+  const eaters = aims > 1 ? [...new Set(cast.picks)] : [aims && cast.pick ? cast.pick : cast.me];
+  for (const [eater, f] of eaters.flatMap((id) => fills.map((x) => [id, x] as const))) {
     const s = got.all.get(eater);
     const g = s?.alive ? moveGauge(s, kit, f.id, f.v) : null;
     if (!g?.by) continue;
@@ -114,7 +118,7 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
     got.changes.push({ t: "gauge", who: eater, id: f.id, n: g.n, by: g.by, to: g.to });
   }
   // "푸는 아이템"(W8-①-나) — 풀기 효과가 없어도 걸려 있던 상태이상이 풀려요
-  for (const d of ((s) => (s?.alive ? curesNow(s, kit, it) : []))(got.all.get(eater))) {
+  for (const [eater, d] of eaters.flatMap((id) => ((s) => (s?.alive ? curesNow(s, kit, it) : []))(got.all.get(id)).map((x) => [id, x] as const))) {
     const c = cureAil(got.all.get(eater)!, kit, d.id);
     if (!c) continue;
     got.all.set(eater, c.s);
@@ -126,6 +130,49 @@ export function useItem(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string
   const flags: FlagUse[] = flagFx.map((e) => ({ k: e.k as FlagUse["k"], pick: e.pick, who: aim(e) }));
   got.all.set(cast.me, take(got.all.get(cast.me)!, row, 1));
   return { ok: true, all: got.all, changes: got.changes, item: it, flags };
+}
+
+/** 여러 번 쓴 것의 바뀐 것을 한 번처럼 — 막대 · 게이지 · 호감도 · 유대는 더하고, 상태이상 · 유예는 마지막 것만(대화창에 한 줄로 — D11-W9-2 3-5 4번) */
+export function foldChanges(list: readonly Change[]): Change[] {
+  const out = new Map<string, Change>();
+  let i = 0;
+  for (const c of list) {
+    const key = c.t === "bar" ? `bar ${c.who} ${c.k}` : c.t === "gauge" || c.t === "score" ? `${c.t} ${c.who} ${c.id}` : c.t === "act" ? `act ${c.who} ${c.k}` : c.t === "ail" ? `ail ${c.who} ${c.id}` : c.t === "mut" ? `mut ${c.who}` : c.t === "favor" ? `favor ${c.who} ${c.mpc}` : c.t === "bond" ? `bond ${c.who} ${c.mate} ${c.quiet ?? ""}` : `one ${i++}`;
+    const was = out.get(key);
+    if (!was) out.set(key, c);
+    else if (c.t === "bond" && was.t === "bond") out.set(key, { ...c, by: was.by + c.by, stage: c.stage ?? was.stage, open: [...was.open, ...c.open] });
+    else if (c.t === "favor" && was.t === "favor") out.set(key, { ...c, by: was.by + c.by, stage: c.stage && was.stage ? { ...c.stage, from: was.stage.from } : (c.stage ?? was.stage) });
+    // 걸린 뒤 "저항"이 온 것은 걸린 것으로 남겨요(줄에는 마지막으로 바뀐 것)
+    else if (c.t === "ail" && was.t === "ail") out.set(key, c.how === "resist" && was.how !== "resist" ? was : { ...c, how: was.how === "add" && (c.how === "up" || c.how === "time") ? "add" : c.how });
+    else if ("by" in c && "by" in was) out.set(key, { ...c, by: Math.round((was.by + c.by) * 100) / 100 } as Change);
+    else out.set(key, c);
+  }
+  return [...out.values()];
+}
+/** 하나 쓰기의 다른 이름(되풀이 안에서 부르면 검사기가 화면의 훅으로 봐서) */
+const one = useItem;
+/**
+ * 한 번에 여러 개 쓰기(W9-②-다 · D11-W9-2 3-5 4번) — 하나씩 차례로 써 본 것과 같아요(주사위 · 확률은 개수만큼 따로).
+ * 더 바뀔 것이 없어지거나 · 누가 쓰러지거나 변이할 만큼 끝에 닿거나 · 고른 사람이 더는 안 맞으면(살아남 · 변이가 풀림) 거기서 멈추고, **실제로 쓴 수만** 줄어요. 첫 개부터 안 되면 안 쓴 것.
+ * 플래그를 켜는 물건은 하나만(여러 번 켜도 같은 일이라)
+ */
+export function useMany(all: ReadonlyMap<string, Sheet>, cast: Cast, row: string, want: number, kit: Kit, dayEnd: number): No | { ok: true; all: Map<string, Sheet>; changes: Change[]; item: ItemDef; flags: FlagUse[]; used: number } {
+  const first = one(all, cast, row, kit, dayEnd);
+  if (!first.ok) return first;
+  const b = all.get(cast.me)!.bag.find((x) => x.id === row)!;
+  const at = aimAt(effectsOf(first.item, b.grade));
+  const aims = aimsOf(effectsOf(first.item, b.grade));
+  const picked = aims > 1 ? (cast.picks ?? []) : aims ? [cast.pick!] : [];
+  let [now, used] = [first.all, 1];
+  const changes = [...first.changes];
+  while (used < want && !first.flags.length && ![...now.values()].some((s) => dies(s, kit) || turnsBy(s, kit) !== null) && (!picked.length || picked.some((id) => aimFits(now.get(id), at)))) {
+    const got = one(now, cast, row, kit, dayEnd);
+    if (!got.ok) break;
+    now = got.all;
+    used += 1;
+    changes.push(...got.changes);
+  }
+  return { ok: true, all: now, changes: used > 1 ? foldChanges(changes) : changes, item: first.item, flags: first.flags, used };
 }
 
 /** 장비칸에서 벗겨 가방 줄로 — 남은 횟수는 그대로(시간제는 지금까지 쓴 만큼 빼고). 하나도 안 쓴 것은 새것으로 돌아가 다시 겹쳐져요 */
@@ -193,6 +240,17 @@ export function dropItem(s: Sheet, row: string, n: number, kit: Kit): No | { ok:
   if (freeOf(s, row) < n) return no("item_held");
   if (moveFree(s, row, kit) < n) return no("item_quest"); // 진행 중인 퀘스트에 건네야 하는 물건(W6-② · Y96)
   return { ok: true, s: take(s, row, n) };
+}
+
+/** 여러 줄을 한 번에 버리기(W9-②-다 · D11-W9-2 3-5 5번) — 하나라도 못 버리면 아무것도 안 버려요(그사이 바뀐 것) */
+export function dropMany(s: Sheet, rows: readonly { id: string; n: number }[], kit: Kit): No | { ok: true; s: Sheet } {
+  let now = s;
+  for (const r of rows) {
+    const got = dropItem(now, r.id, r.n, kit);
+    if (!got.ok) return got;
+    now = got.s;
+  }
+  return { ok: true, s: now };
 }
 
 /** 승인되는 순간의 처음 상태 — 시작값 · 시작 화폐 · 시작 아이템(지워진 아이템은 건너뛰어요) */

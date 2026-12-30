@@ -97,7 +97,7 @@ export function takeClaim(s: Sheet, id: string, kit: Kit): No | { ok: true; s: S
   return got.rest > 0 ? no("no_room") : { ok: true, s: got.s, it, n: c.n };
 }
 
-/** [버리기] — 받을 것에서 지워요(되돌릴 수 없어요) */
-export function dropClaim(s: Sheet, id: string): No | { ok: true; s: Sheet } {
-  return s.claims.some((x) => x.id === id) ? { ok: true, s: { ...s, claims: s.claims.filter((x) => x.id !== id) } } : no("item_gone");
+/** [버리기] — 받을 것에서 지워요(되돌릴 수 없어요). 여럿이면 하나라도 없을 때 아무것도 안 지워요 */
+export function dropClaims(s: Sheet, ids: readonly string[]): No | { ok: true; s: Sheet } {
+  return ids.every((id) => s.claims.some((x) => x.id === id)) ? { ok: true, s: { ...s, claims: s.claims.filter((x) => !ids.includes(x.id)) } } : no("item_gone");
 }

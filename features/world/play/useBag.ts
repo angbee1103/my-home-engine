@@ -50,7 +50,7 @@ export function useBag(char: string, see: boolean, turn: number, onNews: (n: Fac
   }, [bag, char, client]);
 
   const run = useCallback(
-    async (job: () => Promise<Result<BagDone | null>>, done?: string): Promise<boolean> => {
+    async (job: () => Promise<Result<BagDone | null>>, done?: string | ((d: BagDone) => string | undefined)): Promise<boolean> => {
       setBusy(true);
       echo.current = Date.now() + ECHO_MS;
       const r = await job().catch(() => null);
@@ -60,7 +60,10 @@ export function useBag(char: string, see: boolean, turn: number, onNews: (n: Fac
         client.setQueriesData({ predicate: (x) => x.queryKey[2] === "w_bag" && x.queryKey[3] === char }, { ok: true, data: next });
         onNews(news);
         if (stuck) toast.show(BT.stuck);
-        else if (done) toast.show(done);
+        else {
+          const say = typeof done === "function" ? done(r.data) : done;
+          if (say) toast.show(say);
+        }
         return !stuck;
       }
       echo.current = 0;

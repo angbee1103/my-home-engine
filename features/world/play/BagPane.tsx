@@ -3,27 +3,22 @@
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { CroppedImage } from "@/components/common/media/CroppedImage";
-import { bagCells, bagPages, canAct, doingOf, fxLineEnd, fxLines, leftText } from "@/lib/world/bagView";
-import { w_item_drop, w_item_equip, w_item_unequip, w_item_use, w_trade_answer } from "@/lib/world/data";
-import { AT } from "@/lib/world/textAil";
+import { bagCells, bagPages, canAct, fxLineEnd, fxLines, leftText } from "@/lib/world/bagView";
+import { w_item_drop, w_item_unequip } from "@/lib/world/data";
 import { BT } from "@/lib/world/textBag";
 import { fxText } from "@/lib/world/textEffect";
-import { BDT } from "@/lib/world/textBody";
-import { FT, dmgRange, dmgText } from "@/lib/world/textBattle";
-import { QT } from "@/lib/world/textQuest";
+import { FT } from "@/lib/world/textBattle";
 import { TT } from "@/lib/world/textTrade";
 import { SPT } from "@/lib/world/textSpar";
-import type { BagItem, FaceNews, PlayChar, PlayRoom, PlayView } from "@/lib/world/types";
+import type { BagItem, FaceNews, PlayChar, PlayView } from "@/lib/world/types";
 import { Icon } from "@/components/icons/Icon";
 import bagCss from "./bag.module.css";
+import { FindRow, useFind } from "./BagFind";
 import { ClaimBox } from "./ClaimBox";
-import { GiveBox, freeCount, spendCount, type GiveMode } from "./GiveBox";
+import { DropManyBar, dropWhy } from "./DropMany";
+import { GiveBox, type GiveMode } from "./GiveBox";
+import { Picked, type P } from "./Picked";
 import styles from "./play.module.css";
-import { FitPic } from "../FitPic";
-import type { useBag } from "./useBag";
-
-type Api = ReturnType<typeof useBag>;
-type P = { v: PlayView; c: PlayChar; room: PlayRoom | null; api: Api; now: number };
 
 /** 걸린 효과 — 수치와 남은 길이까지 모두가 봐요(확정 2026-12-18). 겹친 스킬은 한 줄로 "힘 +6 · 기합 ×3" */
 export function Effects({ v, c, now }: { v: PlayView; c: PlayChar; now: number }) {
@@ -92,14 +87,22 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
   const bag = api.bag;
   const [give, setGive] = useState<{ row: string; mode: GiveMode } | null>(null);
   const [claims, setClaims] = useState(false);
+  const f = useFind(bag?.bag ?? [], () => onPage(1));
+  /** 여러 개 버리기 — null = 끔 */
+  const [sel, setSel] = useState<string[] | null>(null);
   if (!bag) return api.failed ? (
     <p className={styles.note}>
       {BT.loadFail} <Button data-k="btn" onClick={api.reload}>{BT.retry}</Button>
     </p>
   ) : null;
-  const pages = bagPages(bag);
+  // 찾는 동안에는 맞는 것만(빈칸 없이)
+  const show = f.on ? { bag: f.got, max: f.got.length } : bag;
+  const pages = bagPages(show);
   const at = Math.min(page, pages);
-  const chosen = bag.bag.find((x) => x.id === pick);
+  const canDrop = canAct(v, room, c);
+  const chosen = sel ? undefined : bag.bag.find((x) => x.id === pick);
+  const drops = (sel ?? []).flatMap((id) => bag.bag.filter((x) => x.id === id && !dropWhy(x)));
+  const flip = (i: BagItem) => (sel ? setSel(sel.includes(i.id) ? sel.filter((x) => x !== i.id) : [...sel, i.id]) : onPick(i.id === pick ? "" : i.id));
   return (
     <>
       <h3 data-k="sub" className={bagCss.head}>
@@ -113,13 +116,14 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
           {TT.claims(bag.claims.reduce((n, x) => n + x.c, 0))}
         </button>
       ) : null}
-      <ul className={bagCss.inv} data-k="inv" data-testid="bag" style={{ counterReset: `slot ${(at - 1) * bagCells(bag, 1).length}` }}>
-        {bagCells(bag, at).map((i, k) => (
+      <FindRow f={f} rows={bag.bag} cats={bag.cats} testId="bag-find" />
+      <ul className={bagCss.inv} data-k="inv" data-testid="bag" style={{ counterReset: `slot ${(at - 1) * bagCells(show, 1).length}` }}>
+        {(f.on && !f.got.length ? [] : bagCells(show, at)).map((i, k) => (
           <li key={i?.id ?? `e${k}`}>
             {i ? (
-              <button type="button" className={bagCss.is} data-k="is" data-rar={i.rar.c} aria-pressed={i.id === pick} aria-label={BT.slotOf(i.n, i.c)} onClick={() => onPick(i.id === pick ? "" : i.id)}>
+              <button type="button" className={bagCss.is} data-k="is" data-rar={i.rar.c} aria-pressed={sel ? sel.includes(i.id) : i.id === pick} disabled={sel !== null && dropWhy(i) !== ""} aria-label={sel ? [BT.many.pick(i.n), dropWhy(i)].filter(Boolean).join(" · ") : BT.slotOf(i.n, i.c)} onClick={() => flip(i)}>
                 <b>{i.n}</b>
-                <em>{i.m === "equip" && i.left !== null ? leftText(i, now) : BT.count(i.c)}</em>
+                <em>{sel && dropWhy(i) ? dropWhy(i) : i.m === "equip" && i.left !== null ? leftText(i, now) : BT.count(i.c)}</em>
               </button>
             ) : (
               <span className={bagCss.is} data-k="is" data-empty="1" aria-hidden="true" />
@@ -138,160 +142,15 @@ export function Bag({ v, c, room, api, now, page, onPage, pick, onPick, onNews }
           </Button>
         </div>
       ) : null}
+      {canDrop && !sel && !chosen && bag.bag.length > 1 ? (
+        <Button data-k="btn" className={bagCss.many} disabled={api.busy} onClick={() => (onPick(""), setSel([]))} data-testid="drop-many-open">
+          {BT.many.open}
+        </Button>
+      ) : null}
+      {sel && canDrop ? <DropManyBar list={drops} busy={api.busy} onClose={() => setSel(null)} onGo={() => (setSel(null), void api.run(() => w_item_drop(room!.id, c.id, drops.map((x) => ({ id: x.id, n: x.c })), 1), BT.many.did(drops.length)))} /> : null}
       {chosen ? <Picked key={chosen.id} v={v} c={c} room={room} api={api} now={now} i={chosen} onClose={() => onPick("")} onGive={(mode) => setGive({ row: chosen.id, mode })} /> : null}
       {give && room ? <GiveBox v={v} room={room} char={c} init={give} onClose={() => setGive(null)} onNews={onNews} /> : null}
       {claims ? <ClaimBox name={c.name} bag={bag} api={api} can={c.mine && c.body !== "dead" && v.world.status !== "done"} onClose={() => setClaims(false)} /> : null}
     </>
-  );
-}
-
-/** 총 · 탄환의 설명(W8-① · 확정 2026-12-25 시안) */
-function Arms({ i }: { i: BagItem }) {
-  const rows: [string, string][] = i.gun
-    ? [[FT.bag.fits, FT.bag.fitsNow(i.gun.ammo.join(" · "), i.gun.have)], [FT.bag.hit, FT.bag.hitNote(dmgText(i.gun.hit))]]
-    : [[FT.bag.dmg, dmgRange(i.ammo!.dmg)], [FT.bag.guns, i.ammo!.guns.join(" · ") || FT.bag.none]];
-  return (
-    <dl className={bagCss.arms} data-testid="arms">
-      {rows.map(([k, x]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{x}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Picked({ v, c, room, api, now, i, onClose, onGive }: P & { i: BagItem; onClose: () => void; onGive: (mode: GiveMode) => void }) {
-  const [ask, setAsk] = useState<"" | "drop" | "who">("");
-  const [n, setN] = useState(1);
-  const todo = doingOf(v, room, c, i);
-  const at = room?.id ?? "";
-  const eq = v.rules.eq.find((e) => e.id === i.slot);
-  const worn = api.bag?.worn.filter((x) => x.slot === i.slot) ?? [];
-  const old = eq && worn.length >= eq.c ? worn.find((x) => x.at === 0) : undefined;
-  const here = (room?.chars ?? []).flatMap((id) => v.chars.filter((x) => x.id === id && !x.gone && (i.mut ? x.body === "mutated" : (x.body === "dead") === !!i.back)));
-  const spend = (to: string | null) => {
-    setAsk("");
-    void api.run(() => w_item_use(at, c.id, i.id, to));
-  };
-  const go = () => {
-    if (todo.kind === "wear") void api.run(() => w_item_equip(at, c.id, i.id, null));
-    else if (i.aim) setAsk("who");
-    else spend(null);
-  };
-  const free = freeCount(i);
-  const cnt = Math.min(n, free);
-  // 주기 · 교환은 쓰기와 같은 자리(그 방에 든 살아 있는 내 캐릭터)에서 · 주고받을 수 없는 물건이면 버튼 대신 까닭만
-  const canMove = canAct(v, room, c);
-  const mine = api.bag?.trades.filter((t) => t.row === i.id) ?? [];
-  return (
-    <section className={bagCss.pick} data-k="pick" role="region" aria-label={BT.picked} data-testid="picked">
-      {/* 이름 오른쪽에 [✕]를 묶어 두고, 분류 · 희귀도 · 개수는 이름 아래 줄로(이름이 길어도 [✕]가 안 밀려요 — 고침 2026-12-18) */}
-      <header>
-        <b>{i.n}</b>
-        <button type="button" className={styles.ib} aria-label={BT.close} onClick={onClose}>
-          ✕
-        </button>
-        <span className={bagCss.tags}>
-          {[i.cat, i.rar.n, i.m === "equip" ? leftText(i, now) : BT.count(i.c)].filter(Boolean).map((t) => (
-            <span key={t} className={styles.chip}>
-              {t}
-            </span>
-          ))}
-        </span>
-      </header>
-      {i.pic ? <FitPic file={i.pic} max={200} alt={i.n} /> : null}
-      {i.d ? <p>{i.d}</p> : null}
-      {i.gun || i.ammo ? <Arms i={i} /> : null}
-      {ask === "who" ? (
-        <div className={bagCss.ask}>
-          <p>{i.back ? (here.length ? AT.revive.whom : FT.act.noDown) : i.mut ? (here.length ? BDT.whom : BDT.noMut) : BT.who}</p>
-          <div className={styles.people} data-k="seg">
-            {here.map((x) => (
-              <button key={x.id} type="button" disabled={api.busy} onClick={() => spend(x.id)}>
-                {x.id === c.id ? BT.whoMe(x.name) : x.name}
-              </button>
-            ))}
-          </div>
-          <Button data-k="btn" onClick={() => setAsk("")}>
-            {BT.cancel}
-          </Button>
-        </div>
-      ) : ask === "drop" ? (
-        <div className={bagCss.ask}>
-          <p>{BT.dropAsk(i.n)}</p>
-          {free > 1 ? (
-            <div className={bagCss.step}>
-              <Button data-k="btn" aria-label={BT.less} disabled={cnt <= 1} onClick={() => setN(cnt - 1)}>
-                −
-              </Button>
-              <b>{BT.count(cnt)}</b>
-              <Button data-k="btn" aria-label={BT.more} disabled={cnt >= free} onClick={() => setN(cnt + 1)}>
-                +
-              </Button>
-            </div>
-          ) : null}
-          <div className={bagCss.acts}>
-            <Button
-              data-k="btn"
-              disabled={api.busy}
-              data-testid="drop-go"
-              onClick={() => {
-                setAsk("");
-                void api.run(() => w_item_drop(at, c.id, i.id, cnt), BT.dropped(i.n, cnt));
-              }}
-            >
-              {BT.drop}
-            </Button>
-            <Button data-k="btn" onClick={() => setAsk("")}>
-              {BT.cancel}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {todo.kind ? (
-            <Button data-k="btn pri" className={bagCss.main} tone="solid" disabled={api.busy || todo.why !== null || spendCount(i) < 1} onClick={go} data-testid="item-go">
-              {todo.kind === "use" ? BT.use : old ? BT.swap(old.n) : i.m === "gun" ? FT.bag.wear : BT.wear}
-            </Button>
-          ) : null}
-          {(canMove && i.give) || todo.drop ? (
-            <div className={bagCss.acts}>
-              {canMove && i.give ? (
-                <>
-                  <Button data-k="btn" disabled={api.busy || free < 1} onClick={() => onGive("give")} data-testid="item-give">
-                    {TT.give}
-                  </Button>
-                  <Button data-k="btn" disabled={api.busy || free < 1} onClick={() => onGive("trade")} data-testid="item-trade">
-                    {TT.trade}
-                  </Button>
-                </>
-              ) : null}
-              {todo.drop ? (
-                <Button data-k="btn" disabled={api.busy || free < 1} onClick={() => setAsk("drop")} data-testid="item-drop">
-                  {BT.drop}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      )}
-      {todo.why ? <p className={bagCss.hint}>{todo.why}</p> : null}
-      {c.mine && !i.give ? <p className={bagCss.hint}>{TT.noGive}</p> : null}
-      {i.quest ? <p className={bagCss.hint} data-testid="quest-lock">{QT.bag.lock(i.quest, i.questBy)}</p> : null}
-      {i.held ? (
-        <div className={bagCss.held} data-testid="held">
-          <p className={bagCss.hint}>{TT.heldNote(i.held, mine.reduce((n, t) => n + t.c, 0))}</p>
-          {c.mine
-            ? mine.map((t) => (
-                <Button key={t.id} data-k="btn" disabled={api.busy} onClick={() => void api.run(() => w_trade_answer(t.line, "cancel", null), TT.canceled)} data-testid="held-cancel">
-                  {TT.heldCancel(t.to)}
-                </Button>
-              ))
-            : null}
-        </div>
-      ) : null}
-    </section>
   );
 }

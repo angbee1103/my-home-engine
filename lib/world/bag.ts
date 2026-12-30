@@ -1,6 +1,6 @@
 /** 한 벌(Sheet)을 화면으로 나가는 모양으로(W3-①) — 겉(모두) · 안(주인과 GM 쪽). 여기에 없는 칸은 어디로도 안 나가요 */
 import { actsView, type ActKind } from "./engine/acts";
-import { effectsOf, fullLeft, needsTarget, aimAt, usedSlots } from "./engine/bag";
+import { aimsOf, effectsOf, flagItem, fullLeft, needsTarget, aimAt, usedSlots } from "./engine/bag";
 import { AIL_FX, ailsOf, curesNow } from "./engine/ail";
 import { MAD_FX, MUT_FX, REACH_FX, madsOf, mutName } from "./engine/body";
 import { alivePet, gaugeFaces, isLow, petName } from "./engine/lively";
@@ -95,7 +95,7 @@ function itemView(b: BagRow, kit: Kit, lists: Lists, held: number, s: Sheet): Ba
   const q = b.slot === null ? Math.max(0, b.n - held - moveFree(s, b.id, kit)) : 0;
   return {
     id: b.id, item: it.id, n: it.n, c: b.n, cat: cat?.n ?? "", m: cat?.m ?? "mat", rar: { n: rar?.n ?? "", c: rar?.c ?? "gray" }, pic: it.pic, ...(it.pic_fit ? { fit: it.pic_fit } : {}), d: it.d, when: it.when,
-    aim: needsTarget(it, b.grade) && effectsOf(it, b.grade).length > 0, ...(aimAt(effectsOf(it, b.grade)) === "down" ? { back: true as const } : aimAt(effectsOf(it, b.grade)) === "mut" ? { mut: true as const } : {}), slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
+    aim: needsTarget(it, b.grade), ...(aimsOf(effectsOf(it, b.grade)) > 1 ? { aims: aimsOf(effectsOf(it, b.grade)) } : {}), ...(flagItem(it, b.grade) ? { one: true as const } : {}), ...(aimAt(effectsOf(it, b.grade)) === "down" ? { back: true as const } : aimAt(effectsOf(it, b.grade)) === "mut" ? { mut: true as const } : {}), slot: b.slot ?? (it.gun ? GUN_SLOT : it.slot), at: b.at, unit: it.unit, left: b.left, until: b.until === null ? null : new Date(b.until).toISOString(), full: fullLeft(it), grade: b.grade,
     held, give: it.give, ...(q > 0 ? { quest: q, questBy: lockedBy(s, b.item, kit) } : { quest: 0, questBy: [] }),
     ...(it.gun ? { gun: { ammo: it.gun.am.flatMap((x) => kit.item(x)?.n ?? []), have: ammoOf(s, it, kit).reduce((n, x) => n + x.c, 0), hit: it.gun.hit } } : {}),
     ...(it.ammo ? { ammo: { dmg: it.ammo.dmg, guns: (kit.guns ?? []).filter((g) => g.gun!.am.includes(it.id) && !kit.hides?.(g.id)).map((g) => g.n) } } : {}),
@@ -112,6 +112,8 @@ function curesOf(s: Sheet, kit: Kit): Pick<CharBag, "cures"> {
   }
   return Object.keys(out).length ? { cures: out } : {};
 }
+/** 그 번호들의 분류 이름 — 세계 설정의 차례 · 든 것이 있는 분류만(없는 분류의 이름은 안 보내요) */
+export const catsIn = (lists: Lists, ids: readonly string[]): string[] => lists.cats.filter((c) => ids.includes(c.id)).map((c) => c.n);
 /** 캐릭터의 안 — 주인 · GM 쪽에게만(부르는 쪽이 먼저 봐요). trades = 이 캐릭터가 걸어 둔 교환(서버가 교환 표에서 읽어 줘요) */
 export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: boolean, trades: readonly MyTrade[] = [], actOn: (k: ActKind) => boolean = () => false): CharBag {
   const view = (rows: BagRow[]) => rows.flatMap((b) => itemView(b, kit, lists, s.held[b.id] ?? 0, s) ?? []);
@@ -132,6 +134,7 @@ export function bagOf(s: Sheet, kit: Kit, lists: Lists, rules: CharRules, mine: 
     char: s.id, mine,
     money: s.money, ...(s.dareC ? { dare: s.dareC } : {}), coin: lists.coin, used: usedSlots(s), max: rules.bag,
     bag: view(s.bag.filter((b) => b.slot === null).sort((a, b) => a.ord - b.ord)),
+    cats: catsIn(lists, s.bag.flatMap((b) => (b.slot === null ? (kit.item(b.item)?.cat ?? []) : []))),
     worn: view(s.bag.filter((b) => b.slot !== null)),
     claims, trades: [...trades],
     ...curesOf(s, kit),

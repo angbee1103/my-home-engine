@@ -67,8 +67,8 @@ export function targetsOf(ctx: EffectCtx, k: EffectKey, when: ItemWhen = "any"):
   if (ctx === "place") return ["room"];
   if (ctx === "skill") return skillTargets(k);
   const can = skillTargets(k).filter((t) => t !== "me" || k !== "revive");
-  // 고른 여러 명은 아이템을 여러 개 쓰는 길과 같이(W9-②-다) · 적은 "전투 중에만" 쓰는 아이템에만
-  if (ctx === "item") return can.filter((t) => t !== "picks" && (when === "bat" || !["foe1", "foeN", "foes"].includes(t)));
+  // 적은 "전투 중에만" 쓰는 아이템에만
+  if (ctx === "item") return can.filter((t) => when === "bat" || !["foe1", "foeN", "foes"].includes(t));
   if (ctx === "pet") return can.filter((t) => t !== "picks" && t !== "pick");
   return can.filter((t) => t === "me");
 }

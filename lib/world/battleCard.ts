@@ -12,7 +12,7 @@ import { fitPut, type Shot } from "./fit";
 export type BattleAct =
   | { t: "hit"; foe: string | null }
   | { t: "gun"; foe: string | null; ammo: string | null }
-  | { t: "item"; row: string; to: string | null; foes?: string[] }
+  | { t: "item"; row: string; to: string | null; /** 고른 여러 명(W9-②-다) */ tos?: string[]; foes?: string[] }
   | { t: "skill"; id: string; to: string[]; foes: string[] }
   | { t: "coop"; id: string; with: string[]; to: string[]; foes: string[] }
   | { t: "heal"; k: BarKey; to: string; lv: number }
@@ -41,7 +41,7 @@ export type BattleMine = {
   id: string; n: string; act: BattleAct | null; out: "fled" | "dead" | "gone" | null; weapon: string; atk: string; crit: string;
   gun: { n: string; hit: Amt; ammo: { id: string; n: string; c: number; dmg: Amt }[] } | null;
   /** aim = 누구에게 쓸지 고름 · back = 사망한 사람을 고름(부활) · foes = 고를 적의 수(0 = 안 고름) */
-  items: { row: string; n: string; c: number; aim: boolean; back?: boolean; /** 변이한 사람을 고름(변이 풀기 — W8-②-나) */ mut?: true; foes?: number }[] | null;
+  items: { row: string; n: string; c: number; aim: boolean; /** 고른 여러 명 — 몇 명까지(W9-②-다) */ aims?: number; back?: boolean; /** 변이한 사람을 고름(변이 풀기 — W8-②-나) */ mut?: true; foes?: number }[] | null;
   /** 스킬(W8-①-나) — aims = 고를 사람 수 · back = 사망한 사람을 고름 · foes = 고를 적의 수 · why = 지금 못 쓰는 까닭 · 글(효과 · 횟수 · 비용)은 문이 채워요 */
   skills: BattleSkill[];
   heals: { k: BarKey; n: string; statN: string; sv: number; dice: string[]; /** "페어만"이면 지금 고를 수 있는 사람(없으면 빈 목록 — W8-③-가) */ to?: string[] }[];
@@ -101,8 +101,8 @@ export function readBattleAct(raw: unknown): BattleAct | null {
     }
     case "item": {
       const [row, to] = [ref(o.row), ref(o.to)];
-      const foes = refs(o.foes);
-      return row && to !== undefined && foes ? { t: "item", row, to, ...(foes.length ? { foes } : {}) } : null;
+      const [tos, foes] = [refs(o.tos), refs(o.foes)];
+      return row && to !== undefined && tos && foes ? { t: "item", row, to, ...(tos.length ? { tos } : {}), ...(foes.length ? { foes } : {}) } : null;
     }
     case "skill": {
       const [id, to, foes] = [ref(o.id), refs(o.to), refs(o.foes)];

@@ -89,6 +89,8 @@ export const TT = {
   claimNote: "가방이 가득 차 보관 중인 물건. 가방에 자리가 나면 받기 가능. 기한 없음.",
   claimTake: "받기",
   claimDrop: "버리기",
+  claimOn: "선택됨",
+  claimOff: "선택",
   claimDropAsk: (item: string, n: number) => `${things(item, n)} 버리기 — 버린 것은 되돌릴 수 없음.`,
   claimTaken: (item: string, n: number) => `${things(item, n)} 획득`,
   claimDropped: "버림",
