@@ -278,6 +278,7 @@ export async function replaceWorlds(tx: Tx, plan: WorldRows, ids: Set<string>, p
   for (const t of ROOM_TABLES) await put(t, plan[t], "none");
   for (const t of AFTER_ROOMS) await put(t, plan[t], "none");
   await tx`delete from app.w_recent_edits`; // 되돌린 세계의 모습과 안 맞는 줄이라 비워요(백업에도 안 담겨요 — W9-①)
+  await tx`delete from app.w_import_undo`; // 표 붙여넣기의 되돌리기 묶음도(W9-②-다)
   await tx`delete from app.w_gm_log`;
   await put("w_gm_log", plan.w_gm_log, "none");
   // 블록 엔진(W4-①) — 진입 · 플래그 · 횟수 · GM 덧칸도 백업의 모습으로. 도는 흐름 · 제한시간은 비워요(백업에 없어요 — 기다리던 카드는 "끝난 진행" · W4-③)

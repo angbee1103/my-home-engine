@@ -55,6 +55,7 @@ async function gmSeatsOff({ tx, now: at }: LeaveCtx, memberId: string, how: "sel
       await tx`update app.w_worlds set gm_id = null, status = case status when 'live' then 'rest' else status end, updated_at = ${at}::timestamptz where id = ${id}`;
       if (!r.deleted_at) await writeAudit(tx, at, null, "world.nogm", { kind: "world", label: r.name as string });
     }
+    await tx`delete from app.w_import_undo where world_id = ${id} and member_id = ${memberId}`; // 옛 값이 든 되돌리기 묶음(W9-②-다)
     await tx`update app.w_world_private set gm_offer_to = null, gm_offer_at = null where world_id = ${id}`;
     await cut(tx, { world: id });
   }

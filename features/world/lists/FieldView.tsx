@@ -2,6 +2,7 @@
 /** 목록 항목의 칸 하나를 그려요 — 칸의 종류는 lib/world/lists/spec.ts, 목록마다의 칸은 kinds.ts */
 import { useState } from "react";
 import type { FxPick } from "@/lib/world/engine/effDraft";
+import { fxPicks } from "@/lib/world/lists/paste";
 import { EFFECT, HAPPEN } from "@/lib/world/limits";
 import type { ListKind } from "@/lib/world/keys";
 import { at, labelOf, put, type Field, type ListCtx, type Raw } from "@/lib/world/lists/spec";
@@ -26,8 +27,7 @@ type Props = { f: Field; d: Raw; c: ListCtx; id: string; kind: ListKind; fresh: 
 
 /** 창이 고르는 목록들 — 숨긴 것은 새로 안 고르게 뺌 */
 export function fxPickOf(c: ListCtx, make?: Make): FxPick {
-  const of = (k: ListKind) => [...c.names[k]].filter(([, x]) => !x.hidden).map(([id, x]) => ({ id, n: x.n }));
-  return { rules: c.rules, w: c.fx, of: { ail: of("ailment"), gauge: c.sys.gauge ? of("gauge") : [], recipe: c.sys.craft ? of("recipe") : [], pet: c.sys.pet ? of("pet") : [], mpc: of("mpc"), flag: c.flags, place: c.places }, tz: c.tz,
+  return { ...fxPicks(c),
     ...(make ? { make: { ...(c.sys.ailment ? { ail: (n: string) => make("ailment", n) } : {}), ...(c.sys.gauge ? { gauge: (n: string) => make("gauge", n) } : {}), ...(c.sys.craft ? { recipe: (n: string) => make("recipe", n) } : {}), ...(c.sys.pet ? { pet: (n: string) => make("pet", n) } : {}), mpc: (n: string) => make("mpc", n) } } : {}),
   };
 }

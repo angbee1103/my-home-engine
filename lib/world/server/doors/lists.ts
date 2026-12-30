@@ -13,16 +13,14 @@ import type { ListBase, ListCtx } from "../../lists/spec";
 import { sumOf, titleOf } from "../../lists/sum";
 import { CFG_KEYS, LIST_FLT, type CfgKey, type ListAsk, type ListCfg, type ListFlt, type ListOpen, type ListProblem, type ListPut, type ListRows, type ListSaved, type ListUses } from "../../lists/types";
 import { ROW_KEYS, rowAt, rowRef, type RowRef } from "../../lists/uses";
-import { readPet } from "../../pets";
 import { LK } from "../../textKinds";
 import { LT } from "../../textList";
 import { dropCharPics, fileOf } from "../charPics";
 import { done, isFail, lockWorld, onceDoor, peekWorld, refuse, type Raw } from "../common";
-import { replanPets, restartClock } from "../lively";
 import { busyOf, cfgRefs, loadListBase, openOf, refsOf, usesOf } from "../lists";
-import { noteSkill } from "../note";
+import { undoFaceOf } from "../paste";
+import { afterLists } from "../listsAfter";
 import { attachMatPic, dropSpareMatPics } from "../pics";
-import { noteEdit } from "../recent";
 
 /**
  * 목록 관리(W9-② · 시안 11-3 · D6b 5-5 · 13장) — **다섯 문 모두 그 세계의 GM · 공동 GM만**(Y191). 참여자에게는 목록이 통째로 "없는 것처럼"이에요.
@@ -35,7 +33,7 @@ import { noteEdit } from "../recent";
 const obj = (x: unknown): Raw => (x && typeof x === "object" && !Array.isArray(x) ? (x as Raw) : {});
 const TMP = /^tmp-[a-z0-9]{4,24}$/;
 
-async function gmPeek(ctx: DoorCtx, id: unknown) {
+export async function gmPeek(ctx: DoorCtx, id: unknown) {
   const w = await peekWorld(ctx, id);
   if (isFail(w)) return w;
   return !gmSide(w.t.seat) || worldCan(ctx.viewer, "world.config", w.t).result !== "ok" ? FORBIDDEN : w;
@@ -50,7 +48,9 @@ export const w_list_base = defineDoor<{ id: unknown }, ListBase>({
   input: (args) => ({ ok: true, value: { id: args[0] } }),
   run: async (ctx, { id }) => {
     const w = await gmPeek(ctx, id);
-    return isFail(w) ? w : done(await loadListBase(ctx.tx, w.id));
+    if (isFail(w)) return w;
+    const undo = await undoFaceOf(ctx, w.id);
+    return done({ ...(await loadListBase(ctx.tx, w.id)), ...(undo ? { undo } : {}) });
   },
 });
 
@@ -271,16 +271,11 @@ export const w_list_save = defineDoor<In, ListSaved>({
       await dropSpareMatPics(ctx, w.id, items.filter((x) => x.kind !== "skill").map((x) => x.id), good.flatMap((x) => (x.kind === "skill" ? [] : picsOf(x.d).map((f) => f.file))));
       const owners = new Set([...good.flatMap((x) => (x.owner ? [x.owner] : [])), ...dels.flatMap((x) => (x.kind === "skill" ? [had.get(x.id)!.owner_char as string] : []))]);
       for (const o of owners) {
-        const [ch] = (await tx`select owner_id, pic from app.w_characters where id = ${o}`) as unknown as Raw[];
-        if (dels.some((x) => had.get(x.id)!.owner_char === o)) await dropCharPics(ctx, [o], fileOf(ch?.pic));
-        if (ch?.owner_id) await noteSkill(ctx, w, ch.owner_id as string, o);
+        if (!dels.some((x) => had.get(x.id)!.owner_char === o)) continue;
+        const [ch] = (await tx`select pic from app.w_characters where id = ${o}`) as unknown as Raw[];
+        await dropCharPics(ctx, [o], fileOf(ch?.pic));
       }
-      // 줄어드는 때가 바뀌었거나 다시 보이는 게이지는 지금부터 세요 — 그동안 밀린 몫이 한꺼번에 깎이지 않게(D11-W7-4 12-9)
-      const clock = good.some((x) => x.kind === "gauge" && x.rev && ((had.get(x.id)!.hidden === true && !x.hidden) || obj(had.get(x.id)!.data).when !== x.d.when || obj(had.get(x.id)!.data).hours !== x.d.hours));
-      if (clock) await restartClock(tx, [w.id], now);
-      const pets = good.filter((x) => x.kind === "pet" && x.rev && (["hunger", "hp"] as const).some((k) => !sameValue(obj(had.get(x.id)!.data)[k], x.d[k]))).map((x) => readPet(x.id, x.n, x.d, x.hidden));
-      if (pets.length) await replanPets(tx, w.id, pets, now);
-      await noteEdit(tx, w.id, v.id!, "list", [...items.map((x) => `${x.kind}:${x.del ? String(had.get(x.id)?.name ?? "") : (good.find((g) => g.id === x.id)?.n ?? x.n)}`), ...Object.keys(input.cfg).map((k) => `cfg:${k}`)].slice(0, V.note), now);
+      await afterLists(ctx, w, good.map((x) => ({ ...x, was: had.get(x.id) })), owners, [...items.map((x) => `${x.kind}:${x.del ? String(had.get(x.id)?.name ?? "") : (good.find((g) => g.id === x.id)?.n ?? x.n)}`), ...Object.keys(input.cfg).map((k) => `cfg:${k}`)]);
       return done({ saved: true as const, ids: Object.fromEntries(ids) });
     }),
 });

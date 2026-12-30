@@ -4,6 +4,8 @@
  * 세계형 화면이 부르는 문(브라우저 쪽) — 코어의 자료의 문(lib/data/index.ts)과 같은 길(POST /api/door/…)이고, 세계 문만 따로 모아 둬요(떼어 낼 수 있게).
  * 쓰는 문은 부를 때마다 **요청 번호표**를 새로 만들어 맨 뒤에 붙여요 — 끊겨서 같은 요청이 두 번 닿아도 서버가 한 번만 해요(lib/world/server/once.ts).
  */
+import type { PasteAsk, PasteLook } from "./lists/pasteRun";
+import type { PA } from "./textPaste";
 import type { SparAskIn } from "./spars";
 import type { PairAct } from "./pairs";
 import type { ListBase } from "./lists/spec";
@@ -64,6 +66,10 @@ export const w_list_rows = remote<(world: string, ask: ListAsk) => Promise<Resul
 export const w_list_open = remote<(world: string, item: string) => Promise<Result<ListOpen | null>>>("w_list_open");
 export const w_list_uses = remote<(world: string, item: string) => Promise<Result<ListUses>>>("w_list_uses");
 export const w_list_save = write<[string, ListSave], ListSaved>("w_list_save");
+/** 표 붙여넣기(W9-②-다) — 확인 · 넣기 · 방금 넣은 것 되돌리기 */
+export const w_paste_look = remote<(world: string, ask: PasteAsk) => Promise<Result<PasteLook>>>("w_paste_look");
+export const w_paste_put = write<[string, PasteAsk], { saved: true; n: number; until: string } | { saved: false; look: PasteLook }>("w_paste_put");
+export const w_paste_undo = write<[string], { n: number; kept: { n: string; why: keyof typeof PA.undo.why }[]; keptN: number } | null>("w_paste_undo");
 export const w_status = write<[string, WorldStatus, WorldStatus], { status: WorldStatus }>("w_status");
 export const w_delete = write<[string, string], { done: true }>("w_delete");
 export const w_gm_offer = write<[string, string | null], { done: true }>("w_gm_offer");

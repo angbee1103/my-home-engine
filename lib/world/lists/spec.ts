@@ -32,6 +32,8 @@ export type ListBase = {
   tz: string[];
   /** 스킬의 주인이 될 수 있는 캐릭터 */
   chars: { id: string; n: string }[];
+  /** 내가 방금 붙여넣은 것 — 아직 되돌릴 수 있을 때만(W9-②-다) */
+  undo?: { kind: ListKind; /** 표의 이름 */ l: string; n: number; until: string };
 };
 export type ListCtx = Omit<ListBase, "names"> & {
   names: Record<ListKind, ReadonlyMap<string, { n: string; draft: boolean; hidden: boolean; cat: string; byG?: boolean }>>;

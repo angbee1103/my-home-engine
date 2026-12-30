@@ -91,6 +91,9 @@ export async function stepExpired(d: StepDeps): Promise<Record<string, number>> 
     delete from app.post_passes where (key_hash, post_id) in (select key_hash, post_id from app.post_passes where until < ${now}::timestamptz limit ${n}) returning post_id`);
   // 로그 가져오기를 하다 만 자리(끝나는 때가 지남 — 나눠 보낸 줄도 같이)
   out.log_imports = count(await d.db`delete from app.log_imports where key_hash in (select key_hash from app.log_imports where expires_at < ${now}::timestamptz limit ${n}) returning key_hash`);
+  // 세계형: 되돌릴 수 있는 때가 지난 붙여넣기 묶음(옛 값이 들어 있어서 오래 안 둬요 — W9-②-다)
+  out.w_import_undo = count(await d.db`
+    delete from app.w_import_undo where (world_id, member_id) in (select world_id, member_id from app.w_import_undo where until_at < ${now}::timestamptz limit ${n}) returning world_id`);
   // 세계형: 오래된 요청 번호표(REQ_TICKET.keepHours — 같은 요청이 다시 올 일이 없을 만큼 지난 것)
   out.w_requests = await d.db.begin((tx) => pruneRequests(tx, now));
   return out;

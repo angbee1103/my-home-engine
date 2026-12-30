@@ -18,6 +18,11 @@ export const SERVER_READS: { door: string; why: string; since: string }[] = [
     since: "W9-2",
   },
   {
+    door: "w_paste_look",
+    why: "붙여넣은 표의 확인은 w_list_base와 같은 바탕(장소 이름까지)과 목록의 내용을 봐요. 돌려주는 것은 줄마다 무엇이 되는지뿐 · GM · 공동 GM만(Y196)",
+    since: "W9-2c",
+  },
+  {
     door: "w_list_uses",
     why: "그 항목을 가졌거나 진행하는 캐릭터 수를 세려면 가방 · 상태 표(안쪽 읽기 역할에도 안 엶 — P19)를 봐야 해요. 겉은 이름과 수뿐 · GM · 공동 GM만(Y191)",
     since: "W9-2",

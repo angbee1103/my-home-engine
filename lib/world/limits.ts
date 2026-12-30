@@ -152,6 +152,10 @@ export const TRADE = { want: 40, wait: 5, count: { min: 1, max: 999 } } as const
 export const LIST_MAX = { big: 2000, small: 1000 } as const;
 /** 목록 관리 화면(W9-② · 09-3) — pc · mobile = 한 쪽의 줄 · perMax = 문이 내주는 끝 · save = 한 번에 저장하는 항목 · pick = 고르는 칸이 보여 주는 이름 · load = 한 번에 여는 항목 · note = 최근 고친 것에 적는 이름 수 · uses = 보여 주는 쓰는 곳 · q = 찾는 글자 수 · wait = 적기를 멈추고 찾기까지(ms) */
 export const LIST_VIEW = { pc: 8, mobile: 6, perMax: 20, /** 고치는 칸 속 줄의 한 쪽 */ rows: 10, save: 200, pick: 8, load: 50, note: 30, uses: 100, q: 40, wait: 300 } as const;
+/** 표 붙여넣기(W9-②-다 · D11-W9-2 3-4) — rows = 한 번에 넣는 줄 · cols = 한 줄의 칸 · cell = 한 칸의 글자 수(칸마다의 끝은 그 칸이) · pc · mobile = 미리보기 한 쪽의 줄 · wait = 다시 확인하기까지(ms) */
+export const PASTE = { rows: 2000, cols: 60, cell: 4000, pc: 5, mobile: 3, wait: 400 } as const;
+/** 가져오기 되돌리기(D1 `IMPORT_UNDO` · D6b 13장) — 넣은 뒤 이만큼 안에만(ms). 다른 것을 넣으면 먼저 것은 사라져요 */
+export const IMPORT_UNDO = 30 * 60_000;
 /**
  * 아이템 한 개의 칸(시안 11-3 › 아이템)
  * - left = 처음 남은 횟수 · stack = 한 칸에 겹치기 · price = 가격 · effects = 효과 줄 수 · cats · rars = 분류 · 희귀도의 수 · weight = 뽑기 가중치 · coin = 화폐 이름

@@ -163,6 +163,7 @@ export async function setCoGm(tx: Tx, worldId: string, memberId: string, on: boo
     return;
   }
   const off = await tx`update app.w_world_people set co_gm = false, co_at = null where world_id = ${worldId} and member_id = ${memberId} and co_gm returning 1`;
+  if (off.length) await tx`delete from app.w_import_undo where world_id = ${worldId} and member_id = ${memberId}`;
   if (off.length) await cut(tx, { world: worldId }); // 내려온 사람이 GM 쪽의 글을 더 못 듣게(Y26)
   await tx`delete from app.w_world_people where world_id = ${worldId} and member_id = ${memberId} and part = 'none' and not co_gm`;
 }
