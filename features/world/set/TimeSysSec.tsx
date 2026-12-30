@@ -14,15 +14,12 @@ import { MT } from "@/lib/world/textMpc";
 import { FT, SYS_GROUPS, SYS_NAME } from "@/lib/world/textFlow";
 import type { SysKey } from "@/lib/world/keys";
 import type { WorldDetail } from "@/lib/world/types";
-import { useDoor } from "@/lib/data/useDoor";
-import { w_places } from "@/lib/world/data";
-import { PLACE_KIND_NAME, PLT } from "@/lib/world/textPlace";
-import { PIN_KIND_0, PIN_SHAPES, PLACE_KINDS, mapFieldsOf } from "@/lib/world/engine/places";
-import { Button } from "@/components/common/Button";
-import { Guide } from "../Guide";
+import { ButtonLink } from "@/components/common/Button";
+import { ROUTES } from "@/lib/routes";
+import { PE } from "@/lib/world/textPlaceEdit";
 import { CountField } from "../Field";
 import styles from "../world.module.css";
-import { PicField, Segs } from "./parts";
+import { Segs } from "./parts";
 import set from "./set.module.css";
 import type { WorldDraft } from "./useWorldDraft";
 
@@ -83,79 +80,15 @@ export function SysOnSub({ dr, d }: P) {
   );
 }
 
-/**
- * 세계 설정 › 시스템 › 지도(W5-① · 시안 World-Set "지도 · 공통"의 두 칸 · D11-W5-1 2장 ①) — 연결된 곳만 갈 수 있음 · 처음 장소.
- * 지도 그림 · 핀 색 · 모양은 5단계 ③ · 장소 만들기는 9단계(장소 · 지도 편집). 처음 장소는 이 세계의 장소만(서버도 봐요).
- */
-export function MapSub({ dr, d }: P) {
-  const { now: f, set: put, errors } = dr;
-  const T = PLT.set;
-  const q = useDoor("w_places", [d.id, null], () => w_places(d.id, null), true, true);
-  const list = q.data?.ok && q.data.data.on ? q.data.data.open : [];
+/** 세계 설정 › 시스템 › 지도 — 정할 것은 장소 · 지도 화면의 〈지도 · 공통〉으로 옮겼어요(W9-③ · 확정 2026-12-31). 여기서는 여는 버튼만 · 켜고 끄기는 시스템 › 켜기 */
+export function MapSub({ boardId, d }: { boardId: string; d: WorldDetail }) {
   return (
     <>
-      <Toggle on={f.map.linkOnly} label={T.linkTgl} sub={T.linkSub} onChange={(linkOnly) => put({ map: { ...f.map, linkOnly } })} testId="set-map-link" />
-      <Toggle on={f.map.nearOnly} label={T.nearTgl} sub={T.nearSub} onChange={(nearOnly) => put({ map: { ...f.map, nearOnly } })} testId="set-map-near" />
-      <p className={set.lab}>{T.start}</p>
-      {list.length ? (
-        <select className={styles.input} value={f.map.start} onChange={(e) => put({ map: { ...f.map, start: e.target.value } })} aria-label={T.start} data-testid="set-map-start">
-          <option value="">{T.startFirst}</option>
-          {list.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <p className={styles.small}>{T.none}</p>
-      )}
-      <p className={styles.small}>{T.startSub}</p>
-      {errors.map ? <p className={styles.err}>{T.err}</p> : null}
-      <PicField
-        label={T.picLab}
-        hint={T.picHint}
-        value={f.map.pic ?? null}
-        slots={[{ key: "map", label: T.picLab, ratio: null }]}
-        crops={{}}
-        onPick={(img) => ("file" in img ? put({ map: { ...f.map, pic: { file: img.file } } }) : undefined)}
-        onDrop={() => put({ map: { ...f.map, pic: null } })}
-        testId="set-map-pic"
-      />
-      <PinKinds dr={dr} />
-      <Guide>{T.later}</Guide>
+      <p className={styles.small}>{PE.cfgT.moved}</p>
+      <ButtonLink href={`${ROUTES.worldPlaces(boardId, d.id)}?it=cfg`}>
+        {PE.open}
+      </ButtonLink>
     </>
-  );
-}
-
-/** 종류마다 기본 핀(시안 World-Place "지도 · 공통" pc0 · ps0 …) — 색 · 모양 · 미리보기 */
-function PinKinds({ dr }: { dr: WorldDraft }) {
-  const { now: f, set: put } = dr;
-  const T = PLT.set;
-  const pins = f.map.pins ?? mapFieldsOf(null).pins;
-  const same = PLACE_KINDS.every((k) => pins[k].c === PIN_KIND_0[k].c && pins[k].s === PIN_KIND_0[k].s);
-  const putKind = (k: (typeof PLACE_KINDS)[number], x: Partial<(typeof pins)[typeof k]>) => put({ map: { ...f.map, pins: { ...pins, [k]: { ...pins[k], ...x } } } });
-  return (
-    <div data-testid="set-map-pins">
-      <p className={set.lab}>{T.pinsHead}</p>
-      <div className={set.pinKinds}>
-        {PLACE_KINDS.map((k) => (
-          <div key={k} className={set.pinKind}>
-            <i className={set.pinDot} data-s={pins[k].s} style={{ backgroundColor: pins[k].c }} aria-hidden="true" />
-            <b>{PLACE_KIND_NAME[k]}</b>
-            <input type="color" value={pins[k].c} aria-label={T.pinColor(PLACE_KIND_NAME[k])} onChange={(e) => putKind(k, { c: e.target.value.toLowerCase() })} data-testid={`set-pin-c-${k}`} />
-            <select className={styles.input} value={pins[k].s} aria-label={T.pinShape(PLACE_KIND_NAME[k])} onChange={(e) => putKind(k, { s: e.target.value as (typeof PIN_SHAPES)[number] })} data-testid={`set-pin-s-${k}`}>
-              {PIN_SHAPES.map((x) => (
-                <option key={x} value={x}>
-                  {PLT.shapeName[x]}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </div>
-      <Guide>{T.pinsSub}</Guide>
-      {same ? null : <Button onClick={() => put({ map: { ...f.map, pins: { ...PIN_KIND_0 } } })}>{T.pinBack}</Button>}
-    </div>
   );
 }
 

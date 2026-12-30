@@ -8,12 +8,16 @@ import type { ListKind } from "@/lib/world/keys";
 import { at, labelOf, put, type Field, type ListCtx, type Raw } from "@/lib/world/lists/spec";
 import { byName, options } from "@/lib/world/lists/check";
 import { effectSay } from "@/lib/world/lists/sum";
+import { DEFAULT_CROP, type Crop } from "@/lib/media/refs";
+import { BACK_RATIO, backPic } from "@/lib/world/fit";
 import { LT } from "@/lib/world/textList";
+import { PE } from "@/lib/world/textPlaceEdit";
+import { ST } from "@/lib/world/textSet";
 import { ACT_NAME } from "@/lib/world/textTime";
 import { CountField } from "../Field";
 import { EffectList } from "../fx/EffectList";
 import { PickBox, TextNum } from "../fx/EffectLine";
-import { Segs, Step } from "../set/parts";
+import { PicField, Segs, Step } from "../set/parts";
 import { ShotField, withFit } from "../ShotField";
 import world from "../world.module.css";
 import { CondField } from "./CondField";
@@ -22,14 +26,15 @@ import { PartsField } from "./PartsField";
 import { RowsField, mkOf } from "./RowsField";
 import styles from "./lists.module.css";
 
-export type Make = (kind: ListKind, name: string, d?: Raw) => string;
-type Props = { f: Field; d: Raw; c: ListCtx; id: string; kind: ListKind; fresh: boolean; err?: string; set: (d: Raw) => void; make: Make };
+/** 그 자리에서 이름만 만드는 것 — 목록 항목 · 장소 · 플래그(W9-③) */
+export type MakeKind = ListKind | "place" | "flag";
+export type Make = (kind: MakeKind, name: string, d?: Raw) => string | Promise<string>;
+type Props = { f: Field; d: Raw; c: ListCtx; id: string; /** 목록의 종류(장소면 없음) */ kind?: ListKind; fresh: boolean; err?: string; set: (d: Raw) => void; make: Make };
 
 /** 창이 고르는 목록들 — 숨긴 것은 새로 안 고르게 뺌 */
 export function fxPickOf(c: ListCtx, make?: Make): FxPick {
-  return { ...fxPicks(c),
-    ...(make ? { make: { ...(c.sys.ailment ? { ail: (n: string) => make("ailment", n) } : {}), ...(c.sys.gauge ? { gauge: (n: string) => make("gauge", n) } : {}), ...(c.sys.craft ? { recipe: (n: string) => make("recipe", n) } : {}), ...(c.sys.pet ? { pet: (n: string) => make("pet", n) } : {}), mpc: (n: string) => make("mpc", n) } } : {}),
-  };
+  const mk = make && !c.pl ? { ...(c.sys.ailment ? { ail: "ailment" } : {}), ...(c.sys.gauge ? { gauge: "gauge" } : {}), ...(c.sys.craft ? { recipe: "recipe" } : {}), ...(c.sys.pet ? { pet: "pet" } : {}), mpc: "mpc", place: "place" } as const : make ? ({ place: "place", flag: "flag" } as const) : null;
+  return { ...fxPicks(c), ...(mk && make ? { make: Object.fromEntries(Object.entries(mk).map(([k, kind]) => [k, (n: string) => make(kind as MakeKind, n)])) } : {}) };
 }
 const unit = (u: string | undefined, c: ListCtx) => (u === "coin" ? c.lists.coin : (u ?? ""));
 
@@ -80,7 +85,7 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
           return (
             <div>
               <p className={styles.lab}>{l}</p>
-              <NamePick label={l} value={String(v ?? "")} options={list} onPick={to} clear={!f.need} none={f.none} bad={!!err} mk={mkOf(f.src, c, make)} testId={tid} />
+              <NamePick label={l} value={String(v ?? "")} options={list} onPick={to} clear={!f.need} none={f.none} bad={!!err} mk={mkOf(f.src, c, make, d)} testId={tid} />
             </div>
           );
         const now = String(v ?? "");
@@ -102,8 +107,8 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
       case "ids": {
         const list = options(f.src, c);
         const on = Array.isArray(v) ? (v as string[]) : [];
-        // 탄환 분류가 없는 세계 · 장소가 없는 세계에는 고를 것이 없어요
-        const can = f.src === "ammo" ? c.lists.cats.some((x) => x.m === "ammo") : list.length > 0;
+        // 탄환 분류가 없는 세계에는 고를 것이 없어요(장소는 없어도 그 자리에서 만들 수 있어요 — W9-③)
+        const can = f.src === "ammo" ? c.lists.cats.some((x) => x.m === "ammo") : list.length > 0 || f.src === "places" || f.src === "places+" || f.src === "camps";
         const left = list.filter((o) => !on.includes(o.id));
         return (
           <div data-testid={tid}>
@@ -129,6 +134,35 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
         return <AmtField label={l} hint={f.hint} v={v} set={to} testId={tid} />;
       case "pic":
         return <ShotField label={l} empty={LT.noPic} hint={f.hint} file={typeof v === "string" ? v : null} fit={d[`${f.k}_fit`]} frame={f.frame} set={(file, fit) => set(withFit(d, f.k, file, fit))} testId={tid} />;
+      case "back":
+        return f.plain ? (
+          <PicField label={l} empty={PE.noPic} hint={f.hint ?? ""} value={typeof v === "string" ? { file: v } : null} slots={[{ key: "pic", label: l, ratio: null }]} crops={{}} onPick={(img) => "file" in img && to(img.file)} onDrop={() => to(null)} testId={tid} />
+        ) : (
+          <BackField label={l} hint={f.hint} file={v} at={d[`${f.k}_at`]} set={(file, fit) => set({ ...d, [f.k]: file, [`${f.k}_at`]: fit })} testId={tid} />
+        );
+      case "backs": {
+        const [files, fits] = [(v ?? {}) as Raw, (d[`${f.k}_at`] ?? {}) as Raw];
+        return (
+          <div className={styles.backs}>
+            <p className={styles.lab}>{l}</p>
+            {c.tz.map((n, i) => (
+              <BackField key={i} label={n} file={files[i]} at={fits[i]} set={(file, fit) => set({ ...d, [f.k]: withKey(files, i, file), [`${f.k}_at`]: withKey(fits, i, file && Object.keys(fit).length ? fit : null) })} testId={`${tid}-${i}`} />
+            ))}
+          </div>
+        );
+      }
+      case "col": {
+        const now = typeof v === "string" ? v : null;
+        return (
+          <div data-testid={tid}>
+            <p className={styles.lab}>{l}</p>
+            <div className={styles.btns}>
+              <Segs label={l} items={[["0", f.none], ["1", PE.ownColor]]} value={now ? "1" : "0"} onPick={(x) => (x === "1") !== !!now && to(x === "1" ? f.base(d, c) : null)} testId={`${tid}-own`} />
+              {now ? <input type="color" className={styles.color} value={now} aria-label={l} onChange={(e) => to(e.target.value.toLowerCase())} data-testid={`${tid}-pick`} /> : null}
+            </div>
+          </div>
+        );
+      }
       case "rows":
         return <RowsField f={f} v={v} d={d} c={c} id={id} kind={kind} set={(x) => { const next = put(d, f.k, x); set(f.follow ? f.follow(d, next) : next); }} make={make} testId={tid} />;
       case "parts":
@@ -139,7 +173,7 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
         return <EffField f={f} d={d} c={c} id={id} kind={kind} set={set} make={make} testId={tid} />;
     }
   })();
-  const own = f.t === "txt" || f.t === "area" || f.t === "pic" || f.t === "amt";
+  const own = f.t === "back" || f.t === "txt" || f.t === "area" || f.t === "pic" || f.t === "amt";
   return (
     <div className={styles.field} data-bad={err ? "1" : undefined}>
       {body}
@@ -149,15 +183,34 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
   );
 }
 
-function EffField({ f, d, c, id, kind, set, make, testId }: { f: Extract<Field, { t: "eff" }>; d: Raw; c: ListCtx; id: string; kind: ListKind; set: (d: Raw) => void; make: Make; testId: string }) {
+/** 배경 그림 한 장 — PC · 폰 화면에 따로 맞춤(세계의 배경과 같은 창) */
+function BackField({ label, hint, file, at: raw, set, testId }: { label: string; hint?: string; file: unknown; at: unknown; set: (file: string | null, fit: Raw) => void; testId: string }) {
+  const now = typeof file === "string" && file ? file : null;
+  const fit = backPic(now ?? "", raw);
+  const to = (f: string, c: Record<string, Crop>) => {
+    const { file: _f, ...rest } = backPic(f, c);
+    void _f;
+    set(f, rest);
+  };
+  return <PicField label={label} empty={PE.noPic} hint={hint ?? ""} value={now ? { file: now } : null} slots={[{ key: "pc", label: ST.back.pc, ratio: BACK_RATIO.pc }, { key: "mob", label: ST.back.mob, ratio: BACK_RATIO.mob }]} crops={{ pc: fit.pc ?? DEFAULT_CROP, mob: fit.mob ?? DEFAULT_CROP }} onPick={(img, c) => ("file" in img ? to(img.file, c) : undefined)} onDrop={() => set(null, {})} testId={testId} />;
+}
+/** 한 칸만 바꾼 묶음(null이면 그 칸을 빼요) */
+const withKey = (o: Raw, k: number, v: unknown): Raw => {
+  const { [String(k)]: _was, ...rest } = o;
+  void _was;
+  return v === null ? rest : { ...rest, [String(k)]: v };
+};
+
+function EffField({ f, d, c, id, kind, set, make, testId }: { f: Extract<Field, { t: "eff" }>; d: Raw; c: ListCtx; id: string; kind?: ListKind; set: (d: Raw) => void; make: Make; testId: string }) {
   const [g, setG] = useState(0);
+  const own = at(d, f.k);
   const byG = f.byG && Array.isArray(d[f.byG]) ? (d[f.byG] as unknown[][]) : null;
   const names = c.grades.length ? c.grades : (byG?.map((_, i) => `${i + 1}`) ?? []);
   const at0 = Math.min(g, Math.max(0, names.length - 1));
-  const list = byG ? (byG[at0] ?? []) : Array.isArray(d[f.k]) ? (d[f.k] as unknown[]) : [];
+  const list = byG ? (byG[at0] ?? []) : Array.isArray(own) ? own : [];
   // 등급은 제작 등급을 켠 세계에서만(이미 나눠 둔 것은 볼 수 있어요) · 배우기 아이템은 등급이 없어요
   const can = !!f.byG && (byG !== null || (c.grades.length > 0 && c.method(d.cat) !== "learn"));
-  const put1 = (l: unknown[]) => (byG && f.byG ? set({ ...d, [f.byG]: names.map((_, i) => (i === at0 ? l : (byG[i] ?? []))) }) : set({ ...d, [f.k]: l }));
+  const put1 = (l: unknown[]) => (byG && f.byG ? set({ ...d, [f.byG]: names.map((_, i) => (i === at0 ? l : (byG[i] ?? []))) }) : set(put(d, f.k, l)));
   return (
     <div>
       <p className={styles.lab}>{f.l}</p>

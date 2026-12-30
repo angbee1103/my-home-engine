@@ -238,15 +238,6 @@
 }
 
 /* GM 비상구 · 나가는 길 점검(GM 쪽만 — D11-W5-1 11장) */
-.gm {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border: var(--w-bd) dashed var(--ln);
-  border-radius: var(--w-r, 8px);
-  overflow-wrap: anywhere;
-}
-
 /* 쪽 번호 아래 안내 — 숫자 버튼에 붙지 않게(12-20 확인에서 찾음) */
 .foot {
   margin-top: 14px;

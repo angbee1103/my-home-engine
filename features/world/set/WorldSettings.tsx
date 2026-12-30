@@ -142,7 +142,7 @@ function Settings({ d, boardId }: { d: WorldDetail; boardId: string }) {
             {sub === "dead" ? <DeadSub dr={dr} /> : null}
             {sub === "act" ? <ActSub dr={dr} d={d} /> : null}
             {sub === "on" ? <SysOnSub dr={dr} d={d} /> : null}
-            {sub === "map" ? <MapSub dr={dr} d={d} /> : null}
+            {sub === "map" ? <MapSub boardId={boardId} d={d} /> : null}
             {sub === "shop" ? <ShopSub dr={dr} d={d} /> : null}
             {sub === "craft" ? <CraftSub dr={dr} /> : null}
             {sub === "farm" ? <FarmSub dr={dr} /> : null}

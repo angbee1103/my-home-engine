@@ -216,3 +216,18 @@ label.lab {
   color: var(--c-tx-soft);
   font-size: 12.5px;
 }
+
+/* 시간대마다의 배경 · 핀 색(장소 편집 — W9-③) */
+.backs {
+  display: grid;
+  gap: 10px;
+}
+
+.color {
+  width: 56px;
+  height: var(--touch, 44px);
+  padding: 4px;
+  border: 1px solid var(--c-line-soft);
+  background: none;
+  cursor: pointer;
+}

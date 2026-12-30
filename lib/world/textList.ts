@@ -9,7 +9,7 @@ export const KIND_NAME: Record<ListKind, string> = {
   coop_skill: "협동 스킬", ailment: "상태이상", threshold: "수치 도달 문구", madness: "광기 표", gauge: "생존 게이지", pet: "펫", farm: "키울 것", facility: "시설", ending: "엔딩", handout: "핸드아웃",
 };
 export const LT = {
-  menu: { label: "GM 메뉴", set: "세계 설정", lists: "목록 관리" },
+  menu: { label: "GM 메뉴", set: "세계 설정", lists: "목록 관리", places: "장소 · 지도" },
   title: "목록 관리",
   open: "목록 관리 열기",
   nav: "목록 종류",

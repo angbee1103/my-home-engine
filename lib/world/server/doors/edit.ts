@@ -37,6 +37,7 @@ import { shopOf } from "../../items";
 import { RULE_KEYS, bagShort, lockedChange, readRules, rulesFit, type CharRules } from "../../rules";
 import { charStats } from "../chars";
 import { type DesignPicAt, attachDesignPic, attachWorldPic, dropSpareDesignPics, dropSparePics } from "../pics";
+import { mapRule } from "../mapSet";
 import { noteEdit } from "../recent";
 
 /** 새 세계 · 설정 저장 · 진행 상태 · 지우기(D6a 13장 "세계" · 시안 10-5 새 세계 만들기 · GM 탭 · 11-1) */
@@ -310,11 +311,7 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       // 지도(W5-① · W5-②)는 규칙 묶음의 map 안의 세 칸만 바꿔요(지도 그림 · 핀 색 같은 뒤 묶음의 칸은 그대로)
       const ruleVal = (k: WorldFieldKey): unknown => {
         if (k !== "map") return next[k];
-        const m = next.map as WorldFields["map"];
-        return {
-          ...obj(obj(p?.rules).map), link_only: m.linkOnly, start: m.start, near_only: m.nearOnly === true,
-          ...(m.pic !== undefined ? { pic: m.pic } : {}), ...(m.pins ? { pins: m.pins } : {}),
-        };
+        return mapRule(p?.rules, next.map as WorldFields["map"]);
       };
       // 상점(W6-①)은 lists 안의 두 칸만 바꿔요(분류 · 희귀도 같은 목록 설정은 그대로) — 열쇠 이름이 lists라 따로 적어요
       const shop = rules.includes("shop") ? { lists: { ...obj(obj(p?.rules).lists), ...(next.shop as WorldFields["shop"]) } } : {};

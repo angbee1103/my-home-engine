@@ -17,6 +17,7 @@ import { NumBox } from "../NumBox";
 import world from "../world.module.css";
 import type { Make } from "./FieldView";
 import { NamePick } from "./NamePick";
+import { mkOf } from "./RowsField";
 import styles from "./lists.module.css";
 
 const C = LK.cond;
@@ -51,7 +52,8 @@ export function freshCond(what: CondWhat, c: ListCtx): Raw {
 
 export function CondField({ label, list, max, char, c, set, make, testId }: { label: string; list: unknown; max: number; char: boolean; c: ListCtx; set: (l: Raw[]) => void; make: Make; testId: string }) {
   const rows = Array.isArray(list) ? (list as Raw[]) : [];
-  const kinds = COND_WHAT.filter((w) => live(w, c) && (char || !CHAR_CONDS.includes(w)) && namesOf(w, c)?.length !== 0);
+  const mkFor = (w: CondWhat) => (w === "flag" ? mkOf("flags", c, make) : w === "place" ? mkOf("places", c, make) : LISTS[w] && !c.pl && KINDS[LISTS[w]!]?.on(c) ? { kind: LISTS[w]!, make: (n: string) => make(LISTS[w]!, n) } : undefined);
+  const kinds = COND_WHAT.filter((w) => live(w, c) && (char || !CHAR_CONDS.includes(w)) && (namesOf(w, c)?.length !== 0 || ((w === "flag" || w === "place") && !!mkFor(w))));
   const put = (i: number, o: Raw) => set(rows.map((r, j) => (j === i ? { ...r, ...o } : r)));
   return (
     <div data-testid={testId}>
@@ -77,7 +79,7 @@ export function CondField({ label, list, max, char, c, set, make, testId }: { la
                 {names && long ? (
                   <div className={fx.f}>
                     <small>{C.name}</small>
-                    <NamePick label={`${C.name} ${i + 1}`} value={now} options={names} onPick={(name) => put(i, { name })} mk={kind && KINDS[kind]?.on(c) ? { kind, make: (n) => make(kind, n) } : undefined} testId={`${testId}-name`} />
+                    <NamePick label={`${C.name} ${i + 1}`} value={now} options={names} onPick={(name) => put(i, { name })} mk={mkFor(what)} testId={`${testId}-name`} />
                   </div>
                 ) : names ? (
                   <PickBox label={C.name} value={now} onChange={(name) => put(i, { name })} testId={`${testId}-name`}>

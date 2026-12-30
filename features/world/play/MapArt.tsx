@@ -4,7 +4,7 @@
  * 작은 지도(지도 탭)와 크게 보기가 같이 써요. 자리 · 확대는 부르는 쪽이 셈해서 넘겨요(lib/world/mapView.ts).
  * 핀의 겉(이름 · 색 · 모양 · "?")은 서버가 걸러 준 것 그대로예요(w_places — Y65 · Y82).
  */
-import type { CSSProperties } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import { lineOf, pinPx, type Box, type MapZoom } from "@/lib/world/mapView";
 import { PLT } from "@/lib/world/textPlace";
 import type { MapFace, PlaceFace } from "@/lib/world/types";
@@ -29,9 +29,11 @@ type Props = {
   labels: boolean | "none";
   /** 핀을 누르면(없으면 누를 수 없는 작은 지도) */
   onPick?: (id: string) => void;
+  /** 핀을 잡으면(편집 화면의 끌어 놓기 — W9-③) */
+  onGrab?: (id: string, e: PointerEvent<HTMLButtonElement>) => void;
 };
 
-export function MapArt({ pins, lines, url, ratio, vp, art, zoom, sel = null, mine, gm = false, labels, onPick }: Props) {
+export function MapArt({ pins, lines, url, ratio, vp, art, zoom, sel = null, mine, gm = false, labels, onPick, onGrab }: Props) {
   const at = new Map(pins.map((p) => [p.id, p.pin!]));
   const box: CSSProperties & Record<"--mz", string> = {
     left: (vp.w - art.w) / 2,
@@ -108,6 +110,7 @@ export function MapArt({ pins, lines, url, ratio, vp, art, zoom, sel = null, min
             aria-pressed={on}
             aria-label={PLT.mv.pinAria(p.name, p.here, p.rooms)}
             onClick={() => onPick(p.id)}
+            onPointerDown={onGrab ? (e) => onGrab(p.id, e) : undefined}
             data-testid="map-pin"
           >
             {inner}

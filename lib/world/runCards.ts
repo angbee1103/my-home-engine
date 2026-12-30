@@ -137,7 +137,7 @@ export function readGive(raw: unknown): GiveCard | null {
 }
 
 /** 이야기 블록 줄의 카드 칸(시스템 계정 · MPC · 이름 직접 줄) — 글 조각 · 공지인가 */
-export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) */ pic?: string; fit?: Shot };
+export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) · 시스템 계정의 줄이면 글 위의 그림(들어갈 때 지문 — W9-③) */ pic?: string; fit?: Shot };
 export function readRichCard(raw: unknown): { rich: Rich[]; notice: boolean; pic: string | null; fit?: Shot } | null {
   const c = obj(raw);
   if (!c || c.v !== 1) return null;

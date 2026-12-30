@@ -543,7 +543,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
     return;
   }
   if (e.kind === "acct") {
-    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.by === "mpc" && e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
+    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
     await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
     return;
   }

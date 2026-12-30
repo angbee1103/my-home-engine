@@ -4,6 +4,8 @@ import { _setStorageForTests } from "@/lib/server/storage";
 import { _setRollForTests } from "@/lib/world/server/sheet";
 import type { SendCard } from "@/lib/world/flowCards";
 import type { MsgPage, PlacesView, PlayView, RunDone } from "@/lib/world/types";
+import { placeMarks } from "@/lib/world/placeEdit/check";
+import type { PlaceBase } from "@/lib/world/placeEdit/form";
 import { SHEET } from "../access/sheet";
 import { peopleOf, type Person } from "../access/types";
 import { PERSON_ID } from "../seed/people";
@@ -290,7 +292,7 @@ const PROBES: Record<string, () => Promise<void>> = {
       const got = await call(who, "w_places", W.guest, R.open);
       if (got.ok) {
         const v = got.data as PlacesView;
-        expect([v.gm, v.stuck, v.list.find((p) => p.seen !== undefined)], who).toEqual([undefined, undefined, undefined]);
+        expect([v.gm, v.list.find((p) => p.seen !== undefined)], who).toEqual([undefined, undefined]);
       }
       for (const to of [iso, alley]) expect((await move(who, R.open, to, yard)).ok, `${who} → ${to}`).toBe(false);
     }
@@ -621,7 +623,6 @@ describe("GM 비상구 · 나가는 길 점검 · 탐험(W5-① 확인 뒤)", ()
     // 참여자에게는 GM 칸이 없어요
     const c = await places("co", R.open);
     expect(c.gm).toBeUndefined();
-    expect(c.stuck).toBeUndefined();
     expect(c.list.some((p) => p.seen !== undefined)).toBe(false);
     expect(await move("co", R.open, iso, yard)).toEqual(stop("no_link"));
     // GM 비상구로 격리실 → 해금 전 비밀 연구실(비용 장소) → 핀 없는 뒷골목
@@ -644,15 +645,16 @@ describe("GM 비상구 · 나가는 길 점검 · 탐험(W5-① 확인 뒤)", ()
     expect(await move("member1", R.open, iso, yard)).toEqual(stop("room_busy"));
   });
 
-  it("나가는 길 점검: 연습실의 막다른 곳(뒷골목)과 조건 걸린 길만 있는 곳(격리실 · 벙커 내부)을 GM에게만 알려요", async () => {
-    const g = await places("member1", R.open);
-    const name = (k: "none" | "cond") => g.stuck!.filter((x) => x.kind === k).map((x) => x.name).sort();
+  it("나가는 길 점검: 연습실의 막다른 곳(뒷골목)과 조건 걸린 길만 있는 곳(격리실 · 벙커 내부)을 장소 · 지도 편집에서 알려요(W9-③)", async () => {
+    const g = await good<PlaceBase>("member1", "w_place_base", W.guest);
+    const marks = (linkOnly: boolean) => placeMarks({ list: g.places, ways: g.ways, opened: new Set(g.opened), mapOn: true, linkOnly });
+    expect(g.map.linkOnly).toBe(true);
+    const name = (k: "none" | "cond") => [...marks(true)].filter(([, x]) => x === k).map(([id]) => g.places.find((p) => p.id === id)!.n).sort();
     // 벙커 내부는 W6-①부터 진입 [허락받고 떠난다] · [몰래 떠난다]의 [이동]이 나가는 길이에요 — 호감도 조건이 걸린 길이라 "조건 걸린 길만"(장면 10)
     expect(name("none")).toEqual(["뒷골목"]);
     expect(name("cond")).toEqual(["격리실", "벙커 내부"]);
     // 연결된 곳만이 아닌 세계면 늘 보이고 열린 곳으로 지도 이동이 되니 막다른 곳이 없어요
-    await sql`update app.w_world_private set rules = jsonb_set(rules, '{map,link_only}', 'false') where world_id = ${W.guest}`;
-    expect((await places("member1", R.open)).stuck).toEqual([]);
+    expect([...marks(false)]).toEqual([]);
   });
 
   it("탐험 ①: 보이는 것 = 되는 것 — 장소마다 · 해금 전과 뒤에, 지도가 '갈 수 있다'고 한 곳은 옮겨지고 막혔다고 한 곳은 같은 까닭으로 막혀요", async () => {

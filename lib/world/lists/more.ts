@@ -48,7 +48,7 @@ export function condSay(raw: unknown, c: ListCtx): string {
     case "pet": return `${r.name ? nameIn(c, "pet", r.name) : C.kinds.pet} ${st}`;
   }
 }
-const condsSay = (x: unknown, c: ListCtx) => (Array.isArray(x) ? x : []).map((r) => condSay(r, c)).join(" · ");
+export const condsSay = (x: unknown, c: ListCtx) => (Array.isArray(x) ? x : []).map((r) => condSay(r, c)).join(" · ");
 const goalSay = (g: Raw, c: ListCtx): string => {
   const x = g.k === "give" ? thingN(c, g.x) : g.k === "kill" ? nameIn(c, "enemy", g.x) : g.k === "place" ? placeN(c, g.x) : g.k === "flag" ? (c.flags.find((f) => f.id === g.x)?.n ?? LT.lost) : scoreN(c, g.x) || LT.lost;
   return `${optN(O.goal, g.k)} ${x}${g.k === "give" || g.k === "kill" ? ` ×${String(g.c ?? 1)}` : ""}`;

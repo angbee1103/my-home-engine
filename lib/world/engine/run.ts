@@ -179,7 +179,7 @@ export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
   id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask" | "sparask"; scope: "room" | "chars" | "gm"; to: string[];
-  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
+  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 · 시스템 계정의 줄이면 같이 나가는 그림(들어갈 때 지문의 그림 — W9-③) */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
 export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: string };

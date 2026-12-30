@@ -1,0 +1,128 @@
+/* 장소 · 지도 편집(W9-③ · 시안 11-5 · 11-6) — 화면의 틀 · 목록 · 버튼은 gm/gm.module.css, 지도 그림 · 핀은 play/map.module.css */
+
+/* 넓은 화면의 지도 칸 — 고치는 칸과 나눠 써요 */
+.pane.pane {
+  flex: 0 0 clamp(380px, 38vw, 640px);
+  width: auto;
+}
+
+.map {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bar > b {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar > output {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps {
+  display: flex;
+  gap: 6px;
+}
+
+.steps > button {
+  min-width: var(--touch);
+  padding: 0 10px;
+}
+
+.vp {
+  width: 100%;
+  height: clamp(240px, 38dvh, 420px);
+  border: var(--w-bd) solid var(--ln);
+  border-radius: var(--w-rd);
+  box-sizing: border-box;
+}
+
+.vp[data-placing="1"],
+.vp[data-placing="1"] * {
+  cursor: crosshair;
+}
+
+.placing {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--w-ac);
+  background-color: var(--on);
+  font-size: 12.5px;
+}
+
+.row small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ── 크게 열기 창 ── */
+.bigBox {
+  width: 1280px;
+  max-width: calc(100vw - 32px);
+}
+
+.bigRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 14px;
+}
+
+.map[data-big] .vp {
+  height: clamp(260px, calc(100dvh - 440px), 640px);
+}
+
+.finder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.finder > ul {
+  flex: none;
+}
+
+/* ── 목록 ── */
+.inner {
+  padding-left: 18px;
+}
+
+/* 쓰는 곳 — 이름이 길 수 있어서 한 줄에 하나 */
+.uses {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .bigRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bigBox {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .map[data-big] .vp {
+    height: 46dvh;
+  }
+}

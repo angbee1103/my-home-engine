@@ -89,7 +89,7 @@ export type WorldNotify = (typeof W_NOTIFY)[number];
 export const W_AL = ["msg", "call", "story", "battle", "vote", "hand", "done", "tracker"] as const;
 export type WorldAl = (typeof W_AL)[number];
 /** 최근 고친 것의 "어느 화면"(★ w_recent_edits.k) — set = 세계 설정 · list = 목록 관리(W9-② · what은 "종류:이름"). 장소 · 진입은 그 화면을 만드는 묶음이 더해요 */
-export const EDIT_AT = ["set", "list"] as const;
+export const EDIT_AT = ["set", "list", "place"] as const;
 export type EditAt = (typeof EDIT_AT)[number];
 /** 대화에 올리는 것: 사진 / 영상 */
 export const MEDIA_KINDS = ["img", "video"] as const;

@@ -39,17 +39,22 @@ export type ListCtx = Omit<ListBase, "names"> & {
   names: Record<ListKind, ReadonlyMap<string, { n: string; draft: boolean; hidden: boolean; cat: string; byG?: boolean }>>;
   fx: EffectWorld;
   method: (cat: unknown) => Method;
+  /** 장소 · 지도 편집에서만(W9-③) — 지금 고치는 장소의 번호와 고치는 중까지 얹은 이 세계의 장소들 */
+  pl?: { id: string; isArea: boolean; rows: readonly PlaceName[] };
 };
+/** 장소의 이름표 — area = 어느 지역 안인지(바깥이면 빈 글) */
+export type PlaceName = { id: string; n: string; area: string; isArea: boolean; draft: boolean };
 
 /**
  * 고르는 목록의 자리 — `items+`는 아이템 또는 분류 전체(`cat:분류`) · `drops` = 거기에 화폐까지 · `weak` = 스탯 또는 분류 전체 · `statsT` = 스탯과 특성 · `places` = 지역을 뺀 장소 · `places+` = 지역까지 · `camps` = 베이스캠프 ·
+ * `areas` = 지역 · `layer` = 지금 고치는 장소와 같은 겹의 다른 곳 · `inner` = 지금 고치는 지역의 안쪽 장소 · `kicks` = 같은 겹의 장소(지역 빼고) — 넷은 장소 편집에서만(W9-③) ·
  * `stages` · `when` · `faces` = 지금 고치는 MPC의 호감도 단계 · 대사를 하는 때 · 표정(그 항목의 내용에서)
  */
 export type Src =
   | "items" | "items+" | "drops" | "ammo" | "stats" | "statsT" | "weak" | "bars" | "cats" | "rars" | "slots" | "chars" | "acts" | "places" | "places+" | "camps" | "flags" | "boards" | "stages" | "when" | "faces"
-  | "enemies" | "ails" | "mpcs" | "facs" | "trains";
+  | "enemies" | "ails" | "mpcs" | "facs" | "trains" | "gauges" | "areas" | "layer" | "inner" | "kicks";
 /** 목록 하나를 통째로 고르는 자리 → 그 목록의 종류(그 자리에서 이름만 만들 수도 있어요) */
-export const SRC_KIND: Partial<Record<Src, ListKind>> = { items: "item", "items+": "item", drops: "item", ammo: "item", enemies: "enemy", ails: "ailment", mpcs: "mpc", facs: "facility", trains: "training" };
+export const SRC_KIND: Partial<Record<Src, ListKind>> = { items: "item", "items+": "item", drops: "item", ammo: "item", enemies: "enemy", ails: "ailment", mpcs: "mpc", facs: "facility", trains: "training", gauges: "gauge" };
 type Show = (d: Raw, c: ListCtx) => boolean;
 /** need = 비워 두면 〈고칠 것〉(덜 채운 항목은 비워 둬도 저장돼요) · keep = 안 보이는 동안에도 적은 값을 그대로 둬요(기능을 잠깐 껐다고 줄이 사라지지 않게) */
 type Of<T extends string, X> = { t: T; k: string; l: string; /** 세계에 따라 달라지는 이름(제작 등급의 이름 …) */ lc?: (c: ListCtx, d: Raw) => string; show?: Show; hint?: string; keep?: true | Show } & X;
@@ -67,6 +72,10 @@ export type Field =
   | Of<"ids", { src: Src; max: number; none: string }>
   /** frame = 보이는 자리의 모양(없으면 GM이 고름) — 맞춘 값은 옆 열쇠 `<k>_fit`에 */
   | Of<"pic", { need?: true; frame?: Frame }>
+  /** 배경 그림(PC · 폰을 따로 맞춤 — 맞춘 값은 `<k>_at`) · 시간대마다의 배경 그림(시간대 번호 → 그림) · 색(없으면 none의 뜻 — base가 그때의 색) — 장소 편집(W9-③) */
+  | Of<"back", { /** 맞출 것이 없는 그림(지역 지도 — 원본 비율 그대로) */ plain?: true }>
+  | Of<"backs", object>
+  | Of<"col", { none: string; base: (d: Raw, c: ListCtx) => string }>
   | { t: "note"; text: string | ((d: Raw, c: ListCtx) => string); show?: Show };
 export type RowsOf = {
   cols: readonly Col[]; max: number; add: string;

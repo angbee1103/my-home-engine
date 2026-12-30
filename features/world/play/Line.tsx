@@ -11,6 +11,7 @@ import { clockOf } from "@/lib/world/play";
 import { PT } from "@/lib/world/textPlay";
 import type { MsgLine, PlayChar } from "@/lib/world/types";
 import { Face, FaceButton } from "../char/parts";
+import { FitPic } from "../FitPic";
 import { DiceCardView } from "./DiceLine";
 import { TradeCardView, type TradeSide } from "./TradeCard";
 import { ChoiceCardView, GiveCardView, JudgeCardView, RichText, type CardWho } from "./RunCards";
@@ -308,13 +309,15 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
     body = (
       <div className={styles.acct} data-k="acct" data-only={only ? "1" : undefined} data-testid="acct">
         <div className={styles.by} data-k="by">
-          {l.pic && !l.gone ? <Face name={l.name} pic={{ file: l.pic, crop: l.fit?.crop }} small /> : l.by === "acct" && sysFace && !l.gone ? <Face name={l.name} pic={sysFace} small /> : null}
+          {l.pic && l.by === "mpc" && !l.gone ? <Face name={l.name} pic={{ file: l.pic, crop: l.fit?.crop }} small /> : l.by === "acct" && sysFace && !l.gone ? <Face name={l.name} pic={sysFace} small /> : null}
           <b>{l.name}</b>
           {tags}
           {top}
         </div>
         {gone}
         {l.media.length ? <Media list={l.media} who={l.name} /> : null}
+        {/* 들어갈 때 지문의 그림(W9-③) */}
+        {l.pic && l.by === "acct" && !l.gone ? <FitPic file={l.pic} fit={l.fit} max={320} className={lines.shot} /> : null}
         {l.notice ? <em className={lines.only}>{RT.notice}</em> : null}
         {l.text ? (
           <p onClick={narrow ? tap : undefined} data-called={called ? "1" : undefined}>

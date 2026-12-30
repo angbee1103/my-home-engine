@@ -28,8 +28,8 @@ export function readMsg(raw: unknown): MsgLine | null {
   if (kind === "item") out.give = gone ? null : readGive(l.give);
   if ((FLOW_KINDS as readonly unknown[]).includes(kind)) out.flow = gone ? null : readFlow(kind, l.flow);
   if (kind === "acct" && Array.isArray(l.rich)) {
-    const r = readRichCard({ v: 1, rich: l.rich, notice: l.notice === true });
-    if (r) Object.assign(out, { rich: r.rich, ...(r.notice ? { notice: true } : {}) });
+    const r = readRichCard({ v: 1, rich: l.rich, notice: l.notice === true, pic: l.pic, fit: l.fit });
+    if (r) Object.assign(out, { rich: r.rich, ...(r.notice ? { notice: true } : {}), ...(r.pic ? { pic: r.pic, ...(r.fit ? { fit: r.fit } : {}) } : {}) });
   }
   return out;
 }

@@ -5,6 +5,7 @@
  * - **보이나(placeLook) · 갈 수 있나(moveCheck) · 비용(payCost)은 이 파일의 함수 하나씩**이에요. 지도 이동 · 방 들어가기 · 새 방 열기 · 방 목록 · [이동] 블록이 같이 써요.
  * - DB · 시계 · 사람을 몰라요. 조건은 조건 엔진(cond.ts) 하나로 봐요.
  */
+import { backPic, shotOf, type BackPic, type Shot } from "../fit";
 import { PLACE } from "../limits";
 import { lineText } from "../text-clean";
 import { check, CHAR_CONDS, readConds, type Cond, type CondCtx } from "./cond";
@@ -35,12 +36,16 @@ export type ActCtx = { kit: Pick<Kit, "rules" | "now" | "actAt" | "stay" | "wher
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 export type PinMode = (typeof PIN_MODES)[number];
 export type CostRow = { k: (typeof COST_KINDS)[number]; x: string; n: number };
+/** 배경 그림을 PC · 폰에서 어디로 맞추나(손대지 않은 쪽은 칸이 없어요 — W9-③) */
+export type BackAt = Omit<BackPic, "file">;
 export type PlaceDef = {
   id: string; name: string; kind: PlaceKind; ord: number; rev: number;
+  /** 덜 채움(★ `draft` — W9-③) — 편집 화면에만 있고 노는 화면에는 없는 장소와 같아요(server/places.ts의 placeSet이 빼요) */
+  draft: boolean;
   /** 들어갈 때 지문 · 그림(재료 그림 번호) · 나오는 때(첫 방문만 · 매번) */
-  text: string; pic: string | null; when: (typeof PLACE_WHEN)[number];
-  /** 배경 그림(재료 그림 번호) · 시간대마다(시간대 번호 → 그림 — W5-③에서 써요) */
-  bg: string | null; bgTz: Record<string, string>;
+  text: string; pic: string | null; /** 지문 그림의 맞춤(★ `pic_fit`) */ picFit?: Shot; when: (typeof PLACE_WHEN)[number];
+  /** 배경 그림(재료 그림 번호) · 시간대마다(시간대 번호 → 그림) · 그 그림들의 맞춤(★ `bg_at` · `bg_tz_at`) */
+  bg: string | null; bgAt: BackAt; bgTz: Record<string, string>; bgTzAt: Record<string, BackAt>;
   /** 해금: 처음부터 열림 / 플래그가 켜지면 */
   unlock: (typeof PLACE_UNLOCK)[number]; unlockFlag: string;
   /** 들어가는 조건 · 누구를 보나 · 막혔을 때 문구 */
@@ -108,6 +113,31 @@ export function mapFieldsOf(raw: unknown): { linkOnly: boolean; start: string; n
 /** 장소 하나의 핀 겉 — 이 장소만 따로 정한 색 · 모양이 있으면 그것, 없으면 종류 기본 */
 export const pinLookOf = (p: PlaceDef, pins: MapLook["pins"]): PinLook => ({ c: p.pin.c ?? pins[p.kind].c, s: p.pin.s ?? pins[p.kind].s });
 
+const atOf = (raw: unknown): BackAt => {
+  const { file: _f, ...at } = backPic("", raw);
+  void _f;
+  return at;
+};
+/** 배경 칸 넷만 읽기 */
+export function readBack(raw: unknown): Pick<PlaceDef, "bg" | "bgAt" | "bgTz" | "bgTzAt"> {
+  const d = obj(raw);
+  const bgTz: Record<string, string> = {};
+  const bgTzAt: Record<string, BackAt> = {};
+  for (const [k, v] of Object.entries(obj(d.bg_tz)).slice(0, 6)) {
+    if (!ID.test(k) || !id(v)) continue;
+    bgTz[k] = id(v);
+    const x = atOf(obj(d.bg_tz_at)[k]);
+    if (Object.keys(x).length) bgTzAt[k] = x;
+  }
+  return { bg: id(d.bg) || null, bgAt: id(d.bg) ? atOf(d.bg_at) : {}, bgTz, bgTzAt };
+}
+/** 그 장소에 깔리는 배경(W9-③) — 지금 시간대의 그림 → 장소의 기본 그림 → 없음(세계의 배경). tz = 방의 지금 시간대 번호(끈 세계는 null) */
+export function placeBack(p: Pick<PlaceDef, "bg" | "bgAt" | "bgTz" | "bgTzAt">, tz: number | null): BackPic | null {
+  const k = tz === null ? "" : String(tz);
+  const own = k ? p.bgTz[k] : undefined;
+  return own ? { file: own, ...p.bgTzAt[k] } : p.bg ? { file: p.bg, ...p.bgAt } : null;
+}
+
 /** w_places의 한 줄을 읽어요 — 모르는 칸은 떨어져 나가고 틀린 값은 처음 값이 돼요 */
 export function readPlace(row: { id: string; name: string; kind: string; ord: number; rev: number; data: unknown; is_area?: unknown; area_id?: unknown }): PlaceDef {
   const d = obj(row.data);
@@ -116,8 +146,7 @@ export function readPlace(row: { id: string; name: string; kind: string; ord: nu
   const cost = obj(d.cost);
   const eff = obj(d.eff);
   const pin = obj(d.pin);
-  const bgTz: Record<string, string> = {};
-  for (const [k, v] of Object.entries(obj(d.bg_tz)).slice(0, 6)) if (ID.test(k) && id(v)) bgTz[k] = id(v);
+  const fit = shotOf(d.pic_fit);
   const rows = (Array.isArray(cost.rows) ? cost.rows : []).slice(0, PLACE.cost.rows).flatMap((x): CostRow[] => {
     const r = obj(x);
     const k = one(r.k, COST_KINDS, "coin");
@@ -128,10 +157,10 @@ export function readPlace(row: { id: string; name: string; kind: string; ord: nu
   const conds = readConds(d.conds, PLACE.conds);
   const kick = !isArea && d.kick === true;
   return {
-    id: row.id, name: text(row.name, PLACE.name) || "?", kind: one(row.kind, PLACE_KINDS, "normal"), ord: row.ord, rev: row.rev,
+    id: row.id, name: text(row.name, PLACE.name) || "?", kind: one(row.kind, PLACE_KINDS, "normal"), ord: row.ord, rev: row.rev, draft: d.draft === true,
     // 지역 줄에는 들어갈 때 지문 · 배경 · 이동 비용 · 장소 효과가 없어요(D6c 2장 3 · 8장)
-    text: isArea ? "" : body(d.text, PLACE.text), pic: isArea ? null : id(d.pic) || null, when: one(d.when, PLACE_WHEN, "first"),
-    bg: isArea ? null : id(d.bg) || null, bgTz: isArea ? {} : bgTz,
+    text: isArea ? "" : body(d.text, PLACE.text), pic: isArea ? null : id(d.pic) || null, ...(!isArea && fit && id(d.pic) ? { picFit: fit } : {}), when: one(d.when, PLACE_WHEN, "first"),
+    ...readBack(isArea ? null : d),
     unlock: d.unlock === "flag" && id(d.unlock_flag) ? "flag" : "open", unlockFlag: d.unlock === "flag" ? id(d.unlock_flag) : "",
     conds, who: one(d.who, PLACE_WHO, "any"), lock: conds.length ? text(d.lock, PLACE.lock) : "",
     cost: { on: !isArea && cost.on === true && rows.length > 0, rows: isArea ? [] : rows },
@@ -148,7 +177,7 @@ export function readPlace(row: { id: string; name: string; kind: string; ord: nu
 }
 /** 저장할 칸 묶음(w_places.data) — 이름 · 종류 · 차례는 표의 칸이라 빼요 */
 export const placeData = (p: PlaceDef): Record<string, unknown> => ({
-  text: p.text, pic: p.pic, when: p.when, bg: p.bg, bg_tz: p.bgTz, unlock: p.unlock, unlock_flag: p.unlockFlag,
+  text: p.text, pic: p.pic, ...(p.picFit ? { pic_fit: p.picFit } : {}), when: p.when, bg: p.bg, ...(Object.keys(p.bgAt).length ? { bg_at: p.bgAt } : {}), bg_tz: p.bgTz, ...(Object.keys(p.bgTzAt).length ? { bg_tz_at: p.bgTzAt } : {}), ...(p.draft ? { draft: true } : {}), unlock: p.unlock, unlock_flag: p.unlockFlag,
   conds: p.conds, who: p.who, lock: p.lock, cost: p.cost, eff: p.eff, pin: p.pin,
   ...(p.isArea ? { area_start: p.areaStart, area_map: p.areaMap, near_only: p.nearOnly } : { can_exit: p.canExit, kick: p.kick, kick_to: p.kickTo }),
 });

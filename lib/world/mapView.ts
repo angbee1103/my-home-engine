@@ -21,8 +21,9 @@ export function artBox(vp: Box, r: number): Box {
 }
 
 /** 확대 · 옮김을 칸 밖으로 안 나가게(1배면 늘 가운데) */
-export function clampZoom(m: MapZoom, art: Box, vp: Box): MapZoom {
-  const z = Math.min(MAP_VIEW.zoom.max, Math.max(MAP_VIEW.zoom.min, Number.isFinite(m.z) ? m.z : 1));
+/** max = 가장 크게(노는 화면은 4배 · 편집 화면은 8배 — W9-③) */
+export function clampZoom(m: MapZoom, art: Box, vp: Box, max: number = MAP_VIEW.zoom.max): MapZoom {
+  const z = Math.min(max, Math.max(MAP_VIEW.zoom.min, Number.isFinite(m.z) ? m.z : 1));
   const ax = Math.max(0, (art.w * z - vp.w) / 2);
   const ay = Math.max(0, (art.h * z - vp.h) / 2);
   const c = (v: number, a: number) => (a ? Math.max(-a, Math.min(a, Number.isFinite(v) ? v : 0)) : 0);
@@ -30,15 +31,15 @@ export function clampZoom(m: MapZoom, art: Box, vp: Box): MapZoom {
 }
 
 /** z를 바꿔요 — 보는 칸의 가운데(또는 (px, py) — 칸 가운데에서 떨어진 px)가 그대로 있게 */
-export function zoomTo(m: MapZoom, z: number, art: Box, vp: Box, at: { px: number; py: number } = { px: 0, py: 0 }): MapZoom {
-  const nz = Math.min(MAP_VIEW.zoom.max, Math.max(MAP_VIEW.zoom.min, z));
+export function zoomTo(m: MapZoom, z: number, art: Box, vp: Box, at: { px: number; py: number } = { px: 0, py: 0 }, max: number = MAP_VIEW.zoom.max): MapZoom {
+  const nz = Math.min(max, Math.max(MAP_VIEW.zoom.min, z));
   const k = nz / m.z;
-  return clampZoom({ z: nz, x: at.px - (at.px - m.x) * k, y: at.py - (at.py - m.y) * k }, art, vp);
+  return clampZoom({ z: nz, x: at.px - (at.px - m.x) * k, y: at.py - (at.py - m.y) * k }, art, vp, max);
 }
 
 /** 그림 안의 (cx, cy)%가 보는 칸 가운데에 오게 z배로 */
-export function viewTo(z: number, cx: number, cy: number, art: Box, vp: Box): MapZoom {
-  return clampZoom({ z, x: -((cx - 50) / 100) * art.w * z, y: -((cy - 50) / 100) * art.h * z }, art, vp);
+export function viewTo(z: number, cx: number, cy: number, art: Box, vp: Box, max: number = MAP_VIEW.zoom.max): MapZoom {
+  return clampZoom({ z, x: -((cx - 50) / 100) * art.w * z, y: -((cy - 50) / 100) * art.h * z }, art, vp, max);
 }
 
 /**
@@ -63,6 +64,9 @@ export function fitFor(pins: readonly PinAt[], here: string | null, r: number, l
   const z = Math.max(MAP_VIEW.zoom.min, Math.min(MAP_VIEW.zoom.max, Math.floor((100 / Math.max(x1 - x0 + 24, y1 - y0 + 24)) * 10) / 10));
   return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
 }
+
+/** 지금 보는 칸의 가운데가 그림 안의 어디인가(%) — 새 장소의 핀이 놓이는 자리(W9-③) */
+export const centerOf = (m: MapZoom, art: Box): { x: number; y: number } => (art.w && art.h ? { x: 50 - (m.x / (art.w * m.z)) * 100, y: 50 - (m.y / (art.h * m.z)) * 100 } : { x: 50, y: 50 });
 
 /** 지금 보는 칸 안에 든 핀 — 이름표를 줄일지 셀 때(그림 안의 % → 보는 칸의 px) */
 export function pinsInView(pins: readonly PinAt[], m: MapZoom, art: Box, vp: Box): PinAt[] {

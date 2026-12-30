@@ -25,7 +25,7 @@ import type { Crop, ImageRef } from "@/lib/media/refs";
 import type { CharPic } from "./char";
 import type { AlSet } from "./alarms";
 import type { WorldDesign } from "./design";
-import type { IntroFit, PicFit, Shot } from "./fit";
+import type { BackPic, IntroFit, PicFit, Shot } from "./fit";
 import type { DiceCard } from "./dice";
 import type { TradeCard } from "./trade";
 import type { EffectKey } from "./engine/effects";
@@ -297,7 +297,7 @@ export type PlayChar = { id: string; name: string; pic: CharPic | null; mine: bo
 export type PlayRoom = {
   id: string; name: string; mode: RoomMode; hidden: boolean; done_at: string | null; last_at: string; chars: string[]; by: string | null; by_gm: boolean; mine: boolean; manage: boolean; /** 안 읽은 글 수(UNREAD.max까지 · 완료한 방과 음소거한 방은 0) */ unread: number;
   /** 방이 있는 장소(W5-① — 장소 없는 방이면 null) · move = 지도 이동을 할 수 있는 사람인가(방을 만든 사람 · GM 쪽) */
-  place: { id: string; name: string } | null; move: boolean;
+  place: { id: string; name: string; /** 이 방에 깔리는 장소의 배경(지금 시간대의 그림 → 기본 그림 — 없으면 세계의 배경 · W9-③) */ back?: BackPic } | null; move: boolean;
   /** 방의 지금 시간대 이름(W5-③-가 — 시간대를 끈 세계는 빈 글 · 위치 줄 "· 밤") */
   tz: string;
 };
@@ -345,8 +345,6 @@ export type PlacesView = {
   list: PlaceFace[]; open: { id: string; name: string; chars: string[] }[]; with: string[]; visited: string[];
   /** GM 쪽이 보는가(GM 비상구 — 검사 없이 어디로든) */
   gm?: boolean;
-  /** GM 쪽만: 나갈 길이 없거나 조건이 걸린 길만 있는 장소(갇힘 검사 — D11-W5-1 11장) */
-  stuck?: { id: string; name: string; kind: "none" | "cond" | "area" | "kick" }[];
   /**
    * 지역(W5-② · D6c 4장) — layer = 지금 보여 주는 겹(바깥 = null · 지역 번호) · areaName = 그 지역 이름 · here = 이 방의 장소가 있는 겹
    * nearOnly = 이 겹이 "연결된 곳만 지도에"(이어지지 않은 장소는 목록에 없어요 — Y7)
@@ -415,7 +413,7 @@ export type MsgLine = {
   flow?: FlowCard | null;
   /** 이야기 블록의 글(굵게 · 색 — 시스템 계정 · MPC · 이름 직접 줄) · notice = 모든 대화방 공지 */
   rich?: Rich[] | null;
-  /** 말하는 MPC의 그림(W9-②-나 — 고른 표정이나 기본 그림) */
+  /** by가 mpc면 말하는 MPC의 그림(W9-②-나 — 고른 표정이나 기본 그림) · acct면 글과 같이 나가는 그림(들어갈 때 지문 — W9-③) */
   pic?: string;
   /** 그 그림의 보일 자리 */
   fit?: Shot;

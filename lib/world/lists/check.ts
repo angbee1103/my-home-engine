@@ -55,7 +55,7 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
   const cats = (): Opt[] => c.lists.cats.map((x) => ({ id: `cat:${x.id}`, n: LT.catAll(x.n) }));
   const stages = (): Opt[] => (Array.isArray(d.stages) ? d.stages.map(obj) : []).flatMap((s) => (typeof s.id === "string" && s.id ? [{ id: s.id, n: String(s.n ?? "") || LT.noName }] : []));
   switch (src) {
-    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": return of(SRC_KIND[src]!);
+    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": case "gauges": return of(SRC_KIND[src]!);
     case "ammo": return of("item").filter((x) => c.method(c.names.item.get(x.id)!.cat) === "ammo");
     case "items+": return [...cats(), ...of("item")];
     case "drops": return [{ id: "coin", n: c.lists.coin }, ...cats(), ...of("item")];
@@ -72,6 +72,10 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
     case "places": return c.places.filter((p) => p.k !== "a");
     case "places+": return c.places;
     case "camps": return c.places.filter((p) => p.k === "c");
+    case "areas": return (c.pl?.rows ?? []).filter((p) => p.isArea && p.id !== c.pl!.id);
+    case "layer": return (c.pl?.rows ?? []).filter((p) => p.id !== c.pl!.id && (p.isArea ? "" : p.area) === (c.pl!.isArea ? "" : String(d.area ?? "")));
+    case "inner": return (c.pl?.rows ?? []).filter((p) => p.area === c.pl!.id);
+    case "kicks": return (c.pl?.rows ?? []).filter((p) => !p.isArea && p.id !== c.pl!.id && p.area === String(d.area ?? ""));
     case "boards": return c.lists.boards;
     case "stages": return stages();
     case "when": return [{ id: "always", n: LT.always }, ...stages().map((s) => ({ id: `st:${s.id}`, n: LT.atStage(s.n) })), ...c.tz.map((n, i) => ({ id: `tz:${i}`, n: LT.atTz(n) })), ...REACTS.filter((r) => reactOn(r, d ?? {})).map((r) => ({ id: r, n: LK.react[r] }))];
@@ -86,7 +90,7 @@ const fitAt = (k: string, raw: unknown, frame?: Frame): Raw => {
   return fit ? { [`${k}_fit`]: fit } : {};
 };
 /** 이름을 적어 고르는 칸인가(목록이 길 수 있는 것) */
-export const byName = (src: Src): boolean => !!SRC_KIND[src] || src === "places" || src === "places+" || src === "camps" || src === "flags";
+export const byName = (src: Src): boolean => !!SRC_KIND[src] || ["areas", "layer", "inner", "kicks"].includes(src) || src === "places" || src === "places+" || src === "camps" || src === "flags";
 const known = (src: Src, id: string, c: ListCtx, d: Raw): boolean => {
   const cat = id.startsWith("cat:") && ["items+", "drops", "weak"].includes(src) && c.lists.cats.some((x) => `cat:${x.id}` === id);
   if (cat || (src === "drops" && id === "coin")) return true;
@@ -102,6 +106,7 @@ export function first(f: Field, c: ListCtx): unknown {
     case "num": case "seg": case "tgl": return f.d;
     case "txt": case "area": return "";
     case "eff": case "ids": case "conds": return [];
+    case "backs": return {};
     case "rows": return f.fix ? Array.from({ length: f.fix({}, c) }, () => (f.wrap ? [] : rowFirst(f, {}, c))) : [];
     case "parts": return [{ sign: 1, kind: "dice", v: 1, m: 6 }];
     case "amt": return { n: 0, m: 0, add: 1 };
@@ -132,9 +137,10 @@ export function newData(k: ListKind, c: ListCtx): Raw {
   return fill(k, {}, c);
 }
 /** 빈 열쇠를 처음 값으로 채워요(옛 자료 · 새 칸) */
-export function fill(k: ListKind, d: Raw, c: ListCtx): Raw {
+export const fill = (k: ListKind, d: Raw, c: ListCtx): Raw => fillAll(fieldsOfKind(k), d, c);
+export function fillAll(fields: readonly { f: Field }[], d: Raw, c: ListCtx): Raw {
   let out = d;
-  for (const { f } of fieldsOfKind(k)) if (f.t !== "note" && at(out, f.k) === undefined && (!f.k.includes(".") || shown(f, out, c))) out = put(out, f.k, first(f, c));
+  for (const { f } of fields) if (f.t !== "note" && at(out, f.k) === undefined && (!f.k.includes(".") || shown(f, out, c))) out = put(out, f.k, first(f, c));
   return out;
 }
 
@@ -177,6 +183,14 @@ function one(f: Exclude<Field, { t: "note" }>, x: unknown, a: At, bad: Bad): unk
       return x;
     case "seg": return f.opts.some(([v]) => v === x) ? x : (bad(W.choice), x);
     case "tgl": return f.off?.(d, c) ? f.k === "noSell" : typeof x === "boolean" ? x : f.d;
+    case "back":
+      return x === null || (typeof x === "string" && FILE.test(x)) ? x : (bad(W.pic), null);
+    case "backs": {
+      const l = Object.entries(obj(x)).filter(([k, v]) => /^[0-5]$/.test(k) && v !== null);
+      if (l.some(([, v]) => typeof v !== "string" || !FILE.test(v))) bad(W.pic);
+      return Object.fromEntries(l.filter(([, v]) => typeof v === "string" && FILE.test(v)));
+    }
+    case "col": return x === null || (typeof x === "string" && /^#[0-9a-fA-F]{6}$/.test(x)) ? x : (bad(W.choice), null);
     case "pic":
       if (x === null && f.need) bad(W.empty, true);
       return x === null || (typeof x === "string" && FILE.test(x)) ? x : (bad(W.pic), null);
@@ -333,11 +347,12 @@ function checkRows(f: Rows, x: unknown, a: At, bad: Bad): unknown[] {
   return f.wrap ? out.map((r) => r.rows) : out;
 }
 
-export function checkOne(kind: ListKind, id: string, name: unknown, raw: unknown, c: ListCtx): Checked {
-  const spec = KINDS[kind]!;
+type Add = (tab: string, k: string, why: string, soft?: boolean) => void;
+/** 탭마다의 칸을 모두 봐요 — 돌려주는 묶음은 그 칸들만(스키마에 없는 열쇠는 떨어져 나가요). 목록 항목 · 장소(W9-③)가 같이 써요 */
+export function checkFields(fields: readonly { tab: string; f: Field }[], id: string, raw: unknown, c: ListCtx): { src: Raw; out: Raw; faults: Fault[]; add: Add } {
   const src = obj(raw);
   const faults: Fault[] = [];
-  const add = (tab: string, k: string, why: string, soft?: boolean) => {
+  const add: Add = (tab, k, why, soft) => {
     // 한 칸에 하나만 적어요 — 꼭 고칠 것이 비어 있음보다 먼저
     const had = faults.findIndex((f) => f.k === k);
     const one = { k, tab, why, ...(soft ? { soft: true as const } : {}) };
@@ -346,7 +361,7 @@ export function checkOne(kind: ListKind, id: string, name: unknown, raw: unknown
   };
   const a: At = { c, id, d: src };
   let out: Raw = {};
-  for (const { tab, f } of fieldsOfKind(kind)) {
+  for (const { tab, f } of fields) {
     if (f.t === "note") continue;
     const now = at(src, f.k);
     if (!shown(f, src, c)) {
@@ -357,11 +372,20 @@ export function checkOne(kind: ListKind, id: string, name: unknown, raw: unknown
     }
     out = put(out, f.k, one(f, now ?? first(f, c), a, (why, soft) => add(tab, f.k, why, soft)));
     if (f.t === "pic" && at(out, f.k) !== null) out = { ...out, ...fitAt(f.k, src[`${f.k}_fit`], f.frame) };
+    if ((f.t === "back" || f.t === "backs") && src[`${f.k}_at`] !== undefined) out = { ...out, [`${f.k}_at`]: obj(src[`${f.k}_at`]) };
     if (f.t === "eff" && f.byG && Array.isArray(src[f.byG])) {
       const grades = (src[f.byG] as unknown[]).slice(0, 5).map((g) => one({ ...f, need: undefined }, g ?? [], a, (why) => add(tab, f.k, why)));
       out = put(put(out, f.byG, grades.length ? grades : [[]]), f.k, []);
     }
   }
+  return { src, out, faults, add };
+}
+
+export function checkOne(kind: ListKind, id: string, name: unknown, raw: unknown, c: ListCtx): Checked {
+  const spec = KINDS[kind]!;
+  const got = checkFields(fieldsOfKind(kind), id, raw, c);
+  const { faults, add } = got;
+  let out = got.out;
   const more = spec.also?.(out, c);
   if (more) add(more.tab, more.k, more.why, more.soft);
   let n = "";

@@ -13,7 +13,7 @@ import { mapMove, moveWhy, type MoveFail } from "../../engine/run";
 import type { MapFace, PlaceFace, PlacesView } from "../../types";
 import { done, isFail, onceDoor, peekWorld, stop, type Raw } from "../common";
 import { loadBoard, lockRun, saveBoard } from "../board";
-import { entryMoves, lookFrom, nearCheck, placeSet, seenRooms, seerFor, stuckOf, type PlaceSet } from "../places";
+import { lookFrom, nearCheck, placeSet, seenRooms, seerFor, type PlaceSet } from "../places";
 import { newId } from "@/lib/server/ids";
 import { peekRoom, type RoomLock } from "../rooms";
 import { whereIs } from "../where";
@@ -100,13 +100,17 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
     const eyes = gm || inRoom ? r.chars.filter((c) => c.owner !== null && c.body !== "dead").map((c) => c.id) : [];
     const may = worldCan(v, "room.move", { ...w.t, made: r.made, by_gm: r.by_gm, done: r.done });
     const hereP = r.place ? set.by.get(r.place) : undefined;
-    const picId = set.sys.map ? set.look.pic : null;
-    const [x, near, mkRows, ways, picRows] = await Promise.all([
+    // 보는 겹(W5-② · D6c 4장 6): GM 쪽은 어느 겹이든 · 그 밖은 바깥 지도와 이 방이 든 지역만(다른 지역의 안은 들어가야 보여요)
+    const hereLayer = hereP ? layerOf(hereP) : null;
+    const want = input.layer === "" ? null : typeof input.layer === "string" && set.by.get(input.layer)?.isArea ? input.layer : input.layer === null ? hereLayer : null;
+    const layer = gm || want === null || want === hereLayer ? want : null;
+    // 지도 그림 — 바깥은 세계의 한 장 · 지역 안은 그 지역의 것(W9-③)
+    const picId = !set.sys.map ? null : layer === null ? set.look.pic : (set.by.get(layer)?.areaMap ?? null);
+    const [x, near, mkRows, picRows] = await Promise.all([
       may.result === "ok" ? loadBoard(ctx, r, false) : Promise.resolve(null),
       nearCheck(tx, w.id, set, v.id, hereP),
       tx`select visited from app.w_room_marks where room_id = ${r.id}`,
-      gm ? entryMoves(tx, w.id) : Promise.resolve(null),
-      picId ? tx`select 1 from app.files where id = ${picId} and world_id = ${w.id} and state = 'w_design' and w_ref = 'map'` : Promise.resolve([]),
+      picId ? tx`select 1 from app.files where id = ${picId} and world_id = ${w.id} and (state, w_ref) = (${layer === null ? "w_design" : "w_mat"}, ${layer ?? "map"})` : Promise.resolve([]),
     ]);
     // 판을 실었으면 그 캐릭터 한 벌(방의 캐릭터 전부 — 보는 눈은 그 안)을 다시 안 읽어요
     const seer = await seerFor(tx, w.id, eyes, [r.id], now, x?.l);
@@ -115,10 +119,6 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
       settle(x.b, x.l.w.kit); // 볼 때 계산(적지 않아요 — 보여 줄 모습만)
     }
     const roomWhy = x ? moveWhy(x.b, x.l.w.kit, undefined, set.links, linkOnly, gm) : null;
-    const hereLayer = hereP ? layerOf(hereP) : null;
-    // 보는 겹(W5-② · D6c 4장 6): GM 쪽은 어느 겹이든 · 그 밖은 바깥 지도와 이 방이 든 지역만(다른 지역의 안은 들어가야 보여요)
-    const want = input.layer === "" ? null : typeof input.layer === "string" && set.by.get(input.layer)?.isArea ? input.layer : input.layer === null ? hereLayer : null;
-    const layer = gm || want === null || want === hereLayer ? want : null;
     // 장소 효과의 겉(W5-③-가 — 보이는 장소만 · 언제 · 무엇) · 행동 횟수 비용은 그 시스템이 켜진 세계에서만
     const actOn = (k: ActKind) => set.sys[ACT_SYS[k]] === true;
     const fxOf = (p: PlaceDef | undefined): { fx?: { when: string; text: string }[] } => {
@@ -183,8 +183,8 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
         ...pinOf(p, false),
       }];
     });
-    // 지도 그림(바깥 지도만 · 이 세계의 지도 그림 파일이 있을 때만 — 없거나 지워졌으면 자동 지도) · 자동 지도의 선(보이는 핀끼리만 — D11 9-5)
-    const pic = picId && layer === null && (picRows as unknown as Raw[]).length ? { file: picId } : null;
+    // 지도 그림(그 겹의 지도 그림 파일이 있을 때만 — 없거나 지워졌으면 자동 지도) · 자동 지도의 선(보이는 핀끼리만 — D11 9-5)
+    const pic = picId && (picRows as unknown as Raw[]).length ? { file: picId } : null;
     const pinned = new Map(list.filter((p) => p.pin).map((p) => [p.id, p]));
     const unk = (p: PlaceFace) => (gm ? p.seen !== "yes" : p.name === null);
     const lines: MapFace["lines"] = pic || !set.sys.map
@@ -203,7 +203,7 @@ export const w_places = defineDoor<{ world: unknown; room: unknown; layer: unkno
       with: r.chars.filter((c) => c.owner !== null && c.body !== "dead").map((c) => c.name),
       visited: ((mk?.visited as string[] | undefined) ?? []).filter((id) => list.some((p) => p.id === id && p.name !== null)),
       layer, areaName: area?.name ?? null, hereLayer, nearOnly, map: { on: set.sys.map, pic, lines },
-      ...(gm ? { gm: true, stuck: stuckOf(set, ways ?? []) } : {}),
+      ...(gm ? { gm: true } : {}),
     });
   },
 });

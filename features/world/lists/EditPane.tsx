@@ -41,14 +41,14 @@ export function EditPane(p: Props) {
     );
   return <Form {...p} open={was} was={was} gone={false} />;
 }
-export function BackBar({ title, back, side, setSide, children }: { title: string; back: () => void; side?: Side; setSide?: (s: Side) => void; children?: ReactNode }) {
+export function BackBar({ title, back, side, setSide, labels, children }: { title: string; back: () => void; side?: Side; setSide?: (s: Side) => void; labels?: readonly [string, string]; children?: ReactNode }) {
   return (
     <div className={gm.top}>
       <button type="button" className={`${gm.ib} ${gm.bk}`} onClick={back} aria-label={LT.toList}>
         <Icon name="arrowLeft" size={18} />
       </button>
       <h2>{title}</h2>
-      {side && setSide ? <SideTabs side={side} set={setSide} /> : null}
+      {side && setSide ? <SideTabs side={side} set={setSide} labels={labels} /> : null}
       {children}
     </div>
   );
@@ -62,6 +62,8 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
   const faults = dr.faults.get(open.id) ?? [];
   const put = (o: Partial<Pick<ListOpen, "n" | "d" | "draft" | "hidden">>) => dr.put({ ...open, d }, was, o);
   const make: Make = (k, name, o) => {
+    if (k === "place") return dr.addPlace(name, o);
+    if (k === "flag") return "";
     const id = dr.add(k, { name, d: o, draft: true });
     toast.show(LT.made(name, k));
     return id;

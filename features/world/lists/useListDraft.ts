@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { useRefreshDoors } from "@/lib/data/useDoor";
-import { w_list_save, w_list_uses } from "@/lib/world/data";
+import { w_list_save, w_list_uses, w_place_save } from "@/lib/world/data";
 import { sameValue, worldNameKey } from "@/lib/world/input";
 import type { ListKind } from "@/lib/world/keys";
 import { blocks, checkOne, ctxOf, fill, newData, type Fault } from "@/lib/world/lists/check";
@@ -14,7 +14,9 @@ import { noPics } from "@/lib/world/lists/pics";
 import type { ListBase, ListCtx, Raw } from "@/lib/world/lists/spec";
 import type { CfgKey, ListCfg, ListOpen, ListProblem, ListSave, ListUses } from "@/lib/world/lists/types";
 import { rowRef, usesNow } from "@/lib/world/lists/uses";
+import { newPlace, placeCtx } from "@/lib/world/placeEdit/check";
 import { LT } from "@/lib/world/textList";
+import { PE } from "@/lib/world/textPlaceEdit";
 import { whyText } from "@/lib/world/text";
 import { reasonOf } from "../useAct";
 
@@ -77,6 +79,20 @@ export function useListDraft(worldId: string, base: ListBase) {
     const now: ListOpen = { id, kind, n: o.name ?? (kind === "threshold" ? "" : LT.fresh(kind, i)), d: { ...newData(kind, ctx), ...o.d }, rev: 0, draft: o.draft === true, hidden: false };
     setEdits((prev) => ({ ...prev, [id]: { was: null, now } }));
     return id;
+  };
+  /** 장소 고르는 칸에서 이름만 만들기(W9-③) — 장소는 다른 화면의 것이라 누르는 순간 덜 채운 장소로 바로 저장돼요. 못 만들었으면 빈 글 */
+  const addPlace = async (n: string, d: Raw = {}): Promise<string> => {
+    const id = fresh();
+    const c = placeCtx({ ...ctx, pl: { id, isArea: false, rows: [] } }, { id, isArea: false });
+    const r = await w_place_save(worldId, { items: [{ id, n, isArea: false, rev: 0, draft: true, d: { ...newPlace(false, c), ...d } }] }).catch(() => null);
+    const got = r?.ok && r.data.saved ? r.data.ids[id] : undefined;
+    if (!got) {
+      toast.show((r?.ok && !r.data.saved ? r.data.problems[0]?.why : undefined) ?? PE.madeFail);
+      return "";
+    }
+    await refresh();
+    toast.show(PE.made(n, "place"));
+    return got;
   };
   const del = (open: ListOpen, was: ListOpen | null) =>
     setEdits((prev) => {
@@ -199,6 +215,6 @@ export function useListDraft(worldId: string, base: ListBase) {
   const own = (["cats", "rars", "boards"] as const).find((k) => cfg[k] && names(ctx.lists[k])) ?? (cfg.bond && !ctx.lists.bond.name.trim() ? ("bond" as const) : undefined);
   const back = told.find((p) => p.id === "");
   const cfgBad = back ? { k: back.k as CfgKey, why: back.why } : own ? { k: own, why: "" } : undefined;
-  return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, whoUses, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
+  return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, addPlace, whoUses, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
 }
 export type ListDraft = ReturnType<typeof useListDraft>;

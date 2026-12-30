@@ -62,12 +62,12 @@ export function GmFrame({ boardId, d, here, title, design = d.design, testId, vi
 }
 
 /** [고치기] [미리보기] — 미리보기 칸이 따로 안 들어가는 좁은 화면에서만 보여요 */
-export function SideTabs({ side, set }: { side: Side; set: (s: Side) => void }) {
+export function SideTabs({ side, set, labels = [WT.set.edit, WT.set.preview] }: { side: Side; set: (s: Side) => void; /** 두 버튼의 이름(장소 편집은 [수정] [지도]) */ labels?: readonly [string, string] }) {
   return (
-    <div className={gm.sides} role="group" aria-label={WT.set.preview} data-k="tabs" data-testid="gm-sides">
+    <div className={gm.sides} role="group" aria-label={labels[1]} data-k="tabs" data-testid="gm-sides">
       {(["ed", "pv"] as const).map((k) => (
         <button key={k} type="button" aria-pressed={k === side} onClick={() => set(k)} data-testid={`gm-side-${k}`}>
-          {k === "ed" ? WT.set.edit : WT.set.preview}
+          {labels[k === "ed" ? 0 : 1]}
         </button>
       ))}
     </div>

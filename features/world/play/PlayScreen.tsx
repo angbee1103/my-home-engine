@@ -267,7 +267,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
   const design = useMemo(() => toneOf(got.world.design, dark), [got.world.design, dark]);
   const colors = useMemo(() => colorsOf(design), [design]);
   const cols = useRef<HTMLDivElement>(null);
-  const back = backdropOf(design);
+  const back = backdropOf(design, room?.place?.back);
   const fx = fxOff ? null : design.fx;
   // 마우스 커서(W9-③) — 이 세계 커서는 여기서만 그려요. 홈 커서는 "홈 커서 그대로"인 세계에서만(lib/shell/cursorRest)
   const cursorOff = useDevicePref("cursorOff");

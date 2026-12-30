@@ -37,7 +37,8 @@ import { ailFaces } from "../ails";
 import { bodyFaces } from "../body";
 import { castFaces, skillFaces } from "../skills";
 import { memberish } from "@/lib/auth/can";
-import { prepPlaces } from "../places";
+import { prepPlaces, type PlaceName } from "../places";
+import { placeBack } from "../../engine/places";
 import type { DoorCtx } from "@/lib/server/door";
 
 /** 방 하나를 읽는 문의 내려가기 전 걸음 — 그 방의 세계에서 볼 수 있는 장소의 방(W5-①) */
@@ -111,7 +112,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
   },
   run: async (ctx, input) => {
     const { tx, viewer: v } = ctx;
-    const names = (ctx.pre.places ?? {}) as Record<string, string>;
+    const names = (ctx.pre.places ?? {}) as Record<string, PlaceName>;
     const stay = (ctx.pre.stay ?? {}) as Record<string, Outer["fx"]>;
     const lively = (ctx.pre.live ?? {}) as Awaited<ReturnType<typeof liveFaces>>;
     const skill = (ctx.pre.skill ?? {}) as Awaited<ReturnType<typeof skillFaces>>;
@@ -181,6 +182,8 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
       rules,
       chars,
       rooms: rooms.map((r): PlayRoom => {
+        const at = r.place_id ? names[r.place_id as string] : undefined;
+        const back = at ? placeBack(at.back, day.rules.tzOn ? tzFit(day.rules, Number(r.tz ?? 0)) : null) : null;
         const by_gm = r.by_gm === true;
         const mine = r.mine === true;
         return {
@@ -188,7 +191,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
           chars: r.chars as string[], by: by_gm ? null : ((r.nickname as string | null) ?? null), by_gm, mine,
           manage: worldCan(v, "room.manage", { ...w.t, made: mine, by_gm }).result === "ok",
           unread: unread.get(r.id as string) ?? 0,
-          place: r.place_id && names[r.place_id as string] ? { id: r.place_id as string, name: names[r.place_id as string]! } : null,
+          place: at ? { id: r.place_id as string, name: at.name, ...(back ? { back } : {}) } : null,
           move: r.place_id !== null && worldCan(v, "room.move", { ...w.t, made: mine, by_gm, done: r.done_at !== null }).result === "ok",
           // 시간대(W5-③-가) — 이름만(시간대를 끈 세계는 빈 글)
           tz: tzName(day.rules, tzFit(day.rules, Number(r.tz ?? 0))),

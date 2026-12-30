@@ -71,7 +71,7 @@
   font-weight: 700;
 }
 
-.gm.gm [data-k="tabs"] > [data-bad] {
+.gm.gm[data-style] [data-k="tabs"] > button[data-bad][data-bad] {
   border-color: var(--w-wn);
 }
 

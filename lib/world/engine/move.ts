@@ -192,7 +192,7 @@ function leaveRoom(b: Board): void {
 export function arrive(b: Board, kit: Kit, room: string, to: PlaceDef, first: boolean, chars: readonly string[]): void {
   if (to.text && (to.when !== "first" || first)) {
     const rich: Rich[] = [{ t: to.text }];
-    emit(b, kit, { room, kind: "acct", scope: "room", to: [], by: "acct", name: b.sysName, text: to.text, rich });
+    emit(b, kit, { room, kind: "acct", scope: "room", to: [], by: "acct", name: b.sysName, text: to.text, rich, ...(to.pic ? { pic: to.pic, ...(to.picFit ? { fit: to.picFit } : {}) } : {}) });
   }
   const { list, later } = placeEffects(to, kit, "enter");
   if (later) emit(b, kit, { room, kind: "sys", scope: "gm", to: [], by: null, name: "", text: `아직 지원하지 않는 장소 효과 — 건너뜀(${to.name} · 들어올 때)` });

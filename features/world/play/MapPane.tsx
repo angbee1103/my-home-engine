@@ -237,21 +237,6 @@ export function MapPane({ v, room, onPick, onMoved, tick }: Props) {
 
   return (
     <div className={css.pv} data-testid="map">
-      {data.gm ? (
-        <div className={css.gm} data-testid="map-gm">
-          <p className={world.small}>{PLT.gmNote}</p>
-          {data.stuck?.length ? (
-            <div data-testid="map-stuck">
-              <h4 className={css.sub}>{PLT.stuckHead}</h4>
-              {data.stuck.some((x) => x.kind === "none") ? <p className={css.why} data-no="1">{PLT.stuckNone(data.stuck.filter((x) => x.kind === "none").map((x) => x.name).join(" · "))}</p> : null}
-              {data.stuck.some((x) => x.kind === "cond") ? <p className={world.small}>{PLT.stuckCond(data.stuck.filter((x) => x.kind === "cond").map((x) => x.name).join(" · "))}</p> : null}
-              {data.stuck.some((x) => x.kind === "area") ? <p className={css.why} data-no="1">{PLT.stuckArea(data.stuck.filter((x) => x.kind === "area").map((x) => x.name).join(" · "))}</p> : null}
-              {data.stuck.some((x) => x.kind === "kick") ? <p className={css.why} data-no="1">{PLT.stuckKick(data.stuck.filter((x) => x.kind === "kick").map((x) => x.name).join(" · "))}</p> : null}
-              <p className={world.small}>{PLT.stuckHint}</p>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
       {data.layer || data.hereLayer ? (
         <div className={css.layer} data-testid="map-layer">
           <b>{data.layer ? PLT.layerPath(data.areaName ?? "") : PLT.layerOut}</b>

@@ -20,7 +20,7 @@ export type Named = { id: string; n: string };
 export type FxPick = {
   rules: CharRules; w: EffectWorld; of: Partial<Record<EffectPick, readonly Named[]>>; tz: readonly string[];
   /** 그 자리에서 이름만 만들기(목록 관리에서만) — 만들 수 있는 종류와 만드는 함수(새 번호를 돌려줘요) */
-  make?: Partial<Record<EffectPick, (name: string) => string>>;
+  make?: Partial<Record<EffectPick, (name: string) => string | Promise<string>>>;
 };
 
 export const PART_0: PartDraft = { sign: 1, kind: "num", v: "", m: 6, mul: "1", who: "me" };

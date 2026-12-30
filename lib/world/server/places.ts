@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { CondCtx } from "../engine/cond";
-import { inLayer, layerOf, lookIn, nearIds, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink } from "../engine/places";
+import { inLayer, layerOf, lookIn, nearIds, readBack, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink } from "../engine/places";
 import { readEntry, type Block } from "../engine/blocks";
 import type { Sheet } from "../engine/types";
 import { PLACE } from "../limits";
@@ -16,15 +16,15 @@ import { loadSheets, type Loaded } from "./sheet";
  */
 export type PlaceSet = { list: PlaceDef[]; by: Map<string, PlaceDef>; links: PlaceLink[]; map: MapRules; sys: SysRules; /** 지도 그림 · 종류 기본 핀(W5-③-나) */ look: MapLook };
 
-/** 그 세계의 장소 · 연결 · 지도 설정(장소가 없으면 빈 목록) */
-export async function placeSet(tx: Tx, world: string): Promise<PlaceSet> {
+/** 그 세계의 장소 · 연결 · 지도 설정(장소가 없으면 빈 목록). 덜 채운 장소(W9-③)는 노는 화면에 없는 것과 같아요 — draft = 그것까지(편집 화면만) */
+export async function placeSet(tx: Tx, world: string, draft = false): Promise<PlaceSet> {
   // 장소 · 연결 · 규칙을 한 번에 보내요(W5-③-나 — 지도 문의 오가는 횟수 줄이기)
   const [rows, linkRows, pRows] = (await Promise.all([
     tx`select id, name, kind, ord, rev, data, is_area, area_id from app.w_places where world_id = ${world} order by ord, id limit ${PLACE.max}`,
     tx`select a, b, dir from app.w_place_links where world_id = ${world} order by a, b`,
     tx`select rules from app.w_world_private where world_id = ${world}`,
   ])) as unknown as [Raw[], Raw[], Raw[]];
-  const raw = rows.map(rowPlace);
+  const raw = rows.map(rowPlace).filter((p) => draft || !p.draft);
   const linksRaw = raw.length
     ? linkRows.flatMap((r) => {
         const l = readLink({ a: r.a as string, b: r.b as string, dir: r.dir as string });
@@ -55,7 +55,7 @@ export async function placesById(tx: Tx, world: string, ids: readonly string[]):
        or p.id in (select area_id from w where area_id is not null)
        or p.area_id in (select coalesce(area_id, case when is_area then id end) from w))
      order by ord, id`) as unknown as Raw[];
-  return new Map(rows.map((r) => [r.id as string, rowPlace(r)]));
+  return new Map(rows.map(rowPlace).filter((p) => !p.draft).map((p) => [p.id, p]));
 }
 
 /**
@@ -156,22 +156,24 @@ export async function roomSeen(tx: Tx, world: string, viewer: string | null, roo
   return lookFrom(s, p, mine, room, roomN, place, mine.length === 0, by) === "yes";
 }
 
+/** 방의 위치 줄에 쓰는 것 — 장소의 이름 · 그 방에 깔 배경의 칸(시간대마다 — W9-③) */
+export type PlaceName = { name: string; back: ReturnType<typeof readBack> };
 /**
  * 읽기 문(w_play · w_msgs · w_rt_token)이 내려가기 전에 — 볼 수 있는 장소의 방(DB 규칙에 넘김) + 이 사람에게 이름을 보여도 되는 장소(방의 위치 줄)
  * 이름을 보여도 되는 장소 = GM 쪽은 전부 · 그 밖은 늘 보이고 처음부터 열린 곳 + 볼 수 있는 장소의 방의 장소 + 내 캐릭터가 든 방의 장소
  */
-export async function prepPlaces(tx: Tx, world: string, viewer: string | null, gm: boolean, now: Date): Promise<{ set: Record<string, string>; names: Record<string, string> }> {
+export async function prepPlaces(tx: Tx, world: string, viewer: string | null, gm: boolean, now: Date): Promise<{ set: Record<string, string>; names: Record<string, PlaceName> }> {
   const [any] = (await tx`select 1 from app.w_places where world_id = ${world} limit 1`) as unknown as Raw[];
   if (!any) return { set: {}, names: {} };
   const seen = gm ? [] : await seenRooms(tx, world, viewer, now);
   const rows = (await tx`
-    select distinct p.id, p.name from app.w_places p left join app.w_places a on a.id = p.area_id
+    select distinct p.id, p.name, jsonb_build_object('bg', p.data -> 'bg', 'bg_at', p.data -> 'bg_at', 'bg_tz', p.data -> 'bg_tz', 'bg_tz_at', p.data -> 'bg_tz_at') as back from app.w_places p left join app.w_places a on a.id = p.area_id
      where p.world_id = ${world} and (
        ${gm} or app.w_place_open2(p.data, p.area_id, a.data, a.is_area)
        or p.id in (select r.place_id from app.w_rooms r where r.id = any(${seen}))
        or p.id in (select r.place_id from app.w_rooms r join app.w_room_chars rc on rc.room_id = r.id join app.w_characters c on c.id = rc.character_id
                     where r.world_id = ${world} and c.owner_id = ${viewer ?? ""}))`) as unknown as Raw[];
-  return { set: seen.length ? { "app.w_seen": seen.join(",") } : {}, names: Object.fromEntries(rows.map((r) => [r.id as string, r.name as string])) };
+  return { set: seen.length ? { "app.w_seen": seen.join(",") } : {}, names: Object.fromEntries(rows.map((r) => [r.id as string, { name: r.name as string, back: readBack(r.back) }])) };
 }
 
 /** 갇힘 검사의 재료 — 이 세계의 진입마다 [이동] 블록(D11-W5-1 11장). 갈래 안에 있거나 진입에 조건 · 횟수가 있으면 cond */
