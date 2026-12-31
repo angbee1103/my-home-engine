@@ -80,6 +80,27 @@ describe("지역 칸 읽기", () => {
   });
 });
 
+describe("처음 장소가 비었거나 못 쓰는 지역(확인 2026-12-31)", () => {
+  const a = sheet("a");
+  const hut = (o: Record<string, unknown>, inner: PlaceDef[]) => new Map([P("out", "바깥"), P("hut", "오두막", o, { isArea: true }), ...inner].map((p) => [p.id, p]));
+  const step = (by: ReadonlyMap<string, PlaceDef>, to = "hut") => moveCheck({ from: "out", to: by.get(to), links: [], linkOnly: false, look: look([a]), movers: [a], by });
+  it("안 골랐거나 밖으로 옮겨진 곳이면 안쪽 첫 장소로(핀 없는 곳은 빼고) · 다른 안쪽 장소로 바로는 여전히 못 들어가요", () => {
+    const inner = [P("hid", "다락", { pin: { m: "none" } }, { area: "hut" }), P("r1", "거실", {}, { area: "hut" }), P("r2", "부엌", {}, { area: "hut" })];
+    for (const start of ["", "out"]) {
+      const by = hut({ area_start: start }, inner);
+      expect(step(by)).toMatchObject({ ok: true, to: { id: "r1" } });
+      expect(step(by, "r1")).toMatchObject({ ok: true });
+      expect(step(by, "r2")).toEqual({ ok: false, why: "area_inside" });
+    }
+    expect(step(hut({ area_start: "r2" }, inner))).toMatchObject({ ok: true, to: { id: "r2" } });
+  });
+  it("안쪽이 비었거나 처음 장소가 노는 화면에 없으면(덜 채움) 까닭을 말해요 · 안 보이는 지역은 없는 것과 같은 답", () => {
+    expect(step(hut({}, []))).toEqual({ ok: false, why: "area_empty" });
+    expect(step(hut({ area_start: "draft" }, [P("r1", "거실", {}, { area: "hut" })]))).toEqual({ ok: false, why: "area_empty" });
+    expect(step(hut({ pin: { m: "none" } }, []))).toEqual({ ok: false, why: "place_gone" });
+  });
+});
+
 describe("지역을 따라 보이나(P21 · Y74)", () => {
   const a = sheet("a");
   it("지역이 해금 전이면 바깥엔 ? · 안쪽 장소는 아예 안 보여요", () => {

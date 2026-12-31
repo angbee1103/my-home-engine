@@ -3,7 +3,7 @@
 import { condsSay } from "@/lib/world/lists/more";
 import { effectSay } from "@/lib/world/lists/sum";
 import { reachOf } from "@/lib/world/placeEdit/check";
-import { areaOf, placeDefOf, placeLinksOf, type PlaceOpen } from "@/lib/world/placeEdit/form";
+import { areaOf, placeDefOf, placeLinksOf, startIn, type PlaceOpen } from "@/lib/world/placeEdit/form";
 import { LT } from "@/lib/world/textList";
 import { PLACE_KIND_NAME, PLT } from "@/lib/world/textPlace";
 import { PE } from "@/lib/world/textPlaceEdit";
@@ -31,7 +31,7 @@ export function PlaceCard({ o, dr }: { o: PlaceOpen; dr: PlaceDraft }) {
   const kv: KvRow[] = [[T.unlock, flag ? T.flag(c.flags.find((f) => f.id === p.unlockFlag)?.n ?? LT.lost) : T.open]];
   kv.push([T.conds, p.conds.length ? `${condsSay(p.conds, c)}${p.conds.length ? ` (${p.who === "all" ? T.all : T.any})` : ""}` : T.no]);
   if (p.isArea) {
-    kv.push([T.start, p.areaStart ? nameOf(p.areaStart) : T.no], [T.inner, names(dr.list.filter((x) => areaOf(x) === o.id).map((x) => x.id))]);
+    kv.push([T.start, startIn(o, dr.list)?.n || T.no], [T.inner, names(dr.list.filter((x) => areaOf(x) === o.id).map((x) => x.id))]);
   } else {
     kv.push([T.cost, p.cost.on && cost.length ? `${cost.join(" · ")} (${T.each})` : T.no]);
     if (p.eff.on) kv.push([T.eff, p.eff.list.map((e) => effectSay(e, c)).join(" / ") || T.no]);

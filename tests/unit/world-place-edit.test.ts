@@ -4,7 +4,7 @@ import { LISTS_0 } from "@/lib/world/items";
 import type { ListBase, Raw } from "@/lib/world/lists/spec";
 import { checkPlace, comeTo, newPlace, placeBaseCtx, placeBlocks, placeCtx, placeMarks, reachOf, type PlaceWorld } from "@/lib/world/placeEdit/check";
 import { editFace, freeSpot, pinAt, pinSize } from "@/lib/world/placeEdit/face";
-import { noPlacePics, placeDataOf, placeDefOf, placeLinksOf, placeOpenOf, placePics, placeUsesIn, tidyLinks, type PlaceOpen } from "@/lib/world/placeEdit/form";
+import { noPlacePics, placeDataOf, placeDefOf, placeLinksOf, placeOpenOf, placePics, placeUsesIn, startIn, tidyLinks, type PlaceOpen } from "@/lib/world/placeEdit/form";
 import { placeTabs } from "@/lib/world/placeEdit/spec";
 import { mapFieldsOf } from "@/lib/world/engine/places";
 import { readSys } from "@/lib/world/rollRules";
@@ -43,14 +43,15 @@ describe("장소 하나의 검사", () => {
     expect(why({ ...d, draft: false }, world([d])).length).toBe(2);
     expect(why({ ...d, d: { ...d.d, unlock: "flag", unlock_flag: "f1", conds: [{ what: "flag", name: "f1", st: "off", cmp: "eq", val: 0 }], lock: "잠김" } }, world([d]))).toEqual([`conds: ${PE.why.never}`]);
   });
-  it("이름은 띄어쓰기 · 큰 글자를 안 가려요 · 다른 겹의 연결 · 두 번 이은 줄 · 처음 장소가 빈 지역 · 효과가 여는데 처음부터 열린 곳", () => {
+  it("이름은 띄어쓰기 · 큰 글자를 안 가려요 · 다른 겹의 연결 · 두 번 이은 줄 · 처음 장소가 빈 지역은 괜찮음 · 효과가 여는데 처음부터 열린 곳", () => {
     const [r, x, y] = [mk("r", {}, { isArea: true }), mk("x", { area: "r" }), mk("y")];
     const w = world([r, x, y], { linkOnly: false });
     expect(why({ ...y, n: "X" }, w)[0]).toMatch(/^n: /);
     expect(why({ ...y, d: { ...y.d, ...to(["x"]) } }, w).length).toBe(1);
     expect(why({ ...x, d: { ...x.d, ...to(["y"]) } }, w).length).toBe(1);
     expect(why({ ...y, d: { ...y.d, ...to(["r"], ["r", "one"]) } }, w).length).toBe(1);
-    expect(why(r, w)).toEqual([`area_start: ${PE.why.start}`]);
+    expect(why(r, w), "비우면 안쪽 첫 장소").toEqual([]);
+    expect([startIn(r, w.list)?.id, startIn({ ...r, d: { ...r.d, area_start: "y" } }, w.list)?.id]).toEqual(["x", "x"]);
     expect(why(y, { ...w, opened: new Set(["y"]) })).toEqual([`unlock: ${PE.why.opened}`]);
   });
 });

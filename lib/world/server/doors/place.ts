@@ -31,7 +31,7 @@ export function moveFail(f: MoveFail): Fail {
   const why: Record<Exclude<MoveFail["why"], "place_gone">, WorldReason> = {
     room_busy: "room_busy", move_busy: "move_busy", timer_lock: "timer_lock", char_stun: "char_stun", not_in_room: "not_in_room",
     place_q: "place_q", same_place: "same_place", no_link: "no_link", place_locked: "place_locked", cost: "move_cost",
-    area_exit: "area_exit", area_inside: "area_inside",
+    area_exit: "area_exit", area_inside: "area_inside", area_empty: "area_empty",
   };
   return stop(why[f.why]);
 }

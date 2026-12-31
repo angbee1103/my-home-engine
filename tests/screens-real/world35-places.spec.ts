@@ -181,7 +181,7 @@ test("새 장소: 이름 · 지문 · 종류 · 연결(그 자리에서 새 장�
   for (const x of [g, m]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
-test("지역: 만들기 · 안쪽 지도에서 새 장소 · 처음 장소 고칠 것 · 저장 · 쓰는 곳이 있으면 지우기 막힘", async ({ browser }) => {
+test("지역: 만들기 · 안쪽 지도에서 새 장소 · 처음 장소 · 저장 · 쓰는 곳이 있으면 지우기 막힘", async ({ browser }) => {
   const g = await person(browser, GM);
   const p = g.page;
   await desk(p);
@@ -199,10 +199,11 @@ test("지역: 만들기 · 안쪽 지도에서 새 장소 · 처음 장소 고�
   await p.getByTestId("lf-text").fill("멈춘 톱니마다 소금이 앉았다.");
   await tab(p, "base");
   await expect(p.getByTestId("lf-area").getByRole("combobox")).toHaveValue("가라앉은 배");
-  await expect(p.getByTestId("place-item").filter({ hasText: "가라앉은 배" })).toContainText("고칠 것");
-  await expect(p.getByTestId("place-save")).toBeDisabled();
-  await p.getByTestId("place-fix").click();
-  await expect(p.getByTestId("lf-n")).toHaveValue("가라앉은 배");
+  // 처음 장소는 비워 두면 안쪽 첫 장소 — 고칠 것이 아니에요(확인 2026-12-31)
+  await pick(p, "가라앉은 배");
+  await expect(p.getByTestId("place-tab-base")).not.toHaveAttribute("data-bad", "1");
+  await expect(p.getByTestId("place-card-pv")).toContainText("기관실");
+  await expect(p.getByTestId("lf-area_start").getByRole("combobox")).toHaveAttribute("placeholder", "첫 장소");
   await p.getByTestId("lf-area_start").getByRole("combobox").fill("기관");
   await p.getByRole("option", { name: "기관실" }).click();
   await tab(p, "move");
@@ -255,6 +256,49 @@ test("지역: 만들기 · 안쪽 지도에서 새 장소 · 처음 장소 고�
   await expect(p.getByTestId("place-item").filter({ hasText: "가라앉은 배" }).first()).toContainText("지움");
   await save(p);
   expect((await base(p)).places.some((x) => ["가라앉은 배", "기관실"].includes(x.n))).toBe(false);
+  expect([...g.w.errors, ...g.w.csp]).toEqual([]);
+});
+
+test("지역만 먼저 저장 → 안쪽 장소를 나중에 저장 → 노는 화면에서 그 지역으로 들어가기(확인 2026-12-31)", async ({ browser }) => {
+  const g = await person(browser, GM);
+  const p = g.page;
+  await desk(p);
+  await p.getByTestId("place-add-area").click();
+  await p.getByTestId("lf-n").fill("소금 오두막");
+  await tab(p, "move");
+  await p.getByRole("button", { name: "+ 연결 더하기" }).click();
+  await p.getByTestId("lf-links-row").first().getByRole("combobox").first().fill("실험");
+  await p.getByRole("option", { name: "실험 마당" }).click();
+  await save(p);
+  const play = async () => {
+    await go(p, `/b/${board}/${world}/play?r=${hall}`);
+    await p.getByTestId("play-ltab-map").click();
+    const row = p.getByTestId("place-row").filter({ hasText: "소금 오두막" }).first();
+    await expect(p.getByTestId("place-row").first()).toBeVisible();
+    for (let i = 0; i < 5 && !(await row.count()); i++) await p.getByTestId("map").getByRole("button", { name: "다음 쪽" }).click();
+    await row.getByRole("button").first().click();
+    return row.getByTestId("place-card");
+  };
+  let card = await play();
+  await expect(card.getByTestId("place-move")).toBeDisabled();
+  await expect(card.getByTestId("place-why")).toHaveText("아직 안에 들어갈 수 있는 장소가 없는 지역");
+  await desk(p, "소금 오두막");
+  await p.getByTestId("map-into").click();
+  await p.getByTestId("place-add").click();
+  await p.getByTestId("lf-n").fill("낮은 거실");
+  await tab(p, "in");
+  await p.getByTestId("lf-text").fill("난로 곁에 소금 자루가 쌓였다.");
+  await save(p);
+  expect((await placeN(p, "소금 오두막")).d.area_start).toBe("");
+  card = await play();
+  await expect(card).toContainText("들어가면 낮은 거실로");
+  await shot(p, "08-into");
+  await card.getByTestId("place-move").click();
+  await p.getByTestId("move-go").click();
+  await expect(p.getByTestId("room-place")).toHaveText(/낮은 거실/);
+  await expect(p.getByTestId("log")).toContainText("난로 곁에 소금 자루가 쌓였다.");
+  // 다음 시험을 위해 제자리로
+  await door(p, "w_move", [hall, (await placeN(p, "실험 마당")).id, (await placeN(p, "낮은 거실")).id]);
   expect([...g.w.errors, ...g.w.csp]).toEqual([]);
 });
 

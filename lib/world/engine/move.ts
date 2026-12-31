@@ -71,7 +71,7 @@ export function moveWhy(b: Board, kit: Kit, to: PlaceDef | undefined, links: rea
   // GM이 끝낼 도구가 따로 있어서 그대로(반쯤 돌던 흐름이 장소를 잃지 않게)
   if (gm) {
     const dest = to?.isArea ? startOf(to, b.places) : to;
-    if (!dest) return { ok: false, why: "place_gone" };
+    if (!dest) return { ok: false, why: to ? "area_empty" : "place_gone" };
     if (dest.id === b.place) return { ok: false, why: "same_place" };
     return { ok: true, skipped: 0, to: dest };
   }

@@ -332,6 +332,30 @@ describe("장소 · 지도 편집의 문", () => {
     await must({ items: left.map((p) => ({ ...p, del: true as const })) });
   });
 
+  it("지역만 먼저 저장하고 안쪽 장소를 나중에 더해도 들어가져요(확인 2026-12-31) — 빈 지역은 까닭을 말해요 · GM 비상구 · 참여자 · 덜 채운 처음 장소", async () => {
+    const yard = await placeOf("yard");
+    const hut = (await must({ items: [await fresh("소금 오두막", to(yard), { id: "tmp-hut001", isArea: true })] }))["tmp-hut001"]!;
+    const go = async (who: Person) => (await places(who, R.open)).list.find((p) => p.id === hut)!.go;
+    expect([await go("member1"), await go("co")]).toEqual(["area_empty", "area_empty"]);
+    for (const who of ["member1", "co"] as const) expect(await move(who, R.open, hut, yard), who).toMatchObject({ ok: false, reason: "area_empty" });
+    // 안쪽 장소만 저장 — 지역 줄은 안 건드려요(처음 장소가 빈 채)
+    const ids = await must({ items: [await fresh("거실", { area: hut, can_exit: true }, { id: "tmp-room1" }), await fresh("부엌", { area: hut, ...to("tmp-room1") }, { id: "tmp-room2" })] });
+    expect((await open(hut)).d.area_start).toBe("");
+    const face = (await places("co", R.open)).list.find((p) => p.id === hut)!;
+    expect([face.go, face.area]).toEqual(["ok", { inner: expect.any(Number), start: "거실" }]);
+    expect(await go("member1")).toBe("ok");
+    for (const who of ["member1", "co"] as const) {
+      expect(await move(who, R.open, hut, yard), who).toMatchObject({ ok: true });
+      expect((await sql`select place_id from app.w_rooms where id = ${R.open}`)[0]!.place_id).toBe(ids["tmp-room1"]);
+      await putAt(R.open, yard);
+    }
+    // 고른 처음 장소가 덜 채움이면 다른 안쪽 장소로 보내지 않고 까닭을 말해요
+    const attic = (await must({ items: [await fresh("다락", { area: hut, ...to(ids["tmp-room1"]!) }, { id: "tmp-room3", draft: true })] }))["tmp-room3"]!;
+    const now = await open(hut);
+    await must({ items: [{ ...now, d: { ...now.d, area_start: attic } }] });
+    expect([await go("member1"), await go("co")]).toEqual(["area_empty", "area_empty"]);
+  });
+
   it("지도 그림 · 기본 핀 · 처음 장소는 세계 설정에서도 그대로 보여요 · 세계 설정의 다른 칸은 안 건드려요", async () => {
     await tempPic(sql, "f-map-1", id("member1"));
     await tempPic(sql, "f-map-2", id("member1"));

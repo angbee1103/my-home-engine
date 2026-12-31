@@ -3,7 +3,7 @@ import { pinLookOf, type MapLook, type PlaceDef, type PlaceLink } from "../engin
 import { MAP_EDIT, PLACE } from "../limits";
 import { LT } from "../textList";
 import type { MapFace, PlaceFace } from "../types";
-import { areaOf, placeDefOf, placeLinksOf, type PlaceOpen } from "./form";
+import { areaOf, placeDefOf, placeLinksOf, startIn, type PlaceOpen } from "./form";
 
 const clamp = (n: number, k: "x" | "y" | "z") => Math.min(PLACE.pin[k].max, Math.max(PLACE.pin[k].min, Math.round(n)));
 export const pinAt = (x: number, y: number) => ({ x: clamp(x, "x"), y: clamp(y, "y") });
@@ -22,7 +22,7 @@ export function editFace(list: readonly PlaceOpen[], layer: string, look: MapLoo
     return [{
       id: o.id, name: o.n || LT.noName, kind: d.kind, here: false, text: "", when: null, go: null, lock: null, cost: "", lack: [], rooms: 0, near: false,
       seen: d.draft || d.unlock === "flag" || d.pin.m === "cond" ? "q" : "yes",
-      ...(o.isArea ? { area: { inner: inner.length, start: inner.find((x) => x.id === d.areaStart)?.n ?? null } } : {}),
+      ...(o.isArea ? { area: { inner: inner.length, start: startIn(o, list)?.n ?? null } } : {}),
       pin: { x: d.pin.x, y: d.pin.y, z: d.pin.z, ...pinLookOf(d, look) },
     }];
   });

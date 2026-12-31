@@ -11,7 +11,7 @@ import { ctxOf } from "../lists/check";
 import { lineText } from "../text-clean";
 import { LT } from "../textList";
 import { PE } from "../textPlaceEdit";
-import { areaOf, linksOf, placeDefOf, placeLinksOf, placeName, type PlaceOpen } from "./form";
+import { areaOf, linksOf, placeDefOf, placeLinksOf, placeName, startIn, type PlaceOpen } from "./form";
 import { placeFields } from "./spec";
 
 const W = PE.why;
@@ -45,13 +45,12 @@ export function checkPlace(o: PlaceOpen, c0: ListCtx, w: PlaceWorld): { n: strin
   const conds = (Array.isArray(d.conds) ? d.conds : []) as Raw[];
   if (d.unlock === "flag" && d.unlock_flag && conds.some((x) => x.what === "flag" && x.name === d.unlock_flag && x.st === "off")) add("open", "conds", W.never);
   if (d.unlock === "open" && w.opened.has(o.id)) add("open", "unlock", W.opened);
-  if (o.isArea && !d.area_start && w.list.some((x) => areaOf(x) === o.id)) add("base", "area_start", W.start, true);
   // 갈 방법 — 같은 겹의 다른 장소가 하나라도 있을 때만 따져요(첫 장소는 이을 곳이 없으니까)
   const links = placeLinksOf(w.list);
   const layer = o.isArea ? "" : areaOf(o);
   const alone = !w.list.some((x) => x.id !== o.id && (x.isArea ? "" : areaOf(x)) === layer);
   const tied = linksOf(o).some((l) => l.p) || links.some((l) => l.b === o.id);
-  const door = w.ways.some((x) => x.to === o.id) || (!o.isArea && w.list.some((x) => x.isArea && x.d.area_start === o.id));
+  const door = w.ways.some((x) => x.to === o.id) || (!o.isArea && w.list.some((x) => x.isArea && startIn(x, w.list)?.id === o.id));
   if (!alone && !tied && !door) {
     if (w.linkOnly) add("move", "links", W.noLink, true);
     else if (pin.m === "none") add("pin", "pin.m", W.noWay, true);

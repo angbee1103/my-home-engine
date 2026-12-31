@@ -78,6 +78,12 @@ export const noPlacePics = (d: Raw): Raw => {
   return { ...rest, bg: null, bg_at: {}, bg_tz: {}, bg_tz_at: {}, pic: null, area_map: null };
 };
 
+/** 지역의 처음 장소 — 비워 두면 안쪽 첫 장소(노는 화면의 startOf와 같은 셈) */
+export const startIn = (a: PlaceOpen, list: readonly PlaceOpen[]): PlaceOpen | undefined => {
+  const inner = list.filter((o) => areaOf(o) === a.id);
+  return inner.find((o) => o.id === a.d.area_start) ?? inner.find((o) => !o.draft && (o.d.pin as { m?: string } | undefined)?.m !== "none");
+};
+
 /** 다른 장소 · 지도 설정이 이 장소를 쓰는 곳 — 고치는 중까지 얹은 목록에서(저장 문도 같은 셈) */
 export function placeUsesIn(id: string, list: readonly PlaceOpen[], start: string): PlaceUse[] {
   const out: PlaceUse[] = start === id ? [{ at: "start", id: "", n: "" }] : [];

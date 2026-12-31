@@ -197,10 +197,17 @@ export const placeOpen = (p: PlaceDef, by?: ReadonlyMap<string, PlaceDef>): bool
 
 /** 그 장소가 놓인 겹 — 바깥(null) · 지역 안(지역 번호). 지역 줄은 바깥 지도에 찍혀요 */
 export const layerOf = (p: PlaceDef): string | null => (p.isArea ? null : p.area);
-/** 그 지역의 처음 장소(없거나 그 지역 안이 아니면 undefined) */
+/**
+ * 그 지역의 처음 장소. 안 골랐거나 고른 곳이 그 지역 밖으로 옮겨졌으면 **안쪽 첫 장소**(핀 없는 곳은 빼고 · 확인 2026-12-31 — 지역만 먼저 저장하면 비어 있어요).
+ * 고른 곳이 덜 채움이라 노는 화면에 없으면 undefined — GM이 정한 들머리를 두고 딴 곳으로 보내지 않아요
+ */
 export const startOf = (a: PlaceDef, by: ReadonlyMap<string, PlaceDef>): PlaceDef | undefined => {
-  const s = a.isArea ? by.get(a.areaStart) : undefined;
-  return s && s.area === a.id ? s : undefined;
+  if (!a.isArea) return undefined;
+  const s = a.areaStart ? by.get(a.areaStart) : undefined;
+  if (s?.area === a.id) return s;
+  if (a.areaStart && !s) return undefined;
+  for (const p of by.values()) if (p.area === a.id && p.pin.m !== "none") return p;
+  return undefined;
 };
 /** 노는 화면에 있는 장소만 — 덜 채운 장소와 **덜 채운 지역의 안쪽 장소**를 빼요(지역만 빼면 안쪽 장소가 바깥 지도로 나와요 — W9-③) */
 export function inPlay(list: readonly PlaceDef[]): PlaceDef[] {
@@ -290,7 +297,8 @@ export type MoveWhy =
   | "place_locked" /** 들어가는 조건 — msg = 막혔을 때 문구 */
   | "cost" /** 비용이 모자람 — lack */
   | "area_exit" /** 지역 안에서 "나갈 수 있음"이 아닌 곳에서 바깥으로(P23) — msg = 나갈 수 있는 곳 이름 */
-  | "area_inside"; /** 지역 밖에서 처음 장소가 아닌 안쪽 장소로(Y3 — 방 들어가기) */
+  | "area_inside" /** 지역 밖에서 처음 장소가 아닌 안쪽 장소로(Y3 — 방 들어가기) */
+  | "area_empty"; /** 보이는 지역인데 들어갈 안쪽 장소가 없음(안쪽이 빔 · 처음 장소가 덜 채움이거나 안 보임) */
 /** to = 실제로 갈 장소(지역을 고르면 그 지역의 처음 장소 — D6c 5장) */
 export type MoveCheck = { ok: true; skipped: CostRow[]; to: PlaceDef } | { ok: false; why: MoveWhy; msg?: string; lack?: Lack[] };
 
@@ -310,26 +318,26 @@ export function moveCheck(m: { from: string | null; to: PlaceDef | undefined; li
   if (p.isArea) {
     area = p;
     p = startOf(p, by);
-    if (!p) return { ok: false, why: "place_gone" };
   } else if (p.area) {
     area = by.get(p.area);
     if (!area) return { ok: false, why: "place_gone" };
   }
-  const fromP = m.from ? by.get(m.from) : undefined;
-  const fromArea = fromP?.area ?? null;
-  const entering = area !== undefined && area.id !== fromArea;
-  const leaving = fromArea !== null && p.area !== fromArea;
   if (area) {
     // 지역 줄을 골랐으면 그 지역의 "?" 그대로 · 안쪽 장소를 골랐으면 지역이 보여야 있는 줄도 알아요(P21 — 안 보이면 없는 것과 같은 답)
     const la = placeLook(area, m.look);
     if (la === "no" || (la === "q" && !m.to!.isArea)) return { ok: false, why: "place_gone" };
     if (la === "q") return { ok: false, why: "place_q" };
   }
+  if (!p) return { ok: false, why: "area_empty" };
+  const fromP = m.from ? by.get(m.from) : undefined;
+  const fromArea = fromP?.area ?? null;
+  const entering = area !== undefined && area.id !== fromArea;
+  const leaving = fromArea !== null && p.area !== fromArea;
   if (m.from === p.id) return { ok: false, why: "same_place" };
   const look = placeLook(p, m.look);
-  if (look === "no") return { ok: false, why: "place_gone" };
+  if (look === "no") return { ok: false, why: m.to!.isArea ? "area_empty" : "place_gone" };
   if (look === "q") return { ok: false, why: "place_q" };
-  if (entering && area && p.id !== area.areaStart) return { ok: false, why: "area_inside" };
+  if (entering && area && p.id !== startOf(area, by)?.id) return { ok: false, why: "area_inside" };
   if (leaving && fromP && !fromP.canExit) {
     const exits = [...by.values()].filter((x) => x.area === fromArea && x.canExit).map((x) => x.name);
     return { ok: false, why: "area_exit", msg: exits.join(" · ") };

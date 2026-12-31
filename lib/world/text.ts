@@ -69,6 +69,7 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   room_running: "이 방에 진행 중인 흐름이나 제한시간 있음 — 종료 후 삭제 가능",
   area_exit: "여기서는 바깥으로 나가기 불가",
   area_inside: "안에 들어가서 이동",
+  area_empty: "아직 안에 들어갈 수 있는 장소가 없는 지역",
   item_gone: "이미 없는 아이템",
   item_kind: "직접 쓰는 물건이 아님",
   item_key: "중요 아이템 — 버리기 불가",
