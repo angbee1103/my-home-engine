@@ -6,7 +6,6 @@ import { CHAR_CONDS } from "../engine/cond";
 import { PIN_KIND_0, PIN_SHAPES, PLACE_KINDS, type PlaceKind } from "../engine/places";
 import { PLACE } from "../limits";
 import type { Field, Raw, Tab } from "../lists/spec";
-import { LT } from "../textList";
 import { PLACE_KIND_NAME, PLT } from "../textPlace";
 import { PE } from "../textPlaceEdit";
 
