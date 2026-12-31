@@ -28,6 +28,8 @@ import { gmPeek } from "./lists";
  */
 const obj = (x: unknown): Raw => (x && typeof x === "object" && !Array.isArray(x) ? (x as Raw) : {});
 const TMP = /^tmp-[a-z0-9]{4,24}$/;
+/** 엔진이 읽는 블록 번호의 모양 — 다르면 그 블록이 말없이 빠져요 */
+const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const w_block_base = defineDoor<{ id: unknown }, BlockBase>({
   name: "w_block_base",
@@ -80,14 +82,14 @@ function readTree(raw: unknown, depth = 0, n = { n: 0 }): EBlock[] | null {
   if (!Array.isArray(raw) || depth > ENTRY_LIMITS.depth + 1) return null;
   const out: EBlock[] = [];
   for (const x of raw.map(obj)) {
-    if (!isIdLike(x.id) || !(BLOCK_KINDS as readonly unknown[]).includes(x.t) || !Array.isArray(x.br) || ++n.n > ENTRY_LIMITS.blocks * 2) return null;
+    if (typeof x.id !== "string" || !BLOCK_ID.test(x.id) || !(BLOCK_KINDS as readonly unknown[]).includes(x.t) || !Array.isArray(x.br) || ++n.n > ENTRY_LIMITS.blocks * 2) return null;
     const br: EBlock["br"] = [];
     for (const y of x.br.map(obj)) {
       const ch = readTree(y.ch, depth + 1, n);
       if (!ch || typeof y.k !== "string" || !/^[A-Za-z0-9_-]{1,16}$/.test(y.k)) return null;
       br.push({ k: y.k, ch });
     }
-    out.push({ id: x.id as string, t: x.t as BlockKind, v: obj(x.v), br });
+    out.push({ id: x.id, t: x.t as BlockKind, v: obj(x.v), br });
   }
   return out;
 }
@@ -194,9 +196,11 @@ export const w_block_save = defineDoor<In, BlockSaved>({
         const e = entryOf({ ...o, n: lineText(o.n, ENTRY_LIMITS.name) ?? "" });
         const lab = obj(had.get(x.id)?.data).lab;
         const data = { ...entryData(e), ...(lab === undefined ? {} : { lab }) };
-        if (JSON.stringify(data).length > ENTRY_LIMITS.snap * 0.9) say(x.tmp, "", "blocks", BE.why.size);
         return { x, o, e, data };
       });
+      // 크기는 DB가 재는 대로(한글은 글자 수의 세 배) — 도는 흐름의 사본이 들어갈 자리를 남겨요
+      const sizes = (await tx`select pg_column_size(t.d) as n from unnest(${rows.map((r) => JSON.stringify(r.data))}::text[]) with ordinality x (d, i), lateral (select x.d::jsonb as d) t order by x.i`) as unknown as Raw[];
+      rows.forEach((r, i) => Number(sizes[i]!.n) > ENTRY_LIMITS.snap * 0.9 && say(r.x.tmp, "", "blocks", BE.why.size));
       if (rest.length + good.length > WORLD_SIZE.entries && good.some((x) => !x.rev)) say(good.find((x) => !x.rev)!.tmp, "", "", BE.why.over);
       if (problems.length) return done({ saved: false as const, clash: [], problems });
 

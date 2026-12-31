@@ -115,7 +115,7 @@ export function EntryPane({ dr, e, view, setView, sel, pick, go, clip, setClip, 
             <EntryForm dr={dr} e={e} marks={marks} make={make} open={openSet} setOpen={setOpenSet} />
             <div className={css.bar}>
               <b>{BE.blocks(count(e.blocks))}</b>
-              {marks.length ? <Button aria-expanded={seeAll} onClick={() => setSeeAll(!seeAll)} data-testid="block-issues">{BE.asks(marks.length)}</Button> : null}
+              {marks.length ? <Button aria-expanded={seeAll} onClick={() => setSeeAll(!seeAll)} data-testid="block-issues">{(marks.some((m) => !m.ask) ? BE.fixes : BE.asks)(marks.length)}</Button> : null}
               <i className={gm.sp} aria-hidden="true" />
               <div className={styles.btns} role="group" aria-label={BE.blocks(count(e.blocks))}>
                 {(["list", "flow"] as const).map((k) => <Button key={k} aria-pressed={view === k} onClick={() => setView(k)} data-testid={`view-${k}`}>{BE.view[k]}</Button>)}

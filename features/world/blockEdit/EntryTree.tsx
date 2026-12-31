@@ -1,6 +1,6 @@
 "use client";
 /** 장소와 진입(시안 10-1 왼쪽) — 〈모든 대화방〉 · 장소마다. 접으면 좁은 띠. 장소의 이름 · 차례 · 지우기는 장소 편집에서(확정 2027-01-01 — D11-W9-4 2장 ④) */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { Pager } from "@/components/common/list/Pager";
 import { Icon } from "@/components/icons/Icon";
@@ -25,7 +25,7 @@ export function EntryTree({ dr, it, first, go, toPlaces, onFlags, onPlace, onAdd
   const groups = [{ id: null as string | null, n: BE.all }, ...dr.ctx.places.filter((p) => p.k !== "a").map((p) => ({ id: p.id as string | null, n: p.n }))]
     .map((g) => ({ ...g, all: dr.rowsAt(g.id) }))
     .map((g) => ({ ...g, rows: key && worldNameKey(g.n).includes(key) ? g.all : g.all.filter(hit) }))
-    .filter((g) => !key || g.rows.length)
+    .filter((g) => !key || g.rows.length || worldNameKey(g.n).includes(key))
     // 진입이 있는 곳이 먼저 — 장소가 많은 세계에서 빈 장소에 묻히지 않게
     .sort((a, b) => Number(b.id === first) - Number(a.id === first) || Number(b.id === null) - Number(a.id === null) || Number(b.all.length > 0) - Number(a.all.length > 0));
   const pages = Math.max(1, Math.ceil(groups.length / BLOCK_EDIT.page));
@@ -36,6 +36,9 @@ export function EntryTree({ dr, it, first, go, toPlaces, onFlags, onPlace, onAdd
     if (i >= 0) setAt(Math.floor(i / BLOCK_EDIT.page) + 1);
   }
   const page = Math.min(at, pages);
+  // 다른 곳(고칠 것 · 플래그 창 · 새 진입 · 주소)에서 고른 진입이 줄 밖에 있으면 보이게
+  const here = useRef<HTMLLIElement>(null);
+  useEffect(() => here.current?.scrollIntoView({ block: "nearest" }), [it, page]);
   const full = dr.list.length >= WORLD_SIZE.entries;
   return (
     <section className={`${gm.nav} ${css.tree}`} data-shut={slim ? "1" : undefined} aria-label={BE.list}>
@@ -79,7 +82,7 @@ export function EntryTree({ dr, it, first, go, toPlaces, onFlags, onPlace, onAdd
                     const bad = marks.some((m) => !m.ask);
                     const on = e.id === it;
                     return (
-                      <li key={e.id} data-on={on ? "1" : undefined}>
+                      <li key={e.id} ref={on ? here : undefined} data-on={on ? "1" : undefined}>
                         <button type="button" className={gm.pick} aria-pressed={on} data-off={ed?.del ? "1" : undefined} onClick={() => go(e.id)} data-testid="entry-item">
                           <span>
                             <b>{e.n || LT.why.empty}</b>

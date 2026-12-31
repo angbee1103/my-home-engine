@@ -36,7 +36,7 @@ export function BlockPanel({ b, c, marks, set, make, ask, mv, close }: Props) {
     set({ ...b, v: next }, key);
   };
   return (
-    <aside className={css.side} data-on="1" aria-label={BE.panel} data-testid="block-panel">
+    <aside className={css.side} data-on="1" aria-label={BE.panel} data-testid="block-panel" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof Element && e.target.matches('[aria-expanded="true"]')) && close()}>
       <button type="button" className={css.veil} aria-label={BE.close} tabIndex={-1} onClick={close} />
       <div className={css.sheet}>
         <div className={css.sideHead}>

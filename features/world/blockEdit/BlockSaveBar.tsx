@@ -105,7 +105,7 @@ export function EntryClashBox({ dr, onSettle }: { dr: BlockDraft; onSettle: (how
 
   function outline(o: EntryOpen): string {
     const out: string[] = [];
-    const go = (l: EntryOpen["blocks"], n: number): void => l.forEach((b) => (out.push(`${"　".repeat(n)}${BLOCK_NAME[b.t][0]} · ${sumBlock(b, dr.ctx)}`), b.br.forEach((x) => go(x.ch, n + 1))));
+    const go = (l: EntryOpen["blocks"], n: number): void => l.forEach((b) => (out.push(`${"　".repeat(n)}${[BLOCK_NAME[b.t][0], sumBlock(b, dr.ctx)].filter(Boolean).join(" · ")}`), b.br.forEach((x) => go(x.ch, n + 1))));
     go(o.blocks, 0);
     return out.join("\n");
   }

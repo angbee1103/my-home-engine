@@ -347,15 +347,15 @@
   background-color: var(--mu);
 }
 
-.cat[data-cat="show"] {
+.cat[data-cat="story"] {
   background-color: color-mix(in srgb, var(--w-ac) 45%, var(--w-sf));
 }
 
-.cat[data-cat="fork"] {
+.cat[data-cat="judge"] {
   background-color: var(--w-ac);
 }
 
-.cat[data-cat="end"] {
+.cat[data-cat="flow"] {
   background-color: var(--w-tx);
 }
 
@@ -479,6 +479,10 @@
   text-align: center;
 }
 
+.flow > div:last-child {
+  margin: 0 auto;
+}
+
 .board {
   position: relative;
   transform-origin: 0 0;
@@ -587,7 +591,11 @@
 
 .sideHead [data-btn][data-btn] {
   min-width: var(--touch);
-  padding: 0 10px;
+  padding: 0 8px;
+}
+
+.sideHead > div:last-child {
+  gap: 4px;
 }
 
 .sideName {

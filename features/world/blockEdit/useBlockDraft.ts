@@ -116,7 +116,7 @@ export function useBlockDraft(worldId: string, base: BlockBase) {
     const blank = entryOf({ id, n: "x", kind: "search", place, ord: 0, rev: 0, draft: false, d: {}, blocks: [] });
     const { blocks: _b, ...d0 } = entryData(blank);
     void _b;
-    const now: EntryOpen = { id, n: BE.fresh(i), kind: "search", ord: 0, draft: false, d: d0, blocks: [newBlock("end", newId(), ctx)], ...o, place, rev: 0 };
+    const now: EntryOpen = { n: BE.fresh(i), kind: "search", ord: 0, draft: false, d: d0, blocks: [newBlock("end", newId(), ctx)], ...o, id, place, rev: 0 };
     const l = after ? rowsAt(place).map((e) => e.id) : null;
     step((d) => ({ ...d, edits: { ...d.edits, [id]: { was: null, now } }, ...(l ? { order: { ...d.order, [at(place)]: l.flatMap((x) => (x === after ? [x, id] : [x])) } } : {}) }));
     return id;

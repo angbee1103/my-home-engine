@@ -107,4 +107,6 @@ export const R: Line[] = [
   { id: "R59", who: ["co", "co2"], seat: "in_room", action: "w_store_drop", target: "item:버리기와 꺼내기", via: ["api"], expect: "ok", say: "공동 창고의 같은 물건을 한 사람은 버리고 한 사람은 꺼냄 · 같은 번호표로 두 번 버림 — 하나만 되고, 물건이 늘거나 두 번 줄지 않음", since: "W9-2d" },
   { id: "R16-place", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_place_save", target: "place:겹친 저장", via: ["api"], expect: "ok", say: "두 GM이 같은 장소를 저장 — 그 장소만 물어보고 다른 장소는 둘 다 들어감 · 동시에 눌러도 하나만 · 지도 · 공통은 한 묶음", since: "W9-3b" },
   { id: "R60", who: ["member1", "co"], seat: ["gm", "in_room"], action: "w_place_save", target: "place:지우기와 들어가기", via: ["api"], expect: "ok", say: "GM이 장소를 지우는 것과 방이 그 장소로 옮겨 가는 것이 겹침 — 하나만 · 없는 장소에 있는 방이 안 남아요", since: "W9-3b" },
+  { id: "R16-entry", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_block_save", target: "entry:겹친 저장", via: ["api"], expect: "ok", say: "두 GM이 같은 진입을 저장 — 그 진입만 물어보고 다른 진입은 둘 다 들어감 · 동시에 눌러도 하나만 · 같은 번호표로 두 번이면 한 번", since: "W9-4" },
+  { id: "R61", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_block_save", target: "entry:장소 · 플래그 지우기와 저장", via: ["api"], expect: "ok", say: "한 GM이 장소나 플래그를 지우는 것과 다른 GM이 그것을 쓰는 진입을 저장하는 것이 겹침 — 하나만 · 없는 곳을 가리키는 진입이 안 남아요", since: "W9-4" },
 ];

@@ -66,7 +66,7 @@ export type Aim = { to: Sees; tw: Tw; twn: string };
  */
 export const WHO5 = ["presser", "room", "picked", "branch", "cond"] as const;
 export type Who5 = (typeof WHO5)[number];
-export type Target = { who: Who5; tw: Tw; twn: string };
+export type Target = { who: Who5; /** 적는 열쇠가 to인 블록(얻기 · 퀘스트 · 편지 · 뽑기)은 그 열쇠도 같이 — 읽은 것을 다시 저장해도 받는 사람이 그대로예요 */ to?: Who5; tw: Tw; twn: string };
 /** 개수 칸 — "3" · "1d3" · "2d6+1"(사람마다 따로 굴려요) */
 export type { Amt } from "./types";
 import type { Amt } from "./types";
@@ -191,7 +191,11 @@ export const richText = (r: readonly Rich[]): string => r.map((x) => x.t).join("
 const common = (v: Record<string, unknown>): Common => ({ memo: text(v.memo, L.memo), once: one(v.once, ONCE, "no") });
 const speak = (v: Record<string, unknown>, d: Speak["who"]): Speak => ({ who: one(v.who, SPEAKS, d), mpc: id(v.mpc), face: text(v.face, 20), wname: text(v.wname, L.wname) });
 const aim = (v: Record<string, unknown>, key: "to"): Aim => ({ to: one(v[key], SEES, "all"), tw: one(v.tw, TW, "flag"), twn: id(v.twn) });
-const target = (v: Record<string, unknown>, key: "to" | "who"): Target => ({ who: one(v[key], WHO5, "presser"), tw: one(v.tw, TW, "flag"), twn: id(v.twn) });
+/** to로 적는 블록에 who만 있는 것 = 예전에 읽은 채로 저장된 것(백업 되살리기 · 도는 흐름의 사본) */
+const target = (v: Record<string, unknown>, key: "to" | "who"): Target => {
+  const who = one(v[key] ?? v.who, WHO5, "presser");
+  return { who, ...(key === "to" ? { to: who } : {}), tw: one(v.tw, TW, "flag"), twn: id(v.twn) };
+};
 
 const AMT = /^\s*(\d{1,6})\s*$|^\s*(\d{1,2})?\s*[dD]\s*(\d{1,3})\s*(?:([+-])\s*(\d{1,4}))?\s*$/;
 /** 개수 칸 읽기 — 숫자 또는 주사위(1d3 · 2d6+1). 틀리면 null */

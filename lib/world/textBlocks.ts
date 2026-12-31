@@ -42,7 +42,7 @@ const WHO5 = [["presser", "누른 사람"], ["room", "같은 방 전원"], ["pic
 const WHO5_SAY = "이 갈래로 나온 사람 = \"전원 각자\" 판정의 갈래 안에서만.";
 export const BE = {
   title: "블록 편집기", open: "블록 편집기 열기", list: "장소 · 진입", all: "모든 대화방", allSay: "장소와 상관없이 늘 나오는 진입",
-  search: "진입 이름으로 찾기", addE: "+ 새 진입", addP: "+ 새 장소", toPlace: "장소 편집", fresh: (n: number) => `새 진입 ${num(n)}`,
+  search: "진입 · 장소 이름으로 찾기", addE: "+ 새 진입", addP: "+ 새 장소", toPlace: "장소 편집", fresh: (n: number) => `새 진입 ${num(n)}`,
   countOf: (n: number, max: number) => `${num(n)} / 최대 ${num(max)}`, full: (max: number) => `진입 한도 ${num(max)}개`, noEntry: "진입 없음", pickOne: "왼쪽에서 진입 선택", pickBlock: "블록을 누르면 여기에서 수정",
   fold: "목록 접기", unfold: "목록 펴기", foldP: (n: string) => `${n} 접기`, unfoldP: (n: string) => `${n} 펴기`,
   up: "위로", down: "아래로", copyE: "복제", copyName: (n: string) => `${n} 복사`, delE: "지우기", moveTo: "있는 곳", set: "진입 설정", setOpen: "설정 펴기", setClose: "설정 접기",
@@ -76,7 +76,7 @@ export const BE = {
   openSay: (n: string) => `블록이 끝나면 "${n}" 창 열림.`,
   sum: { always: "늘 보임", conds: (n: number, lock: boolean) => `조건 ${num(n)}개, 안 맞으면 ${lock ? "잠김" : "숨김"}`, fac: "시설을 지어야 열림", inf: "무제한", n: (by: string, n: number) => `${by} ${num(n)}번`, daily: (by: string, n: number) => `${by} 하루 ${num(n)}번` },
   /* 가운데 */
-  view: { list: "순서 목록", flow: "흐름도" }, blocks: (n: number) => `블록 ${num(n)}개`, asks: (n: number) => `확인할 것 ${num(n)}`, undo: "되돌리기", undone: "되돌림", add: "+ 블록 넣기", addHere: "+ 여기에 블록 넣기", pasteHere: "여기에 붙여넣기",
+  view: { list: "순서 목록", flow: "흐름도" }, blocks: (n: number) => `블록 ${num(n)}개`, asks: (n: number) => `확인할 것 ${num(n)}`, fixes: (n: number) => `고칠 것 · 확인할 것 ${num(n)}`, undo: "되돌리기", undone: "되돌림", add: "+ 블록 넣기", addHere: "+ 여기에 블록 넣기", pasteHere: "여기에 붙여넣기",
   clip: { copy: (n: string, c: number) => `복사한 것: ${n}${c > 1 ? ` 외 ${num(c - 1)}개` : ""}`, move: (n: string, c: number) => `옮길 것: ${n}${c > 1 ? ` 외 ${num(c - 1)}개` : ""}`, stop: "그만두기", copied: "복사함 — 넣을 자리의 [여기에 붙여넣기] 누르기", picked: "옮길 블록을 집음 — 넣을 자리의 [여기에 붙여넣기] 누르기", inSelf: "자기 안으로는 옮기기 불가", lost: "옮기려던 블록이 이미 없음" },
   tail: { end: "■ 여기서 흐름이 끝남", join: "↩ 갈림길 아래로 이어짐", after: "↩ 시간이 끝났을 때만 실행" }, deadBelow: "모든 갈래가 끝나서 아래는 안 옴",
   folded: (br: number, n: number) => `갈래 ${num(br)}개 접힘 · 안에 블록 ${num(n)}개 — 펴기`, foldBr: "갈래 접기", unfoldBr: "갈래 펴기", empty: "아직 블록 없음 — [+ 블록 넣기]로 시작",
