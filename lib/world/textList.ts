@@ -105,7 +105,7 @@ export const LT = {
   mkSay: "이름만 생성 — 나머지 칸은 목록에서 입력",
   made: (n: string, k: ListKind) => `${KIND_NAME[k]} "${n}" 추가 · 덜 채움`,
   noName: "이름 없음", always: "평소", atStage: (n: string) => `호감도 "${n}"`, atTz: (n: string) => `시간대 "${n}"`,
-  catAll: (n: string) => `${n} 전체`, lost: "없어진 항목", more: (n: number) => `그 밖에 ${num(n)}개 — 이름을 더 입력`,
+  catAll: (n: string) => `${n} 전체`, lost: "없어진 항목",
   /* 쓰는 곳 */
   uses: {
     none: "쓰는 곳 없음", at: { list: "목록", entry: "진입", place: "장소", set: "세계 설정", held: "캐릭터" }, held: (n: number) => `캐릭터 ${num(n)}명이 가졌거나 진행 중`, built: (n: number) => `베이스캠프 ${num(n)}곳에 지어짐`, run: (n: number) => `지금 진행 중인 흐름 ${num(n)}개에서 사용`, count: (n: number) => `쓰는 곳 ${num(n)}곳`,

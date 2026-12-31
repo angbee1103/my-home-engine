@@ -177,13 +177,35 @@ label.lab {
   top: 100%;
   left: 0;
   right: 0;
-  max-height: 320px;
-  margin: 2px 0 0;
+  margin: 2px 0;
   padding: 4px;
   border: var(--border) solid var(--c-tx);
   background: var(--c-sf);
   list-style: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 화면 맨 위 층에 떠요 — 자리는 usePop이 정해요 */
+.pop:popover-open {
+  position: fixed;
+  right: auto;
+  box-sizing: border-box;
+  color: var(--c-tx);
+}
+
+/* 아래가 모자라면 위로 */
+.pop[data-up="1"] {
+  top: auto;
+  bottom: 100%;
+}
+
+/* 〈+ … 만들기〉는 목록이 길어도 늘 맨 아래에 보여요 */
+.pop .mk {
+  position: sticky;
+  bottom: -4px;
+  background: var(--c-sf);
+  border-top: 1px solid var(--c-line-soft);
 }
 
 .pop button {

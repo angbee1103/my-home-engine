@@ -355,6 +355,73 @@ test("해금 플래그를 이름만 적어 만들기 · 지도 · 공통(처음 
   for (const x of [g, g2]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
+/** 펼친 목록 — 전부 담겨 있고, 여덟 줄 반까지만 보이고, 화면 안에 있어요 */
+const popped = async (page: Page) => {
+  const box = page.getByRole("listbox");
+  await expect(box).toBeVisible();
+  const o = await box.evaluate((ul) => {
+    const r = ul.getBoundingClientRect();
+    const rows = [...ul.querySelectorAll<HTMLElement>('[role="option"]')];
+    return { all: rows.length, seen: rows.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }).length, scroll: ul.scrollHeight > ul.clientHeight + 1, inside: r.top >= 0 && r.bottom <= window.innerHeight, text: ul.textContent ?? "" };
+  });
+  expect(o.text).not.toMatch(/더 입력|더 써서/);
+  return { box, ...o };
+};
+test("고르는 칸을 펼치면 전부 나오고 안에서 스크롤해요 · 글을 쓰면 해당되는 것만(확인 2026-12-31 — 장소 편집 · 세계 설정, PC · 폰)", async ({ browser }) => {
+  for (const size of [null, phone]) {
+    const g = await person(browser, GM);
+    const p = g.page;
+    if (size) await p.setViewportSize(size);
+    const name = size ? "ph" : "pc";
+    const outs = (await base(p)).places.filter((x) => !x.draft && !x.d.area && !("area_start" in x.d)).map((x) => x.n);
+    expect(outs.length).toBeGreaterThan(9);
+    // ① 장소 · 지도 › 지도 · 공통 › 처음 장소
+    await go(p, `/b/${board}/${world}/places?it=cfg`);
+    const start = p.getByTestId("cfg-start").getByRole("combobox");
+    await start.click();
+    const a = await popped(p);
+    expect([a.all, a.scroll, a.inside], name).toEqual([outs.length, true, true]);
+    expect(a.seen, name).toBeLessThanOrEqual(9);
+    if (!size) expect(a.seen).toBeGreaterThanOrEqual(7);
+    await shot(p, `09-pick-${name}`);
+    await start.fill("검문");
+    await expect(a.box.getByRole("option")).toHaveCount(1);
+    await start.fill("");
+    await expect(a.box.getByRole("option")).toHaveCount(outs.length);
+    // 휠로 목록만 움직여요 · 맨 끝의 것을 눌러 고르기
+    await a.box.hover();
+    await p.mouse.wheel(0, 3000);
+    await expect.poll(() => a.box.evaluate((ul) => ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 2)).toBe(true);
+    const last = (await a.box.getByRole("option").last().textContent())!;
+    await a.box.getByRole("option").last().getByRole("button").click();
+    await expect(start).toHaveValue(last);
+    // 다시 펼치면 고른 것이 보여요
+    await start.click();
+    await expect(p.getByRole("listbox").getByRole("option", { selected: true })).toBeInViewport();
+    await p.keyboard.press("Escape");
+    await p.getByTestId("place-cfg-undo").click();
+    // ② 세계 설정 › 캐릭터 규칙 › 특성스탯의 효과(▾)
+    await go(p, `/b/${board}/${world}/edit?sec=chr&sub=trait`);
+    const pick = p.getByTestId("rule-t-effect").first();
+    const input = pick.getByRole("combobox");
+    await pick.getByRole("button").click();
+    const b = await popped(p);
+    expect([b.all > 12, b.scroll, b.inside], name).toEqual([true, true, true]);
+    await shot(p, `10-fx-${name}`);
+    for (let i = 0; i < 30; i++) await p.keyboard.press("ArrowDown");
+    await expect(b.box.locator('[data-at="1"]')).toBeInViewport();
+    await input.fill("공");
+    const names = await b.box.getByRole("option").allTextContents();
+    expect(names.length).toBeGreaterThan(1);
+    expect(names.every((x) => x.includes("공"))).toBe(true);
+    await shot(p, `11-fx-q-${name}`);
+    await p.keyboard.press("Escape");
+    await expect(p.getByRole("listbox")).toHaveCount(0);
+    expect([...g.w.errors, ...g.w.csp]).toEqual([]);
+    await g.page.close();
+  }
+});
+
 test("세계 설정 › 시스템 › 지도 = 여는 버튼 · 목록 관리의 장소 고르는 칸에서 새 장소 · 지도를 끈 세계의 표 · 참여자에게는 없는 주소", async ({ browser }) => {
   const g = await person(browser, GM);
   const p = g.page;

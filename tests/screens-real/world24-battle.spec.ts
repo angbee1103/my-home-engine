@@ -198,6 +198,12 @@ test("행동 줄의 아이템 · 회복 · 도주, 가방 · 회복 창은 전�
   await open(m.page);
   await open(c.page);
   await act(m.page).getByTestId("battle-tab-item").click();
+  // ▾를 누르면 가진 것이 전부 — 아래가 모자라면 위로 펼쳐져서 화면 안에서 스크롤(확인 2026-12-31)
+  await act(m.page).getByTestId("battle-item").getByRole("button").click();
+  const list = m.page.getByRole("listbox");
+  await expect(list.getByRole("option").first()).toBeVisible();
+  await shot(m.page, "08-item-list");
+  expect(await list.evaluate((ul) => { const r = ul.getBoundingClientRect(); const x = ul.lastElementChild!.getBoundingClientRect(); const on = document.elementFromPoint(r.left + r.width / 2, r.bottom - 12); return [r.top >= 0, r.bottom <= window.innerHeight, ul.contains(on), ul.scrollHeight > ul.clientHeight + 1 || x.bottom <= r.bottom + 1]; }), "행동 줄의 틀에 안 잘려요").toEqual([true, true, true, true]);
   await act(m.page).getByTestId("battle-item").getByRole("combobox").fill("압박");
   await m.page.getByRole("option").first().click();
   await expect(act(m.page).getByTestId("battle-to")).toContainText("이슬 (나)");

@@ -890,6 +890,23 @@
   border-top: 0;
   background: var(--c-sf);
   color: var(--c-tx);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 화면 맨 위 층에 떠요 — 자리는 usePop이 정해요 */
+.pickName > ul:popover-open {
+  position: fixed;
+  right: auto;
+  box-sizing: border-box;
+}
+
+/* 아래가 모자라면 위로 */
+.pickName > ul[data-up="1"] {
+  top: auto;
+  bottom: 100%;
+  border-top: var(--border) solid var(--c-tx);
+  border-bottom: 0;
 }
 
 .pickName li {
