@@ -32,6 +32,7 @@ export function BattleSub({ dr, d }: { dr: WorldDraft; d: WorldDetail }) {
   // 비워 두면 늘 첫 주스탯(주스탯을 바꿔도 따라가요)
   const stats = [{ id: "", n: S.first(f.stats[0]?.n ?? "") }, ...f.stats.slice(1).map((s) => ({ id: s.id, n: s.n }))];
   const stat = (v: string) => (f.stats.slice(1).some((s) => s.id === v) ? v : "");
+  const fleeNow = f.traits.some((t) => t.id === x.flee) ? x.flee : stat(x.flee);
   return (
     <>
       {!f.sys.battle ? <p className={styles.small}>{S.off}</p> : null}
@@ -42,6 +43,9 @@ export function BattleSub({ dr, d }: { dr: WorldDraft; d: WorldDetail }) {
       <PickName label={S.atk} value={stat(x.atk)} options={stats} onPick={(atk) => up({ atk })} testId="set-battle-atk" />
       <p className={set.lab}>{S.def}</p>
       <PickName label={S.def} value={stat(x.def)} options={stats} onPick={(def) => up({ def })} testId="set-battle-def" />
+      <p className={set.lab}>{S.flee}</p>
+      <PickName label={S.flee} value={fleeNow} options={[...stats, ...f.traits.map((t) => ({ id: t.id, n: S.trait(t.n) }))]} onPick={(flee) => up({ flee })} testId="set-battle-flee" />
+      <p className={styles.small}>{S.fleeNote}</p>
       <Step label={S.turn} value={x.turn} min={BATTLE.turn.min} max={BATTLE.turn.max} unit={S.min} onChange={(turn) => up({ turn })} testId="set-battle-turn" />
       <p className={set.lab}>{S.miss}</p>
       <Segs label={S.miss} items={segs(MISS, S.missOf)} value={x.miss} onPick={(miss) => up({ miss })} testId="set-battle-miss" />

@@ -20,7 +20,7 @@ import { reap } from "./death";
 import { moveChars } from "./move";
 import { startOf } from "./places";
 import { actors, blockOf, condCtx, emit, enter, gmNote, go, noRun, sys1, voidRun, type Act, type Board, type Run, type RunRes } from "./run";
-import { statPick } from "../battleSet";
+import { fleePick } from "../battleSet";
 import type { Kit } from "./types";
 
 /** 도주 판정을 기다려요 — tk = 나타난 때의 추적자 사본 · need = 굴릴 사람 · got = 굴린 사람 */
@@ -97,7 +97,7 @@ export const fleeOf = (t: TrackerDef) => ({ stat: t.rs, dc: t.rv });
 function card(b: Board, kit: Kit, run: Run, w: HuntWait, st: HuntCard["st"], end: HuntCard["end"]): HuntCard {
   return {
     v: 1, t: "hunt", run: run.id, block: w.block, st, n: w.tk.n, pic: w.tk.pic, ...(w.tk.fit ? { fit: w.tk.fit } : {}), bad: w.tk.fail, ends: st === "wait" && w.ends !== null ? new Date(w.ends).toISOString() : null,
-    how: HT.card.how(statPick(kit.rules, w.tk.rs).n, dieText(dieOf(b.roll, "flee", null)), set(kit).log === "full" ? w.tk.rv : null),
+    how: HT.card.how(fleePick(kit.rules, set(kit).flee, w.tk.rs)?.n ?? "", dieText(dieOf(b.roll, "flee", null)), set(kit).log === "full" ? w.tk.rv : null),
     party: [...w.need, ...w.out].map((id) => { const g = w.got.find((x) => x.id === id); return { id, n: nameOf(b, id), st: g ? (g.ok ? "ok" as const : "fail" as const) : w.out.includes(id) ? "gone" as const : "think" as const }; }),
     res: w.got.map((g): BLine => ({ t: g.t, c: g.ok ? "ok" : "wn" })), end,
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMBAT_SET_0, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
+import { checkCombatSet, COMBAT_SET_0, FLEE_DICE, fleePick, HEAL_SET_0, type CombatSet } from "@/lib/world/battleSet";
 import { readEnemy } from "@/lib/world/enemies";
 import { readEntry } from "@/lib/world/engine/blocks";
 import { heal } from "@/lib/world/engine/heal";
@@ -10,6 +10,8 @@ import { GUN_SLOT } from "@/lib/world/keys";
 import { ROLL_0, readSys } from "@/lib/world/rollRules";
 import { RULES_0 } from "@/lib/world/rules";
 import type { BattleAct, BattleCard } from "@/lib/world/battleCard";
+import { battleMine } from "@/lib/world/engine/battle";
+import { FT } from "@/lib/world/textBattle";
 
 /** 전투의 셈(W8-① · D11-W8-1) — DB 없이 판만으로, 주사위를 정해 놓고 숫자를 그대로 봐요. 문 · 권한 · 동시성은 tests/db/world-battle.test.ts */
 const LISTS: Lists = { ...LISTS_0, cats: [...LISTS_0.cats, { id: "cgun", n: "총", m: "gun", a: "" }, { id: "cammo", n: "탄환", m: "ammo", a: "" }] };
@@ -24,7 +26,7 @@ const FOES = new Map([
   ["zom", readEnemy("zom", "좀비", { hp: 100, atk: num(20), atkN: 1, weak: [] })],
   ["weak", readEnemy("weak", "약한 좀비", { hp: 100, atk: num(20), atkN: 1, weak: [{ x: "s1", m: 1.5 }] })],
 ]);
-type O = { set?: Partial<CombatSet>; roll?: (n: number, m: number) => number; crit?: boolean };
+type O = { fstat?: string; set?: Partial<CombatSet>; roll?: (n: number, m: number) => number; crit?: boolean };
 function kitOf(o: O = {}): Kit {
   let n = 0;
   return {
@@ -45,7 +47,7 @@ function start(foe: string, o: O = {}, chars = ["a"], sheets: Partial<Record<str
     room: "r1", sysName: "시스템", chars: chars.map(ch), sheets: new Map(chars.map((c) => [c, sheet(c, sheets[c])])),
     flags: { scope: new Map(), names: new Map(), on: new Set() }, coin: "코인", counts: new Map(), bump: new Map(), mpcs: new Map(), run: null, roll, sys: readSys(null), out: newOut(), ...boardBase(),
   };
-  const e = readEntry({ id: "e1", place_id: null, name: "싸운다", kind: "act", ord: 1, rev: 1, data: { blocks: [{ id: "x1", t: "battle", v: { foes: [{ n: foe, c: "1" }], fstat: "s2", fdc: 7, intro: "" }, br: [] }] } });
+  const e = readEntry({ id: "e1", place_id: null, name: "싸운다", kind: "act", ord: 1, rev: 1, data: { blocks: [{ id: "x1", t: "battle", v: { foes: [{ n: foe, c: "1" }], fstat: o.fstat ?? "s2", fdc: 7, intro: "" }, br: [] }] } });
   expect(press(b, k, e, "a").ok).toBe(true);
   const card = () => ([...b.out.lines, ...b.out.fixes] as { card?: unknown }[]).map((l) => l.card).filter((c): c is BattleCard => (c as BattleCard | null)?.t === "battle").sort((x, y) => x.round - y.round).at(-1)!;
   return { b, k, last: card, act: (c, a) => answer(b, k, "x1", c, false, { t: "battle", round: (b.run!.wait as { round: number }).round, a }) };
@@ -120,5 +122,35 @@ describe("도주 · 회복", () => {
     expect(heal(all, "a", "f", "hp", 0, k)).toEqual({ ok: false, why: "no_change" });
     expect(heal(all, "a", "a", "hp", 9, k)).toEqual({ ok: false, why: "bad_pick" });
     expect(heal(all, "a", "a", "hp", 0, k).ok).toBe(true);
+  });
+});
+
+describe("도주 기본 스탯(28 문서 8-14)", () => {
+  const said = (o: O) => {
+    const s = start("zom", o);
+    s.act("a", { t: "flee" });
+    return s.last().res.concat(s.last().prev).map((l) => l.t).join("\n");
+  };
+  it("비움 = 세계 설정의 도주 기본 스탯 · 기본도 비면 첫 주스탯(전과 같음)", () => {
+    expect(said({ fstat: "" })).toContain("힘 7 + 1D10 (3) = 10 ≥ 7");
+    expect(said({ fstat: "", set: { flee: "s2" } })).toContain("민첩 4 + 1D10 (3) = 7 ≥ 7");
+  });
+  it("블록에서 고른 스탯이 먼저 · 없어진 스탯이면 기본 스탯으로", () => {
+    expect(said({ fstat: "s2", set: { flee: "s1" } })).toContain("민첩 4 +");
+    expect(said({ fstat: "s9", set: { flee: "s2" } })).toContain("민첩 4 +");
+    expect(fleePick(RULES, "s9", "s8")?.id, "둘 다 없어짐").toBe("s1");
+  });
+  it("스탯 없이 주사위만 — 스탯도 그 스탯의 보너스도 안 더해요", () => {
+    expect(said({ fstat: FLEE_DICE, set: { flee: "s1" } })).toMatch(/— 1D10 \(3\) = 3 < 7/);
+    const s = start("zom", { fstat: FLEE_DICE });
+    const { flee } = battleMine(s.b, s.k, ["a"])!.mine[0]!;
+    expect([flee.stat, flee.sv, flee.dc]).toEqual(["", 0, 7]);
+    expect(FT.act.fleeSay(flee.stat, flee.sv, flee.die, flee.dc)).toBe("1D10 ≥ 7이면 도주 성공. 성공한 사람만 이탈.");
+  });
+  it("그 칸이 없던 때의 저장값은 비움으로 읽어요", () => {
+    const { flee: _f, ...old } = { ...COMBAT_SET_0, turn: 9 };
+    void _f;
+    expect(checkCombatSet(old)).toEqual({ ...COMBAT_SET_0, turn: 9 });
+    expect(checkCombatSet({ ...COMBAT_SET_0, flee: "틀린 값" })).toBeNull();
   });
 });

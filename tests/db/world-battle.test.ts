@@ -363,7 +363,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     const c = { ...COMBAT_SET_0, turn: 5, crHow: "both", crPct: 20 };
     for (const who of peopleOf(line("Y157"))) await no(() => save(who, "combatSet", c, COMBAT_SET_0), NO, who);
     await sql`insert into app.w_places (id, world_id, name, kind, data) values ('pl-far', ${W.closed}, '남의 곳', 'normal', '{}'), ('pl-home', ${W.guest}, '쉼터', 'camp', '{}')`;
-    for (const [why, v] of [["남의 세계 장소", { wipe: "faint", wipeTo: "pl-far" }], ["장소 없이 깨어남", { wipe: "faint", wipeTo: "" }], ["없는 스탯", { atk: "s-none" }], ["범위 밖 시간", { turn: 61 }], ["범위 밖 확률", { crPct: 51 }], ["모르는 값", { miss: "run" }], ["모르는 칸", { boss: true }]] as const)
+    for (const [why, v] of [["남의 세계 장소", { wipe: "faint", wipeTo: "pl-far" }], ["장소 없이 깨어남", { wipe: "faint", wipeTo: "" }], ["없는 스탯", { atk: "s-none" }], ["없는 도주 스탯", { flee: "s-none" }], ["주사위만은 블록에서만", { flee: "_dice" }], ["범위 밖 시간", { turn: 61 }], ["범위 밖 확률", { crPct: 51 }], ["모르는 값", { miss: "run" }], ["모르는 칸", { boss: true }]] as const)
       await no(() => save("member1", "combatSet", { ...c, ...v }, COMBAT_SET_0), NO, why);
     for (const [why, v] of [["모르는 주사위", { dice: ["9D99"] }], ["단계 여섯", { dice: Array(6).fill("1D4") }], ["없는 스탯", { stat: "zz" }]] as const)
       await no(() => save("member1", "healSet", { ...HEAL_SET_0, hp: { ...HEAL_SET_0.hp, ...v } }, HEAL_SET_0), NO, why);

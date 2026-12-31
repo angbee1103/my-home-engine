@@ -147,7 +147,7 @@ function scalar(f: Scalar, c: ListCtx, l = labelOf(f, c, {})): PasteCol {
     case "tgl": return col({ ...base, need: false, opts: () => BOOL, read: readBool, help: () => PA.help.bool, ex: () => (f.d ? "켬" : "끔") });
     case "amt": return col({ ...base, need: false, read: readAmt, help: () => PA.help.amt, ex: () => "1D6+2" });
     case "parts": return col({ ...base, need: false, read: (raw) => { const got = readParts(raw, []); return got && !got.pct ? { v: got.parts.map((p) => ({ sign: p.sign, kind: p.kind, v: Number(p.v), ...(p.kind === "dice" ? { m: p.m } : {}) })) } : { why: W.amt }; }, help: () => PA.help.parts, ex: () => "1D6+2" });
-    case "dd": return col({ ...base, need: false, opts: (a) => options(f.src, a.c, a.d).filter((o) => !o.hidden), read: (raw, a) => byNameOf(f.src, raw, a), help: (a) => (SRC_KIND[f.src] ? PA.help.ref : names(options(f.src, a.c, a.d))), ex: (a) => options(f.src, a.c, a.d)[0]?.n ?? "" });
+    case "dd": return col({ ...base, need: false, opts: (a) => options(f.src, a.c, a.d).filter((o) => !o.hidden), read: (raw, a) => (f.none && key(raw) === key(f.none) ? { v: "" } : byNameOf(f.src, raw, a)), help: (a) => (SRC_KIND[f.src] ? PA.help.ref : names(options(f.src, a.c, a.d))), ex: (a) => options(f.src, a.c, a.d)[0]?.n ?? "" });
   }
 }
 /** 줄의 칸 하나 */

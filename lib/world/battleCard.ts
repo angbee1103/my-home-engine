@@ -48,6 +48,7 @@ export type BattleMine = {
   /** 협동 스킬(W8-③-가) — 이 전투에 같이 쓸 사람이 있는 것만 · calls = 나와 같이 쓰려고 이미 낸 것(고른 상대에게만 — Y180) */
   coops: BattleCoop[];
   calls: BattleCall[];
+  /** stat이 비면 스탯 없이 주사위만(sv = 도주 판정 보너스만) */
   flee: { stat: string; sv: number; die: string; dc: number };
   /** 변이한 캐릭터 · 대련하는 사람이면 그 쪽에서 본 상대(적으로 고를 캐릭터들) · 물건을 쓸 사람(W8-②-나) */
   side?: { foes: { id: string; n: string }[]; who: { id: string; n: string }[] };

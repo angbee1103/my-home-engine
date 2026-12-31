@@ -11,7 +11,7 @@ export const HT = {
   card: {
     live: "도주 판정", over: { flee: "도주 성공", lose: "도주 실패" } as const, void: "중단",
     bad: { dmg: "실패 시 피해", ail: "실패 시 상태이상", drag: "실패 시 다른 장소로 끌려감" } as const,
-    how: (stat: string, die: string, dc: number | null) => `${stat} + ${die}${dc === null ? "" : ` ≥ ${num(dc)}`}`,
+    how: (stat: string, die: string, dc: number | null) => `${stat ? `${stat} + ` : ""}${die}${dc === null ? "" : ` ≥ ${num(dc)}`}`,
     inN: (a: number, b: number) => `판정 완료 ${num(a)}/${num(b)}`,
     st: { think: "판정 전", ok: "도주 성공", fail: "도주 실패", gone: "이탈" } as const,
     roll: (n: string) => `도주 판정 · ${n}`,

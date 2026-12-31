@@ -263,7 +263,7 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
     // 추적자(W8-②-가) — 도주만 · 끌려감 · 싸울 수도(다른 적과 섞으면 추적자만)
     const tk = H && c.seq % 4 === 3 ? [[{ n: H.run, c: "1" }], [{ n: H.drag, c: "1" }, ...(F ? [{ n: F.weak, c: "1" }] : [])], [{ n: H.fight, c: "2" }]][Math.floor(c.seq / 4) % 3]! : null;
     const foes = tk ?? (F ? [[{ n: F.weak, c: "1d3" }], [{ n: F.hard, c: "1" }], [{ n: F.weak, c: "2" }, { n: F.ghost, c: "1" }], [{ n: F.hard, c: "2" }, { n: F.weak, c: "1" }], [{ n: F.ghost, c: "1" }]][c.seq % 5]! : [{ n: "foe1", c: "1d3" }]);
-    return { v: { foes, fstat: c.seq % 3 ? c.p.stat : "", fdc: c.r.pick([5, 9, 99]), intro: c.seq % 2 ? "적이 나타났어요" : "" }, br: br(c, d, ["win", "lose", "flee"], 0.5) };
+    return { v: { foes, fstat: [c.p.stat, "", "_dice"][c.seq % 3]!, fdc: c.r.pick([5, 9, 99]), intro: c.seq % 2 ? "적이 나타났어요" : "" }, br: br(c, d, ["win", "lose", "flee"], 0.5) };
   },
   // [이동](W5-①) — 대상 넷 · 장소: 같은 장소 · 다른 장소 · 핀 없는 장소 · 없는 장소
   move: (c) => {

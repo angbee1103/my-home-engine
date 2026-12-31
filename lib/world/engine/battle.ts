@@ -9,6 +9,7 @@
  */
 import { skillText } from "../skillSay";
 import { combatStats, type BattleAct, type BattleCard, type BattleMine, type BattleView, type BLine } from "../battleCard";
+import { fleePick } from "../battleSet";
 import { atkText } from "../enemies";
 import { BARS } from "../keys";
 import { BAG, BATTLE } from "../limits";
@@ -461,18 +462,19 @@ export function turnPage(b: Board, kit: Kit, run: Run, w: BattleWait, x: Page, l
 
 /** 도주 판정의 스탯 · 성공수치 — 추적자와의 전투면 그 추적자의 것으로(D11 10장) */
 const dcOf = (w: BattleWait, blk: Blk | undefined) => (w.tk ? fleeOf(w.tk) : { stat: blk?.v.fstat ?? "", dc: blk?.v.fdc ?? 0 });
-/** 도주 — 스탯 + 도주 주사위 + 보너스 ≥ 성공수치. 성공한 사람만 빠져요(추적자의 도주 판정 카드도 이 함수로 — hunt.ts) */
+/** 도주 — 스탯 + 도주 주사위 + 보너스 ≥ 성공수치("주사위만"이면 스탯과 그 스탯의 판정 보너스는 빼요 · 28 문서 8-14). 성공한 사람만 빠져요(추적자의 도주 판정 카드도 이 함수로 — hunt.ts) */
 export function flee(b: Board, kit: Kit, by: { stat: string; dc: number }, id: string, full: boolean, add: Add): boolean {
   const s = b.sheets.get(id)!;
-  const st = combatStats(kit).stat(by.stat);
+  const st = fleePick(kit.rules, set(kit).flee, by.stat);
   const die = dieOf(b.roll, "flee", null);
-  const sv = scoreOf(s, kit, st.k, st.id);
-  const plus = sumOf(s, kit, "roll_flee").n + sumOf(s, kit, "roll_stat", st.id).n;
+  const sv = st ? scoreOf(s, kit, st.k, st.id) : 0;
+  const plus = sumOf(s, kit, "roll_flee").n + (st ? sumOf(s, kit, "roll_stat", st.id).n : 0);
   const d = kit.roll(die.n, die.m);
-  put(b, id, spendNext(spendNext(s, kit, "roll_flee"), kit, "roll_stat", st.id));
+  const spent = spendNext(s, kit, "roll_flee");
+  put(b, id, st ? spendNext(spent, kit, "roll_stat", st.id) : spent);
   const dc = by.dc;
   const ok = sv + d + plus >= dc;
-  add(FT.line.flee(nameOf(b, id), `${st.n} ${sv} + ${dieText(die)} (${d})${plus ? ` + ${plus}` : ""} = ${sv + d + plus}`, dc, ok, full), ok ? "ok" : undefined);
+  add(FT.line.flee(nameOf(b, id), `${st ? `${st.n} ${sv} + ` : ""}${dieText(die)} (${d})${plus ? ` + ${plus}` : ""} = ${sv + d + plus}`, dc, ok, full), ok ? "ok" : undefined);
   return ok;
 }
 /* ── 끝 ── */
@@ -602,7 +604,7 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
       const st = c.stat(arm?.a || set(K).atk);
       const atk = sumOf(s, K, "atk");
       const gun = gunOf(s, K);
-      const fst = c.stat(dcOf(W, blk).stat);
+      const fst = fleePick(K.rules, set(K).flee, dcOf(W, blk).stat);
       const pct = (set(K).crHow === "range" ? 0 : set(K).crPct) + sumOf(s, K, "crit_rate").p;
       const p = String(Math.round(pct * 10) / 10);
       const cr = set(K).crHow === "pct" ? FT.act.crit.pct(p) : pct > 0 ? FT.act.crit.both(p) : FT.act.crit.range;
@@ -620,7 +622,7 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
         }),
         heals: healsNow(K).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, K, h.statK, h.stat), dice: h.dice, ...(h.pair ? { to: mu ? [] : fighters(W).filter((c) => healFits(h, id, c, K)) } : {}) })),
         coops: mu || W.out[id] ? [] : coopsFor(B, K, W, s), calls: mu ? [] : callsFor(B, K, W, id),
-        flee: { stat: fst.n, sv: scoreOf(s, K, fst.k, fst.id) + sumOf(s, K, "roll_flee").n + sumOf(s, K, "roll_stat", fst.id).n, die: dieText(dieOf(B.roll, "flee", null)), dc: dcOf(W, blk).dc },
+        flee: { stat: fst?.n ?? "", sv: sumOf(s, K, "roll_flee").n + (fst ? scoreOf(s, K, fst.k, fst.id) + sumOf(s, K, "roll_stat", fst.id).n : 0), die: dieText(dieOf(B.roll, "flee", null)), dc: dcOf(W, blk).dc },
       }];
     }),
   };

@@ -153,7 +153,7 @@ const tracker: KindSpec = {
     { id: "deal", l: LK.tab.deal, fields: [
       { t: "seg", k: "deal", l: F.deal, opts: O.deal, d: "run" },
       { t: "dd", k: "foe", l: F.foe, src: "enemies", need: true, show: is("deal", "fight") },
-      { t: "dd", k: "rs", l: F.rs, src: "statsT" },
+      { t: "dd", k: "rs", l: F.rs, src: "flee", none: LK.none.flee },
       { t: "num", k: "rv", l: F.rv, ...TRACK.rv, d: TRACK.rv0 },
       { t: "seg", k: "fail", l: F.failRun, opts: O.fail, d: "dmg" },
       { t: "parts", k: "fDmg", l: F.fDmg, show: is("fail", "dmg") },

@@ -1,4 +1,5 @@
 /** 목록 한 줄의 작은 글과 오른쪽 미리보기 — 물건 · 전투 · 사람 · 거점 · 기록의 열셋(W9-②-나 · 시안 11-3 `preview`). 캐릭터 묶음 · 아이템은 ./sum.ts · ./preview.ts */
+import { FLEE_DICE } from "../battleSet";
 import { BOND_ROOM, COND_STATES, readCond } from "../engine/cond";
 import { atkText } from "../enemies";
 import { exploreRows, readExplore, type ExploreRow } from "../explores";
@@ -131,7 +132,7 @@ export function previewMore(kind: ListKind, n: string, d: Raw, c: ListCtx, out: 
     case "tracker":
       kv(P.come, `${optN(O.when, d.when)} · ${String(d.pct)}%`);
       kv(P.places, Array.isArray(d.places) && d.places.length ? d.places.map((x) => placeN(c, x)).join(" · ") : P.anyDanger);
-      kv(P.deal, d.deal === "fight" ? P.fight(d.foe ? nameIn(c, "enemy", d.foe) : "?") : P.run(scoreN(c, d.rs), d.rv));
+      kv(P.deal, d.deal === "fight" ? P.fight(d.foe ? nameIn(c, "enemy", d.foe) : "?") : P.run(d.rs === FLEE_DICE ? LK.f.dice : scoreN(c, d.rs) || LK.none.flee, d.rv));
       kv(P.fail, d.fail === "ail" ? (d.fAil ? nameIn(c, "ailment", d.fAil) : "?") : d.fail === "drag" ? (d.fPl ? placeN(c, d.fPl) : "?") : `${optN(O.fail, "dmg")} ${atkText(atkParts(d.fDmg))}`);
       sys(str(d.inT) || P.noSay);
       break;

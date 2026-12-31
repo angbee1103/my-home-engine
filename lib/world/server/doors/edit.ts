@@ -264,7 +264,7 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       const stat = (id: string) => id === "" || [...(next.stats as WorldFields["stats"] | undefined ?? readRules(p?.rules).stats), ...(next.traits as WorldFields["traits"] | undefined ?? readRules(p?.rules).traits)].some((x) => x.id === id);
       if (change.includes("combatSet")) {
         const c = next.combatSet as WorldFields["combatSet"];
-        if (!stat(c.atk) || !stat(c.def) || (c.wipeTo && !(await tx`select 1 from app.w_places where world_id = ${w.id} and id = ${c.wipeTo}`).length)) return invalid("combatSet");
+        if (!stat(c.atk) || !stat(c.def) || !stat(c.flee) || (c.wipeTo && !(await tx`select 1 from app.w_places where world_id = ${w.id} and id = ${c.wipeTo}`).length)) return invalid("combatSet");
       }
       if (change.includes("healSet") && !Object.values(next.healSet as WorldFields["healSet"]).every((h) => stat(h.stat))) return invalid("healSet");
       // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)

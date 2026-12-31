@@ -16,7 +16,7 @@ export const LK = {
     /* 적 · 추적자 */
     pic: "그림", hp: "체력", atk: "공격력", atkN: "라운드당 공격", inT: "나타날 때", atkT: "공격할 때 (여러 줄 중 무작위)", line: "지문", dieT: "쓰러질 때", hitE: "맞을 때 추가 효과", meetE: "마주칠 때 효과", meet1: "처음 볼 때만", spE: "특수 행동 (라운드마다 확률)",
     weak: "약점", by: "이걸로 때리면", mul: "피해 ×", drops: "처치하면 나오는 것 (줄마다 따로 굴림)", what: "무엇", pct: "확률 %", rewB: "보상 유대 (같이 싸운 캐릭터끼리)",
-    inTk: "나타날 때 문구", when: "나타나는 때", chance: "확률", places: "나타나는 곳 (비우면 모든 위험 지역)", condsTk: "나타나는 조건 (모두 맞아야)", deal: "대처", foe: "싸울 때 쓰는 적", rs: "도주 판정 스탯", rv: "도주 성공수치", failRun: "도주에 실패하면", fDmg: "피해", fAil: "상태이상", fPl: "끌려가는 곳",
+    inTk: "나타날 때 문구", when: "나타나는 때", chance: "확률", places: "나타나는 곳 (비우면 모든 위험 지역)", condsTk: "나타나는 조건 (모두 맞아야)", deal: "대처", foe: "싸울 때 쓰는 적", rs: "도주 판정 스탯", dice: "스탯 없이 주사위만", rv: "도주 성공수치", failRun: "도주에 실패하면", fDmg: "피해", fAil: "상태이상", fPl: "끌려가는 곳",
     chase: "쫓아오기", chN: "다음 몇 번", chU: "세는 단위",
     /* MPC */
     d: "소개", pm: "그림", pic0: "기본 그림", faces: "표정 (대사 탭 · 글 블록에서 선택)", faceN: "표정 이름", place: "있는 곳", condsM: "나타나는 조건 (모두 맞을 때만)", cShop: "상점", cGift: "선물", cEdu: "교육 · 훈련", cQuest: "퀘스트", lines: "대사", lineW: "언제", lineF: "표정", lineT: "대사",
@@ -42,7 +42,7 @@ export const LK = {
     who: [["all", "누구나"], ["gm", "GM 승인"]], pay: [["inv", "내 가방"], ["box", "공동 창고"], ["both", "둘 다"]],
   },
   u: { ea: "개", min: "분", hour: "시간", time: "번", pt: "점", pct: "%", over: "점 이상" },
-  none: { fail: "없음 (재료만 사라짐)", place: "어디서나", eduS: "호감도 안 봄", item: "없음", from: "퀘스트를 준 MPC", places: "장소 없음 — 장소 먼저 필요", camps: "베이스캠프 없음 — 장소 먼저 필요", face: "기본 그림" },
+  none: { fail: "없음 (재료만 사라짐)", place: "어디서나", eduS: "호감도 안 봄", item: "없음", from: "퀘스트를 준 MPC", places: "장소 없음 — 장소 먼저 필요", camps: "베이스캠프 없음 — 장소 먼저 필요", face: "기본 그림", flee: "세계 설정대로" },
   /** 한 일 바로 뒤의 대사(lib/world/mpcs.ts REACTS) */
   react: { buy: "물건을 샀을 때", sell: "물건을 팔았을 때", like: "좋아하는 선물을 받았을 때", hate: "싫어하는 선물을 받았을 때", gift: "그 밖의 선물을 받았을 때", edu: "교육 · 훈련을 받았을 때" },
   add: { grade: "+ 등급 더하기", mat: "+ 재료 더하기", row: "+ 줄 더하기", line: "+ 지문 더하기", weak: "+ 약점 더하기", drop: "+ 보상 더하기", face: "+ 표정 더하기", say: "+ 대사 더하기", stage: "+ 단계 더하기", more: "+ 더하기", edu: "+ 교육 더하기", sell: "+ 파는 물건 더하기", buy: "+ 사는 물건 더하기", goal: "+ 완수 조건 더하기", love: "+ 호감도 더하기", feed: "+ 먹이 더하기", yield: "+ 수확물 더하기" },
