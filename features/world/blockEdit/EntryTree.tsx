@@ -38,7 +38,10 @@ export function EntryTree({ dr, it, first, go, toPlaces, onFlags, onPlace, onAdd
   const page = Math.min(at, pages);
   // 다른 곳(고칠 것 · 플래그 창 · 새 진입 · 주소)에서 고른 진입이 줄 밖에 있으면 보이게
   const here = useRef<HTMLLIElement>(null);
-  useEffect(() => here.current?.scrollIntoView({ block: "nearest" }), [it, page]);
+  useEffect(() => {
+    // 새 크롬의 scrollIntoView는 약속(Promise)을 돌려줘요 — 그대로 돌려주면 정리할 때 화면이 멈춰요
+    void here.current?.scrollIntoView({ block: "nearest" });
+  }, [it, page]);
   const full = dr.list.length >= WORLD_SIZE.entries;
   return (
     <section className={`${gm.nav} ${css.tree}`} data-shut={slim ? "1" : undefined} aria-label={BE.list}>
