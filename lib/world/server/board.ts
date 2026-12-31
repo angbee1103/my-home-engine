@@ -22,7 +22,7 @@ import type { BgmOut } from "../engine/happen";
 import { keysFor, newOut, placeSeen, type BChar, type Board, type Card, type Emit, type Moved, type Run } from "../engine/run";
 import { readQuest } from "../quests";
 import { readRoll, readSys } from "../rollRules";
-import { readChoice, readGive, readJudge, type RichCard } from "../runCards";
+import { readChoice, readGive, readJudge, shownPart, type RichCard } from "../runCards";
 import type { FaceNews } from "../types";
 import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
@@ -86,7 +86,7 @@ export async function lockRun(ctx: DoorCtx, room: string, notice: boolean, sys =
 export async function entriesOf(tx: Tx, world: string, place: string | null): Promise<Entry[]> {
   const rows = (await tx`
     select id, place_id, name, kind, ord, rev, data from app.w_entries
-     where world_id = ${world} and (place_id is null ${place ? tx`or place_id = ${place}` : tx``}) order by ord, id`) as unknown as Raw[];
+     where world_id = ${world} and (place_id is null ${place ? tx`or place_id = ${place}` : tx``}) and data ->> 'draft' is distinct from 'true' order by place_id nulls first, ord, id`) as unknown as Raw[];
   return rows.map((r) => readEntry({ id: r.id as string, place_id: (r.place_id as string | null) ?? null, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data }));
 }
 
@@ -543,7 +543,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
     return;
   }
   if (e.kind === "acct") {
-    const card: RichCard = { v: 1, rich: e.rich ?? [{ t: e.text }], ...(e.notice ? { notice: true as const } : {}), ...(e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
+    const card: RichCard = { v: 1, rich: e.rich ?? (e.text ? [{ t: e.text }] : []), ...shownPart(e), ...(e.notice ? { notice: true as const } : {}), ...(e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
     await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
     return;
   }

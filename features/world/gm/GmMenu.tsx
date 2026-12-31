@@ -1,6 +1,6 @@
 "use client";
 /**
- * GM 화면끼리 오가는 메뉴(시안 11-1 "GM 공통 메뉴") — 지금 있는 화면만. 블록 편집기 · GM 도구 · 복제와 파일은 그 묶음이 한 줄씩 더해요.
+ * GM 화면끼리 오가는 메뉴(시안 11-1 "GM 공통 메뉴") — 지금 있는 화면만. GM 도구 · 복제와 파일은 그 묶음이 한 줄씩 더해요.
  * 넓은 화면은 한 줄, 폰은 [GM 메뉴 ▼]를 펴요. 바뀐 것이 있으면 떠나기 전에 물어요(useLeaveAsk)
  */
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { ROUTES } from "@/lib/routes";
 import { LT } from "@/lib/world/textList";
 import gm from "./gm.module.css";
 
-const GM_AT = ["set", "lists", "places"] as const;
+const GM_AT = ["set", "lists", "places", "blocks"] as const;
 export type GmAt = (typeof GM_AT)[number];
 type Props = { boardId: string; worldId: string; here: GmAt; tint: { label: string; flip: () => void } | null };
 
@@ -29,7 +29,7 @@ export function GmMenu({ boardId, worldId, here, tint }: Props) {
       document.removeEventListener("keydown", esc);
     };
   }, [open]);
-  const to = { set: ROUTES.edit(boardId, worldId), lists: ROUTES.worldLists(boardId, worldId), places: ROUTES.worldPlaces(boardId, worldId) };
+  const to = { set: ROUTES.edit(boardId, worldId), lists: ROUTES.worldLists(boardId, worldId), places: ROUTES.worldPlaces(boardId, worldId), blocks: ROUTES.worldBlocks(boardId, worldId) };
   return (
     <div ref={box} className={gm.menu} data-open={open ? "1" : undefined}>
       <button type="button" className={gm.menuBtn} data-btn="plain" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="gm-menu-open">

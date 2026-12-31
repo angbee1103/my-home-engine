@@ -215,6 +215,8 @@ export const FLOW = {
 } as const;
 /** 세계 브금 · [브금 바꾸기]의 "천천히"(밀리초 — D6b 14장 `BGM_FADE` · 시안 "천천히 (2초)") */
 export const BGM_FADE = 2000;
+/** 블록 편집기(W9-④) — load = 한 번에 받는 진입들의 글자 수 끝(넘는 진입은 열 때 받아요 — Vercel의 답 끝 4.5MB 안쪽) · undo = 되돌리기 걸음 · page · mobile = 장소 목록 한 쪽의 줄 · flags = 플래그 창 한 쪽 */
+export const BLOCK_EDIT = { load: 1_200_000, undo: 40, page: 30, flags: 8 } as const;
 /** 한 세계의 진입 수 · 플래그 수(D6b 17장 22번 `WORLD_SIZE`의 일부 — 제안 값) */
 export const WORLD_SIZE = { entries: 2000, flags: 1000, flagName: 20 } as const;
 /**

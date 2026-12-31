@@ -11,6 +11,7 @@ import { changeText } from "./happen";
 import { lineText } from "../text-clean";
 import { dayLine, tzFit, tzLine, tzName, tzNext, tzOf } from "../day";
 import { FLOW } from "../limits";
+import { shownCard } from "../runCards";
 import type { DayCard, EndingCard, PauseCard, PuzzleCard, TimerCard, VoteCard } from "../flowCards";
 import { TIMER_AFTER, VOTE_PICKED, type Block, type EndingV, type PauseV, type PuzzleV, type TimeV, type TimerV, type VoteV } from "./blocks";
 import { actors, alive, asOf, blockOf, emit, enter, flagOn, gmNote, go, next, sys1, voidRun, type Board, type Run, type RunRes, type Wait } from "./run";
@@ -388,7 +389,7 @@ export function showEnding(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t
     return next(run);
   }
   const who = v.to === "room" ? alive(b).map((c) => c.id) : v.to === "presser" ? (asOf(run) ?? (run.presser ? [run.presser] : [])).filter((id) => alive(b).some((c) => c.id === id)) : [];
-  const card: EndingCard = { v: 1, t: "ending", name: def.n, pic: def.pic ?? null, ...(def.fit ? { fit: def.fit } : {}), card: def.card, extra: v.body, to: v.to, who: who.map((id) => ({ id, n: nameOf(b, id) })) };
+  const card: EndingCard = { v: 1, t: "ending", name: def.n, pic: def.pic ?? null, ...(def.fit ? { fit: def.fit } : {}), ...shownCard(v), card: def.card, extra: v.body, to: v.to, who: who.map((id) => ({ id, n: nameOf(b, id) })) };
   emit(b, kit, { room: b.room, kind: "ending", scope: "room", to: [], by: null, name: "", text: def.n, card });
   // 기록은 엔딩 수집 시스템을 따라요 — 끈 세계도 카드는 보여 줘요(D11-W4-3 6장 20번)
   if (b.sys.endings) {

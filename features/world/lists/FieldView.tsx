@@ -33,7 +33,7 @@ type Props = { f: Field; d: Raw; c: ListCtx; id: string; /** 목록의 종류(�
 
 /** 창이 고르는 목록들 — 숨긴 것은 새로 안 고르게 뺌 */
 export function fxPickOf(c: ListCtx, make?: Make): FxPick {
-  const mk = make && !c.pl ? { ...(c.sys.ailment ? { ail: "ailment" } : {}), ...(c.sys.gauge ? { gauge: "gauge" } : {}), ...(c.sys.craft ? { recipe: "recipe" } : {}), ...(c.sys.pet ? { pet: "pet" } : {}), mpc: "mpc", place: "place" } as const : make ? ({ place: "place", flag: "flag" } as const) : null;
+  const mk = make && !c.pl ? { ...(c.sys.ailment ? { ail: "ailment" } : {}), ...(c.sys.gauge ? { gauge: "gauge" } : {}), ...(c.sys.craft ? { recipe: "recipe" } : {}), ...(c.sys.pet ? { pet: "pet" } : {}), mpc: "mpc", place: "place", ...(c.be ? { flag: "flag" } : {}) } as const : make ? ({ place: "place", flag: "flag" } as const) : null;
   return { ...fxPicks(c), ...(mk && make ? { make: Object.fromEntries(Object.entries(mk).map(([k, kind]) => [k, (n: string) => make(kind as MakeKind, n)])) } : {}) };
 }
 const unit = (u: string | undefined, c: ListCtx) => (u === "coin" ? c.lists.coin : (u ?? ""));

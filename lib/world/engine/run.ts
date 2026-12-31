@@ -24,10 +24,10 @@ import { MT } from "../textMpc";
 import { entryMpc, favorOn, mpcHere } from "./mpc";
 import { castVote, gmVote, guess, passTime, pause, settleTimer, showEnding, startPuzzle, startTimer, startVote, tallyVote, type Timer } from "./flow";
 import { dieOf, dieText, type RollRules, type SysRules } from "../rollRules";
-import type { ChoiceCard, GmNote, JudgeCard, JudgeGm, JudgeRoll, RollRes } from "../runCards";
-import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Speak, type Tw } from "./blocks";
+import { shownCard, type ChoiceCard, type GmNote, type JudgeCard, type JudgeGm, type JudgeRoll, type RollRes, type ShownCard } from "../runCards";
+import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Shown, type Speak, type Tw } from "./blocks";
 import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock, type LetterOut } from "./happen";
-import { check, check1, type CondCtx } from "./cond";
+import { check, check1, condOpen, type CondCtx } from "./cond";
 import { dayKey } from "./dayKey";
 import { bondAll, bondLine } from "./bond";
 import { battleAct, settleBattle, startBattle, voidBattle, type BattleWait } from "./battle";
@@ -179,7 +179,7 @@ export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
   id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask" | "sparask"; scope: "room" | "chars" | "gm"; to: string[];
-  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 · 시스템 계정의 줄이면 같이 나가는 그림(들어갈 때 지문의 그림 — W9-③) */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; card?: Card; gm?: GmNote;
+  by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 · 시스템 계정의 줄이면 같이 나가는 그림(들어갈 때 지문의 그림 — W9-③) */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; /** 블록이 덧붙인 그림 · 영상(W9-④) */ shot?: ShownCard["shot"]; sfit?: Shot; clip?: ShownCard["clip"]; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
 export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: string };
@@ -537,7 +537,7 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
       return enter(run, k);
     }
     case "cond": {
-      const yes = check1(blk.v, condCtx(b, kit, presserOf(run)));
+      const yes = !condOpen(blk.v) && check1(blk.v, condCtx(b, kit, presserOf(run)));
       gmNote(b, kit, run, blk.id, `조건 → ${yes ? "맞으면" : "아니면"}`);
       return enter(run, yes ? "yes" : "no");
     }
@@ -795,18 +795,19 @@ function aimed(b: Board, run: Run, to: Sees, tw: Tw, twn: string): string[] | nu
     return (s.traits[twn] ?? 1) > 1; // 특성이 있는 사람 = 그 특성을 1보다 올린 사람(모두 1에서 시작해서)
   }).map((c) => c.id);
 }
-function say(b: Board, kit: Kit, run: Run, v: Speak & { to: Sees; tw: Tw; twn: string }, text: string, rich: Rich[], notice: boolean): void {
-  if (!text.trim()) return;
+function say(b: Board, kit: Kit, run: Run, v: Speak & { to: Sees; tw: Tw; twn: string } & Partial<Shown>, text: string, rich: Rich[], notice: boolean): void {
+  const add = shownCard(v);
+  if (!text.trim() && !add) return;
   const sp = speaker(b, kit, v);
   if (v.who === "mpc" && v.mpc && sp.by !== "mpc") gmNote(b, kit, run, "", "말하는 MPC가 목록에 없음 — 시스템 계정으로 전송");
   if (notice) {
-    emit(b, kit, { room: "*", kind: "acct", scope: "room", to: [], ...sp, text, rich, notice: true });
+    emit(b, kit, { room: "*", kind: "acct", scope: "room", to: [], ...sp, text, rich, notice: true, ...add });
     // 모든 대화방 공지도 "스토리 진행" 알림(확정 2026-12-19 · D11-W4-3 2장 ④ — W4-③에서 일차 · 엔딩만 넣고 빠뜨린 것 · D11-review-4 3장 ⑧)
     b.out.notes.push({ kind: "w_story", to: "world" });
     return;
   }
   const to = aimed(b, run, v.to, v.tw, v.twn);
-  emit(b, kit, { room: b.room, kind: "acct", scope: to === null ? "room" : to.length ? "chars" : "gm", to: to ?? [], ...sp, text, rich });
+  emit(b, kit, { room: b.room, kind: "acct", scope: to === null ? "room" : to.length ? "chars" : "gm", to: to ?? [], ...sp, text, rich, ...add });
 }
 
 /* ── 선택지 ── */

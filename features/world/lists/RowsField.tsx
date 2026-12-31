@@ -24,8 +24,8 @@ import styles from "./lists.module.css";
 export function mkOf(src: Src, c: ListCtx, make: Make, d: Raw = {}): { kind: MakeKind; make: (n: string) => string | Promise<string> } | undefined {
   // 장소(W9-③) — 장소 편집에서는 같은 겹에 덜 채운 장소를 · 목록 관리에서는 바로 하나 만들어요. 플래그는 장소 편집에서만(세계 전체 범위)
   if (["places", "places+", "camps", "layer", "kicks", "inner"].includes(src)) return { kind: "place", make: (n) => make("place", n, { ...(src === "camps" ? { kind: "camp" } : {}), area: src === "inner" ? c.pl!.id : src === "layer" || src === "kicks" ? (c.pl!.isArea ? "" : String(d.area ?? "")) : "" }) };
-  if (src === "flags") return c.pl ? { kind: "flag", make: (n) => make("flag", n) } : undefined;
-  const kind = SRC_KIND[src];
+  if (src === "flags") return c.pl || c.be ? { kind: "flag", make: (n) => make("flag", n) } : undefined;
+  const kind = src === "foes" ? "enemy" : SRC_KIND[src];
   if (c.pl || !kind || !KINDS[kind]?.on(c)) return undefined;
   const ammo = src === "ammo" ? c.lists.cats.find((x) => x.m === "ammo") : undefined;
   return { kind, make: (n) => make(kind, n, ammo ? { cat: ammo.id } : undefined) };

@@ -13,6 +13,7 @@ import { Pager } from "@/components/common/list/Pager";
 import { CHAR_PER } from "@/lib/world/limits";
 import { UT } from "@/lib/world/textBond";
 import { LT } from "@/lib/world/textList";
+import { BE } from "@/lib/world/textBlocks";
 import { PE } from "@/lib/world/textPlaceEdit";
 import { CT } from "@/lib/world/textChar";
 import { Face } from "./char/parts";
@@ -41,6 +42,7 @@ export function GmTab({ d, viewer, view, boardId, onMoved }: { d: WorldDetail; v
         <ButtonLink href={ROUTES.edit(boardId, d.id)}>{WT.openSet}</ButtonLink>
         <ButtonLink href={ROUTES.worldLists(boardId, d.id)}>{LT.open}</ButtonLink>
         <ButtonLink href={ROUTES.worldPlaces(boardId, d.id)}>{PE.open}</ButtonLink>
+        <ButtonLink href={ROUTES.worldBlocks(boardId, d.id)}>{BE.open}</ButtonLink>
       </div>
       {invite.result === "blocked" ? <p className={styles.small}>{whyText(invite.reason, "")}</p> : null}
       <InviteDialog worldId={d.id} name={d.name} open={inviting && invite.result === "ok"} onClose={() => setInviting(false)} />

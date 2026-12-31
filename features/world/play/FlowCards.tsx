@@ -22,6 +22,7 @@ import { FT, clock } from "@/lib/world/textFlow";
 import { RT } from "@/lib/world/textRun";
 import type { CardWho } from "./RunCards";
 import { FitPic } from "../FitPic";
+import { Shown } from "./Media";
 import styles from "./lines.module.css";
 
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;
@@ -244,6 +245,7 @@ export function EndingCardView({ c }: { c: EndingCard }) {
       </div>
       {c.pic ? <FitPic file={c.pic} fit={c.fit} max={320} className={styles.epic} /> : null}
       {c.card ? <p className={styles.etx}>{c.card}</p> : null}
+      <Shown c={c} who={c.name} />
       {c.extra ? <p className={styles.etx}>{c.extra}</p> : null}
       <p className={styles.rmu} data-testid="ending-to">
         {c.to === "presser" ? `${T.to.presser}${c.who.map((w) => w.n).join(" · ")}` : T.to[c.to]}

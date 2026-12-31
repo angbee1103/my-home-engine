@@ -417,6 +417,10 @@ export type MsgLine = {
   pic?: string;
   /** 그 그림의 보일 자리 */
   fit?: Shot;
+  /** [글] 블록이 덧붙인 그림이나 영상(W9-④ — 말하는 이가 누구든 글 위에) */
+  shot?: string;
+  sfit?: Shot;
+  clip?: { file: string; w: number; h: number };
   notice?: boolean;
   /** GM 덧칸(판정의 숫자 · 성공 기준) — GM 쪽이 읽는 문으로만 와요(실시간에는 안 실려요 · N8) */
   gm?: GmNote | null;

@@ -8,6 +8,8 @@ import { Icon } from "@/components/icons/Icon";
 import { VIDEO } from "@/lib/text/media";
 import { PT } from "@/lib/world/textPlay";
 import type { LineMedia } from "@/lib/world/types";
+import type { ShownCard } from "@/lib/world/runCards";
+import { FitPic } from "../FitPic";
 import styles from "./lines.module.css";
 
 /** 한 장이면 원본 비율대로(너무 길거나 넓으면 이 안에서) · 여러 장이면 정사각 칸 */
@@ -50,4 +52,10 @@ function Clip({ m, who }: { m: LineMedia; who: string }) {
       )}
     </button>
   );
+}
+
+/** 블록이 덧붙인 그림이나 영상(W9-④ — [글] · [엔딩]) · 영상은 대화의 영상과 같이 눌러야 재생돼요 */
+export function Shown({ c, who }: { c: ShownCard; who: string }) {
+  if (c.clip) return <Clip m={{ t: "video", ...c.clip }} who={who} />;
+  return c.shot ? <FitPic file={c.shot} fit={c.sfit} max={320} className={styles.shot} /> : null;
 }

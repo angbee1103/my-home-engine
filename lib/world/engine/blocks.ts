@@ -8,6 +8,7 @@
 import { ENTRY_KINDS, ROLL_KINDS, type EntryKind, type RollKind } from "../keys";
 import { ENTRY_LIMITS as L, FLOW as FL, HAPPEN as H } from "../limits";
 import { isClock } from "../letters";
+import { fitPut, type Shot } from "../fit";
 import { isEffect } from "./effects";
 import type { Effect } from "./types";
 import { readDie, type Die } from "../rollRules";
@@ -71,7 +72,9 @@ export type { Amt } from "./types";
 import type { Amt } from "./types";
 
 type Common = { memo: string; once: Once };
-export type TextV = Common & Speak & Aim & { body: Rich[]; dest: "room" | "all"; pic: string | null };
+/** 글 · 엔딩에 덧붙인 그림이나 영상(W9-④) — 둘 가운데 하나만. pic_fit = 그림의 맞춤 · clip = 영상(원본의 크기까지) */
+export type Shown = { pic: string | null; pic_fit?: Shot; clip: { file: string; w: number; h: number } | null };
+export type TextV = Common & Speak & Aim & { body: Rich[]; dest: "room" | "all" } & Shown;
 export type ChoiceV = Common & { q: string; opts: { t: string; c: Cond | null }[]; who: "presser" | "major"; hideMode: "hide" | "lock"; lockMsg: string; lim: number; limU: "s" | "m"; tdef: number };
 export type RandV = Common & Speak & Aim & { list: { t: string; w: number }[] };
 export type RollV = Common & {
@@ -102,7 +105,7 @@ export type TimerV = Common & { label: string; min: number; minU: "s" | "m"; sho
 /** [시간 넘기기] — 일차 +1 / 다음 시간대 / 정한 시간대로(tod) · 잠자기로 치기 · 알림 문구({일차} {시간대}) */
 export type TimeV = Common & { mode: "day" | "next" | "set"; tod: string; sleep: boolean; msg: string };
 /** [엔딩] — name = 목록 관리 › 엔딩의 번호 · body · pic = 이 장면에서 덧붙이는 글 · 그림 · to = 받는 사람(누구의 본 엔딩에 들어가나) */
-export type EndingV = Common & { name: string; body: string; pic: string | null; to: "room" | "presser" | "world" };
+export type EndingV = Common & { name: string; body: string; to: "room" | "presser" | "world" } & Shown;
 /** [잠깐 멈춤] — 초 · "…" 점 표시 */
 export type PauseV = Common & { sec: number; dots: boolean };
 /* 칸 읽기 · 검사만(도는 것은 그 시스템의 묶음) */
@@ -154,6 +157,8 @@ export type Entry = {
   conds: Cond[]; hide: "hide" | "lock"; lock: string;
   cnt: "none" | "n" | "daily"; cntBy: "char" | "room" | "world"; cntN: number; dayBase: "real" | "day";
   tod: string; act: string; actN: number; noGift: boolean; ord: number; blocks: Block[]; rev: number;
+  /** 덜 채움(W9-④) — 노는 화면에는 없는 진입이에요(GM에게도) */
+  draft: boolean;
 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -224,6 +229,15 @@ export function readEffects(raw: unknown): Effect[] {
   }
   return out;
 }
+/** 덧붙인 그림 · 영상 — 영상이 있으면 영상만 */
+const shownOf = (v: Record<string, unknown>): Shown => {
+  const c = obj(v.clip);
+  const file = id(c.file);
+  if (file) return { pic: null, clip: { file, w: int(c.w, 0, 100_000, 0), h: int(c.h, 0, 100_000, 0) } };
+  const pic = id(v.pic) || null;
+  const { fit } = pic ? fitPut(v.pic_fit) : {};
+  return { pic, clip: null, ...(fit ? { pic_fit: fit } : {}) };
+};
 /** 유튜브 번호 — 영상 11자 · 플리 10 ~ 64자(lib/media/youtube.ts와 같은 모양) */
 const ytId = (x: unknown): string => (typeof x === "string" && /^[A-Za-z0-9_-]{11}$/.test(x) ? x : "");
 const listId = (x: unknown): string => (typeof x === "string" && /^[A-Za-z0-9_-]{10,64}$/.test(x) ? x : "");
@@ -234,7 +248,7 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
   const c = common(v);
   switch (t) {
     case "text":
-      return { ...c, ...speak(v, "acct"), ...aim(v, "to"), body: readRich(v.body), dest: v.dest === "all" ? "all" : "room", pic: id(v.pic) || null } satisfies TextV;
+      return { ...c, ...speak(v, "acct"), ...aim(v, "to"), body: readRich(v.body), dest: v.dest === "all" ? "all" : "room", ...shownOf(v) } satisfies TextV;
     case "choice": {
       const opts = (Array.isArray(v.opts) ? v.opts : []).slice(0, L.opts.max).map((o) => {
         const r = obj(o);
@@ -260,7 +274,8 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
     case "prob":
       return { ...c, rows: (Array.isArray(v.rows) ? v.rows : []).slice(0, L.probs.max).map((x) => ({ p: int(obj(x).p, 0, 100, 0) })) } satisfies ProbV;
     case "cond": {
-      const k = readCond(v);
+      // 무엇을 볼지만 고르고 이름을 아직 안 고른 줄은 고른 종류를 들고 있어요(쓰다 만 블록 — W9-④). 도는 흐름에서는 "아니면"으로 가요(condOpen)
+      const k = readCond(v, true);
       return { ...c, ...(k ?? { what: "flag", name: "", st: "on", cmp: "eq", val: 0 }) } satisfies CondV;
     }
     case "end":
@@ -329,7 +344,7 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
       return { ...c, mode, tod: mode === "set" ? id(v.tod) : "", sleep: mode !== "day" && v.sleep === true, msg: text(v.msg, FL.time.msg) } satisfies TimeV;
     }
     case "ending":
-      return { ...c, name: id(v.name), body: typeof v.body === "string" ? v.body.replace(/\r\n?/g, "\n").replace(CTRL, "").slice(0, FL.ending.body) : "", pic: id(v.pic) || null, to: one(v.to, ["room", "presser", "world"] as const, "room") } satisfies EndingV;
+      return { ...c, name: id(v.name), body: typeof v.body === "string" ? v.body.replace(/\r\n?/g, "\n").replace(CTRL, "").slice(0, FL.ending.body) : "", ...shownOf(v), to: one(v.to, ["room", "presser", "world"] as const, "room") } satisfies EndingV;
     case "pause":
       return { ...c, sec: int(v.sec, FL.pause.min, FL.pause.max, 2), dots: v.dots !== false } satisfies PauseV;
     default: {
@@ -419,13 +434,13 @@ export function readEntry(row: { id: string; place_id: string | null; name: stri
     id: row.id, place: row.place_id, name: text(row.name, L.name), kind: one(row.kind, ENTRY_KINDS, "search"), open: id(d.open),
     conds: readConds(d.conds), hide: d.hide === "lock" ? "lock" : "hide", lock: text(d.lock, L.lock),
     cnt: one(d.cnt, ["none", "n", "daily"] as const, "none"), cntBy: one(d.cntBy, ["char", "room", "world"] as const, "char"), cntN: int(d.cntN, L.cntN.min, L.cntN.max, 1),
-    dayBase: d.dayBase === "day" ? "day" : "real", tod: id(d.tod), act: id(d.act), actN: int(d.actN, L.actN.min, L.actN.max, 1), noGift: d.noGift === true,
+    dayBase: d.dayBase === "day" ? "day" : "real", tod: id(d.tod), act: id(d.act), actN: int(d.actN, L.actN.min, L.actN.max, 1), noGift: d.noGift === true, draft: d.draft === true,
     ord: row.ord, blocks: readBlocks(d.blocks), rev: row.rev,
   };
 }
 /** 저장할 칸 묶음(w_entries.data) — 이름 · 종류 · 장소 · 차례는 표의 칸이라 빼요 */
 export const entryData = (e: Entry): Record<string, unknown> => ({
-  open: e.open, conds: e.conds, hide: e.hide, lock: e.lock, cnt: e.cnt, cntBy: e.cntBy, cntN: e.cntN, dayBase: e.dayBase, tod: e.tod, act: e.act, actN: e.actN, noGift: e.noGift, blocks: e.blocks,
+  open: e.open, conds: e.conds, hide: e.hide, lock: e.lock, cnt: e.cnt, cntBy: e.cntBy, cntN: e.cntN, dayBase: e.dayBase, tod: e.tod, act: e.act, actN: e.actN, noGift: e.noGift, ...(e.draft ? { draft: true } : {}), blocks: e.blocks,
 });
 
 /** 블록 나무를 차례로 돌아요(검사 · 한 번만 열쇠 · 빠짐 검사) */

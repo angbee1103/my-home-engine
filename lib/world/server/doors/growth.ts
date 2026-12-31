@@ -49,7 +49,7 @@ export const w_growth = defineDoor<{ char: unknown; room: unknown }, GrowthView>
     // 다른 장소의 진입
     const rows = ((await tx`
       select id, place_id, name, kind, ord, rev, data from app.w_entries
-       where world_id = ${world} and place_id is not null and place_id is distinct from ${x.place} and data ->> 'act' = 'train' order by ord, id`) as unknown as Raw[]).map((r) =>
+       where world_id = ${world} and place_id is not null and place_id is distinct from ${x.place} and data ->> 'act' = 'train' and data ->> 'draft' is distinct from 'true' order by ord, id`) as unknown as Raw[]).map((r) =>
       readEntry({ id: r.id as string, place_id: r.place_id as string, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data }),
     );
     const open = rows.filter((e) => (!e.conds.length || e.hide === "lock") && e.kind !== "facility" && (!ENTRY_SYS[e.kind] || x.w.sys[ENTRY_SYS[e.kind]!]));

@@ -56,7 +56,12 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
   const cats = (): Opt[] => c.lists.cats.map((x) => ({ id: `cat:${x.id}`, n: LT.catAll(x.n) }));
   const stages = (): Opt[] => (Array.isArray(d.stages) ? d.stages.map(obj) : []).flatMap((s) => (typeof s.id === "string" && s.id ? [{ id: s.id, n: String(s.n ?? "") || LT.noName }] : []));
   switch (src) {
-    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": case "gauges": return of(SRC_KIND[src]!);
+    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": case "gauges": case "tables": case "draws": case "recipes": case "quests": case "endings": case "pets": return of(SRC_KIND[src]!);
+    case "foes": return [...of("enemy"), ...of("tracker")];
+    // 그 창을 끈 MPC는 새로 안 고르게(이미 고른 것은 이름이 보여요)
+    case "shops": case "edus": case "gifts": { const k = src === "shops" ? "shop" : src === "edus" ? "edu" : "gift"; return of("mpc").map((x) => ({ ...x, hidden: x.hidden || !c.be?.mpcs[x.id]?.[k] })); }
+    case "tzs": return c.tz.map((n, i) => ({ id: String(i), n }));
+    case "traits": return c.rules.traits;
     case "ammo": return of("item").filter((x) => c.method(c.names.item.get(x.id)!.cat) === "ammo");
     case "items+": return [...cats(), ...of("item")];
     case "drops": return [{ id: "coin", n: c.lists.coin }, ...cats(), ...of("item")];
@@ -92,7 +97,7 @@ const fitAt = (k: string, raw: unknown, frame?: Frame): Raw => {
   return fit ? { [`${k}_fit`]: fit } : {};
 };
 /** 이름을 적어 고르는 칸인가(목록이 길 수 있는 것) */
-export const byName = (src: Src): boolean => !!SRC_KIND[src] || ["areas", "layer", "inner", "kicks"].includes(src) || src === "places" || src === "places+" || src === "camps" || src === "flags";
+export const byName = (src: Src): boolean => !!SRC_KIND[src] || ["areas", "layer", "inner", "kicks"].includes(src) || src === "places" || src === "places+" || src === "camps" || src === "flags" || ["foes", "shops", "edus", "gifts"].includes(src);
 const known = (src: Src, id: string, c: ListCtx, d: Raw): boolean => {
   const cat = id.startsWith("cat:") && ["items+", "drops", "weak"].includes(src) && c.lists.cats.some((x) => `cat:${x.id}` === id);
   if (cat || (src === "drops" && id === "coin")) return true;

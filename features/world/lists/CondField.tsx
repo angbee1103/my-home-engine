@@ -50,7 +50,7 @@ export function freshCond(what: CondWhat, c: ListCtx): Raw {
   return { what, name: names ? (few ? (names[0]?.id ?? "") : "") : "", st: STATES[what]?.[0] ?? "", cmp: "ge", val: COUNTS.includes(what) ? 1 : 0, ...(what === "fac" ? { at: "here" } : {}) };
 }
 
-export function CondField({ label, list, max, char, c, set, make, testId }: { label: string; list: unknown; max: number; char: boolean; c: ListCtx; set: (l: Raw[]) => void; make: Make; testId: string }) {
+export function CondField({ label, list, max, char, c, set, make, testId, solo }: { label: string; list: unknown; max: number; char: boolean; c: ListCtx; set: (l: Raw[]) => void; make: Make; testId: string; /** 늘 한 줄([조건] 블록) — 더하기 · 빼기가 없어요 */ solo?: boolean }) {
   const rows = Array.isArray(list) ? (list as Raw[]) : [];
   const mkFor = (w: CondWhat) => (w === "flag" ? mkOf("flags", c, make) : w === "place" ? mkOf("places", c, make) : LISTS[w] && !c.pl && KINDS[LISTS[w]!]?.on(c) ? { kind: LISTS[w]!, make: (n: string) => make(LISTS[w]!, n) } : undefined);
   const kinds = COND_WHAT.filter((w) => live(w, c) && (char || !CHAR_CONDS.includes(w)) && (namesOf(w, c)?.length !== 0 || ((w === "flag" || w === "place") && !!mkFor(w))));
@@ -126,11 +126,11 @@ export function CondField({ label, list, max, char, c, set, make, testId }: { la
                   </PickBox>
                 ) : null}
                 {live(what, c) ? null : <p className={world.small}>{C.off}</p>}
-                <span className={styles.btns}>
+                {solo ? null : <span className={styles.btns}>
                   <Button aria-label={LT.rowDel(C.line, i + 1)} onClick={() => set(rows.filter((_, j) => j !== i))}>
                     {LT.eff.del}
                   </Button>
-                </span>
+                </span>}
               </li>
             );
           })}
@@ -138,7 +138,7 @@ export function CondField({ label, list, max, char, c, set, make, testId }: { la
       ) : (
         <p className={world.small}>{C.none}</p>
       )}
-      {rows.length < max && kinds.length ? (
+      {!solo && rows.length < max && kinds.length ? (
         <Button onClick={() => set([...rows, freshCond(kinds[0]!, c)])} data-testid={`${testId}-add`}>
           {C.add}
         </Button>

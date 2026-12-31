@@ -29,7 +29,7 @@ import { RT } from "@/lib/world/textRun";
 const NOBODY: CardWho = { mine: [], gm: false, room: [], at: "", place: "", draws: "" };
 import { EditBox } from "./EditBox";
 import lines from "./lines.module.css";
-import { Media } from "./Media";
+import { Media, Shown } from "./Media";
 import styles from "./play.module.css";
 import type { Pending } from "./useFeed";
 
@@ -318,6 +318,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
         {l.media.length ? <Media list={l.media} who={l.name} /> : null}
         {/* 들어갈 때 지문의 그림(W9-③) */}
         {l.pic && l.by === "acct" && !l.gone ? <FitPic file={l.pic} fit={l.fit} max={320} className={lines.shot} /> : null}
+        {l.gone ? null : <Shown c={l} who={l.name} />}
         {l.notice ? <em className={lines.only}>{RT.notice}</em> : null}
         {l.text ? (
           <p onClick={narrow ? tap : undefined} data-called={called ? "1" : undefined}>

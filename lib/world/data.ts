@@ -9,6 +9,7 @@ import type { PA } from "./textPaste";
 import type { SparAskIn } from "./spars";
 import type { PairAct } from "./pairs";
 import type { ListBase } from "./lists/spec";
+import type { BlockBase, BlockSave, BlockSaved, EntryOpen, FlagUses } from "./blockEdit/form";
 import type { PlaceBase, PlaceSave, PlaceSaved, PlaceUses } from "./placeEdit/form";
 import type { ListAsk, ListOpen, ListRows, ListSave, ListSaved, ListUses } from "./lists/types";
 import { remote } from "@/lib/data/server/remote";
@@ -69,6 +70,11 @@ export const w_list_uses = remote<(world: string, item: string) => Promise<Resul
 export const w_place_base = remote<(world: string) => Promise<Result<PlaceBase>>>("w_place_base");
 export const w_place_uses = remote<(world: string, place: string) => Promise<Result<PlaceUses>>>("w_place_uses");
 export const w_place_save = write<[string, PlaceSave], PlaceSaved>("w_place_save");
+/* ── 블록 편집기(W9-④) ── */
+export const w_block_base = remote<(world: string) => Promise<Result<BlockBase>>>("w_block_base");
+export const w_block_open = remote<(world: string, entry: string) => Promise<Result<EntryOpen | null>>>("w_block_open");
+export const w_flag_uses = remote<(world: string, flag: string) => Promise<Result<FlagUses>>>("w_flag_uses");
+export const w_block_save = write<[string, BlockSave], BlockSaved>("w_block_save");
 export const w_list_save = write<[string, ListSave], ListSaved>("w_list_save");
 /** 표 붙여넣기(W9-②-다) — 확인 · 넣기 · 방금 넣은 것 되돌리기 */
 export const w_paste_look = remote<(world: string, ask: PasteAsk) => Promise<Result<PasteLook>>>("w_paste_look");

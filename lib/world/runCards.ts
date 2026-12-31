@@ -6,7 +6,7 @@
  *   그 밖에는 겉에서 빠지고 **GM 덧칸**(app.w_message_gm — GM 쪽만 읽어요)에만 있어요.
  * - 캐릭터 번호 · 이름은 세계 안을 읽는 사람이 이미 보는 것이라 실어요(누가 고를 차례인지 화면이 알게). 쓴 계정은 없어요.
  */
-import { readRich, type Rich } from "./engine/blocks";
+import { readRich, type Rich, type Shown } from "./engine/blocks";
 import { ROLL_KINDS, type RollKind } from "./keys";
 import { fitPut, type Shot } from "./fit";
 
@@ -137,10 +137,24 @@ export function readGive(raw: unknown): GiveCard | null {
 }
 
 /** 이야기 블록 줄의 카드 칸(시스템 계정 · MPC · 이름 직접 줄) — 글 조각 · 공지인가 */
-export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) · 시스템 계정의 줄이면 글 위의 그림(들어갈 때 지문 — W9-③) */ pic?: string; fit?: Shot };
-export function readRichCard(raw: unknown): { rich: Rich[]; notice: boolean; pic: string | null; fit?: Shot } | null {
+export type RichCard = { v: 1; rich: Rich[]; notice?: true; /** 말하는 MPC의 그림(W9-②-나) · 시스템 계정의 줄이면 글 위의 그림(들어갈 때 지문 — W9-③) */ pic?: string; fit?: Shot } & ShownCard;
+/** 블록이 덧붙인 그림이나 영상(★ W9-④ — [글] · [엔딩]의 카드가 같이 써요). 누가 볼 수 있나 = 그 줄을 읽을 수 있는 사람(0056 `w_card_pics`) */
+export type ShownCard = { shot?: string; sfit?: Shot; clip?: { file: string; w: number; h: number } };
+const FILE = /^[A-Za-z0-9_-]{1,120}$/;
+export const shownCard = (v: Partial<Shown>): ShownCard | null => (v.clip ? { clip: v.clip } : v.pic ? { shot: v.pic, ...(v.pic_fit ? { sfit: v.pic_fit } : {}) } : null);
+/** 그 카드에서 덧붙인 것만 */
+export const shownPart = (c: ShownCard): ShownCard => ({ ...(c.shot ? { shot: c.shot, ...(c.sfit ? { sfit: c.sfit } : {}) } : {}), ...(c.clip ? { clip: c.clip } : {}) });
+export function readShown(c: Record<string, unknown>): ShownCard {
+  const k = obj(c.clip);
+  const size = (x: unknown) => Math.min(100_000, Math.max(0, Math.round(num(x) ?? 0)));
+  if (k && typeof k.file === "string" && FILE.test(k.file)) return { clip: { file: k.file, w: size(k.w), h: size(k.h) } };
+  const { fit } = fitPut(c.sfit);
+  return typeof c.shot === "string" && FILE.test(c.shot) ? { shot: c.shot, ...(fit ? { sfit: fit } : {}) } : {};
+}
+export function readRichCard(raw: unknown): ({ rich: Rich[]; notice: boolean; pic: string | null; fit?: Shot } & ShownCard) | null {
   const c = obj(raw);
   if (!c || c.v !== 1) return null;
   const rich = readRich(c.rich);
-  return rich.length ? { rich, notice: c.notice === true, pic: typeof c.pic === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(c.pic) ? c.pic : null, ...fitPut(c.fit) } : null;
+  const add = readShown(c);
+  return rich.length || add.shot || add.clip ? { rich, notice: c.notice === true, pic: typeof c.pic === "string" && FILE.test(c.pic) ? c.pic : null, ...fitPut(c.fit), ...add } : null;
 }

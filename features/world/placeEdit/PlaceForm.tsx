@@ -16,6 +16,7 @@ import { KIND_NAME, LT } from "@/lib/world/textList";
 import { PE } from "@/lib/world/textPlaceEdit";
 import { CountField } from "../Field";
 import type { Side } from "../gm/GmFrame";
+import { PlaceBlocks, UseLink } from "../gm/GmWhere";
 import gm from "../gm/gm.module.css";
 import { FieldView, type Make } from "../lists/FieldView";
 import styles from "../lists/lists.module.css";
@@ -151,7 +152,7 @@ export function PlaceForm({ worldId, dr, open, tab, setTab, go, jump, back, side
   );
 }
 
-/** 쓰는 곳 — 저장된 것(서버) + 고치는 중까지 얹은 장소끼리의 것. 장소는 눌러서 가요 */
+/** 쓰는 곳 — 저장된 것(서버) + 고치는 중까지 얹은 장소끼리의 것. 장소와 진입은 눌러서 가요 */
 function Uses({ worldId, open, dr, go }: { worldId: string; open: PlaceOpen; dr: PlaceDraft; go: Props["go"] }) {
   const q = useDoor("w_place_uses", [worldId, open.id], () => w_place_uses(worldId, open.id), open.rev > 0, true);
   const U = PE.uses;
@@ -162,13 +163,14 @@ function Uses({ worldId, open, dr, go }: { worldId: string; open: PlaceOpen; dr:
   const to = (x: PlaceUse) => (x.at === "start" ? "cfg" : ["link", "area", "place"].includes(x.at) ? x.id : null);
   return (
     <div data-testid="place-uses">
+      {open.rev && !open.isArea ? <PlaceBlocks place={open.id}>{PE.toBlocks}</PlaceBlocks> : null}
       <p className={world.small}>{usedNow(u) ? U.say : U.none}</p>
       {u.rooms ? <p>{U.rooms(u.rooms)}</p> : null}
       {u.built ? <p>{U.built(u.built)}</p> : null}
       {u.run ? <p>{U.run(u.run)}</p> : null}
       <ul className={css.uses}>
         {u.refs.map((x) => (
-          <li key={`${x.at}${x.id}`}>{to(x) ? <Button onClick={() => go(to(x))}>{say(x)}</Button> : <span>{say(x)}</span>}</li>
+          <li key={`${x.at}${x.id}`}>{to(x) ? <Button onClick={() => go(to(x))}>{say(x)}</Button> : x.at === "entry" || x.at === "move" ? <UseLink at="entry" id={x.id}>{say(x)}</UseLink> : <span>{say(x)}</span>}</li>
         ))}
       </ul>
     </div>

@@ -21,6 +21,7 @@ import { usePhoneBox } from "../play/usePhoneBox";
 import { themedStyle } from "../themed";
 import world from "../world.module.css";
 import { GmMenu, type GmAt } from "./GmMenu";
+import { GmWhere } from "./GmWhere";
 import gm from "./gm.module.css";
 import look from "./gmLook.module.css";
 
@@ -32,9 +33,11 @@ export function GmFrame({ boardId, d, here, title, design = d.design, testId, vi
   usePhoneBox(box);
   useCursorAt(d.design.cur.at === "home" ? "home" : "rest");
   const dark = useDevicePref("worldDark");
+  const where = useMemo(() => ({ boardId, worldId: d.id }), [boardId, d.id]);
   const skin = useMemo(() => ({ ...toneOf(design, dark), bgTr: 0 }), [design, dark]);
   const tint = design.dark ? { dark, label: dark ? ST.tint.toLight : ST.tint.toDark, flip: () => setDevicePref("worldDark", !dark) } : null;
   return (
+    <GmWhere value={where}>
     <main ref={box} className={[world.themed, gm.frame, look.gm, lookOf(skin.style)].filter(Boolean).join(" ")} style={themedStyle(skin)} data-style={skin.style} data-tone={dark && design.dark ? "dark" : "light"} data-testid={testId}>
       <header className={gm.head} data-k="head">
         <Link href={`${ROUTES.board(boardId)}?w=${encodeURIComponent(d.id)}&it=gm`} className={gm.ib} aria-label={WT.back}>
@@ -58,6 +61,7 @@ export function GmFrame({ boardId, d, here, title, design = d.design, testId, vi
       </div>
       {foot}
     </main>
+    </GmWhere>
   );
 }
 

@@ -179,7 +179,7 @@ export async function prepPlaces(tx: Tx, world: string, viewer: string | null, g
 
 /** 갇힘 검사의 재료 — 이 세계의 진입마다 [이동] 블록(D11-W5-1 11장). 갈래 안에 있거나 진입에 조건 · 횟수가 있으면 cond */
 export async function entryMoves(tx: Tx, world: string): Promise<ExitWay[]> {
-  const rows = (await tx`select id, place_id, name, kind, ord, rev, data from app.w_entries where world_id = ${world}`) as unknown as Raw[];
+  const rows = (await tx`select id, place_id, name, kind, ord, rev, data from app.w_entries where world_id = ${world} and data ->> 'draft' is distinct from 'true'`) as unknown as Raw[];
   const out: ExitWay[] = [];
   for (const r of rows) {
     const e = readEntry({ id: r.id as string, place_id: (r.place_id as string | null) ?? null, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data });

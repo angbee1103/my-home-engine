@@ -9,6 +9,7 @@ import type { Lists } from "../items";
 import type { SysRules } from "../rollRules";
 import type { CharRules } from "../rules";
 import type { Frame } from "../fit";
+import type { FlagRow, MpcInfo } from "../blockEdit/form";
 
 export type Raw = Record<string, unknown>;
 /** 목록 항목의 이름표(고르는 칸이 쓰는 것 전부) — f: 1 덜 채움 · 2 숨김 · 4 등급마다 효과가 다른 아이템 */
@@ -41,6 +42,8 @@ export type ListCtx = Omit<ListBase, "names"> & {
   method: (cat: unknown) => Method;
   /** 장소 · 지도 편집에서만(W9-③) — 지금 고치는 장소의 번호와 고치는 중까지 얹은 이 세계의 장소들 */
   pl?: { id: string; isArea: boolean; rows: readonly PlaceName[] };
+  /** 블록 편집기에서만(W9-④) — 범위까지 든 플래그 · MPC가 켠 것과 표정 · 게시판에 걸린 퀘스트 */
+  be?: { flags: readonly FlagRow[]; mpcs: Readonly<Record<string, MpcInfo>>; boards: Readonly<Record<string, readonly string[]>>; /** 대성공 · 대실패를 켠 세계인가 */ crit: boolean };
 };
 /** 장소의 이름표 — area = 어느 지역 안인지(바깥이면 빈 글) */
 export type PlaceName = { id: string; n: string; area: string; isArea: boolean; draft: boolean };
@@ -48,13 +51,15 @@ export type PlaceName = { id: string; n: string; area: string; isArea: boolean; 
 /**
  * 고르는 목록의 자리 — `items+`는 아이템 또는 분류 전체(`cat:분류`) · `drops` = 거기에 화폐까지 · `weak` = 스탯 또는 분류 전체 · `statsT` = 스탯과 특성 · `flee` = 거기에 "스탯 없이 주사위만" · `places` = 지역을 뺀 장소 · `places+` = 지역까지 · `camps` = 베이스캠프 ·
  * `areas` = 지역 · `layer` = 지금 고치는 장소와 같은 겹의 다른 곳 · `inner` = 지금 고치는 지역의 안쪽 장소 · `kicks` = 같은 겹의 장소(지역 빼고) — 넷은 장소 편집에서만(W9-③) ·
+ * `foes` = 적과 추적자 · `shops` · `edus` · `gifts` = 그 창을 켠 MPC · `tzs` = 시간대 번호(W9-④ 블록 편집기) ·
  * `stages` · `when` · `faces` = 지금 고치는 MPC의 호감도 단계 · 대사를 하는 때 · 표정(그 항목의 내용에서)
  */
 export type Src =
   | "items" | "items+" | "drops" | "ammo" | "stats" | "statsT" | "flee" | "weak" | "bars" | "cats" | "rars" | "slots" | "chars" | "acts" | "places" | "places+" | "camps" | "flags" | "boards" | "stages" | "when" | "faces"
-  | "enemies" | "ails" | "mpcs" | "facs" | "trains" | "gauges" | "areas" | "layer" | "inner" | "kicks";
+  | "enemies" | "ails" | "mpcs" | "facs" | "trains" | "gauges" | "areas" | "layer" | "inner" | "kicks"
+  | "tables" | "draws" | "recipes" | "quests" | "endings" | "pets" | "traits" | "foes" | "shops" | "edus" | "gifts" | "tzs";
 /** 목록 하나를 통째로 고르는 자리 → 그 목록의 종류(그 자리에서 이름만 만들 수도 있어요) */
-export const SRC_KIND: Partial<Record<Src, ListKind>> = { items: "item", "items+": "item", drops: "item", ammo: "item", enemies: "enemy", ails: "ailment", mpcs: "mpc", facs: "facility", trains: "training", gauges: "gauge" };
+export const SRC_KIND: Partial<Record<Src, ListKind>> = { items: "item", "items+": "item", drops: "item", ammo: "item", enemies: "enemy", ails: "ailment", mpcs: "mpc", facs: "facility", trains: "training", gauges: "gauge", tables: "explore", draws: "gacha", recipes: "recipe", quests: "quest", endings: "ending", pets: "pet" };
 type Show = (d: Raw, c: ListCtx) => boolean;
 /** need = 비워 두면 〈고칠 것〉(덜 채운 항목은 비워 둬도 저장돼요) · keep = 안 보이는 동안에도 적은 값을 그대로 둬요(기능을 잠깐 껐다고 줄이 사라지지 않게) */
 type Of<T extends string, X> = { t: T; k: string; l: string; /** 세계에 따라 달라지는 이름(제작 등급의 이름 …) */ lc?: (c: ListCtx, d: Raw) => string; show?: Show; hint?: string; keep?: true | Show } & X;

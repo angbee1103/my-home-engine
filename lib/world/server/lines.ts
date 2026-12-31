@@ -5,7 +5,7 @@ import { readDice, type DiceCard } from "../dice";
 import type { MsgScope, SpeakerKind } from "../keys";
 import { readMedia } from "../media";
 import { readTrade, type TradeCard } from "../trade";
-import { readChoice, readGive, readGmNote, readJudge, readRichCard, type ChoiceCard, type GiveCard, type JudgeCard, type RichCard } from "../runCards";
+import { readChoice, readGive, readGmNote, readJudge, readRichCard, shownPart, type ChoiceCard, type GiveCard, type JudgeCard, type RichCard } from "../runCards";
 import { readFlow, type FlowCard } from "../flowCards";
 import { FLOW_KINDS } from "../keys";
 import type { LineMedia, MsgLine } from "../types";
@@ -45,6 +45,7 @@ function cardsOf(r: Raw, gone: boolean): Partial<MsgLine> {
       out.rich = c.rich;
       if (c.notice) out.notice = true;
       if (c.pic) Object.assign(out, { pic: c.pic, ...(c.fit ? { fit: c.fit } : {}) });
+      Object.assign(out, shownPart(c));
     }
   }
   if (r.gm_note && !gone) out.gm = readGmNote(r.gm_note);

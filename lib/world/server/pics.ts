@@ -70,6 +70,32 @@ export async function dropSpareMatPics(ctx: Pick<DoorCtx, "tx" | "store" | "afte
   await removeFiles(gone, ctx.store, ctx.afterCommit);
 }
 
+/**
+ * 블록의 그림 · 영상(W9-④ — 파일 상태 w_mat · w_ref = 'blocks'). 그 세계의 진입들이 같이 써요 — 블록을 복사하거나 다른 진입으로 옮겨도 따라가게.
+ * 붙일 수 있는 것 = 이미 이 세계 블록의 것 · 내가 올린 떠도는 것뿐. 참여자는 대화에 실제로 나온 뒤에만 읽어요(0056)
+ */
+const BLOCKS_REF = "blocks";
+export async function attachBlockFile(tx: Tx, me: string, worldId: string, fileId: string, kind: "pic" | "clip"): Promise<boolean> {
+  const f = await lockFile(tx, fileId);
+  if (!f || !(kind === "pic" ? IMAGE : VIDEO).includes(f.type)) return false;
+  const [x] = (await tx`select state, world_id, w_ref from app.files where id = ${fileId}`) as unknown as Raw[];
+  if (x?.state === "w_mat" && x.world_id === worldId && x.w_ref === BLOCKS_REF) return true;
+  if (f.state !== "temp" || f.owner_id !== me) return false;
+  await tx`update app.files set state = 'w_mat', world_id = ${worldId}, w_ref = ${BLOCKS_REF}, post_id = null, draft_id = null, board_id = null, widget_id = null where id = ${fileId}`;
+  return true;
+}
+/** 어느 진입에도 없고 · 도는 흐름도 안 쓰고 · 대화에 나온 적도 없는 블록 그림을 지워요(나온 그림은 지난 대화에 남아야 해서 그대로) */
+export async function dropSpareBlockFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldId: string): Promise<void> {
+  const gone = (await ctx.tx`
+    delete from app.files f where f.world_id = ${worldId} and f.state = 'w_mat' and f.w_ref = ${BLOCKS_REF}
+       and not exists (select 1 from app.w_entries e where e.world_id = ${worldId} and position('"' || f.id || '"' in e.data::text) > 0)
+       and not exists (select 1 from app.w_runs r where r.world_id = ${worldId} and position('"' || f.id || '"' in r.data::text) > 0)
+       and not exists (select 1 from app.w_timers t where t.world_id = ${worldId} and position('"' || f.id || '"' in t.data::text) > 0)
+       and not exists (select 1 from app.w_messages m where m.kind in ('battle', 'hunt', 'ending', 'acct') and m.card is not null and m.deleted_at is null and app.w_card_pics(m.card) @> array[f.id::text])
+    returning id, state, type, variants`) as unknown as Raw[];
+  await removeFiles(gone, ctx.store, ctx.afterCommit);
+}
+
 /** 세계를 진짜 지울 때: 그 세계의 파일 줄 전부(상태와 상관없이 — 뒤 묶음의 사진도 여기서 같이) */
 export async function dropWorldFiles(ctx: Pick<DoorCtx, "tx" | "store" | "afterCommit">, worldIds: readonly string[]): Promise<void> {
   if (!worldIds.length) return;

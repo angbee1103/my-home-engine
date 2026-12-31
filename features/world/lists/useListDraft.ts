@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/common/toast/ToastProvider";
 import { useRefreshDoors } from "@/lib/data/useDoor";
-import { w_list_save, w_list_uses, w_place_save } from "@/lib/world/data";
+import { w_list_save, w_list_uses } from "@/lib/world/data";
 import { sameValue, worldNameKey } from "@/lib/world/input";
 import type { ListKind } from "@/lib/world/keys";
 import { blocks, checkOne, ctxOf, fill, newData, type Fault } from "@/lib/world/lists/check";
@@ -14,17 +14,16 @@ import { noPics } from "@/lib/world/lists/pics";
 import type { ListBase, ListCtx, Raw } from "@/lib/world/lists/spec";
 import type { CfgKey, ListCfg, ListOpen, ListProblem, ListSave, ListUses } from "@/lib/world/lists/types";
 import { rowRef, usesNow } from "@/lib/world/lists/uses";
-import { newPlace, placeCtx } from "@/lib/world/placeEdit/check";
 import { LT } from "@/lib/world/textList";
 import { PE } from "@/lib/world/textPlaceEdit";
 import { whyText } from "@/lib/world/text";
 import { reasonOf } from "../useAct";
+import { fresh, placeStub } from "./stubs";
 
 export type Edit = { was: ListOpen | null; now: ListOpen; del?: true };
 type CfgEdits = ListSave["cfg"];
 export type Clash = { items: { id: string; now: ListOpen | null }[]; cfg: { key: CfgKey; now: unknown }[] };
 
-const fresh = () => `tmp-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("")}`;
 const catOf = (x: ListOpen) => (typeof x.d.cat === "string" ? x.d.cat : "");
 
 export function useListDraft(worldId: string, base: ListBase) {
@@ -82,12 +81,9 @@ export function useListDraft(worldId: string, base: ListBase) {
   };
   /** 장소 고르는 칸에서 이름만 만들기(W9-③) — 장소는 다른 화면의 것이라 누르는 순간 덜 채운 장소로 바로 저장돼요. 못 만들었으면 빈 글 */
   const addPlace = async (n: string, d: Raw = {}): Promise<string> => {
-    const id = fresh();
-    const c = placeCtx({ ...ctx, pl: { id, isArea: false, rows: [] } }, { id, isArea: false });
-    const r = await w_place_save(worldId, { items: [{ id, n, isArea: false, rev: 0, draft: true, d: { ...newPlace(false, c), ...d } }] }).catch(() => null);
-    const got = r?.ok && r.data.saved ? r.data.ids[id] : undefined;
+    const { id: got, why } = await placeStub(worldId, ctx, n, d);
     if (!got) {
-      toast.show((r?.ok && !r.data.saved ? r.data.problems[0]?.why : undefined) ?? PE.madeFail);
+      toast.show(why);
       return "";
     }
     await refresh();

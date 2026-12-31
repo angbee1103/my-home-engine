@@ -17,6 +17,7 @@ import { placeFields } from "@/lib/world/placeEdit/spec";
 import { whyText } from "@/lib/world/text";
 import { LT } from "@/lib/world/textList";
 import { PE } from "@/lib/world/textPlaceEdit";
+import { fresh } from "../lists/stubs";
 import { reasonOf } from "../useAct";
 
 export type PlaceEdit = { was: PlaceOpen | null; now: PlaceOpen; del?: true };
@@ -25,7 +26,6 @@ type MapEdits = { from: MapSet; to: MapSet } | null;
 export type PlaceClash = { items: { id: string; now: PlaceOpen | null }[]; map?: MapSet };
 type Patch = Partial<Pick<PlaceOpen, "n" | "d" | "draft">>;
 
-const fresh = () => `tmp-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("")}`;
 export const usedNow = (u: PlaceUses): boolean => u.refs.length > 0 || u.rooms > 0 || u.built > 0 || u.run > 0;
 
 export function usePlaceDraft(worldId: string, base: PlaceBase) {

@@ -45,12 +45,13 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 
 /** 저장 · 붙여넣기 · 파일 · 백업에서 들어온 한 줄을 읽어요 — 틀리면 null(그 줄은 버려요) */
-export function readCond(raw: unknown): Cond | null {
+export function readCond(raw: unknown, /** 이름을 아직 안 고른 줄도(쓰다 만 [조건] 블록 — W9-④) */ open = false): Cond | null {
   const r = obj(raw);
   if (!r || !(COND_WHAT as readonly unknown[]).includes(r.what)) return null;
   const what = r.what as CondWhat;
   const name = typeof r.name === "string" ? r.name : "";
-  if (NAMED.includes(what) && !ID.test(name)) return null;
+  const blank = open && name === "";
+  if (NAMED.includes(what) && !ID.test(name) && !blank) return null;
   if (what === "pet" && name !== "" && !ID.test(name)) return null;
   const states = STATE_OF[what];
   const st = states ? (states.includes(r.st as CondState) ? (r.st as CondState) : null) : "";
@@ -58,12 +59,14 @@ export function readCond(raw: unknown): Cond | null {
   const cmp = (CMPS as readonly unknown[]).includes(r.cmp) ? (r.cmp as Cmp) : "eq";
   const val = typeof r.val === "number" && Number.isInteger(r.val) && Math.abs(r.val) <= L.val ? r.val : CMP_OF.includes(what) ? null : 0;
   if (val === null) return null;
-  if (what === "bar" && !(BARS as readonly string[]).includes(name)) return null;
+  if (what === "bar" && !blank && !(BARS as readonly string[]).includes(name)) return null;
   const at = what === "fac" ? (r.at === undefined || r.at === "here" ? "here" : ID.test(String(r.at)) ? String(r.at) : null) : undefined;
   if (at === null) return null;
   return { what, name: NAMED.includes(what) || what === "pet" ? name : "", st, cmp, val, ...(at ? { at } : {}) };
 }
-export const readConds = (raw: unknown, max: number = L.conds): Cond[] => (Array.isArray(raw) ? raw.slice(0, max).map(readCond).filter((c): c is Cond => c !== null) : []);
+/** 이름(번호)을 골라야 하는데 아직 안 고른 줄(쓰다 만 [조건] 블록 — W9-④) */
+export const condOpen = (c: Cond): boolean => NAMED.includes(c.what) && !c.name;
+export const readConds = (raw: unknown, max: number = L.conds): Cond[] => (Array.isArray(raw) ? raw.slice(0, max).map((r) => readCond(r)).filter((c): c is Cond => c !== null) : []);
 
 /** 조건이 보는 세상 — 부르는 쪽(서버 문 · 메모리)이 채워요 */
 export type CondCtx = {
