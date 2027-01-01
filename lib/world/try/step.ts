@@ -4,7 +4,7 @@
  */
 import type { WorldReason } from "../can";
 import { dayEnd, gotTexts } from "../engine/happen";
-import { aimAt, aimFits, aimsOf, dropMany, effectsOf, equipItem, unequipItem, useMany } from "../engine/bag";
+import { aimAt, aimFits, aimsOf, dropMany, effectsOf, equipItem, unequipItem, useMany as spendMany } from "../engine/bag";
 import { bondLines, type BondChange } from "../engine/bond";
 import { dies } from "../engine/body";
 import { askMut } from "../engine/mutBattle";
@@ -22,7 +22,9 @@ import { dayLine, tzLine } from "../day";
 import { MOVE_WHY, RUN_WHY } from "../kit/why";
 import { FLOW } from "../limits";
 import { BT } from "../textBag";
+import { KIND_NAME } from "../textList";
 import { TY } from "../textTry";
+import { draftsIn } from "./panel";
 import { applyPut, inOrder } from "../tool/apply";
 import type { ToolWhy } from "../tool/form";
 import { load, note, save, sys, type Env, type Loaded } from "./board";
@@ -31,6 +33,7 @@ import { addMate, fork, roomOf, roomWith, type TryState } from "./state";
 import { Ask, tapeOf } from "./tape";
 import type { TryWorld } from "./world";
 
+const PLACE_WORD = "장소";
 export type No = { why: WorldReason | "gone" | "tool"; /** 까닭에 붙는 글(잠긴 문구 · GM 도구의 까닭) */ msg?: string; tool?: ToolWhy };
 export type Done = { ok: true; st: TryState; /** 밀린 것만 계산하고 끝남(시험 대본끼리 견줄 때만) */ settled?: boolean } | { ok: false; no: No } | { ok: false; ask: Asked; cells: Cell[] };
 const no = (why: No["why"], msg?: string): No => ({ why, ...(msg ? { msg } : {}) });
@@ -78,13 +81,20 @@ function act(env: Env, req: TryReq, one: boolean): No | null | true {
     if (!c.alive) return no("char_dead");
   }
   switch (req.t) {
-    case "press":
-      return on(env, at(req.char), one, ({ b, kit }) => {
+    case "press": {
+      const done = on(env, at(req.char), one, ({ b, kit }) => {
         const e0 = w.entry(req.entry);
         const e = e0 && req.force ? forced(e0, press0(b, kit, e0)) : e0;
         const got = press(b, kit, e, req.char);
         return got.ok ? null : runNo(got.why, got.msg);
       });
+      const e1 = done === null ? w.entry(req.entry) : undefined;
+      for (const d of e1 ? draftsIn(w, e1) : []) {
+        const link = `${d.kind}:${d.id}`;
+        if (!s.lines.some((x) => x.l.gm?.block === link && x.l.gm.entry === TY.mark)) note(s, s.at, TY.stub(d.kind === "place" ? PLACE_WORD : KIND_NAME[d.kind], d.n), link);
+      }
+      return done;
+    }
     case "answer":
       return on(env, at(req.char), one, ({ b, kit }) => {
         // 시험의 시계는 멈춰 있어서 "너무 빨리 다시 냄"이 안 걸리게
@@ -124,6 +134,10 @@ function act(env: Env, req: TryReq, one: boolean): No | null | true {
         b.out.flags.set(req.key === `${req.key.split("@")[0]}@r:${b.room}` ? `${req.key.split("@")[0]}@r` : req.key, req.on);
         return null;
       });
+    case "cnt":
+      if (req.to > 0) s.counts.set(req.key, req.to);
+      else s.counts.delete(req.key);
+      return null;
     case "day": {
       const to = Math.max(1, Math.min(FLOW.time.dayMax, req.to));
       if (to > s.day) s.dayN += to - s.day;
@@ -249,7 +263,7 @@ function bag({ b, kit }: Loaded, q: Extract<TryReq, { t: "use" | "equip" | "off"
   if (to.length > Math.max(1, aimsOf(fx))) return no("target_many");
   const aim = aimAt(fx);
   if (!to.every((id) => { const t = b.sheets.get(id); return aim === "live" ? room.includes(id) : b.chars.some((x) => x.id === id) && aimFits(t, aim) && !dies(t!, kit); })) return no("target_gone");
-  const got = useMany(b.sheets, { me: me.id, pick: to[0] ?? null, picks: to, room }, q.row, q.n, kit, dayEnd(kit.now, kit.dayH));
+  const got = spendMany(b.sheets, { me: me.id, pick: to[0] ?? null, picks: to, room }, q.row, q.n, kit, dayEnd(kit.now, kit.dayH));
   if (!got.ok) return no(got.why as WorldReason);
   const name = (id: string) => got.all.get(id)!.name;
   for (const [id, t] of got.all) b.sheets.set(id, t);

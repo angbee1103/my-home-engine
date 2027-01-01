@@ -55,6 +55,7 @@ export type Acts = {
 };
 type Props = {
   l: MsgLine; char?: PlayChar; /** 시스템 계정의 그림(고른 세계만 — W9-②-다) */ sysFace?: PlayChar["pic"]; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
+  /** [보면서 쓰기]가 있나 — 시험 플레이에는 쓰는 칸이 없어요(W9-⑤-나) */ canHold?: boolean;
   /** 버튼을 그릴까(lib/world/play.ts lineActs) */
   canEdit: boolean; canDel: "self" | "gm" | null; canOpen: boolean;
   /** 받는 사람 꼬리표(없으면 빈 글) · 내 캐릭터가 불린 글인가 */
@@ -68,7 +69,7 @@ type Props = {
   myVotes?: { card: string; char: string; pick: number }[];
 };
 
-export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, acts, canEdit, canDel, canOpen, only, called, side = null, canTrade = false, cardWho, dayRules, myVotes }: Props) {
+export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, acts, canHold = true, canEdit, canDel, canOpen, only, called, side = null, canTrade = false, cardWho, dayRules, myVotes }: Props) {
   const [sel, setSel] = useState(false);
   const [doing, setDoing] = useState<"" | "edit" | "del">("");
   const [busy, setBusy] = useState(false);
@@ -81,7 +82,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
   // 받는 사람을 고른 글은 [보면서 쓰기]가 없어요(D6a 6-3)
   const buttons = (
     <>
-      {l.text && l.kind !== "dice" && l.scope === "room" ? (
+      {canHold && l.text && l.kind !== "dice" && l.scope === "room" ? (
         <button type="button" onClick={() => (acts.hold(l), setSel(false))} data-testid="keep">
           {PT.hold}
         </button>
@@ -98,7 +99,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
       ) : null}
     </>
   );
-  const has = !l.gone && !now && ((l.text && l.kind !== "dice" && l.scope === "room") || canEdit || canDel);
+  const has = !l.gone && !now && ((canHold && l.text && l.kind !== "dice" && l.scope === "room") || canEdit || canDel);
   const top = has && !narrow ? <span className={lines.acts}>{buttons}</span> : null;
   const under = has && narrow && sel ? (
     <div className={lines.row} role="group" aria-label={PT.acts}>

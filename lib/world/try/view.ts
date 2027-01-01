@@ -30,6 +30,7 @@ export type EntrySt = "open" | "lock" | "hide" | "end";
 export type EntryRow = { id: string; n: string; kind: EntryKind; here: boolean; st: EntrySt; why: string[]; left: number | null; draft: boolean };
 export type Dest = { id: string; n: string; kind: string; why: string | null };
 export type Shown = {
+  /** 지금 방의 판(보기만) */ x: Loaded;
   rooms: { id: string; n: string; place: string; people: string[] }[]; room: string; name: string; place: { id: string; name: string } | null; tz: string; day: string;
   chars: PlayChar[]; sheets: Map<string, Sheet>; kit: Kit;
   rows: EntryRow[]; dests: Dest[]; battle: BattleView | null; votes: { card: string; char: string; pick: number }[];
@@ -53,7 +54,7 @@ export function entryRow(w: TryWorld, x: Loaded, e: Entry, char: string | null, 
   if (!mpcEntryHere(b, kit, e)) hide.push(TY.why.mpc);
   if (e.kind === "facility" && e.open && facLv(kit, e.open, b.place) < 1) shut.push(TY.why.fac(c.names.facility.get(e.open)?.n ?? "?"));
   const at = condCtx(b, kit, char);
-  for (const k of e.conds) if (!check1(k, at)) shut.push(condSay(k, c));
+  for (const k of e.conds) if (!check1(k, at)) shut.push(TY.why.need(condSay(k, c)));
   const key = char ? entryKey(e, char, b.room, kit.now, b.day, kit.dayH) : null;
   const left = key ? Math.max(0, e.cntN - countOf(b, key)) : null;
   const act = actOf(b, e);
@@ -90,10 +91,10 @@ export function shown(w: TryWorld, s: TryState, presser: string | null, c: ListC
   const linkOnly = !w.defs.sys.map || w.set.map.linkOnly;
   const dests = w.set.list.filter((p) => p.id !== b.place && !p.isArea).map((p): Dest => {
     const got = moveWhy(b, kit, p, w.set.links, linkOnly);
-    return { id: p.id, n: p.name, kind: p.kind, why: got.ok ? null : got.why === "place_gone" ? TY.why.unseen : got.why === "place_locked" ? [TY.why.locked, ...p.conds.filter((k) => !b.chars.some((y) => check1(k, condCtx(b, kit, y.id)))).map((k) => condSay(k, c))].join(" · ") : got.why === "place_q" ? TY.why.flag(c.flags.find((f) => f.id === p.unlockFlag)?.n ?? "?") : whyText(MOVE_WHY[got.why], "") };
+    return { id: p.id, n: p.name, kind: p.kind, why: got.ok ? null : got.why === "place_gone" ? TY.why.unseen : got.why === "place_locked" ? [TY.why.locked, ...p.conds.filter((k) => !b.chars.some((y) => check1(k, condCtx(b, kit, y.id)))).map((k) => TY.why.need(condSay(k, c)))].join(" · ") : got.why === "place_q" ? TY.why.flag(c.flags.find((f) => f.id === p.unlockFlag)?.n ?? "?") : whyText(MOVE_WHY[got.why], "") };
   });
   return {
-    rooms: s.rooms.map((y) => ({ id: y.id, n: y.name, place: placeN(y.place), people: y.chars.map((id) => s.sheets.get(id)?.name ?? "") })), room: r.id, name: r.name, place: r.place ? { id: r.place, name: placeN(r.place) } : null,
+    x, rooms: s.rooms.map((y) => ({ id: y.id, n: y.name, place: placeN(y.place), people: y.chars.map((id) => s.sheets.get(id)?.name ?? "") })), room: r.id, name: r.name, place: r.place ? { id: r.place, name: placeN(r.place) } : null,
     tz: tzName(b.dayRules, b.tz), day: dayLabel(b.dayRules, s.day), chars: b.chars.map((y) => playChar(b.sheets.get(y.id)!, x)), sheets: b.sheets, kit, rows, dests, battle: withText(x, battleMine(b, kit, ids)), votes: myVotes(b, ids),
     run: b.run ? { n: b.run.name, wait: b.run.wait?.t ?? null } : null,
   };

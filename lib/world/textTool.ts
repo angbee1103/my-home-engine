@@ -8,7 +8,7 @@ const sign = (n: number) => (n > 0 ? `+${num(n)}` : `−${num(Math.abs(n))}`);
 export const TL = {
   title: "GM 도구", open: "GM 도구 열기", openChar: "GM 도구로 수정", menuSub: "캐릭터와 세계 진행을 직접 수정",
   nav: "GM 도구 칸", toNav: "칸 목록으로",
-  sec: { chr: "캐릭터 고치기", bulk: "한꺼번에 주기", world: "세계 진행", log: "손댄 기록", check: "점검 · 최근 고친 것" },
+  sec: { chr: "캐릭터 고치기", bulk: "한꺼번에 주기", world: "세계 진행", log: "손댄 기록", try: "시험 플레이", check: "점검 · 최근 고친 것" },
   sub: {
     chr: (n: number) => `${num(n)}명 · 상태 · 스탯 · 아이템`, noChar: "아직 캐릭터 없음", bulk: "모두 · 대화방 · 골라서 한 번에", world: (day: string, rooms: number) => `${day} · 대화방 ${num(rooms)}개`,
     log: (n: number) => (n ? `${num(n)}건 · GM과 공동 GM만 열람` : "아직 없음"), check: "고칠 것 · 덜 채운 것 모아 보기",

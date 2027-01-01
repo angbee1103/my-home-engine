@@ -1,19 +1,12 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
-import { ACT_SYS } from "../engine/acts";
-import { dayKey } from "../engine/dayKey";
-import { ACTS } from "../engine/effects";
-import { favorOn } from "../engine/mpc";
 import type { BattleWait } from "../engine/battle";
-import { usedSlots } from "../engine/bag";
 import { tzFit } from "../day";
 import { BARS, type BarKey, type FlagScope } from "../keys";
-import { ACT_NAME } from "../textTime";
-import { TL } from "../textTool";
-import { freeSlots, valsOf } from "../tool/apply";
+import { freeSlots } from "../tool/apply";
 import { keyOf, type ToolBase, type ToolChar, type ToolFight, type ToolLine, type ToolVal, type ToolWorld } from "../tool/form";
+import { baseView, charView, liveMarks, type ToolRow } from "../tool/view";
 import { iso, type Raw } from "./common";
-import { readPet } from "../pets";
 import { loadSheets, worldKit } from "./sheet";
 
 /**
@@ -65,33 +58,14 @@ export async function toolBase(tx: Tx, world: string, now: Date): Promise<ToolBa
     tx`select id, name from app.w_entries where world_id = ${world} order by place_id nulls first, ord, id` as unknown as Promise<Raw[]>,
     tx`select (select count(*)::int from app.w_gm_log where world_id = ${world}) as logs, coalesce((select day from app.w_world_state where world_id = ${world}), 1) as day` as unknown as Promise<Raw[]>,
   ]);
-  const { kit, rules, lists, sys } = w;
-  const of = (k: string): Named[] => rows.filter((r) => r.kind === k).map((r) => ({ id: r.id as string, n: r.name as string }));
-  return {
-    chars: chars.map((c) => ({ id: c.id, n: c.n, by: c.by, dead: c.dead })),
-    rooms: rooms.map((r) => ({ id: r.id, n: r.n, place: r.place, chars: r.chars })),
-    bars: BARS.filter((k) => rules.bars[k].on).map((k) => ({ k, n: rules.bars[k].n, end: rules.bars[k].end })),
-    stats: rules.stats.map((s) => ({ id: s.id, n: s.n })), traits: rules.traits.map((s) => ({ id: s.id, n: s.n })), total: rules.total,
-    coin: lists.coin, bag: rules.bag, revive: Math.max(1, rules.reviveV),
-    gauges: (kit.live?.gauges ?? []).map((g) => ({ id: g.id, n: g.n })), ails: sys.ailment ? of("ailment") : [], mads: sys.madness ? of("madness") : [],
-    items: rows.filter((r) => r.kind === "item").map((r) => ({ id: r.id as string, n: r.name as string, cat: lists.cats.find((c) => c.id === r.cat)?.n ?? "", ...(Number(r.g) > 1 ? { g: Number(r.g) } : {}) })),
-    grades: kit.craft?.craftOn ? [...kit.craft.craftN] : [],
-    mpcs: (kit.mpcs ?? []).filter((m) => favorOn(m, kit.loveW)).map((m) => ({ id: m.id, n: m.n, st: m.stages.map((s) => ({ n: s.n, a: s.a })) })),
-    bond: sys.bond ? { n: kit.bond!.set.name, max: kit.bond!.set.max, st: kit.bond!.stages.map((s) => ({ n: s.n, at: s.at })) } : null,
-    quests: sys.quest ? of("quest") : null,
-    pets: sys.pet ? rows.filter((r) => r.kind === "pet").map((r) => ({ id: r.id as string, n: r.name as string, hp: readPet(r.id as string, r.name as string, r.pet).hp })) : null,
-    acts: ACTS.filter((k) => sys[ACT_SYS[k]] && (rules.acts[k] ?? 0) > 0).map((k) => ({ k, n: ACT_NAME[k], max: rules.acts[k] })),
-    flags: flags.map((f) => ({ id: f.id as string, n: f.name as string, scope: f.scope as FlagScope })),
-    entries: entries.map((e) => ({ id: e.id as string, n: e.name as string })),
-    tz: w.dayRules.tzOn ? [...w.dayRules.tzN] : [], day: Number(n!.day), logs: Number(n!.logs),
-  };
+  return baseView(w, rows.map((r): ToolRow => ({ id: r.id as string, kind: r.kind as string, name: r.name as string, cat: r.cat as string | null, g: r.g === null ? null : Number(r.g), pet: r.pet })), {
+    chars: chars.map((c) => ({ id: c.id, n: c.n, by: c.by, dead: c.dead })), rooms: rooms.map((r) => ({ id: r.id, n: r.n, place: r.place, chars: r.chars })),
+    flags: flags.map((f) => ({ id: f.id as string, n: f.name as string, scope: f.scope as FlagScope })), entries: entries.map((e) => ({ id: e.id as string, n: e.name as string })), day: Number(n!.day), logs: Number(n!.logs),
+  });
 }
 
 /* ── 지금 값 ── */
 
-/** 지금 세는 횟수의 열쇠인가 — "하루 N번"은 오늘(실제 하루 · 세계 일차)의 것만. 지난날의 줄은 돌려줄 것이 없어요 */
-const live = (v: Record<string, ToolVal>, h: number, now: number, day: number): Record<string, ToolVal> =>
-  Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith("cnt|") || (!/:dd?:/.test(k) || k.endsWith(`:d:${dayKey(now, h)}`) || k.endsWith(`:dd:${day}`))));
 /** 켜진 플래그 · 쓴 진입 횟수 — 캐릭터들의 것(chars) · 방과 세계의 것(rooms) */
 export async function marksNow(tx: Tx, world: string, at: { chars?: readonly string[]; rooms?: readonly string[] }): Promise<Record<string, ToolVal>> {
   const chars = [...(at.chars ?? [])];
@@ -115,16 +89,9 @@ export async function toolChar(tx: Tx, world: string, id: string, now: Date): Pr
   if (!s) return null;
   const { kit } = l.w;
   const f = fights.find((x) => inBattleOf(x).includes(id));
-  const grade = (g: number | null) => (g === null ? "" : (kit.craft?.craftN[g] ?? ""));
-  const nameOf = (i: string) => kit.item(i)?.n ?? kit.live?.pet(i)?.n ?? "";
-  return {
-    id, n: c.n, by: c.by, dead: c.dead, vals: { ...valsOf(s, kit), ...live(marks, kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)) }, room: at.get(id) ?? null,
-    fight: f ? { id: f.room, n: f.n, block: f.w.block, paused: f.w.left !== null } : null,
-    bag: [...s.bag].sort((a, b) => Number(b.slot !== null) - Number(a.slot !== null) || a.ord - b.ord).map((b) => ({
-      id: b.id, n: nameOf(b.item), c: b.n, sub: [kit.catName?.(kit.item(b.item)?.cat ?? "") ?? "", grade(b.grade), b.slot !== null ? TL.worn : ""].filter(Boolean).join(" · "),
-    })),
-    used: usedSlots(s), claims: s.claims.map((x) => ({ n: nameOf(x.item), c: x.n })),
-  };
+  return charView(s, kit, liveMarks(marks, kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)), {
+    n: c.n, by: c.by, dead: c.dead, room: at.get(id) ?? null, fight: f ? { id: f.room, n: f.n, block: f.w.block, paused: f.w.left !== null } : null,
+  });
 }
 
 /** 한꺼번에 주기의 미리보기 — 캐릭터마다 겉만 */
@@ -152,7 +119,7 @@ export async function toolWorld(tx: Tx, world: string, now: Date): Promise<ToolW
   return {
     day: Number(ws?.day ?? 1),
     rooms: rooms.map((r) => ({ id: r.id, n: r.n, place: r.place, tz: tzFit(w.dayRules, r.tz), people: r.chars.length })),
-    vals: live(vals, w.kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)),
+    vals: liveMarks(vals, w.kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)),
     fights: fights.map(({ room, n, w: f }): ToolFight => ({
       room, n, block: f.block, round: f.round, paused: f.left !== null, spar: !!f.spar, left: f.left, ends: f.ends === null ? null : new Date(f.ends).toISOString(), max,
       foes: f.foes.map((x) => ({ id: x.id, n: x.n, hp: x.hp, max: x.d.hp, ch: !!x.ch })),

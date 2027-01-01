@@ -56,7 +56,7 @@ export type TryReq =
   | { t: "use"; char: string; row: string; to: string[]; n: number } | { t: "equip"; char: string; row: string } | { t: "off"; char: string; row: string } | { t: "toss"; char: string; row: string; n: number }
   | { t: "draw"; line: string; char: string }
   /** 옆 칸에서 바로 바꾸기 — 캐릭터의 값 / 세계의 값 */
-  | { t: "put"; puts: ToolPut[] } | { t: "flag"; key: string; on: boolean } | { t: "day"; to: number } | { t: "tz"; to: number } | { t: "lv"; fac: string; to: number } | { t: "mates"; n: number } | { t: "pair"; a: string; b: string; on: boolean };
+  | { t: "put"; puts: ToolPut[] } | { t: "flag"; key: string; on: boolean } | { /** 쓴 진입 횟수 */ t: "cnt"; key: string; to: number } | { t: "day"; to: number } | { t: "tz"; to: number } | { t: "lv"; fac: string; to: number } | { t: "mates"; n: number } | { t: "pair"; a: string; b: string; on: boolean };
 
 /** GM이 정해야 이어지는 것("매번 고르기") */
 export type Asked = { t: "judge"; x: RigJudge } | { t: "pick"; x: RigPick };

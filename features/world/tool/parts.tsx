@@ -10,10 +10,10 @@ import { keyOf, type ToolVal } from "@/lib/world/tool/form";
 import { NumBox } from "../NumBox";
 import world from "../world.module.css";
 import css from "./tool.module.css";
-import type { Spot, ToolDraft } from "./useToolDraft";
+import type { PutTo, Spot } from "./useToolDraft";
 
 /** 고치는 칸이 같이 받는 것 — 바꿀 것 모음 · 지금 값 */
-export type Cell = { dr: ToolDraft; vals: Record<string, ToolVal> };
+export type Cell = { dr: PutTo; vals: Record<string, ToolVal> };
 
 /** 이름 · 원래 값 · − 숫자 + */
 export function NumRow({ c, p, label, min, max, off, step = 1 }: { c: Cell; p: Spot; label: string; min: number; max: number; off?: boolean; step?: number }) {

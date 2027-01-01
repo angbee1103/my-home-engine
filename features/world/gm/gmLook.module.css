@@ -76,7 +76,7 @@
 }
 
 /* 고르기 줄 */
-.gm.gm [role="group"]:not([data-k]) > button[aria-pressed] {
+.gm.gm [role="group"]:not([data-k], [data-play] *) > button[aria-pressed] {
   padding: 0 14px;
   border: var(--w-bd) solid var(--ln);
   border-radius: var(--w-rd);
@@ -84,7 +84,7 @@
   color: var(--w-tx);
 }
 
-.gm.gm [role="group"]:not([data-k]) > button[aria-pressed="true"] {
+.gm.gm [role="group"]:not([data-k], [data-play] *) > button[aria-pressed="true"] {
   border-color: var(--w-ac);
   background-color: color-mix(in srgb, var(--w-ac) 18%, var(--w-sf));
   color: var(--w-tx);
@@ -169,7 +169,7 @@
 }
 
 .gm.gm[data-style="sf"] [data-k="tabs"] > :is(button, a),
-.gm.gm[data-style="sf"] [role="group"]:not([data-k]) > button[aria-pressed] {
+.gm.gm[data-style="sf"] [role="group"]:not([data-k], [data-play] *) > button[aria-pressed] {
   border-width: 1px;
   border-color: var(--hl);
   letter-spacing: 0.04em;
@@ -259,7 +259,7 @@
   color: var(--w-tx);
 }
 
-.gm.gm[data-style="gothic"] [role="group"]:not([data-k]) > button[aria-pressed="false"] {
+.gm.gm[data-style="gothic"] [role="group"]:not([data-k], [data-play] *) > button[aria-pressed="false"] {
   border-color: var(--gl2);
 }
 

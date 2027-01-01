@@ -7,6 +7,7 @@ import { w_answer } from "@/lib/world/data";
 import { bondPair } from "@/lib/world/bonds";
 import { BAG, BAR, FAVOR, MUT, TOOL } from "@/lib/world/limits";
 import { TL } from "@/lib/world/textTool";
+import { TY } from "@/lib/world/textTry";
 import { inFight, keyOf, onDead, QUEST_ST, type ToolBase, type ToolChar, type ToolKind, type ToolVal } from "@/lib/world/tool/form";
 import gm from "../gm/gm.module.css";
 import { PickName } from "../PickName";
@@ -16,11 +17,11 @@ import { useAct } from "../useAct";
 import world from "../world.module.css";
 import { NumRow, OnRow, Paged, type Cell } from "./parts";
 import css from "./tool.module.css";
-import type { ToolDraft } from "./useToolDraft";
+import type { PutTo } from "./useToolDraft";
 
 const TABS = ["bar", "st", "bag", "flag", "rel"] as const;
 type Tab = (typeof TABS)[number];
-type Props = { b: ToolBase; c: ToolChar; dr: ToolDraft };
+type Props = { b: ToolBase; c: ToolChar; dr: PutTo };
 type Part = Props & { cell: Cell; /** 그 칸을 지금 못 고치나 */ off: (k: ToolKind) => boolean };
 
 /** 누구를 — 이름을 쓰거나 ▾로 */
@@ -47,7 +48,7 @@ export function CharPane({ b, c, dr }: Props) {
   return (
     <>
       <div className={css.chips}>
-        <span>{TL.by(c.by)}</span>
+        {dr.now ? null : <span>{TL.by(c.by)}</span>}
         <span>{c.room ? TL.room(c.room.n) : TL.noRoom}</span>
         {c.dead ? <span data-bad="1">{TL.dead}</span> : null}
       </div>
@@ -165,11 +166,11 @@ function Bag({ b, c, dr, cell }: Part) {
       {grades.length ? <Segs label={TL.giveG} items={grades.map((l, i) => [String(i), l] as const)} value={g} onPick={setG} testId="tool-give-g" /> : null}
       <Step label={TL.giveN} value={n} min={TOOL.give.min} max={TOOL.give.max} unit={TL.unit} onChange={setN} testId="tool-give-n" />
       {b.bag && c.used >= b.bag ? <p className={world.err}>{TL.full}</p> : null}
-      <Button disabled={!it} onClick={give} data-testid="tool-give-go">{TL.giveGo}</Button>
+      <Button disabled={!it} onClick={give} data-testid="tool-give-go">{dr.now ? TY.give : TL.giveGo}</Button>
       <h3>{TL.bag(c.used, b.bag)}</h3>
       <Paged items={c.bag} none={TL.bagNone} each={(r) => <div key={r.id} className={css.row}><span>{r.n}{r.sub ? <small>{r.sub}</small> : null}</span><b>{r.c.toLocaleString("ko-KR")}</b></div>} />
       {c.claims.length ? <><h3>{TL.claims}</h3><div>{c.claims.map((r, i) => <div key={i} className={css.row}><span>{r.n}</span><b>{r.c.toLocaleString("ko-KR")}</b></div>)}</div></> : null}
-      <p className={world.small}>{TL.noTake}</p>
+      {dr.now ? null : <p className={world.small}>{TL.noTake}</p>}
     </>
   );
 }
@@ -219,7 +220,7 @@ function Flags({ b, c, dr, cell, off }: Part) {
       ) : <p className={world.small}>{TL.actNone}</p>}
       <h3>{TL.flags}</h3>
       <Paged items={b.flags.filter((f) => f.scope === "char")} none={TL.flagNone} find={TL.flagFind} each={(f) => <OnRow key={f.id} c={cell} p={{ k: "flag", at: c.id, x: f.id }} label={f.n} say={[TL.say.on, TL.say.off]} />} />
-      <p className={world.small}>{TL.flagSay} {TL.flagSecret}</p>
+      {dr.now ? null : <p className={world.small}>{TL.flagSay} {TL.flagSecret}</p>}
       <h3>{TL.cnts}</h3>
       <Counts b={b} cell={cell} rows={countRows(b, c.vals)} />
     </>

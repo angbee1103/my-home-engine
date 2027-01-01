@@ -18,7 +18,7 @@ import type { TrackerDef } from "../trackers";
 import type { TryBase, TryRow } from "./form";
 
 export type TryWorld = {
-  id: string; sysName: string; raw: Raw; defs: Defs; set: PlaceSet; /** 덜 채운 장소까지(고르는 칸에는 안 나와요) */ allPlaces: Map<string, PlaceDef>;
+  id: string; sysName: string; raw: Raw; rows: readonly TryRow[]; defs: Defs; set: PlaceSet; /** 덜 채운 장소까지(고르는 칸에는 안 나와요) */ allPlaces: Map<string, PlaceDef>;
   trackers: TrackerDef[]; endings: Board["endings"]; roll: Board["roll"];
   open: Map<string, EntryOpen>; /** 엔진의 진입(쓸 때 한 번 만들어요) */ entry: (id: string) => Entry | undefined; order: string[];
   flags: readonly FlagRow[]; scope: Map<string, FlagRow["scope"]>; names: Map<string, string>;
@@ -51,7 +51,7 @@ export function tryWorld(t: TryBase, entries: readonly EntryOpen[], flags: reado
     return (r.kind === "farm" || r.kind === "recipe") && r.hidden !== true && d.where === "fac" && typeof d.fac === "string" ? [[r.kind, d.fac, typeof d.fk === "string" ? d.fk : null]] : [];
   });
   return {
-    id: t.id, sysName: t.sysName, raw: rules, defs, set: placeSetOf(t.places, t.links, rules), allPlaces: placeSetOf(t.places, t.links, rules, true).by,
+    id: t.id, sysName: t.sysName, raw: rules, rows: t.list, defs, set: placeSetOf(t.places, t.links, rules), allPlaces: placeSetOf(t.places, t.links, rules, true).by,
     trackers: defs.sys.battle ? trackersOf(rows.filter((r) => r.kind === "tracker" && r.hidden !== true)) : [], endings: endingsOf(rows.filter((r) => r.kind === "ending" && r.hidden !== true)), roll: readRoll(rules),
     open, entry, order: entries.map((e) => e.id), flags, scope: new Map(flags.map((f) => [f.id, f.scope])), names: new Map(flags.map((f) => [f.id, f.n])),
     drafts: new Map<string, { n: string; kind: TryRow["kind"] | "place" }>([...t.list.filter((r) => r.draft).map((r) => [r.id, { n: r.name, kind: r.kind }] as const), ...t.places.filter((p) => (p.data as Raw | null)?.draft === true).map((p) => [p.id as string, { n: p.name as string, kind: "place" as const }] as const)]),

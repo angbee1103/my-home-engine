@@ -450,8 +450,8 @@ export const SKIN = { dim: { min: 0, max: 80, step: 5, d: 35 }, tr: { min: 0, ma
 export const TOOL = { puts: 80, many: 12, chars: 128, why: 60, give: { min: 1, max: 99 }, coin: 1_000_000, line: 300, per: 12, perPhone: 8, q: 30, check: 60, round: 999, /** 고치는 칸 속 목록의 한 쪽 */ rows: 10 } as const;
 /**
  * 시험 플레이(W9-⑤-나) — mate = 동료의 스탯(모두 같게) · mates = 동료 수의 끝 · undo = 되돌릴 수 있는 걸음 · lines · trail = 메모리에 두는 대화 줄 · 지나온 블록
- * load = 목록을 한 번에 받는 글자 수(넘으면 나눠 받아요 — 문 하나의 답이 너무 커지지 않게) · per = 옆 칸 목록의 한 쪽 · wait = [시간 보내기]의 단추(분)
+ * load = 목록을 한 번에 받는 크기(바이트 — 진입 · 장소까지 더해도 문 하나의 답이 4.5MB를 안 넘게 · 넘으면 나눠 받아요) · per = 옆 칸 목록의 한 쪽 · wait = [시간 보내기]의 단추(분)
  */
-export const TRY = { mate: 6, mates: 3, undo: 30, lines: 400, trail: 300, load: 1_500_000, per: 8, perPhone: 6, wait: [10, 60, 1440] } as const;
+export const TRY = { mate: 6, mates: 3, undo: 30, lines: 400, trail: 300, load: 800_000, per: 8, perPhone: 6, wait: [10, 60, 1440] } as const;
 /** 최근 고친 것 — 세계마다 남기는 줄 수(D1 4-7) */
 export const RECENT_EDITS = 50;

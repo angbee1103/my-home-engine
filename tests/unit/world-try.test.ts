@@ -4,6 +4,7 @@ import { chipsFor } from "@/lib/world/engine/run";
 import { ctxOf } from "@/lib/world/lists/check";
 import { listBaseOf } from "@/lib/world/lists/base";
 import { ME, type How, type TryBase, type TryReq, type TrySetup } from "@/lib/world/try/form";
+import { itemsOf, toolCharOf, toolOf, worldVals } from "@/lib/world/try/panel";
 import { startTry, type TryState } from "@/lib/world/try/state";
 import { nextDue, step } from "@/lib/world/try/step";
 import { look, shown } from "@/lib/world/try/view";
@@ -99,7 +100,7 @@ describe("진입 줄", () => {
     const a = go(w, s, press("한 번"));
     const v = shown(w, a, ME, c);
     expect(v.rows.map((r) => [r.id, r.st])).toEqual([["열림", "open"], ["잠김", "lock"], ["숨김", "hide"], ["한 번", "end"], ["여기", "open"], ["덜 채움", "hide"]]);
-    expect(v.rows[1]!.why).toEqual(["플래그 문 열림 켜짐"]);
+    expect(v.rows[1]!.why).toEqual(["필요: 플래그 문 열림 켜짐"]);
     const x = look(w, a);
     const chips = chipsFor(x.b, x.kit, list.filter((e) => !e.draft && e.place !== "p2").map(entryOf), ME);
     expect(chips.filter((k) => k.lock === null && k.left !== 0).map((k) => k.id)).toEqual(v.rows.filter((r) => r.st === "open").map((r) => r.id));
@@ -172,5 +173,42 @@ describe("세계 쪽 — 플래그 · 이동 · 시간 · 가방 · 동료", () 
     expect(texts(fled)).toContain("도망");
     for (let i = 0; i < 30 && a.rooms[0]!.run; i++) { const b = shown(w, a, ME, c).battle!; a = go(w, a, { t: "answer", block: b.block, act: { t: "battle", round: b.round, a: { t: "hit", foe: null } }, char: ME }, HOW, (k, m) => k * m); }
     expect(texts(a)).toContain("이겼어요");
+  });
+});
+
+describe("창 · 덜 채운 항목 · 페어 · 횟수(W9-⑤-나)", () => {
+  it("창을 여는 블록은 〈○○ 창〉이 열린다는 한 줄까지 · 덜 채운 항목을 쓰는 진입은 그 항목으로 가는 줄 하나(두 번 눌러도 한 번)", () => {
+    const e = open("shop", [blk("gain", { kind: "item", name: "it2", cnt: "1", to: "presser", branch: false })]);
+    const { w, s } = make([e, { ...open("boards", [blk("board", { board: "bd1", fac: "" })]) }], {}, base({ rules: { lists: { boards: [{ id: "bd1", n: "알림판", m: "gm", c: 3, h: 24 }] } } as never }));
+    const a = go(w, go(w, s, press("shop")), press("shop"));
+    expect(a.lines.filter((l) => l.l.gm?.block === "item:it2").map((l) => l.l.text)).toEqual(['덜 채운 항목 — 아이템 "돌"']);
+    const b = go(w, s, press("boards"));
+    expect(texts(b).some((t) => t.startsWith("〈알림판 게시판 창〉 열림"))).toBe(true);
+  });
+  it("페어 — 맺으면 엔진이 페어로 알고, 동료가 나가면 풀려요", () => {
+    const { w, s } = make([], { mates: 2 }, base({ rules: { sys: { pair: true } } as never }));
+    const a = go(w, s, { t: "pair", a: ME, b: "try-a", on: true });
+    expect([...look(w, a).kit.pair!.of.get("try-a")!]).toEqual([ME]);
+    expect(go(w, a, { t: "pair", a: "try-a", b: ME, on: false }).pairs).toEqual([]);
+    expect(go(w, a, { t: "mates", n: 0 }).pairs).toEqual([]);
+  });
+  it("쓴 진입 횟수를 돌려주면 다시 눌러져요 · 옆 칸의 값은 GM 도구와 같은 열쇠", () => {
+    const { w, s } = make([open("one", [say("한 번")], { cnt: "n", cntN: 1, cntBy: "room" })]);
+    const a = go(w, s, press("one"));
+    expect(step(w, a, press("one"), HOW)).toMatchObject({ ok: false, no: { why: "count_end" } });
+    const vals = worldVals(a, look(w, a));
+    const key = `cnt|${a.at}|e:one:r:${a.at}`;
+    expect(vals[key]).toBe(1);
+    const b = go(w, a, { t: "cnt", key: `e:one:r:${a.at}`, to: 0 });
+    expect(texts(go(w, b, press("one"))).filter((t) => t === "한 번")).toHaveLength(2);
+    const on = go(w, go(w, a, { t: "flag", key: "f1", on: true }), { t: "flag", key: `f3@${ME}`, on: true });
+    expect(worldVals(on, look(w, on))["flag||f1"]).toBe(true);
+    expect(toolCharOf(on, look(w, on), ME)!.vals[`flag|${ME}|f3`]).toBe(true);
+    expect(toolOf(w, on, look(w, on)).items.map((i) => i.n)).toEqual(["붕대"]);
+  });
+  it("가방 — 쓸 수 있는 것과 고를 사람", () => {
+    const { w, s } = make([], { mates: 1, who: "set", bag: [{ item: "it1", g: null, n: 2 }, { item: "it2", g: null, n: 1 }] });
+    const list = itemsOf(look(w, s), ME);
+    expect(list.map((x) => [x.i.n, x.can, x.max])).toEqual([["붕대", "use", 0], ["돌", null, 0]]);
   });
 });

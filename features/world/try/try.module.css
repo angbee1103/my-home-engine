@@ -1,0 +1,183 @@
+/* 시험 플레이(W9-⑤-나) — 틀 · 줄은 gm.module.css · tool.module.css, 대화와 카드는 play.module.css · lines.module.css. 여기는 시험에만 있는 자리 */
+
+.at {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 대화는 남는 자리를 다 쓰고, 할 일은 아래에(길면 그 안에서 넘겨 봐요) */
+.run {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 12px 10px;
+}
+
+.rooms {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rooms > small {
+  flex: none;
+  color: var(--mu);
+}
+
+.rooms > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46%;
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* 줄어들지 않고 안에서 넘겨 봐요(폰의 전투 행동 줄이 잘리지 않게) */
+.dock > * {
+  flex: none;
+}
+
+.acts.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.act {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.act h3 {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ent.ent {
+  flex-wrap: wrap;
+  padding: 6px;
+}
+
+.ent > span {
+  flex: 1 1 180px;
+}
+
+.aims {
+  flex: 1 1 100%;
+}
+
+.busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.busy > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 시험에서만 나오는 GM 줄 */
+.run .note {
+  padding: 4px 10px;
+  border-left: 3px solid var(--mu);
+  color: var(--mu);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.note a {
+  color: var(--w-tx);
+  white-space: nowrap;
+}
+
+.ask {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: var(--w-bd) solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+}
+
+.ask > small {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.trail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail a,
+.trail button {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 7px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.trail b,
+.trail small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.trail small {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+/* 폰 — 이 화면만 통째로 안 넘기고, 대화와 할 일이 한 화면에 */
+@media (max-width: 900px) {
+  .item {
+    height: 100%;
+  }
+}

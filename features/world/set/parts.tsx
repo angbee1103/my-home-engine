@@ -30,7 +30,7 @@ export function Step({ label, value, min, max, onChange, unit = WT.set.people1, 
         −
       </Button>
       <NumBox label={label} value={value} min={min} max={max} onSet={onChange} />
-      <b>{unit}</b>
+      {unit ? <b>{unit}</b> : null}
       <Button aria-label={WT.set.more(label)} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}>
         +
       </Button>

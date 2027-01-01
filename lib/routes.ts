@@ -47,7 +47,7 @@ export const ROUTES = {
   /** 세계의 장소 · 지도 편집(GM 쪽) */
   worldPlaces: (boardId: string, worldId: string) => `/b/${seg(boardId)}/${seg(worldId)}/places`,
   /** 세계의 블록 편집기(GM 쪽) — entry = 그 진입을 연 채로 */
-  worldBlocks: (boardId: string, worldId: string, entry?: string) => `/b/${seg(boardId)}/${seg(worldId)}/blocks${entry ? `?it=${seg(entry)}` : ""}`,
+  worldBlocks: (boardId: string, worldId: string, entry?: string, block?: string) => `/b/${seg(boardId)}/${seg(worldId)}/blocks${entry ? `?it=${seg(entry)}${block ? `&bl=${seg(block)}` : ""}` : ""}`,
   /** 세계의 GM 도구(W9-⑤) — GM · 공동 GM만 · s = 칸 · c = 캐릭터 · r = 대화방 */
   worldTool: (boardId: string, worldId: string, o: { s?: string; c?: string; r?: string } = {}) => {
     const q = Object.entries(o).flatMap(([k, v]) => (v ? [`${k}=${seg(v)}`] : [])).join("&");

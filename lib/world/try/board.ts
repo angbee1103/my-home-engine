@@ -15,7 +15,9 @@ import { cardsOf, lineOfEmit } from "../kit/lines";
 import type { WorldKit } from "../kit/make";
 import { ROOM_LIMITS, TRY } from "../limits";
 import { PLT } from "../textPlace";
+import { readFlow } from "../flowCards";
 import { TY } from "../textTry";
+import { windowOf } from "./panel";
 import { roomOf, type TryRoom, type TryState } from "./state";
 import { kitNow, type TryWorld } from "./world";
 
@@ -72,8 +74,8 @@ function put(s: TryState, e: Emit): void {
   if (s.lines.length > TRY.lines) s.lines.splice(0, s.lines.length - TRY.lines);
 }
 export const sys = (s: TryState, room: string, text: string, scope: Emit["scope"] = "room", to: string[] = []): void => put(s, { id: `try-${++s.n}`, room, kind: "sys", scope, to, by: null, name: "", text });
-/** 시험에서만 나오는 한 줄(놀 때는 없는 줄) */
-export const note = (s: TryState, room: string, text: string): void => put(s, { id: `try-${++s.n}`, room, kind: "sys", scope: "gm", to: [], by: null, name: "", text, gm: { t: "note", entry: TY.mark, block: "", text } });
+/** 시험에서만 나오는 한 줄(놀 때는 없는 줄) — link = 누르면 갈 항목("종류:번호") */
+export const note = (s: TryState, room: string, text: string, link = ""): void => put(s, { id: `try-${++s.n}`, room, kind: "sys", scope: "gm", to: [], by: null, name: "", text, gm: { t: "note", entry: TY.mark, block: link, text } });
 
 export function save(env: Env, x: Loaded): void {
   const { w, s } = env;
@@ -109,7 +111,11 @@ export function save(env: Env, x: Loaded): void {
   for (const e of b.out.endings) for (const c of e.chars === "world" ? [...s.sheets.keys()].filter((id) => alive(s, id) && !b.chars.some((y) => y.id === id)) : e.chars) s.seen.add(`${c}:${e.ending}`);
   for (const k of b.seen) s.seen.add(k);
   for (const [id, sh] of b.sheets) s.sheets.set(id, sh);
-  for (const e of b.out.lines) put(s, e);
+  for (const e of b.out.lines) {
+    put(s, e);
+    const win = e.kind === "mpc" || e.kind === "board" || e.kind === "base" ? windowOf(readFlow(e.kind, e.card)) : null;
+    if (win) note(s, e.room, TY.opens(win));
+  }
   if (b.out.flags.size) unlocks(env, x);
   for (const f of b.out.fixes) {
     const i = s.lines.findIndex((l) => l.l.id === f.id);

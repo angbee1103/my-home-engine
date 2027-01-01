@@ -89,3 +89,5 @@ export function useToolDraft(worldId: string) {
   return { puts, list, many, n: list.length + many.length, busy, val, was, put, give, drop, addMany, dropMany: (id: number) => setMany((l) => l.filter((m) => m.id !== id)), clear, save };
 }
 export type ToolDraft = ReturnType<typeof useToolDraft>;
+/** 고치는 칸이 쓰는 것만 — now = 모으지 않고 누르는 대로 바로(시험 플레이 W9-⑤-나) */
+export type PutTo = Pick<ToolDraft, "puts" | "val" | "was" | "put" | "give" | "drop"> & { now?: true };

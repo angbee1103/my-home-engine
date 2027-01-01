@@ -7,6 +7,7 @@ import { count, type EntryOpen } from "@/lib/world/blockEdit/form";
 import { sumBlock } from "@/lib/world/blockEdit/say";
 import { BE, BLOCK_NAME } from "@/lib/world/textBlocks";
 import { LT } from "@/lib/world/textList";
+import { TY } from "@/lib/world/textTry";
 import gm from "../gm/gm.module.css";
 import set from "../set/set.module.css";
 import world from "../world.module.css";
@@ -14,7 +15,7 @@ import css from "./blockEdit.module.css";
 import type { BlockDraft } from "./useBlockDraft";
 
 const W = BE.what;
-export function BlockSaveBar({ dr, live, onGo, onFlags, onSave }: { dr: BlockDraft; /** 진행 중인 세계 */ live: boolean; onGo: (id: string) => void; onFlags: () => void; onSave: () => void }) {
+export function BlockSaveBar({ dr, live, onGo, onFlags, onSave, onTry }: { dr: BlockDraft; /** 진행 중인 세계 */ live: boolean; onGo: (id: string) => void; onFlags: () => void; onSave: () => void; /** 시험 플레이(저장 안 한 모습 그대로) */ onTry: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
@@ -47,6 +48,7 @@ export function BlockSaveBar({ dr, live, onGo, onFlags, onSave }: { dr: BlockDra
         <small>{live ? LT.live : LT.prep}</small>
       )}
       <span className={world.space} />
+      <Button onClick={onTry} data-testid="block-try">{TY.open}</Button>
       <Button disabled={!dr.canUndo} onClick={dr.back} data-testid="block-undo">{BE.undo}</Button>
       <Button disabled={!dr.n} onClick={() => setOpen(true)} aria-live="polite" data-testid="block-changes">{LT.count(dr.n)}</Button>
       <Button tone="solid" disabled={!dr.n || bad || dr.busy} onClick={onSave} data-testid="block-save">{LT.save}</Button>

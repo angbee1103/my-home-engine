@@ -13,12 +13,12 @@ import { charRows } from "./tool";
  * 시험에서 일어난 일은 서버로 안 와요 — 받는 문이 아예 없어요(P17).
  */
 
-/** 목록의 줄 — 글자 수가 TRY.load를 넘으면 거기서 끊고 이어 받을 자리를 줘요 */
+/** 목록의 줄 — 크기가 TRY.load를 넘으면 거기서 끊고 이어 받을 자리를 줘요 */
 async function listRows(tx: Tx, world: string, from: number): Promise<Pick<TryBase, "list" | "next">> {
   const rows = (await tx`
     select id, kind, name, data, hidden, draft, n from (
-      select l.*, row_number() over (order by kind, ord, name, id) as n, sum(length(data::text)) over (order by kind, ord, name, id rows unbounded preceding) as s from app.w_list_items l where world_id = ${world} and kind <> 'skill') x
-     where n > ${from} and (n = ${from + 1} or s - coalesce((select sum(length(data::text)) from (select data from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id limit ${from}) y), 0) <= ${TRY.load})
+      select l.*, row_number() over (order by kind, ord, name, id) as n, sum(octet_length(data::text)) over (order by kind, ord, name, id rows unbounded preceding) as s from app.w_list_items l where world_id = ${world} and kind <> 'skill') x
+     where n > ${from} and (n = ${from + 1} or s - coalesce((select sum(octet_length(data::text)) from (select data from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id limit ${from}) y), 0) <= ${TRY.load})
      order by n`) as unknown as Raw[];
   const [all] = (await tx`select count(*)::int as n from app.w_list_items where world_id = ${world} and kind <> 'skill'`) as unknown as Raw[];
   const last = rows.length ? Number(rows[rows.length - 1]!.n) : from;
