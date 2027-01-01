@@ -2,31 +2,21 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { bodyViews } from "../bag";
 import { statsOf, traitsOf } from "../char";
-import { bodyRows, madUse, mutUse, reachUse } from "../engine/body";
-import type { EffectWorld } from "../engine/valid";
-import type { FxRow, Kit, MindKit, Sheet } from "../engine/types";
+import { bodyRows } from "../engine/body";
+import type { FxRow, Kit, Sheet } from "../engine/types";
 import { bars0 } from "../engine/sheet";
 import { readLists } from "../items";
 import { BARS } from "../keys";
-import { REACH } from "../limits";
-import { readMad, readReach, type MadSet } from "../minds";
 import { readSys } from "../rollRules";
-import { readRules, type CharRules } from "../rules";
+import { readRules } from "../rules";
 import type { CharFace } from "../types";
 import { madsIn, metIn, mutOf } from "../mindRows";
-import { ailDefs, seenOf } from "./ails";
+import { ailDefs, seenOf } from "../kit/ails";
+import { mindKit } from "../kit/mind";
 import type { Raw } from "./common";
 import { readClock } from "./lively";
 
 /** 변이 · 광기 · 수치 도달의 DB 쪽(W8-②-나 · D11-W8-2) — 목록 읽기 · 캐릭터 상태 표의 네 칸 · 플레이 화면의 겉. 셈은 engine/body.ts가 알아요 */
-
-/** 목록의 `madness` · `threshold` 줄(목록의 차례) → 엔진이 쓰는 묶음. 숨긴 증상은 새로 안 뽑히고 이미 나온 사람은 끝까지 */
-export function mindKit(rows: readonly Raw[], rules: Pick<CharRules, "bars">, set: MadSet, on: boolean, seen: EffectWorld): MindKit {
-  const mads = rows.filter((r) => r.kind === "madness").map((r) => readMad(r.id as string, r.name as string, r.data, r.hidden === true)).filter((d) => d.n).map((d) => madUse(d, seen));
-  const by = new Map(mads.map((d) => [d.id, d]));
-  const reach = rows.filter((r) => r.kind === "threshold" && r.hidden !== true).slice(0, REACH.max).flatMap((r) => { const d = readReach(r.id as string, r.data); return d ? [reachUse(d, seen)] : []; });
-  return { on, set, mads: mads.filter((d) => !d.hidden), get: (id) => by.get(id), reach, mut: mutUse(rules.bars, seen) };
-}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** 적을 네 칸(bars_at은 지금 막대와 다를 때만) */

@@ -2,12 +2,14 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { faceOf } from "../bag";
 import { statsOf, traitsOf } from "../char";
-import { gaugeFaces, liveDue, liveRows, nextNews, splitZero, syncPets } from "../engine/lively";
+import { gaugeFaces, liveDue, liveRows, nextNews, syncPets } from "../engine/lively";
 import { bars0 } from "../engine/sheet";
-import type { FxRow, GaugeRow, GaugeUse, Kit, PetRow, Sheet } from "../engine/types";
-import type { EffectWorld } from "../engine/valid";
+import type { FxRow, GaugeRow, Kit, PetRow, Sheet } from "../engine/types";
 import { ailDue, ailUse } from "../engine/ail";
-import { ailDefs, ailRow, seenOf } from "./ails";
+import { ailDefs, seenOf } from "../kit/ails";
+import { clockOf, gaugeUses, type Clock } from "../kit/clock";
+import type { PetLine } from "../kit/fresh";
+import { ailRow } from "./ails";
 import { madDueIn, restartBody } from "./body";
 import { GAUGE, WAKE } from "../limits";
 import { readGauge, readPet, type PetDef } from "../pets";
@@ -25,16 +27,6 @@ import { loadSheets, saveSheets } from "./sheet";
 const ms = (v: unknown): number => (v instanceof Date ? v.getTime() : new Date(String(v)).getTime());
 const msOr = (v: unknown): number | null => (v === null || v === undefined ? null : ms(v));
 
-/** 세계의 흐르는 시계 — 쉬는 중 · 준비 중 · 완결이면 멈춰 있어요. 멈춘 때를 모르면(그 앞에 멈춘 세계) 지금부터만 세요 */
-export type Clock = { flow: number; dayN: number; from: number };
-export function clockOf(r: Raw | undefined, now: Date): Clock {
-  const rest = Number(r?.rest_ms ?? 0);
-  const live = r?.status === "live";
-  const at = msOr(r?.rest_at);
-  const flow = (live || at === null ? now.getTime() : at) - rest;
-  const from = live || at !== null ? (msOr(r?.live_from) ?? 0) : flow;
-  return { flow, dayN: Number(r?.day_n ?? 0), from };
-}
 export async function readClock(tx: Tx, world: string, now: Date): Promise<Clock> {
   const [r] = (await tx`select w.status, s.day_n, s.rest_at, s.rest_ms, s.live_from from app.w_worlds w left join app.w_world_state s on s.world_id = w.id where w.id = ${world}`) as unknown as Raw[];
   return clockOf(r, now);
@@ -77,14 +69,8 @@ export async function restartClock(tx: Tx, worlds: readonly string[], now: Date,
   }
 }
 
-/** 게이지 목록(숨기지 않은 것 · 목록의 차례) — 0이 되면 나는 효과를 갈라서 */
-export const gaugeUses = (rows: readonly Raw[], seen: EffectWorld): GaugeUse[] =>
-  rows.slice(0, GAUGE.max).map((r) => { const g = readGauge(r.id as string, r.name as string, r.data); return { ...g, ...splitZero(g.zeroE, seen) }; });
-
 /* ── 펫 줄 ── */
 
-/** 한 줄 읽기 — together = 버프 줄 사람이 살아서 주인과 같은 방에 있나 · owner_ok = 주인이 살아 있나 */
-export type PetLine = { char: string; row: PetRow; together: boolean; ok: boolean };
 const petOf = (r: Raw): PetLine => ({
   char: r.character_id as string, together: r.together === true, ok: r.owner_ok === true,
   row: {

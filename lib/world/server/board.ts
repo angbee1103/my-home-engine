@@ -3,19 +3,14 @@ import type { Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
 import type { Fail } from "@/lib/data/types";
 import { faceOf } from "../bag";
-import { hasNotice, readEntry, walk, type Block, type Entry } from "../engine/blocks";
+import { hasNotice, readEntry, type Block, type Entry } from "../engine/blocks";
 import { readDayRules, tzFit } from "../day";
-import { hourOn } from "../engine/placeFx";
-import type { PlaceDef } from "../engine/places";
-import type { Sheet } from "../engine/types";
-import { TT } from "../textTime";
 import type { Timer } from "../engine/flow";
-import { reap } from "../engine/death";
 import { meetKey } from "../engine/battle";
 import { betsOf, sparKey } from "../engine/sparAsk";
 import { todayOf } from "../engine/questBlock";
 import { readFlow } from "../flowCards";
-import { FLOW, ROOM_LIMITS } from "../limits";
+import { ROOM_LIMITS } from "../limits";
 import { placesById } from "./places";
 import { noteFlow } from "./flowNotes";
 import type { BgmOut } from "../engine/happen";
@@ -27,17 +22,17 @@ import type { FaceNews } from "../types";
 import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
 import { cut, sendFaces, sendRoomNews } from "./live";
-import { battleRefs, trackersOf, wakeRefs, warnAt } from "./battle";
+import { endingsOf, lastLines } from "../kit/board";
+import { timeOn } from "../kit/fresh";
+import { battleRefs, endingRefs, itemRefs, placeRefs, questRefs, recipeRefs, trackersOf, wakeRefs } from "../kit/refs";
+import { warnAt } from "./battle";
 import { chaseData, readChase } from "../trackers";
 import { dropRoomNotes } from "./roomNotes";
 import { voidWaits } from "./asks";
 import { deathRooms } from "./regroup";
 import { arriveBy, ringDue, saveLetters } from "./letters";
 import { petNews, tickWorld } from "./lively";
-import { syncPets, takeSay } from "../engine/lively";
-import { LV } from "../textPet";
-import { AT } from "../textAil";
-import { takeAil } from "../engine/ail";
+import { syncPets } from "../engine/lively";
 import { skillKey } from "../engine/skill";
 import { lockInOrder } from "./once";
 import { peekRoom, type RoomLock } from "./rooms";
@@ -45,7 +40,6 @@ import { loadSheets, saveSheets, type Loaded } from "./sheet";
 import { applyKicks, changedChars, kickRoomsFor, lockedRooms, noteLocked } from "./kick";
 import { matesOf } from "./team";
 import { opensWorldPlace, unlockLines, worldUnlocks } from "./unlock";
-import { fitPut } from "../fit";
 
 /**
  * 블록 엔진의 판(lib/world/engine/run.ts의 Board)을 DB에서 싣고 · 바뀐 것만 적는 곳(W4-① · D11-W0-4 4-2).
@@ -90,54 +84,6 @@ export async function entriesOf(tx: Tx, world: string, place: string | null): Pr
   return rows.map((r) => readEntry({ id: r.id as string, place_id: (r.place_id as string | null) ?? null, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data }));
 }
 
-/** 블록이 보여 주는 엔딩 번호(판에 그 엔딩의 이름 · 카드 글을 같이 실으려고 — W4-③) */
-export function endingRefs(list: readonly Block[]): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => {
-    if (b.t === "ending" && b.v.name) out.add(b.v.name);
-  });
-  return [...out];
-}
-
-/** [이동] 블록이 가리키는 장소(판에 그 장소를 같이 실으려고 — W5-①) */
-export function placeRefs(list: readonly Block[]): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => {
-    if (b.t === "move" && b.v.place) out.add(b.v.place);
-    // 효과 "장소 열기"가 가리키는 곳(W5-② — 그 장소의 해금 플래그를 알아야 켜요)
-    if (b.t === "effect") for (const e of b.v.list) if ((e as { k?: unknown }).k === "place_open" && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
-  });
-  return [...out];
-}
-
-/** 블록이 주고 빼는 아이템 번호(얻기 · 잃기 · 편지에 넣은 것 — 판에 그 아이템의 정의를 같이 실으려고) */
-export function itemRefs(list: readonly Block[]): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => {
-    if ((b.t === "gain" || b.t === "lose") && b.v.kind === "item" && b.v.name) out.add(b.v.name);
-    if (b.t === "letter" && b.v.item) out.add(b.v.item);
-  });
-  return [...out];
-}
-
-/** 블록이 가르치는 레시피 번호([얻기 · 레시피] · 효과 "레시피 배우기" — W7-①) · 주는 펫([얻기 · 펫] · 효과 "펫 얻기" — W7-④) */
-export function recipeRefs(list: readonly Block[]): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => {
-    if (b.t === "draw" && b.v.table) out.add(b.v.table); // 뽑기 표(W7-⑤)
-    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet" || b.v.kind === "explore") && b.v.name) out.add(b.v.name); // 탐색 표(W9-②-나)
-    if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
-  });
-  return [...out];
-}
-/** [퀘스트] 블록이 가리키는 퀘스트 번호(판에 그 퀘스트의 정의를 같이 실으려고 — W6-②) */
-export function questRefs(list: readonly Block[], mode?: "give" | "done"): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => {
-    if (b.t === "quest" && b.v.quest && (!mode || b.v.mode === mode)) out.add(b.v.quest);
-  });
-  return [...out];
-}
 /** 그 퀘스트들의 보상 효과를 블록처럼(보상이 세계 범위 해금 플래그를 켜면 열린 방을 모두 먼저 잠가야 해요 — needsNotice · 퀘스트 완료 문) */
 export async function questFx(tx: Tx, ids: readonly string[]): Promise<Block[]> {
   if (!ids.length) return [];
@@ -230,7 +176,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const dayRules = readDayRules(rules);
   const tz = tzFit(dayRules, r.tz);
   const sheets = new Map(l.now);
-  const hourLine = timeOn(l, sheets, { place: r.place ? (places.get(r.place) ?? null) : null, here, paused: r.w.status !== "live" });
+  const hourLine = timeOn(l.w, sheets, { place: r.place ? (places.get(r.place) ?? null) : null, here, paused: r.w.status !== "live" });
   Object.assign(l.w.kit, { trackers });
   const b: Board = {
     tz, hunt: { off: ws?.hunt_off === true, rest: Number(mk?.hunt_rest ?? 0), chase: readChase(mk?.hunt) },
@@ -255,29 +201,11 @@ async function hereChars(tx: Tx, room: string, ids: readonly string[]): Promise<
   const away = new Set(rows.filter((x) => x.at_room !== null && x.at_room !== room).map((x) => x.character_id as string));
   return new Set(ids.filter((id) => !away.has(id)));
 }
-/**
- * 판을 실을 때의 시간 몫(W5-③-가) — 이 방이 "지금 있는 방"인 캐릭터의 장소 효과 "실제 N시간마다"를 셈해요(바뀐 한 벌은 sheets에).
- * 시간대 · 머무는 동안 효과는 캐릭터를 실을 때 이미 달려 있어요(loadSheets). 밀린 효과의 줄(한 줄)을 돌려줘요 —
- * 부르는 쪽이 판의 out에 넣어요(적지 않는 문이면 다음에 다시 셈해요 · 셈한 때도 안 적혀서 두 번 걸리지 않아요)
- */
-function timeOn(l: Loaded, sheets: Map<string, Sheet>, x: { place: PlaceDef | null; here: Set<string>; paused: boolean }): string {
-  if (!x.place) return "";
-  const lines: string[] = [];
-  for (const id of x.here) {
-    const s = sheets.get(id);
-    if (!s) continue;
-    const got = hourOn(x.place, s, l.w.kit, x.paused);
-    if (got.s !== s) sheets.set(id, got.s);
-    if (got.text) lines.push(got.text);
-  }
-  return lines.length ? TT.fxLine(x.place.name, lines.join(" · ")) : "";
-}
-
 /** 엔딩 목록 항목(이름 · 카드 글) — 목록 관리 › 엔딩의 내용 묶음 `{ body, pic }`(D6b 5-5 · W4-③) */
 async function endingDefs(tx: Tx, world: string, ids: readonly string[]): Promise<Board["endings"]> {
   if (!ids.length) return new Map();
   const rows = (await tx`select id, name, data from app.w_list_items where world_id = ${world} and kind = 'ending' and id = any(${[...ids]}) and not hidden`) as unknown as Raw[];
-  return new Map(rows.map((r) => [r.id as string, { n: r.name as string, card: typeof (r.data as Raw | null)?.body === "string" ? ((r.data as Raw).body as string).slice(0, FLOW.ending.card) : "", pic: typeof (r.data as Raw | null)?.pic === "string" ? ((r.data as Raw).pic as string) : null, ...fitPut((r.data as Raw | null)?.pic_fit) }]));
+  return endingsOf(rows);
 }
 /** 방에 든 캐릭터가 본 엔딩("캐릭터:엔딩") */
 async function seenOf(tx: Tx, ids: readonly string[]): Promise<Set<string>> {
@@ -321,22 +249,7 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
   const { tx, now } = ctx;
   const { b, r, l } = x;
   const world = r.w.id;
-  // 생존 게이지의 줄(W7-④ — 0이 됨 · 0인 동안의 효과): 이 방에 든 캐릭터 것만 · 그 캐릭터의 주인과 GM 쪽에게만. 다른 방으로 간 사람 것은 거기서 다음에
-  for (const c of b.chars) {
-    const got = b.sheets.get(c.id)?.gsay ? takeSay(b.sheets.get(c.id)!) : null;
-    if (!got) continue;
-    b.sheets.set(c.id, got.s);
-    b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "chars", to: [c.id], by: null, name: "", text: LV.zeroLine(c.name, got.text) });
-  }
-  // 상태이상의 줄(W8-①-나) — 막대가 모두에게 보여서 방 전체에. 이 방에 든 캐릭터 것만
-  for (const c of b.chars) {
-    const got = b.sheets.get(c.id)?.asay ? takeAil(b.sheets.get(c.id)!) : null;
-    if (!got) continue;
-    b.sheets.set(c.id, got.s);
-    b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: AT.line(c.name, got.text) });
-  }
-  // 턴이 끝나며(게이지 · 걸린 효과) 체력이 0이 된 사람도 그 자리에서 사망(W8-①)
-  reap(b, l.w.kit);
+  lastLines(b, l.w.kit);
   // 방 · 장소가 바뀐 것(W5-① — [이동]) — 새 방을 먼저 만들어야 그 방의 횟수 · 플래그 · 줄 · 흐름을 적을 수 있어요(W5-② — 새 방 횟수 열쇠)
   if (b.out.moves.length) await saveMoves(ctx, world, b.out.moves);
   for (const [k, seen] of [...b.bump].sort(([a], [c]) => (a < c ? -1 : 1))) {

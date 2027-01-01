@@ -4,42 +4,23 @@ import type { Tx } from "@/lib/server/db";
 import { newId } from "@/lib/server/ids";
 import { statsOf, traitsOf } from "../char";
 import { begin } from "../engine/bag";
-import { bars0, tidy } from "../engine/sheet";
-import { realDay, refillActs, refillKey } from "../engine/acts";
-import { ACTS } from "../engine/effects";
-import type { BagRow, ClaimRow, FxRow, ItemDef, JobRow, Kit, PlotRow, QRow, Sheet } from "../engine/types";
-import { methodOf, readItem, readLists, type Lists } from "../items";
+import { bars0 } from "../engine/sheet";
+import type { BagRow, ClaimRow, FxRow, JobRow, PlotRow, QRow, Sheet } from "../engine/types";
 import type { CharBody } from "../keys";
-import { readRules, type CharRules } from "../rules";
-import { readDayRules, tzFit, type DayRules } from "../day";
-import { readRoll, readSys, type RollRules, type SysRules } from "../rollRules";
-import { stayRows } from "../engine/placeFx";
-import { facRows } from "../engine/base";
 import { baseKit } from "./base";
-import { liveFresh, syncPets } from "../engine/lively";
-import { readPet } from "../pets";
-import { combatSetOf, healSetOf } from "../battleSet";
-import { pairSetOf } from "../pairs";
-import { sparSetOf } from "../spars";
 import { BAG } from "../limits";
-import { GUN_EQ } from "../bag";
-import { enemiesOf, saveBody } from "./battle";
-import { ailDefs, ailKit, ailRow, saveAils, seenOf } from "./ails";
-import { bodyCols, bodyMoved, mindKit } from "./body";
+import { freshen, type PetLine, type Spot } from "../kit/fresh";
+import { addBooks, addItems, booksOf, defsOf, kitOf, wantOf, type WorldKit } from "../kit/make";
+import type { PlaceDef } from "../engine/places";
+import { saveBody } from "./battle";
+import { ailRow, saveAils } from "./ails";
+import { bodyCols, bodyMoved } from "./body";
 import { chkIn, madsIn, metIn, mutOf } from "../mindRows";
-import { clockOf, gaugeUses, gaugesOf, petLines, savePet, type PetLine } from "./lively";
+import { gaugesOf, petLines, savePet } from "./lively";
 import { placesById } from "./places";
-import { readMpc } from "../mpcs";
-import { readQuest, readTrain } from "../quests";
-import { craftSetOf, farmItems, farmSetOf, readFarm, readRecipe, recipeItems, type FarmDef, type RecipeDef } from "../crafts";
 import { clampFavor } from "../engine/mpc";
 import type { Raw } from "./common";
-import { dropRefs } from "../enemies";
-import { bondPair, bondSetOf, readStage, sortStages } from "../bonds";
-import { readCoop, readSkill, type SkillDef } from "../skills";
-import { exploreRefs, readExplore } from "../explores";
-import { gachaRefs, readGacha } from "../gacha";
-import { skillRows } from "../engine/skill";
+import { bondPair } from "../bonds";
 import { voidWaits } from "./asks";
 import { voidRuns } from "./board";
 import { dropLetters } from "./letters";
@@ -48,7 +29,7 @@ import { dropLetters } from "./letters";
  * 캐릭터의 놀이 상태를 DB에서 한 벌로 읽고 · 바뀐 것만 적는 곳(W3-①). 규칙은 lib/world/engine이 알고, 여기는 표만 알아요.
  * 부르기 전에 그 캐릭터 줄을 잠가 둬요(lockInOrder의 chars) — 두 기기에서 같이 눌러도 하나씩.
  */
-export type WorldKit = { world: string; rules: CharRules; lists: Lists; kit: Kit; /** 일차 · 시간대 규칙 · 켠 시스템(W5-③-가 — 행동 횟수를 셀 시스템) */ dayRules: DayRules; sys: SysRules; /** 판정 · 주사위(제작창의 "판정" 줄 — W7-①) */ roll: RollRules };
+export type { WorldKit };
 
 /**
  * 시험만: 서버의 주사위를 바꿔 끼워요(n개의 m면 합) — 무작위 조합 시험이 같은 씨앗의 주사위로 메모리 판과 진짜 문의 답을 견줘요(28 문서 8-3 ④ · tests/db/world-fuzz.test.ts).
@@ -79,89 +60,25 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
        order by ord, name, id`,
   ]);
   const [p] = pRows as unknown as Raw[];
-  const raw = (p?.rules ?? {}) as Raw;
-  const rules = readRules(raw);
-  const lists = readLists(raw.lists);
-  // 행동 횟수를 채우는 열쇠(W5-③-가 · D11-W5-3 4장) — 실제 하루(채우는 시각) 또는 세계 일차 · GM만 채우면 없음
   const [ws] = wsRows as unknown as Raw[];
-  const actAt = ACTS.some((k) => rules.acts[k] > 0) ? refillKey(rules, now.getTime(), Number(ws?.day ?? 1)) : null;
-  const lq = qRows as unknown as Raw[];
-  // 상태이상(W8-①-나 — 숨긴 것까지 전부: 이미 걸린 사람은 끝까지) · 효과를 검사할 때 세계가 아는 것
-  const ails = ailDefs(lq.filter((r) => r.kind === "ailment"));
-  const seen = seenOf(raw, rules, ails);
-  const quests = new Map(lq.filter((r) => r.kind === "quest").map((r) => [r.id as string, readQuest(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  const trains = new Map(lq.filter((r) => r.kind === "training" && r.hidden !== true).map((r) => [r.id as string, readTrain(r.id as string, r.name as string, r.data)]));
-  const recipes = new Map(lq.filter((r) => r.kind === "recipe").map((r) => [r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  const farms = new Map(lq.filter((r) => r.kind === "farm").map((r) => [r.id as string, readFarm(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  const pets = new Map(lq.filter((r) => r.kind === "pet").map((r) => [r.id as string, readPet(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  // 유대 단계 · 협동 스킬 · 캐릭터의 스킬(여럿) · 뽑기 표(W7-⑤)
-  const stages = sortStages(lq.filter((r) => r.kind === "bond_stage").map((r) => readStage(r.id as string, r.name as string, r.data)));
-  const coops = lq.filter((r) => r.kind === "coop_skill").map((r) => readCoop(r.id as string, r.name as string, r.data)).filter((c) => c.n).sort((a, b) => a.bond - b.bond);
-  const skills = new Map<string, SkillDef[]>();
-  for (const r of lq.filter((x) => x.kind === "skill" && x.hidden !== true)) skills.set(r.owner_char as string, [...(skills.get(r.owner_char as string) ?? []), readSkill(r.id as string, r.name as string, r.data, r.owner_char as string)]);
-  const gachas = new Map(lq.filter((r) => r.kind === "gacha").map((r) => [r.id as string, readGacha(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  // 탐색 표(W9-②-나 — 블록이 부르는 것만)
-  const explores = new Map(lq.filter((r) => r.kind === "explore").map((r) => [r.id as string, readExplore(r.id as string, r.name as string, r.data, r.hidden === true)]));
-  // 적(W8-① — 블록이 부르는 것만)
-  const foes = enemiesOf(lq.filter((r) => r.kind === "enemy"));
-  const drawn = [...[...gachas.values()].map(gachaRefs), ...[...explores.values()].map(exploreRefs)];
-  // 적의 드롭(W8-②-가) — 나올 수 있는 아이템과 분류
-  const drops = dropRefs(foes.values());
-  const cats = [...new Set([...drawn.flatMap((g) => g.cats), ...drops.cats])];
-  // 총 · 탄환(W8-①) — 맞는 탄환의 이름 · 총기 칸이 나타날지(총이 하나라도 있나)를 알려고 그 분류는 모두 읽어요
-  const arms = lists.cats.filter((c) => c.m === "gun" || c.m === "ammo").map((c) => c.id);
-  // 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건도 같이 읽어요
-  const qItems = [...drops.items, ...drawn.flatMap((g) => g.items), ...[...[...skills.values()].flat(), ...coops].flatMap((k) => (k.cost === "item" && k.costI ? [k.costI] : [])), ...[...recipes.values()].flatMap(recipeItems), ...[...farms.values()].flatMap(farmItems), ...[...quests.values()].flatMap((q) => [...q.goals.filter((g) => g.k === "give").map((g) => g.x), ...q.rewI.map((r) => r.i)]), ...[...trains.values()].flatMap((t) => (t.item ? [t.item] : []))];
-  const sys = readSys(raw.sys);
+  // 줄 → 엔진의 모양은 시험 플레이(브라우저)와 같이 쓰는 셈으로(W9-⑤-나 — lib/world/kit/make.ts)
+  const d = defsOf(p?.rules, qRows as unknown as Raw[], mpcRows as unknown as Raw[]);
+  const { items: wants, cats, arms } = wantOf(d);
   // 거점(W7-② — 시설 · 레벨 · 베이스캠프)도 같이(거점을 끈 세계는 안 물어요)
   const [itemRows, base] = await Promise.all([
     tx`
     select id, name, data, hidden from app.w_list_items
      where world_id = ${world} and kind = 'item'
-       and (${cats.length ? tx`(not hidden and data ->> 'cat' = any(${cats})) or ` : tx``}${arms.length ? tx`data ->> 'cat' = any(${arms}) or ` : tx``}id = any(${[...rules.items.map((x) => x.item), ...extra, ...qItems]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
+       and (${cats.length ? tx`(not hidden and data ->> 'cat' = any(${cats})) or ` : tx``}${arms.length ? tx`data ->> 'cat' = any(${arms}) or ` : tx``}id = any(${[...extra, ...wants]}) or id in (select item_id from app.w_inventory where character_id = any(${[...need]}))
             or id in (select item_id from app.w_claims where character_id = any(${[...need]})) or id in (select item_id from app.w_crafting where character_id = any(${[...need]})))
      order by ord, name, id`,
-    baseKit(tx, world, sys.base, sys.storage),
+    baseKit(tx, world, d.sys.base, d.sys.storage),
   ]);
-  const rows = itemRows as unknown as Raw[];
-  const items = new Map(rows.map((r): [string, ItemDef] => [r.id as string, readItem(r.id as string, r.name as string, r.data, lists, seen, rules.eq)]));
-  const guns = [...items.values()].filter((i) => i.gun);
-  if (guns.length) rules.eq = [...rules.eq, GUN_EQ];
-  // 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①) · 알 · 보상이 주는 펫(효과 "펫 얻기" — W7-④). 가리키는 것이 있을 때만 한 번 더 물어요
-  const books = [...new Set([...items.values(), ...[...quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => ((e.k === "learn_recipe" && e.pick && !recipes.has(e.pick)) || (e.k === "pet_get" && e.pick && !pets.has(e.pick)) ? [e.pick] : []))))];
-  if (books.length)
-    for (const r of (await tx`select id, name, kind, data, hidden from app.w_list_items where world_id = ${world} and kind in ('recipe', 'pet') and id = any(${books})`) as unknown as Raw[])
-      if (r.kind === "pet") pets.set(r.id as string, readPet(r.id as string, r.name as string, r.data, r.hidden === true));
-      else recipes.set(r.id as string, readRecipe(r.id as string, r.name as string, r.data, r.hidden === true));
-  const hides = new Set(rows.filter((r) => r.hidden === true).map((r) => r.id as string));
-  const ofCat = new Map(cats.map((c) => [c, [...items.values()].filter((i) => i.cat === c && !hides.has(i.id))]));
-  const mpcs = (mpcRows as unknown as Raw[]).map((r) => readMpc(r.id as string, r.name as string, r.data));
-  const mpcBy = new Map(mpcs.map((m) => [m.id, m]));
-  return {
-    world, rules, lists, dayRules: readDayRules(raw), sys, roll: readRoll(raw),
-    kit: {
-      rules, item: (id) => items.get(id), method: (cat) => methodOf(lists, cat), now: now.getTime(),
-      roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId, battle: false,
-      actAt, dayH: rules.refillH,
-      mpc: (id) => mpcBy.get(id), mpcs, loveW: lists.loveW,
-      quest: (id) => quests.get(id), train: (id) => trains.get(id), board: (id) => lists.boards.find((b) => b.id === id), questOn: sys.quest,
-      // 제작을 끈 세계에서는 레시피를 못 배워요(책도 안 사라져요 — 바뀔 것이 없어요)
-      recipe: (id): RecipeDef | undefined => (sys.craft ? recipes.get(id) : undefined), farm: (id): FarmDef | undefined => farms.get(id), craft: craftSetOf(raw), plots: farmSetOf(raw), base,
-      live: { gauges: sys.gauge ? gaugeUses(lq.filter((r) => r.kind === "gauge"), seen) : [], petOn: sys.pet, pet: (id) => pets.get(id), ...clockOf(ws, now), mates: new Map(), far: [], petFx: new Map() },
-      // 스킬은 "유대 · 스킬" 시스템과 세계 설정의 "스킬"을 둘 다 켠 세계에서만(W7-⑤)
-      bond: { on: sys.bond, set: bondSetOf(raw), stages, coops }, skills: (char) => (sys.bond && rules.skill ? (skills.get(char) ?? []) : []),
-      // 페어(W8-③-가) — 맺은 줄은 캐릭터를 실을 때(loadSheets) 채워요
-      pair: { on: sys.pair, set: pairSetOf(raw), of: new Map() },
-      spar: sparSetOf(raw), // 대련(W8-③-나)
-      gacha: (id) => gachas.get(id), explore: (id) => explores.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
-      ails: ailKit(ails, sys.ailment, seen),
-      // 변이 · 광기 · 수치 도달(W8-②-나)
-      mind: mindKit(lq, rules, lists.madness, sys.madness, seen),
-      enemy: (id) => foes.get(id), guns, catA: (cat) => lists.cats.find((c) => c.id === cat)?.a ?? "",
-      fight: { set: combatSetOf(raw), heal: healSetOf(raw), healOn: sys.heal, roll: readRoll(raw) },
-      today: rules.refillBase === "day" ? `d:${Number(ws?.day ?? 1)}` : `r:${realDay(now.getTime(), rules.refillH)}`,
-    },
-  };
+  addItems(d, itemRows as unknown as Raw[]);
+  // 책 · 알이 가리키는 것이 있을 때만 한 번 더 물어요
+  const books = booksOf(d);
+  if (books.length) addBooks(d, (await tx`select id, name, kind, data, hidden from app.w_list_items where world_id = ${world} and kind in ('recipe', 'pet') and id = any(${books})`) as unknown as Raw[]);
+  return kitOf(world, d, base, ws, now, { roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId });
 }
 
 /** 캐릭터들의 한 벌(시간이 지난 것은 이미 치운 모습) — before = DB에 적힌 그대로(바뀐 것만 적으려고) */
@@ -240,61 +157,22 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       pity: Object.fromEntries(pity.filter((x) => x.character_id === id).map((x) => [x.table_id as string, Number(x.n)])),
     });
   }
-  const at = now.getTime();
-  // 볼 때 채우기(W5-③-가 · R25) — 열쇠가 바뀌었을 때만 한 번. 그사이 몇 번이 지났어도 한 번(가득으로)
-  const key = w.kit.actAt ?? null;
-  const dayN = w.kit.live?.dayN ?? 0;
-  const fresh = (s: Sheet): Sheet => (key ? refillActs(tidy(s, at, dayN), key) : tidy(s, at, dayN));
-  const after = new Map([...before].map(([id, s]) => [id, fresh(s)]));
-  await placeTime(tx, w, after, opt.room ?? null, new Map(states.map((x) => [x.character_id as string, (x.at_room as string | null) ?? null])));
-  // 생존 게이지 · 펫(W7-④) — 버프를 달고, 밀린 만큼(실제 시간 · 넘어간 일차) 셈한 뒤 버프를 다시(성장 · 떠남이 바뀌었을 수 있어서)
-  const L = w.kit.live!;
-  for (const p of pets) L.mates.set(p.char, p.together);
-  Object.assign(L, { far: pets.filter((p) => !before.has(p.char) && p.ok && p.together && p.row.hp > 0).map((p) => ({ owner: p.char, pet: p.row })) });
-  // 늘 붙어 있는 스킬(W7-⑤) — 셀 때만 더하는 줄. 값은 원래 점수와 지금 상태로만 셈해서 한 번이면 돼요
-  Object.assign(w.kit, { skillFx: new Map([...after].flatMap(([id, s]): [string, FxRow[]][] => { const k = skillRows(w.kit.skills?.(id) ?? [], s, w.kit); return k.length ? [[id, k]] : []; })) });
-  syncPets(w.kit, after);
-  const live = new Set<string>();
-  for (const [id, s] of after) {
-    const t = liveFresh(s, w.kit);
-    if (t === s) continue;
-    after.set(id, t);
-    live.add(id);
-  }
-  if (live.size) syncPets(w.kit, after);
+  const spots = await spotsOf(tx, w, [...before.keys()], opt.room ?? null, new Map(states.map((x) => [x.character_id as string, (x.at_room as string | null) ?? null])));
+  const { now: after, live } = freshen(w, before, spots?.at ?? null, spots?.places ?? new Map(), pets);
   return { w, before, now: after, live, owner: new Map(chars.map((c) => [c.id as string, (c.owner_id as string | null) ?? null])) };
 }
 
 /**
- * 캐릭터마다 지금 있는 방의 시간대 · 장소와 장소 효과 "머무는 동안"을 kit에 달아요(W5-③-가 · D11-W5-3 3장 · 6장).
+ * 캐릭터마다 지금 있는 방의 장소와 시간대(W5-③-가 · D11-W5-3 3장 · 6장) — 셈은 kit/fresh.ts가 해요.
  * 지금 있는 방을 모르면 room(판을 싣는 방)으로 봐요 — 둘 다 없으면 그 캐릭터는 "모름"(조건 안 맞음 · 머무는 동안 없음)
  */
-async function placeTime(tx: Tx, w: WorldKit, sheets: ReadonlyMap<string, Sheet>, room: string | null, at: ReadonlyMap<string, string | null>): Promise<void> {
-  const ids = [...sheets.keys()];
-  if (!ids.length) return;
+async function spotsOf(tx: Tx, w: WorldKit, ids: readonly string[], room: string | null, at: ReadonlyMap<string, string | null>): Promise<{ at: Map<string, Spot>; places: Map<string, PlaceDef> } | null> {
   const roomOf = new Map(ids.flatMap((id): [string, string][] => { const r = at.get(id) ?? room; return r ? [[id, r]] : []; }));
   const roomIds = [...new Set(roomOf.values())];
-  if (!roomIds.length) return;
-  const rooms = new Map(((await tx`select id, place_id, tz from app.w_rooms where id = any(${roomIds}) and world_id = ${w.world}`) as unknown as Raw[]).map((r) => [r.id as string, { place: (r.place_id as string | null) ?? null, tz: Number(r.tz ?? 0) }]));
+  if (!roomIds.length) return null;
+  const rooms = new Map(((await tx`select id, place_id, tz from app.w_rooms where id = any(${roomIds}) and world_id = ${w.world}`) as unknown as Raw[]).map((r): [string, Spot] => [r.id as string, { place: (r.place_id as string | null) ?? null, tz: Number(r.tz ?? 0) }]));
   const places = await placesById(tx, w.world, [...new Set([...rooms.values()].flatMap((r) => (r.place ? [r.place] : [])))]);
-  const where = new Map<string, { tz: number | null; place: string | null }>();
-  const stay = new Map<string, FxRow[]>();
-  for (const [id, rid] of roomOf) {
-    const r = rooms.get(rid);
-    if (!r) continue;
-    where.set(id, { tz: w.dayRules.tzOn ? tzFit(w.dayRules, r.tz) : null, place: r.place });
-  }
-  Object.assign(w.kit, { where });
-  // 머무는 동안 — 값은 그 캐릭터로 셈해요(조건 · 비율에 그 캐릭터의 지금 있는 방이 들어가서 where를 단 뒤에)
-  for (const [id, rid] of roomOf) {
-    const p = rooms.get(rid)?.place;
-    const s = sheets.get(id);
-    if (!p || !s) continue;
-    // 시설 효과(W7-② — 그 베이스캠프에 지금 있는 캐릭터에게만 · D11-W7-2 2장 ①)도 같은 길로
-    const rows = [...stayRows(places.get(p), s, w.kit), ...facRows(w.kit, p, s)];
-    if (rows.length) stay.set(id, rows);
-  }
-  Object.assign(w.kit, { stay });
+  return { at: new Map([...roomOf].flatMap(([id, r]) => (rooms.has(r) ? [[id, rooms.get(r)!] as const] : []))), places };
 }
 
 /** DB의 퀘스트 한 줄 */

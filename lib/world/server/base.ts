@@ -2,9 +2,8 @@ import "server-only";
 import type { DoorCtx } from "@/lib/server/door";
 import type { Tx } from "@/lib/server/db";
 import { newId } from "@/lib/server/ids";
-import { readFacility } from "../bases";
-import type { FarmKind } from "../crafts";
 import { lvKey } from "../engine/facLv";
+import { baseOf, noBase, type BaseRows } from "../kit/base";
 import type { StoreRow } from "../engine/store";
 import type { BaseKit } from "../engine/types";
 import { STORE } from "../limits";
@@ -22,23 +21,14 @@ import { sendRoomNews } from "./live";
 /** 그 세계의 거점 한 벌(판마다 실어요 — 조건 "시설 레벨" · 시설 효과가 봐요). 한 물음으로 */
 /** box = 공동 창고를 켠 세계(거점을 껐어도 "베이스캠프에서만"을 보려면 어디가 베이스캠프인지 알아야 해요) */
 export async function baseKit(tx: Tx, world: string, on: boolean, box = false): Promise<BaseKit> {
-  if (!on && !box) return { on, facs: [], lv: new Map(), camps: new Set(), farmFacs: new Map(), craftFacs: new Set() };
+  if (!on && !box) return noBase(on);
   const [r] = (await tx`
     select coalesce((select jsonb_agg(jsonb_build_array(id, name, data, hidden) order by ord, name, id) from app.w_list_items where world_id = ${world} and kind = 'facility'), '[]') as facs,
            coalesce((select jsonb_agg(jsonb_build_array(facility_id, place_id, lv)) from app.w_facility_levels where world_id = ${world}), '[]') as lvs,
            coalesce((select jsonb_agg(id) from app.w_places where world_id = ${world} and kind = 'camp' and not is_area), '[]') as camps,
            coalesce((select jsonb_agg(distinct jsonb_build_array(kind, data ->> 'fac', data ->> 'fk')) from app.w_list_items
                       where world_id = ${world} and kind in ('farm', 'recipe') and not hidden and data ->> 'where' = 'fac' and data ->> 'fac' is not null), '[]') as uses`) as unknown as Raw[];
-  const farmFacs = new Map<string, Set<FarmKind>>();
-  const craftFacs = new Set<string>();
-  for (const [kind, fac, fk] of r!.uses as [string, string, string | null][]) {
-    if (kind === "recipe") craftFacs.add(fac);
-    else farmFacs.set(fac, (farmFacs.get(fac) ?? new Set<FarmKind>()).add(fk === "ani" ? "ani" : "crop"));
-  }
-  return {
-    on, facs: (r!.facs as [string, string, unknown, boolean][]).map(([id, name, data, hidden]) => readFacility(id, name, data, hidden)),
-    lv: new Map((r!.lvs as [string, string, number][]).map(([f, p, lv]) => [lvKey(f, p), Number(lv)])), camps: new Set(r!.camps as string[]), farmFacs, craftFacs,
-  };
+  return baseOf(on, r as unknown as BaseRows);
 }
 
 /** 그 세계의 거점 · 창고를 잠가요(방 · 캐릭터를 잠근 뒤에만) */

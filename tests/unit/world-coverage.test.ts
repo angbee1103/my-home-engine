@@ -15,7 +15,7 @@ import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/
 import { labAilEntries, labAils, labFightSkills, labMeds } from "@/lib/world/labAil";
 import { readAil } from "@/lib/world/ailments";
 import { ailUse } from "@/lib/world/engine/ail";
-import { seenOf } from "@/lib/world/server/ails";
+import { seenOf } from "@/lib/world/kit/ails";
 import { readEnemy } from "@/lib/world/enemies";
 import { validEffect } from "@/lib/world/engine/valid";
 import { LISTS_0, checkItem, readItem } from "@/lib/world/items";

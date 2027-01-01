@@ -1,12 +1,13 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { CondCtx } from "../engine/cond";
-import { inLayer, layerOf, lookIn, nearIds, readBack, readLink, readMapLook, readMapRules, readPlace, type MapLook, stuckPlaces, tidyAreas, type ExitWay, type Look, type MapRules, type PlaceDef, type PlaceLink, inPlay } from "../engine/places";
+import { inLayer, layerOf, lookIn, nearIds, readBack, stuckPlaces, type ExitWay, type Look, type PlaceDef, inPlay } from "../engine/places";
 import { readEntry, type Block } from "../engine/blocks";
 import type { Sheet } from "../engine/types";
 import { PLACE } from "../limits";
 import { tzFit } from "../day";
 import { readSys, type SysRules } from "../rollRules";
+import { placeSetOf, rowPlace, type PlaceSet } from "../kit/places";
 import type { Raw } from "./common";
 import { loadSheets, type Loaded } from "./sheet";
 
@@ -14,7 +15,7 @@ import { loadSheets, type Loaded } from "./sheet";
  * 장소를 DB에서 싣는 곳(W5-① · D11-W5-1) — 장소 표는 서버만 읽어요(Y66). 겉은 문이 이 파일의 셈으로 걸러서 줘요.
  * 보이는지 · 갈 수 있는지의 규칙은 엔진(lib/world/engine/places.ts) 하나예요 — 여기서는 싣고 · 조건이 볼 세상을 채워요.
  */
-export type PlaceSet = { list: PlaceDef[]; by: Map<string, PlaceDef>; links: PlaceLink[]; map: MapRules; sys: SysRules; /** 지도 그림 · 종류 기본 핀(W5-③-나) */ look: MapLook };
+export type { PlaceSet };
 
 /** 그 세계의 장소 · 연결 · 지도 설정(장소가 없으면 빈 목록). 덜 채운 장소(W9-③)는 노는 화면에 없는 것과 같아요 — draft = 그것까지(편집 화면만) */
 export async function placeSet(tx: Tx, world: string, draft = false): Promise<PlaceSet> {
@@ -24,23 +25,8 @@ export async function placeSet(tx: Tx, world: string, draft = false): Promise<Pl
     tx`select a, b, dir from app.w_place_links where world_id = ${world} order by a, b`,
     tx`select rules from app.w_world_private where world_id = ${world}`,
   ])) as unknown as [Raw[], Raw[], Raw[]];
-  const read = rows.map(rowPlace);
-  const raw = draft ? read : inPlay(read);
-  const linksRaw = raw.length
-    ? linkRows.flatMap((r) => {
-        const l = readLink({ a: r.a as string, b: r.b as string, dir: r.dir as string });
-        return l ? [l] : [];
-      })
-    : [];
-  // 지역 칸을 맞추고 다른 겹끼리의 연결은 버려요(P24 · W5-②)
-  const { list, links } = tidyAreas(raw, linksRaw);
-  const [p] = pRows;
-  const rules = (p?.rules ?? {}) as Raw;
-  return { list, by: new Map(list.map((x) => [x.id, x])), links, map: readMapRules(rules), sys: readSys(rules.sys), look: readMapLook(rules) };
+  return placeSetOf(rows, linkRows, pRows[0]?.rules, draft);
 }
-/** w_places의 한 줄 → PlaceDef(지역 칸 포함) */
-export const rowPlace = (r: Raw): PlaceDef =>
-  readPlace({ id: r.id as string, name: r.name as string, kind: r.kind as string, ord: Number(r.ord), rev: Number(r.rev), data: r.data, is_area: r.is_area, area_id: r.area_id ?? null });
 /**
  * 장소 몇 곳만(판에 실을 때 — 그 방의 장소 + 블록이 가리키는 곳). 지역(W5-②)을 셈하려고 **같이 실어요**:
  * 안쪽 장소의 지역 줄 · 지역 줄의 처음 장소 · 그 지역의 다른 안쪽 장소(나갈 수 있는 곳 이름 · 처음 장소 — 지역 하나는 작아요)

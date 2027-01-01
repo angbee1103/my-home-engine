@@ -5,11 +5,6 @@ import { fighting, type Board, type Run } from "../engine/run";
 import { die } from "../engine/death";
 import { bodyStep } from "../engine/body";
 import type { Kit, Sheet } from "../engine/types";
-import { combatSetOf } from "../battleSet";
-import { readEnemy, type EnemyDef } from "../enemies";
-import { readTracker, type TrackerDef } from "../trackers";
-import type { Block } from "../engine/blocks";
-import { walk } from "../engine/blocks";
 import { BATTLE, WAKE } from "../limits";
 import { FT } from "../textBattle";
 import { voidWaits } from "./asks";
@@ -20,20 +15,6 @@ import { addLine } from "./lines";
  * 전투 · 사망의 DB 쪽(W8-① · D11-W8-1). 셈은 engine/battle.ts · death.ts가 알아요.
  * 전투 자체는 표가 없어요 — 도는 흐름(w_runs.data) 안의 기다림이에요. 여기는 적을 읽기 · 싸우는 중인가 · 몸 상태 적기 · 2분 전 알림뿐.
  */
-
-/** 블록이 부르는 적 번호(판에 그 적을 같이 실으려고) */
-export function battleRefs(list: readonly Block[]): string[] {
-  const out = new Set<string>();
-  walk(list, (b) => { if (b.t === "battle") for (const f of b.v.foes) if (f.n) out.add(f.n); });
-  return [...out];
-}
-/** 적이 나올 수 있는 판이면(블록 · 추적자) "전멸하면 깨어날 장소"도 실어요 */
-export function wakeRefs(rules: unknown, foes: readonly string[]): string[] {
-  const c = combatSetOf(rules);
-  return c.wipe === "faint" && c.wipeTo && foes.length ? [c.wipeTo] : [];
-}
-export const trackersOf = (rows: readonly Raw[]): TrackerDef[] => rows.map((r) => readTracker(r.id as string, r.name as string, r.data));
-export const enemiesOf = (rows: readonly Raw[]): Map<string, EnemyDef> => new Map(rows.map((r) => [r.id as string, readEnemy(r.id as string, r.name as string, r.data)]));
 
 /** 그 가운데 이 방에서 싸우는 중인 캐릭터가 있나 — 전투 중에는 물건 쓰기 · 장착 · 회복 · 스킬을 행동 줄에서만 해요 */
 export async function anyFighting(tx: Tx, room: string, chars: readonly string[]): Promise<boolean> {

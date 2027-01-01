@@ -3,7 +3,7 @@ import type { Tx } from "@/lib/server/db";
 import { ACTS } from "../engine/effects";
 import { effOf, skillAims, skillRows } from "../engine/skill";
 import { aimAt, revives } from "../engine/bag";
-import { ailDefs, ailKit, seenOf } from "./ails";
+import { ailDefs, ailKit, seenOf } from "../kit/ails";
 import type { AilKit } from "../engine/types";
 import { bars0 } from "../engine/sheet";
 import { castsOf } from "../bag";

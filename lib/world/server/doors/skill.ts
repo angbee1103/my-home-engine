@@ -13,7 +13,7 @@ import { attachCharPic, dropCharPics, fileOf } from "../charPics";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
 import { noteSkill } from "../note";
 import { skillsOf } from "../skills";
-import { seenOf } from "../ails";
+import { seenOf } from "../../kit/ails";
 import { shotOf } from "../../fit";
 import { lockChar } from "./char";
 

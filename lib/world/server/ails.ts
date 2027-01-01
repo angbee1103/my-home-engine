@@ -2,34 +2,17 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { ailViews } from "../bag";
 import { statsOf, traitsOf } from "../char";
-import { combatSetOf } from "../battleSet";
-import { readAil, type AilDef } from "../ailments";
-import { ailRows, ailUse } from "../engine/ail";
-import { fxWorldOf } from "../engine/fxWorld";
+import { ailRows } from "../engine/ail";
 import { bars0 } from "../engine/sheet";
-import type { AilKit, AilRow, FxRow, Kit, Sheet } from "../engine/types";
-import type { EffectWorld } from "../engine/valid";
+import type { AilRow, FxRow, Kit, Sheet } from "../engine/types";
 import { readSys } from "../rollRules";
-import { readRules, type CharRules } from "../rules";
+import { readRules } from "../rules";
 import type { CharFace } from "../types";
+import { ailDefs, ailKit, seenOf } from "../kit/ails";
 import type { Raw } from "./common";
 import { readClock } from "./lively";
 
 /** 상태이상의 DB 쪽(W8-①-나 · D11-W8-1b 4장) — 목록 읽기 · 걸린 줄 읽고 쓰기 · 플레이 화면의 겉. 셈은 engine/ail.ts가 알아요 */
-
-/** 효과를 검사할 때 세계가 아는 것 — 규칙 묶음(raw)과 이 세계의 상태이상 번호로 */
-export function seenOf(raw: unknown, rules: CharRules, ails: readonly { id: string }[]): EffectWorld {
-  const ids = new Set(ails.map((a) => a.id));
-  return fxWorldOf(rules, { ails: readSys((raw as Raw | null)?.sys).ailment ? (id) => ids.has(id) : null, crit: combatSetOf(raw).crEff });
-}
-/** 목록의 `ailment` 줄 → 엔진이 쓰는 묶음(숨긴 것도 — 이미 걸린 사람은 끝까지) */
-export const ailDefs = (rows: readonly Raw[]): AilDef[] => rows.map((r) => readAil(r.id as string, r.name as string, r.data, r.hidden === true)).filter((d) => d.n);
-export function ailKit(defs: readonly AilDef[], on: boolean, seen: EffectWorld): AilKit {
-  const by = new Map(on ? defs.map((d) => [d.id, ailUse(d, seen)]) : []);
-  const [items, cats] = [new Set<string>(), new Set<string>()];
-  for (const d of by.values()) for (const c of d.cureI) (c.i.startsWith("cat:") ? cats : items).add(c.i.replace(/^cat:/, ""));
-  return { on, get: (id) => by.get(id), curer: (it) => items.has(it.id) || cats.has(it.cat) };
-}
 
 const ms = (v: unknown): number => (v instanceof Date ? v.getTime() : new Date(String(v)).getTime());
 export const ailRow = (r: Raw): AilRow => ({
