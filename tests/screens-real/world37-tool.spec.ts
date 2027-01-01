@@ -154,6 +154,10 @@ test("캐릭터: 모으기 · 원래 값으로 돌리면 빠짐 · 적용 → �
   await shot(g.page, "06-flag");
   await tab(g.page, "관계 · 퀘스트");
   await shot(g.page, "07-rel");
+  // 호감도는 999까지(100에서 막히지 않게)
+  await type(g.page, "favor", "경비원", 150);
+  await expect(row(g.page, "favor", "경비원").getByRole("textbox")).toHaveValue("150");
+  await type(g.page, "favor", "경비원", 0);
   // 오른쪽 칸에도 같은 목록 · 거기서 하나 되돌리기
   await expect(g.page.getByTestId("tool-pv").getByTestId("held-row")).toHaveCount(4);
   await g.page.getByTestId("tool-apply-open").click();

@@ -5,7 +5,7 @@ import { Button } from "@/components/common/Button";
 import { replaceQuery, useQueryParam } from "@/components/common/list/useListQuery";
 import { w_answer } from "@/lib/world/data";
 import { bondPair } from "@/lib/world/bonds";
-import { BAG, BAR, MUT, TOOL } from "@/lib/world/limits";
+import { BAG, BAR, FAVOR, MUT, TOOL } from "@/lib/world/limits";
 import { TL } from "@/lib/world/textTool";
 import { inFight, keyOf, onDead, QUEST_ST, type ToolBase, type ToolChar, type ToolKind, type ToolVal } from "@/lib/world/tool/form";
 import gm from "../gm/gm.module.css";
@@ -236,7 +236,7 @@ function Bonds({ b, c, dr, cell, off }: Part) {
   if (!b.mpcs.length && !b.bond && !b.quests && !b.pets) return <p className={gm.none}>{TL.relNone}</p>;
   return (
     <>
-      {b.mpcs.length ? <><h3>{TL.favor}</h3><Paged items={b.mpcs} none="" find={TL.favorFind} each={(m) => <NumRow key={m.id} c={cell} p={{ k: "favor", at, x: m.id }} label={m.n} min={0} max={100} off={off("favor")} />} /></> : null}
+      {b.mpcs.length ? <><h3>{TL.favor}</h3><Paged items={b.mpcs} none="" find={TL.favorFind} each={(m) => <NumRow key={m.id} c={cell} p={{ k: "favor", at, x: m.id }} label={m.n} min={FAVOR.min} max={FAVOR.max} off={off("favor")} />} /></> : null}
       {b.bond && others.length ? (
         <>
           <h3>{TL.bond(b.bond.n)}</h3>
