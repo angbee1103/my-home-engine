@@ -7,6 +7,7 @@ import { dayEnd, gotTexts } from "../engine/happen";
 import { aimAt, aimFits, aimsOf, dropMany, effectsOf, equipItem, unequipItem, useMany } from "../engine/bag";
 import { bondLines, type BondChange } from "../engine/bond";
 import { dies } from "../engine/body";
+import { askMut } from "../engine/mutBattle";
 import { drawOff, drawOne } from "../engine/drawBlock";
 import { favorLines } from "../engine/mpc";
 import { lvKey } from "../engine/facLv";
@@ -69,6 +70,13 @@ function on(env: Env, room: string, one: boolean, work: (x: Loaded) => No | null
 function act(env: Env, req: TryReq, one: boolean): No | null | true {
   const { w, s } = env;
   const at = (char: string | null) => (char ? roomWith(s, char)?.id : undefined) ?? s.at;
+  // 문 앞 — 없는 · 사망한 캐릭터로는 못 해요(볼 때 계산보다 먼저 · server/doors/run.ts whoOf)
+  const who = req.t === "press" || req.t === "answer" ? req.char : req.t === "mut" && !req.gm ? req.me : null;
+  if (who !== null) {
+    const c = s.sheets.get(who);
+    if (!c) return no("not_in_room");
+    if (!c.alive) return no("char_dead");
+  }
   switch (req.t) {
     case "press":
       return on(env, at(req.char), one, ({ b, kit }) => {
@@ -84,6 +92,8 @@ function act(env: Env, req: TryReq, one: boolean): No | null | true {
         const got = answer(b, kit, req.block, req.char, req.char === null, req.act);
         return got.ok ? null : runNo(got.why, got.msg);
       });
+    case "mut":
+      return on(env, at(req.me), one, ({ b, kit }) => { const got = askMut(b, kit, req.me, req.to, req.gm); return got.ok ? null : no(got.why); });
     case "tick":
       return on(env, s.at, one, () => null);
     case "end":
@@ -129,6 +139,9 @@ function act(env: Env, req: TryReq, one: boolean): No | null | true {
     }
     case "lv":
       for (const c of w.base.camps) if (req.to > 0) s.lv.set(lvKey(req.fac, c), req.to); else s.lv.delete(lvKey(req.fac, c));
+      return all(env);
+    case "pair":
+      s.pairs = [...s.pairs.filter((p) => !(p.includes(req.a) && p.includes(req.b))), ...(req.on ? [[req.a, req.b] as [string, string]] : [])];
       return all(env);
     case "mates":
       return mates(env, req.n);
@@ -277,6 +290,7 @@ function mates(env: Env, n: number): No | null {
   if (s.rooms.some((y) => y.run)) return no("room_busy");
   for (const id of have.filter((x) => !want.includes(x))) {
     s.sheets.delete(id);
+    s.pairs = s.pairs.filter((p) => !p.includes(id));
     for (const y of s.rooms) y.chars = y.chars.filter((c) => c !== id);
     for (const k of [...s.on]) if (k.endsWith(`@${id}`)) s.on.delete(k);
   }

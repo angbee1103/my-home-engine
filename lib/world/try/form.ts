@@ -47,6 +47,8 @@ export const MATES = ["try-a", "try-b", "try-c"] as const;
 export type TryReq =
   | { t: "press"; entry: string; char: string; force?: boolean }
   | { t: "answer"; block: string; act: Act; char: string | null }
+  /** 변이한 캐릭터와 전투 — gm = 묻지 않고 바로 시작 */
+  | { t: "mut"; me: string; to: string[]; gm: boolean }
   | { t: "tick" } | { t: "end" } | { t: "timer" }
   /** 시간 보내기 — ms만큼 */
   | { t: "wait"; ms: number }
@@ -54,7 +56,7 @@ export type TryReq =
   | { t: "use"; char: string; row: string; to: string[]; n: number } | { t: "equip"; char: string; row: string } | { t: "off"; char: string; row: string } | { t: "toss"; char: string; row: string; n: number }
   | { t: "draw"; line: string; char: string }
   /** 옆 칸에서 바로 바꾸기 — 캐릭터의 값 / 세계의 값 */
-  | { t: "put"; puts: ToolPut[] } | { t: "flag"; key: string; on: boolean } | { t: "day"; to: number } | { t: "tz"; to: number } | { t: "lv"; fac: string; to: number } | { t: "mates"; n: number };
+  | { t: "put"; puts: ToolPut[] } | { t: "flag"; key: string; on: boolean } | { t: "day"; to: number } | { t: "tz"; to: number } | { t: "lv"; fac: string; to: number } | { t: "mates"; n: number } | { t: "pair"; a: string; b: string; on: boolean };
 
 /** GM이 정해야 이어지는 것("매번 고르기") */
 export type Asked = { t: "judge"; x: RigJudge } | { t: "pick"; x: RigPick };

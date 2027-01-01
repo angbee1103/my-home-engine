@@ -63,11 +63,13 @@ export function tryWorld(t: TryBase, entries: readonly EntryOpen[], flags: reado
 const KEEP = new Set(["quest", "recipe", "farm", "pet", "gacha", "explore", "enemy", "ailment", "madness", "threshold", "training", "facility"]);
 
 /** 이번 요청의 Kit — 시각 · 일차 · 시설 레벨 · 주사위 */
-export function kitNow(w: TryWorld, s: { now: number; day: number; dayN: number; lv: ReadonlyMap<string, number>; from: number }, skills: readonly Raw[], by: Pick<Kit, "roll" | "id" | "rig">): WorldKit {
+export function kitNow(w: TryWorld, s: { now: number; day: number; dayN: number; lv: ReadonlyMap<string, number>; from: number; pairs: readonly (readonly [string, string])[] }, skills: readonly Raw[], by: Pick<Kit, "roll" | "id" | "rig">): WorldKit {
   const { sys } = w.defs;
   const on = sys.base || sys.storage;
   const base: BaseKit = on ? { ...baseOf(sys.base, w.base), lv: new Map(s.lv) } : noBase(sys.base);
   const defs = skills.length ? { ...w.defs, skills: defsOf(w.raw, skills, []).skills } : w.defs;
   const k = kitOf(w.id, defs, base, { status: "live", day: s.day, day_n: s.dayN, rest_ms: 0, live_from: new Date(s.from) }, new Date(s.now), by);
-  return { ...k, kit: { ...k.kit, rig: by.rig, trackers: w.trackers } };
+  const of = new Map<string, Set<string>>();
+  for (const [a, b] of s.pairs) for (const [x, y] of [[a, b], [b, a]] as const) of.set(x, (of.get(x) ?? new Set()).add(y));
+  return { ...k, kit: { ...k.kit, ...(k.kit.pair ? { pair: { ...k.kit.pair, of } } : {}), rig: by.rig, trackers: w.trackers } };
 }

@@ -67,7 +67,8 @@ export function load({ w, s, by }: Env, roomId: string): Loaded {
 
 const stamp = (s: TryState) => new Date(s.now + ++s.k).toISOString();
 function put(s: TryState, e: Emit): void {
-  s.lines.push({ room: e.room, l: lineOfEmit(e, stamp(s)) });
+  // "모든 대화방"의 줄은 지금 있는 방마다 한 줄씩(나중에 생긴 방에는 없어요 — 놀 때와 같게)
+  for (const room of e.room === "*" ? s.rooms.map((r) => r.id) : [e.room]) s.lines.push({ room, l: lineOfEmit(e, stamp(s)) });
   if (s.lines.length > TRY.lines) s.lines.splice(0, s.lines.length - TRY.lines);
 }
 export const sys = (s: TryState, room: string, text: string, scope: Emit["scope"] = "room", to: string[] = []): void => put(s, { id: `try-${++s.n}`, room, kind: "sys", scope, to, by: null, name: "", text });
