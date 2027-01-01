@@ -27,14 +27,19 @@ async function onOut(tx: Tx, world: string, lazy: readonly string[], placeFlag: 
 export async function loadFlags(tx: Tx, world: string): Promise<FlagRow[]> {
   return ((await tx`select id, name, scope from app.w_flag_defs where world_id = ${world} order by name, id`) as unknown as Raw[]).map((r) => ({ id: r.id as string, n: r.name as string, scope: r.scope as FlagScope }));
 }
+/** 진입 전부 — 글자 수가 BLOCK_EDIT.load를 넘으면 나머지는 블록 없이(lazy — 열 때 w_block_open으로). all = 크기와 상관없이 다 */
+export async function loadEntries(tx: Tx, world: string, all = false): Promise<EntryOpen[]> {
+  const rows = (await tx`
+    select id, place_id, name, kind, ord, rev, case when ${all} or s <= ${BLOCK_EDIT.load} then data else data - 'blocks' end as data, not (${all} or s <= ${BLOCK_EDIT.load}) as lazy
+      from (select e.*, sum(length(e.data::text)) over (order by e.place_id nulls first, e.ord, e.id) as s from app.w_entries e where e.world_id = ${world}) x
+     order by place_id nulls first, ord, id`) as unknown as Raw[];
+  return rows.map((r): EntryOpen => ({ ...openRow(r), ...(r.lazy ? { lazy: true as const } : {}) }));
+}
 /** all = 크기와 상관없이 다(저장 문 — 켜는 플래그를 셀 때) */
 export async function loadBlockBase(tx: Tx, world: string, rules: unknown, all = false): Promise<BlockBase> {
-  const [base, rows, flags, extra, places] = await Promise.all([
+  const [base, entries, flags, extra, places] = await Promise.all([
     loadListBase(tx, world, rules),
-    tx`
-      select id, place_id, name, kind, ord, rev, case when ${all} or s <= ${BLOCK_EDIT.load} then data else data - 'blocks' end as data, not (${all} or s <= ${BLOCK_EDIT.load}) as lazy
-        from (select e.*, sum(length(e.data::text)) over (order by e.place_id nulls first, e.ord, e.id) as s from app.w_entries e where e.world_id = ${world}) x
-       order by place_id nulls first, ord, id` as unknown as Promise<Raw[]>,
+    loadEntries(tx, world, all),
     loadFlags(tx, world),
     tx`select id, kind, name, data from app.w_list_items where world_id = ${world} and (kind = 'mpc' or (kind = 'quest' and data ->> 'from' = 'board')) order by ord, name, id` as unknown as Promise<Raw[]>,
     tx`select id, name, case when data ->> 'unlock' = 'flag' then data ->> 'unlock_flag' end as f, data ->> 'draft' = 'true' as draft from app.w_places where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
@@ -48,7 +53,6 @@ export async function loadBlockBase(tx: Tx, world: string, rules: unknown, all =
     } else (boards[String((r.data as Raw).board ?? "")] ??= []).push(r.name as string);
   }
   const placeFlag = Object.fromEntries(places.filter((p) => p.f).map((p) => [p.id as string, p.f as string]));
-  const entries = rows.map((r): EntryOpen => ({ ...openRow(r), ...(r.lazy ? { lazy: true as const } : {}) }));
   return { base, entries, flags, mpcs, boards, crit: readRoll(rules).critOn, placeFlag, drafts: places.filter((p) => p.draft).map((p) => [p.id as string, p.name as string]), onOut: await onOut(tx, world, entries.filter((e) => e.lazy).map((e) => e.id), placeFlag) };
 }
 

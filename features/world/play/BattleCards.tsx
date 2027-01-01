@@ -17,7 +17,7 @@ import { BDT } from "@/lib/world/textBody";
 import { SPT } from "@/lib/world/textSpar";
 import type { MsgLine, PlayRoom } from "@/lib/world/types";
 import type { CardWho } from "./RunCards";
-import { useLeftMs } from "./FlowCards";
+import { useLeftMs } from "./playClock";
 import { AilMarks } from "./AilMarks";
 import css from "./battle.module.css";
 import styles from "./lines.module.css";

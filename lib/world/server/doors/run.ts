@@ -18,6 +18,7 @@ import { namesIn } from "./sysDoor";
 import { battleMine } from "../../engine/battle";
 import { bodyDue } from "../../engine/body";
 import { invitesOf } from "../questView";
+import { RUN_WHY } from "../../kit/why";
 import { loadBoard, lockRun, needsNotice, saveBoard, type Loaded2 } from "../board";
 import { peekRoom, type RoomLock } from "../rooms";
 
@@ -40,13 +41,7 @@ async function withSkillText(ctx: DoorCtx, x: Loaded2, bt: BattleView | null): P
   return { ...bt, mine: bt.mine.map((m) => ({ ...m, skills: m.skills.map(say), coops: m.coops.map(say) })) };
 }
 
-const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {
-  locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
-  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", running: "battle_on", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
-  spar_off: "spar_off", spar_real: "spar_real", spar_dare: "spar_dare", spar_mut: "spar_mut", spar_day: "spar_day", spar_who: "spar_who", spar_gone: "spar_gone",
-  item_nogive: "item_nogive", item_held: "item_held", item_quest: "item_quest", no_money: "no_money", no_room: "no_room", to_full: "to_full",
-};
-export const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(WHY[why]));
+export const failOf = (why: RunWhy): Fail => (why === "entry_gone" ? NOT_FOUND : stop(RUN_WHY[why]));
 
 type As = { as: "gm" } | { as: "char"; id: string };
 /** 누구로 하나 — 캐릭터 번호면 그 방에 든 살아 있는 내 캐릭터(남의 캐릭터 = 없는 캐릭터) · 비우면 GM 쪽 */

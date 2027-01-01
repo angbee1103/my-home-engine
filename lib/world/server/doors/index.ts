@@ -35,6 +35,7 @@ import { w_ask_answer, w_base, w_base_build, w_store, w_store_drop, w_store_put,
 import { w_board, w_quest_answer, w_quest_done, w_quest_invite, w_quest_quit, w_quest_take, w_quests } from "./quest";
 import { w_place_base, w_place_save, w_place_uses } from "./placeEdit";
 import { w_block_base, w_block_open, w_block_save, w_flag_uses } from "./blockEdit";
+import { w_try_base, w_try_char, w_try_more } from "./tryPlay";
 import { w_tool_base, w_tool_char, w_tool_fix, w_tool_lines, w_tool_save, w_tool_world } from "./tool";
 import { w_tool_check, w_tool_log, w_tool_recent } from "./toolLog";
 import { w_list_base, w_list_open, w_list_rows, w_list_save, w_list_uses } from "./lists";
@@ -62,7 +63,7 @@ export const WORLD_DOORS = {
   w_entries, w_press, w_answer, w_tick, w_run_end, w_timer_stop,
   w_places, w_move, w_room_delete, w_room_trash, w_room_restore,
   w_act_fill, w_act_view, w_track, w_track_stop, w_mut_fight, w_spar,
-  w_list_base, w_list_rows, w_list_open, w_list_uses, w_list_save, w_place_base, w_place_uses, w_place_save, w_block_base, w_block_open, w_block_save, w_flag_uses, w_tool_base, w_tool_char, w_tool_lines, w_tool_world, w_tool_save, w_tool_fix, w_tool_log, w_tool_recent, w_tool_check, w_paste_look, w_paste_put, w_paste_undo,
+  w_list_base, w_list_rows, w_list_open, w_list_uses, w_list_save, w_place_base, w_place_uses, w_place_save, w_block_base, w_block_open, w_block_save, w_flag_uses, w_tool_base, w_tool_char, w_tool_lines, w_tool_world, w_tool_save, w_tool_fix, w_tool_log, w_tool_recent, w_tool_check, w_try_base, w_try_more, w_try_char, w_paste_look, w_paste_put, w_paste_undo,
   w_mpc, w_shop_buy, w_shop_sell, w_gift, w_edu,
   w_craft, w_craft_make, w_craft_take, w_farm, w_farm_plant, w_farm_care, w_farm_reap, w_farm_clear, w_due,
   w_base, w_base_build, w_store, w_store_put, w_store_take, w_store_drop, w_ask_answer,

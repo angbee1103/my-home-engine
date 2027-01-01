@@ -53,6 +53,21 @@ export const SERVER_READS: { door: string; why: string; since: string }[] = [
     since: "W9-4",
   },
   {
+    door: "w_try_base",
+    why: "시험 플레이의 자료 — 장소 · 규칙 묶음 · 켜진 플래그 · 시설 레벨은 안쪽 읽기 역할에 안 여는 표예요. 문이 그 세계의 GM · 공동 GM인지(worldCan world.config) 먼저 보고 아니면 거절해요(Y212)",
+    since: "W9-5b",
+  },
+  {
+    door: "w_try_more",
+    why: "큰 세계에서 w_try_base의 목록을 이어 받는 문 — 같은 확인 뒤에 봐요 · GM · 공동 GM만(Y212)",
+    since: "W9-5b",
+  },
+  {
+    door: "w_try_char",
+    why: "시험에 복사할 캐릭터의 상태 · 가방 · 플래그 표는 아무도 직접 못 읽어요(P19). GM · 공동 GM만(Y212)",
+    since: "W9-5b",
+  },
+  {
     door: "w_tool_base",
     why: "GM 도구의 바탕(캐릭터 · 방 · 플래그 이름 · 규칙)은 안쪽 읽기 역할에 안 여는 표를 같이 봐요. 문이 그 세계의 GM · 공동 GM인지(worldCan world.config) 먼저 보고 아니면 거절해요(Y208)",
     since: "W9-5",

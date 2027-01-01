@@ -72,8 +72,8 @@ export function DrawCardView({ c, l, who, can, onDone }: { c: GachaCard; l: MsgL
   const live = open && here && who.draws.split(",").includes(l.id);
   const mine = who.mine.filter((m) => c.who.some((w) => w.id === m.id));
   const ask = can && (mine.length > 0 || who.gm) && (open ? live : isNew && !!c.sure);
-  const q = useDoor("w_draw_look", [who.at, l.id], () => w_draw_look(who.at, l.id), ask, true);
-  const all = ask && q.data?.ok ? q.data.data.rows : [];
+  const q = useDoor("w_draw_look", [who.at, l.id], () => w_draw_look(who.at, l.id), ask && !who.draw, true);
+  const all = who.draw && open && live ? who.draw.look(l.id) : ask && q.data?.ok ? q.data.data.rows : [];
   const mineRows = all.filter((r) => r.mine);
   // GM 쪽이 보는 남의 몫 — 사람이 많아도 한 줄씩만
   const theirs: Row[] = all.filter((r) => !r.mine).map((r) => ({ key: r.id, l: r.n, v: [r.left !== null ? T.leftShort(r.left) : "", open ? r.have : ""].filter(Boolean).join(" · ") })).filter((r) => r.v);
@@ -126,7 +126,7 @@ export function DrawCardView({ c, l, who, can, onDone }: { c: GachaCard; l: MsgL
                 {open && r.have ? <p className={lines.rmu}>{many ? T.leftOf(r.n, T.have(r.have)) : T.have(r.have)}</p> : null}
                 {open ? (
                   <div className={lines.racts}>
-                    <Button data-k="btn pri" tone="solid" disabled={act.busy || r.why !== null} onClick={() => void act.run(() => w_draw(who.at, r.id, l.id), (x) => x.res?.text ?? T.done(c.name))} data-testid="draw-go">
+                    <Button data-k="btn pri" tone="solid" disabled={act.busy || r.why !== null} onClick={() => (who.draw ? who.draw.go(l.id, r.id) : void act.run(() => w_draw(who.at, r.id, l.id), (x) => x.res?.text ?? T.done(c.name)))} data-testid="draw-go">
                       {many ? T.goAs(r.n) : T.go}
                     </Button>
                     {r.why ? <span className={lines.rmu}>{whyText(r.why, KT.actFail)}</span> : null}

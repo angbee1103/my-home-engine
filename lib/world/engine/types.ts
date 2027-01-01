@@ -192,6 +192,8 @@ export type QRow = { st: "none" | "got" | "done" | "quit"; prog: readonly string
 
 /** 엔진에 넘기는 바깥 — 시계 · 주사위 · 번호 만들기는 부르는 쪽 것이에요 */
 export type Kit = {
+  /** 시험 플레이만(W9-⑤-나) — 판정과 뽑기를 GM이 정하는 자리. **서버는 절대 안 넣어요**(engine/rig.ts) */
+  rig?: import("./rig").Rig;
   rules: EngineRules;
   item: (id: string) => ItemDef | undefined;
   method: (cat: string) => Method;

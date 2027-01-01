@@ -12,7 +12,7 @@ import type { HuntCard } from "@/lib/world/huntCard";
 import { FT } from "@/lib/world/textBattle";
 import { HT } from "@/lib/world/textHunt";
 import type { CardWho } from "./RunCards";
-import { useLeftMs } from "./FlowCards";
+import { useLeftMs } from "./playClock";
 import css from "./battle.module.css";
 import styles from "./lines.module.css";
 

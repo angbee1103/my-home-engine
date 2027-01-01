@@ -11,7 +11,7 @@ import type { MutAskCard } from "@/lib/world/mutCard";
 import { FT } from "@/lib/world/textBattle";
 import { BDT } from "@/lib/world/textBody";
 import type { CardWho } from "./RunCards";
-import { useLeftMs } from "./FlowCards";
+import { useLeftMs } from "./playClock";
 import css from "./battle.module.css";
 import styles from "./lines.module.css";
 

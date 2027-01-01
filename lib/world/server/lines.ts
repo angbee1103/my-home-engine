@@ -5,10 +5,10 @@ import { readDice, type DiceCard } from "../dice";
 import type { MsgScope, SpeakerKind } from "../keys";
 import { readMedia } from "../media";
 import { readTrade, type TradeCard } from "../trade";
-import { readChoice, readGive, readGmNote, readJudge, readRichCard, shownPart, type ChoiceCard, type GiveCard, type JudgeCard, type RichCard } from "../runCards";
-import { readFlow, type FlowCard } from "../flowCards";
-import { FLOW_KINDS } from "../keys";
+import { type ChoiceCard, type GiveCard, type JudgeCard, type RichCard } from "../runCards";
+import { type FlowCard } from "../flowCards";
 import type { LineMedia, MsgLine } from "../types";
+import { cardsOf } from "../kit/lines";
 import { iso, type Raw } from "./common";
 import { dropLine, sendFix, sendLine } from "./live";
 
@@ -31,27 +31,6 @@ export const lineOf = (r: Raw): MsgLine => {
     ...cardsOf(r, gone !== null),
   };
 };
-/** 진입의 카드 칸(W4-①) — 그 종류의 줄에만. GM 덧칸은 읽는 문이 "그 사람으로 내려가서" 읽은 gm_note에만 있어요(GM 쪽 말고는 DB가 0줄) */
-function cardsOf(r: Raw, gone: boolean): Partial<MsgLine> {
-  const out: Partial<MsgLine> = {};
-  if (r.kind === "choice") out.choice = gone ? null : readChoice(r.card);
-  if (r.kind === "judge") out.judge = gone ? null : readJudge(r.card);
-  if (r.kind === "item") out.give = gone ? null : readGive(r.card);
-  // 흐름 블록의 카드(W4-③)
-  if ((FLOW_KINDS as readonly unknown[]).includes(r.kind)) out.flow = gone ? null : readFlow(r.kind as string, r.card);
-  if (r.kind === "acct" && !gone && r.card) {
-    const c = readRichCard(r.card);
-    if (c) {
-      out.rich = c.rich;
-      if (c.notice) out.notice = true;
-      if (c.pic) Object.assign(out, { pic: c.pic, ...(c.fit ? { fit: c.fit } : {}) });
-      Object.assign(out, shownPart(c));
-    }
-  }
-  if (r.gm_note && !gone) out.gm = readGmNote(r.gm_note);
-  return out;
-}
-
 export type NewLine = {
   kind: string; by: SpeakerKind | null; char?: string | null; name?: string; author?: string | null; text: string; scope?: MsgScope;
   /** 사진을 먼저 붙여야 할 때 미리 정한 번호 */

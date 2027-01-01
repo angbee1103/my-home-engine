@@ -1,23 +1,20 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
-import { ACTS } from "../engine/effects";
-import { effOf, skillAims, skillRows } from "../engine/skill";
-import { aimAt, revives } from "../engine/bag";
+import { effOf, skillRows } from "../engine/skill";
 import { ailDefs, ailKit, seenOf } from "../kit/ails";
 import type { AilKit } from "../engine/types";
 import { bars0 } from "../engine/sheet";
 import { castsOf } from "../bag";
 import { statsOf, traitsOf } from "../char";
-import { effectText } from "../engine/skillText";
 import type { FxRow, Kit, Sheet } from "../engine/types";
-import { ACT_NAME } from "../textTime";
 import { UT } from "../textBond";
-import { readRules, type CharRules } from "../rules";
+import { readRules } from "../rules";
 import { readSys } from "../rollRules";
-import { readSkill, skillKind, staysOn, type SkillDef, type SkillUse } from "../skills";
+import { readSkill, type SkillDef } from "../skills";
 import type { SkillFace, SkillRaw } from "../types";
+import { skillFace } from "../kit/skillFace";
 import type { Raw } from "./common";
-import { type Shot } from "../fit";
+export { costOf, skillFace, type NameOf } from "../kit/skillFace";
 
 /** 스킬의 안쪽 일(W7-⑤) — 그 캐릭터의 스킬 모두(목록의 `skill` 줄 · GM이 붙인 차례). 수의 끝은 없어요(SKILL.per는 잘못 눌러 끝없이 쌓이지 않게 두는 안전 끝 — 확정 2026-12-24) */
 export async function skillsOf(tx: Tx, char: string, lock = false): Promise<SkillDef[]> {
@@ -49,23 +46,6 @@ export async function skillNeedsOf(tx: Tx, world: string, raw: unknown, chars: r
   return new Set(chars.filter((c) => !rows.some((r) => r.owner_char === c && effOf(readSkill(r.id as string, r.name as string, r.data, c), { rules, ails }).length)));
 }
 
-export type NameOf = { item: (id: string) => string; gauge: (id: string) => string; ail?: (id: string) => string };
-/** 비용의 글 */
-export function costOf(u: SkillUse, rules: Pick<CharRules, "bars">, names: Pick<NameOf, "item">): string {
-  if (u.cost === "bar") return UT.costBar(rules.bars[u.costB].n, u.costB === "pol", u.costN);
-  if (u.cost === "item") return UT.costItem(names.item(u.costI), u.costN);
-  if (u.cost === "act") return UT.costAct((ACTS as readonly string[]).includes(u.costA) ? ACT_NAME[u.costA] : "", u.costN);
-  return UT.costNone;
-}
-/** 화면에 보이는 스킬 — 효과의 글 · 쓰는 때 · 횟수 · 비용(효과의 안쪽 칸은 안 보내요) */
-export function skillFace(d: Omit<SkillDef, "owner" | "pic" | "say" | "desc"> & { pic?: string | null; fit?: Shot; say?: string; desc?: string }, kit: Parameters<typeof effOf>[1], rules: CharRules, names: NameOf, used: number | null = null): SkillFace {
-  const eff = effOf(d, kit);
-  const kind = skillKind(d, eff);
-  return {
-    id: d.id, n: d.n, kind, eff: eff.map((e) => effectText(e, rules, names.gauge, names.ail, "ppl" in d)).join(" · "), when: kind === "use" && d.use === "out" ? UT.when.out : UT.when[kind], cnt: staysOn(eff) ? "" : UT.cnt(d.cnt, d.cntN, used),
-    cost: staysOn(eff) ? "" : costOf(d, rules, names), pic: d.pic ?? null, ...(d.fit ? { fit: d.fit } : {}), say: d.say ?? "", desc: d.desc ?? "", aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}),
-  };
-}
 export type SkillPre = { on: boolean; /** 스킬을 공개한 세계인가 */ open: boolean; need: boolean; faces: SkillFace[]; raws: SkillRaw[] };
 /** 캐릭터 보기에 실을 스킬들 — on = 스킬을 쓰는 세계 · need = 아직 하나도 붙이기 전(승인을 기다리는 캐릭터면 승인도 막힘) · 서버 그대로 읽어요 */
 export async function skillView(tx: Tx, char: string): Promise<SkillPre | null> {

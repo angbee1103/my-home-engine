@@ -11,7 +11,7 @@ import type { SparAskCard } from "@/lib/world/sparCard";
 import { FT } from "@/lib/world/textBattle";
 import { SPT as T } from "@/lib/world/textSpar";
 import type { CardWho } from "./RunCards";
-import { useLeftMs } from "./FlowCards";
+import { useLeftMs } from "./playClock";
 import { SparTake } from "./SparBox";
 import css from "./battle.module.css";
 import styles from "./lines.module.css";

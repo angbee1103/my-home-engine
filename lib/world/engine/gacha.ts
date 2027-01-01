@@ -9,6 +9,8 @@
 import { GACHA } from "../limits";
 import type { GachaDef } from "../gacha";
 import { UT } from "../textBond";
+import { RG } from "../textRig";
+import { rigPick } from "./rig";
 import { payable, takeOpen } from "./quest";
 import { sumOf, spendNext } from "./sheet";
 import { grant } from "./trade";
@@ -70,6 +72,12 @@ export const pityLeft = (g: GachaDef, s: Pick<Sheet, "pity">, kit: Kit): number 
 };
 
 export function choose(list: readonly Cand[], kit: Kit): Cand {
+  // 시험 플레이면 무엇이 나올지 고를 수 있어요(engine/rig.ts — 서버에는 없어요)
+  if (kit.rig) {
+    const rows = list.map((x) => ({ t: UT.draw.item(x.it.n, x.c), w: x.w }));
+    let r = rigPick(kit, "draw", RG.draw, rows, ((kit.roll(1, GACHA.parts) - 0.5) / GACHA.parts) * rows.reduce((a, x) => a + x.w, 0));
+    return list.find((x) => (r -= x.w) <= 1e-9) ?? list[list.length - 1]!;
+  }
   const sum = list.reduce((a, x) => a + x.w, 0);
   let at = ((kit.roll(1, GACHA.parts) - 0.5) / GACHA.parts) * sum;
   return list.find((x) => (at -= x.w) <= 0) ?? list[list.length - 1]!;

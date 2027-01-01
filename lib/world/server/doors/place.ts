@@ -11,6 +11,7 @@ import { validEffect } from "../../engine/valid";
 import { TT, placeFxFace } from "../../textTime";
 import { mapMove, moveWhy, type MoveFail } from "../../engine/run";
 import type { MapFace, PlaceFace, PlacesView } from "../../types";
+import { MOVE_WHY } from "../../kit/why";
 import { done, isFail, onceDoor, peekWorld, stop, type Raw } from "../common";
 import { gmLog } from "../gmLog";
 import { loadBoard, lockRun, saveBoard } from "../board";
@@ -28,12 +29,7 @@ import { settle } from "../../engine/run";
 /** 엔진이 막은 까닭 → 문의 답(WorldReason) — 없는 · 볼 수 없는 장소는 "없음"과 같은 답 */
 export function moveFail(f: MoveFail): Fail {
   if (f.why === "place_gone") return NOT_FOUND;
-  const why: Record<Exclude<MoveFail["why"], "place_gone">, WorldReason> = {
-    room_busy: "room_busy", move_busy: "move_busy", timer_lock: "timer_lock", char_stun: "char_stun", not_in_room: "not_in_room",
-    place_q: "place_q", same_place: "same_place", no_link: "no_link", place_locked: "place_locked", cost: "move_cost",
-    area_exit: "area_exit", area_inside: "area_inside", area_empty: "area_empty",
-  };
-  return stop(why[f.why]);
+  return stop(MOVE_WHY[f.why]);
 }
 const faceGo = (f: { ok: true } | MoveFail): PlaceFace["go"] => (f.ok ? "ok" : f.why === "place_gone" ? null : (moveFail(f).reason as WorldReason));
 

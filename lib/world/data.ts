@@ -4,6 +4,7 @@
  * 세계형 화면이 부르는 문(브라우저 쪽) — 코어의 자료의 문(lib/data/index.ts)과 같은 길(POST /api/door/…)이고, 세계 문만 따로 모아 둬요(떼어 낼 수 있게).
  * 쓰는 문은 부를 때마다 **요청 번호표**를 새로 만들어 맨 뒤에 붙여요 — 끊겨서 같은 요청이 두 번 닿아도 서버가 한 번만 해요(lib/world/server/once.ts).
  */
+import type { TryBase, TryChar } from "./try/form";
 import type { PasteAsk, PasteLook } from "./lists/pasteRun";
 import type { PA } from "./textPaste";
 import type { SparAskIn } from "./spars";
@@ -77,6 +78,10 @@ export const w_block_open = remote<(world: string, entry: string) => Promise<Res
 export const w_flag_uses = remote<(world: string, flag: string) => Promise<Result<FlagUses>>>("w_flag_uses");
 export const w_block_save = write<[string, BlockSave], BlockSaved>("w_block_save");
 /* ── GM 도구(W9-⑤) ── */
+/** 시험 플레이의 자료(W9-⑤-나 — GM 쪽만 · 읽기만) */
+export const w_try_base = remote<(world: string, entries?: boolean) => Promise<Result<TryBase>>>("w_try_base");
+export const w_try_more = remote<(world: string, from: number) => Promise<Result<Pick<TryBase, "list" | "next">>>>("w_try_more");
+export const w_try_char = remote<(world: string, char: string) => Promise<Result<TryChar>>>("w_try_char");
 export const w_tool_base = remote<(world: string) => Promise<Result<ToolBase>>>("w_tool_base");
 export const w_tool_char = remote<(world: string, char: string) => Promise<Result<ToolChar>>>("w_tool_char");
 export const w_tool_lines = remote<(world: string) => Promise<Result<ToolLine[]>>>("w_tool_lines");

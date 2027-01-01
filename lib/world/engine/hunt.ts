@@ -21,6 +21,8 @@ import { moveChars } from "./move";
 import { startOf } from "./places";
 import { actors, blockOf, condCtx, emit, enter, gmNote, go, noRun, sys1, voidRun, type Act, type Board, type Run, type RunRes } from "./run";
 import { fleePick } from "../battleSet";
+import { RG } from "../textRig";
+import { rigPick } from "./rig";
 import type { Kit } from "./types";
 
 /** 도주 판정을 기다려요 — tk = 나타난 때의 추적자 사본 · need = 굴릴 사람 · got = 굴린 사람 */
@@ -59,7 +61,7 @@ export function huntRoll(b: Board, kit: Kit, ev: HuntEv): void {
     const t = trackerOf(kit, c.id);
     mark(b, { chase: t && c.n > 1 ? { ...c, n: c.n - 1 } : null });
     if (t && here?.kind !== "camp") {
-      const r = kit.roll(1, 100);
+      const r = rigPick(kit, "hunt", RG.chase, [{ t: t.n, w: t.pct }, { t: RG.none, w: 100 - t.pct }], kit.roll(1, 100));
       if (r <= t.pct) return come(b, kit, t, HT.gm.rolled(r, t.n, t.pct, true));
     }
     if (!b.hunt.chase) gmLine(b, kit, HT.gm.lost(t?.n ?? ""));
@@ -68,7 +70,7 @@ export function huntRoll(b: Board, kit: Kit, ev: HuntEv): void {
   if (!list.length) return;
   // 합이 100 이하면 0 ~ 100을 후보마다의 몫으로(남는 몫 = 안 나타남) · 넘으면 저마다 "확률 × 100 ÷ 합"(= 합까지 굴린 것과 같아요)
   const sum = list.reduce((a, t) => a + t.pct, 0);
-  const r = kit.roll(1, Math.max(100, sum));
+  const r = rigPick(kit, "hunt", RG.hunt, [...list.map((t) => ({ t: t.n, w: t.pct })), { t: RG.none, w: Math.max(0, 100 - sum) }], kit.roll(1, Math.max(100, sum)));
   let acc = 0;
   const t = list.find((x) => (acc += x.pct) >= r);
   if (t) come(b, kit, t, HT.gm.rolled(r, t.n, sum > 100 ? Math.round((t.pct * 1000) / sum) / 10 : t.pct, false));

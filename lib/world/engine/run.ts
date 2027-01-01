@@ -28,6 +28,8 @@ import { shownCard, type ChoiceCard, type GmNote, type JudgeCard, type JudgeGm, 
 import { BLOCKS_LATER, PROB_REST, richText, walk, type Block, type ChoiceV, type Entry, type Rich, type RollV, type Sees, type Shown, type Speak, type Tw } from "./blocks";
 import { doFor, happen, isHappen, pickHead, type BgmOut, type GiveCard, type Hand, type HappenBlock, type LetterOut } from "./happen";
 import { check, check1, condOpen, type CondCtx } from "./cond";
+import { rigPick, rigRoll } from "./rig";
+import { RG } from "../textRig";
 import { dayKey } from "./dayKey";
 import { bondAll, bondLine } from "./bond";
 import { battleAct, settleBattle, startBattle, voidBattle, type BattleWait } from "./battle";
@@ -519,7 +521,7 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
     case "rand": {
       const lines = blk.v.list;
       if (lines.length) {
-        let r = kit.roll(1, lines.reduce((a, x) => a + x.w, 0));
+        let r = rigPick(kit, "rand", RG.rand, lines, kit.roll(1, lines.reduce((a, x) => a + x.w, 0)));
         const got = lines.find((x) => (r -= x.w) <= 0) ?? lines[0]!;
         say(b, kit, run, blk.v, got.t, [{ t: got.t }], false);
       }
@@ -530,7 +532,8 @@ function step(b: Board, kit: Kit, run: Run, blk: Block): void {
     case "roll":
       return rollBlock(b, kit, run, blk.id, blk.v);
     case "prob": {
-      const r = kit.roll(1, 100);
+      const sum = blk.v.rows.reduce((a, x) => a + x.p, 0);
+      const r = rigPick(kit, "prob", RG.prob, [...blk.v.rows.map((x, i) => ({ t: RG.row(i + 1), w: x.p })), { t: RG.rest, w: Math.max(0, 100 - sum) }], kit.roll(1, 100));
       let acc = 0;
       const idx = blk.v.rows.findIndex((x) => (acc += x.p) >= r);
       const k = idx >= 0 ? String(idx) : PROB_REST;
@@ -890,8 +893,15 @@ export function rollOne(b: Board, kit: Kit, v: RollV, char: string | null, name:
     for (const [x, pick] of keys) t = spendNext(t, kit, x, pick);
     if (t !== s) { b.sheets.set(char, t); b.out.turned.add(char); }
   }
+  const rig = rigRoll(kit, { who: name, label: st.label, dc: v.dc, die, plus: st.v + bonus, crit: b.roll }, dice);
+  dice = rig.dice;
   const total = sum(dice) + st.v + bonus;
-  return { id: char ?? "", n: name, dice, stat: st.v, bonus, total, res: resOf(b.roll, sum(dice), total >= v.dc) };
+  return { id: char ?? "", n: name, dice, stat: st.v, bonus, total, res: rig.forced ? told(b, kit, rig.forced) : resOf(b.roll, sum(dice), total >= v.dc) };
+}
+/** 시험 플레이에서 주사위로는 안 나오는 결과를 정했어요 — GM에게 한 줄 */
+export function told(b: Board, kit: Kit, res: "ok" | "fail"): "ok" | "fail" {
+  sys1(b, kit, "gm", RG.forced(res));
+  return res;
 }
 function resOf(r: RollRules, dice: number, pass: boolean): RollRes {
   if (r.critOn && dice >= r.critHi) return "great";
@@ -1077,11 +1087,15 @@ function coopDone(b: Board, kit: Kit, run: Run): boolean {
   const can = actors(b).map((c) => c.id);
   w.joined = w.joined.filter((c) => can.includes(c));
   if (!w.joined.length || w.joined.length < Math.min(v.coop, can.length)) return false;
-  const rolls = w.joined.map((c) => rollOne(b, kit, { ...v, dc: 0 }, c, b.chars.find((x) => x.id === c)!.name));
-  const dice = b.roll.coop === "a" ? rolls[0]!.dice : rolls.flatMap((r) => r.dice);
-  const total = rolls.reduce((a, r) => a + r.stat + r.bonus, 0) + dice.reduce((a, x) => a + x, 0);
+  // 시험 플레이의 "늘 성공"은 모은 합에 한 번만 걸어요(한 사람씩은 그대로 굴려요)
+  const rolls = w.joined.map((c) => rollOne(b, kit.rig ? { ...kit, rig: undefined } : kit, { ...v, dc: 0 }, c, b.chars.find((x) => x.id === c)!.name));
+  const plus = rolls.reduce((a, r) => a + r.stat + r.bonus, 0);
+  const die = dieOf(b.roll, v.kind, v.dice);
+  const rig = rigRoll(kit, { who: rolls.map((r) => r.n).join(" · "), label: statOf(kit, null, v.stat).label, dc: v.dc, plus, die: b.roll.coop === "a" ? die : { n: die.n * rolls.length, m: die.m }, crit: b.roll.coop === "a" ? b.roll : null }, b.roll.coop === "a" ? rolls[0]!.dice : rolls.flatMap((r) => r.dice));
+  const dice = rig.dice;
+  const total = plus + dice.reduce((a, x) => a + x, 0);
   const sum = dice.reduce((a, x) => a + x, 0);
-  const one: JRoll = { id: w.joined.join(","), n: rolls.map((r) => r.n).join(" · "), dice, stat: rolls.reduce((a, r) => a + r.stat, 0), bonus: rolls.reduce((a, r) => a + r.bonus, 0), total, res: b.roll.coop === "a" ? resOf(b.roll, sum, total >= v.dc) : total >= v.dc ? "ok" : "fail" };
+  const one: JRoll = { id: w.joined.join(","), n: rolls.map((r) => r.n).join(" · "), dice, stat: rolls.reduce((a, r) => a + r.stat, 0), bonus: rolls.reduce((a, r) => a + r.bonus, 0), total, res: rig.forced ? told(b, kit, rig.forced) : b.roll.coop === "a" ? resOf(b.roll, sum, total >= v.dc) : total >= v.dc ? "ok" : "fail" };
   judged(b, kit, run, w.block, v, w, [one]);
   return true;
 }

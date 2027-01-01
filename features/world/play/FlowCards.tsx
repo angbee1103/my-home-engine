@@ -6,7 +6,7 @@
  * - 제한시간: 남은 시간은 화면이 끝나는 때로 셈(서버를 안 불러요). 0이 되면 [시간 끝]을 한 번 보내요(볼 때 계산).
  * 누를 수 있나는 화면이 짐작만 하고, 마지막 답은 서버예요. data-k = 디자인 테마가 모양을 입히는 자리.
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/icons/Icon";
 import type { Act } from "@/lib/world/engine/run";
@@ -24,27 +24,9 @@ import type { CardWho } from "./RunCards";
 import { FitPic } from "../FitPic";
 import { Shown } from "./Media";
 import styles from "./lines.module.css";
+import { useLeftMs } from "./playClock";
 
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;
-
-/** 끝나는 때까지 남은 ms(1초마다) — 0이 되면 한 번 onEnd */
-export function useLeftMs(ends: string | null, onEnd?: () => void): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  const fired = useRef(false);
-  useEffect(() => {
-    if (!ends) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [ends]);
-  const left = ends ? Math.max(0, Date.parse(ends) - now) : null;
-  useEffect(() => {
-    if (left === 0 && !fired.current && onEnd) {
-      fired.current = true;
-      onEnd();
-    }
-  }, [left, onEnd]);
-  return left;
-}
 
 /* ── 투표 ── */
 

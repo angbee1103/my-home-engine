@@ -17,7 +17,7 @@ import { WT, whyText } from "@/lib/world/text";
 import { FT, clock } from "@/lib/world/textFlow";
 import { RT } from "@/lib/world/textRun";
 import type { MsgLine, PlayRoom } from "@/lib/world/types";
-import { useLeftMs } from "./FlowCards";
+import { useLeftMs } from "./playClock";
 import lines from "./lines.module.css";
 import styles from "./play.module.css";
 
@@ -30,19 +30,21 @@ export function runningTimer(list: readonly MsgLine[]): TimerCard | null {
   return null;
 }
 
-export function TimerHead({ room, lines: list, gm, onTick, onDone }: { room: PlayRoom; lines: readonly MsgLine[]; gm: boolean; onTick: () => void; onDone: () => void }) {
+type Props = { room: PlayRoom; lines: readonly MsgLine[]; gm: boolean; onTick: () => void; onDone: () => void; /** 멈추기를 서버 대신(시험 플레이만 — W9-⑤-나) */ stopBy?: () => void };
+export function TimerHead({ room, lines: list, gm, onTick, onDone, stopBy }: Props) {
   const t = runningTimer(list);
   if (!t || room.done_at) return null;
-  return <Running key={t.ends} t={t} gm={gm} room={room.id} onTick={onTick} onDone={onDone} />;
+  return <Running key={t.ends} t={t} gm={gm} room={room.id} onTick={onTick} onDone={onDone} stopBy={stopBy} />;
 }
 
-function Running({ t, gm, room, onTick, onDone }: { t: TimerCard; gm: boolean; room: string; onTick: () => void; onDone: () => void }) {
+function Running({ t, gm, room, onTick, onDone, stopBy }: { t: TimerCard; gm: boolean; room: string } & Pick<Props, "onTick" | "onDone" | "stopBy">) {
   const T = FT.timer;
   const left = useLeftMs(t.ends, onTick) ?? 0;
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const stop = async () => {
+    if (stopBy) return setAsk(false), stopBy();
     setBusy(true);
     const r = await w_timer_stop(room).catch(() => null);
     setBusy(false);

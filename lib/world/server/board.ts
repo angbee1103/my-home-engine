@@ -17,7 +17,7 @@ import type { BgmOut } from "../engine/happen";
 import { keysFor, newOut, placeSeen, type BChar, type Board, type Card, type Emit, type Moved, type Run } from "../engine/run";
 import { readQuest } from "../quests";
 import { readRoll, readSys } from "../rollRules";
-import { readChoice, readGive, readJudge, shownPart, type RichCard } from "../runCards";
+import { readChoice, readGive, readJudge } from "../runCards";
 import type { FaceNews } from "../types";
 import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
@@ -25,6 +25,7 @@ import { cut, sendFaces, sendRoomNews } from "./live";
 import { endingsOf, lastLines } from "../kit/board";
 import { timeOn } from "../kit/fresh";
 import { battleRefs, endingRefs, itemRefs, placeRefs, questRefs, recipeRefs, trackersOf, wakeRefs } from "../kit/refs";
+import { richOf } from "../kit/lines";
 import { warnAt } from "./battle";
 import { chaseData, readChase } from "../trackers";
 import { dropRoomNotes } from "./roomNotes";
@@ -456,8 +457,7 @@ async function put(tx: Tx, world: string, room: string, now: Date, e: Emit): Pro
     return;
   }
   if (e.kind === "acct") {
-    const card: RichCard = { v: 1, rich: e.rich ?? (e.text ? [{ t: e.text }] : []), ...shownPart(e), ...(e.notice ? { notice: true as const } : {}), ...(e.pic ? { pic: e.pic, ...(e.fit ? { fit: e.fit } : {}) } : {}) };
-    await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card });
+    await addLine(tx, room, now, { id, kind: "acct", by: e.by ?? "acct", name: e.name, text: e.text, scope: e.scope, to: e.to, card: richOf(e) });
     return;
   }
   const card = e.kind === "choice" ? readChoice(e.card) : e.kind === "item" ? readGive(e.card) : e.kind === "judge" ? readJudge(e.card) : readFlow(e.kind, e.card);
