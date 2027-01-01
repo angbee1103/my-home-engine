@@ -332,6 +332,32 @@ test("덜 채운 항목 — GM에게 한 줄 · 누르면 그 항목으로", asy
   clean(g);
 });
 
+test("큰 세계 — 아직 안 받은 진입은 누를 때 받아서 돌아요 · 목록은 나눠서 이어 받아요", async ({ browser }) => {
+  const g = await person(browser, GM!);
+  const got = calls(g.page);
+  // 답을 "큰 세계"처럼: 진입 하나는 블록 없이 · 목록은 반만
+  let rest: unknown[] = [];
+  await g.page.route(/\/api\/door\/w_try_base/, async (r) => {
+    const res = await r.fetch();
+    const j = (await res.json()) as { data: { entries: { n: string; blocks: unknown[]; lazy?: true }[]; list: unknown[]; next: number | null } };
+    for (const e of j.data.entries) if (e.n.startsWith("선택지 · 누른 사람")) Object.assign(e, { blocks: [], lazy: true });
+    rest = j.data.list.splice(10);
+    j.data.next = 10;
+    await r.fulfill({ response: res, json: j });
+  });
+  await g.page.route(/\/api\/door\/w_try_more/, (r) => r.fulfill({ json: { ok: true, data: { list: rest, next: null } } }));
+  await tool(g.page);
+  await begin(g.page, "선택지 · 누른 사람");
+  await expect(log(g.page).getByTestId("choice-card")).toBeVisible();
+  expect(got.filter((x) => x === "w_try_more")).toHaveLength(1);
+  expect(got.filter((x) => x === "w_block_open")).toHaveLength(1);
+  // 한 번 받은 뒤에는 처음부터 다시 해도 안 받아요
+  await g.page.getByTestId("try-again").click();
+  await expect(log(g.page).getByTestId("choice-card")).toBeVisible();
+  expect(got.filter((x) => x === "w_block_open")).toHaveLength(1);
+  clean(g);
+});
+
 test("폰: 설정 · 진행 · 시험 상태를 오가며 눌러요", async ({ browser }) => {
   const p = await person(browser, GM!, phone);
   await tool(p.page);
