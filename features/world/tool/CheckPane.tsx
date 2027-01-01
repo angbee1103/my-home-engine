@@ -32,6 +32,7 @@ export function CheckPane({ boardId, worldId }: { boardId: string; worldId: stri
     else toast.show(WT.failed);
   };
   const to = (x: CheckRow) => (x.at === "list" ? `${ROUTES.worldLists(boardId, worldId)}?kind=${x.kind}&it=${encodeURIComponent(x.id)}` : x.at === "place" ? `${ROUTES.worldPlaces(boardId, worldId)}?it=${encodeURIComponent(x.id)}` : ROUTES.worldBlocks(boardId, worldId, x.id));
+  const at = { set: ROUTES.edit(boardId, worldId), list: ROUTES.worldLists(boardId, worldId), place: ROUTES.worldPlaces(boardId, worldId), entry: ROUTES.worldBlocks(boardId, worldId) };
   const empty = got && (["list", "place", "entry"] as const).every((k) => !(got.n[k].bad + got.n[k].ask + got.n[k].draft));
   return (
     <>
@@ -61,7 +62,7 @@ export function CheckPane({ boardId, worldId }: { boardId: string; worldId: stri
         );
       }) : null}
       <h3>{C.recent}</h3>
-      {r.data?.ok ? <Paged items={r.data.data.map((x, i) => ({ ...x, n: String(i) }))} none={C.recentNone} each={(x) => <div key={x.n} className={css.row} data-testid="recent-row"><span>{whatOf(x)}<small>{[C.rat[x.k] ?? "", x.by ?? TL.log.left, stampText(x.at)].filter(Boolean).join(" · ")}</small></span></div>} /> : null}
+      {r.data?.ok ? <Paged items={r.data.data.map((x, i) => ({ ...x, n: String(i) }))} none={C.recentNone} each={(x) => <div key={x.n} className={css.row} data-testid="recent-row"><span>{whatOf(x)}<small>{[C.rat[x.k] ?? "", x.by ?? TL.log.left, stampText(x.at)].filter(Boolean).join(" · ")}</small></span>{x.k in at ? <ButtonLink href={at[x.k as keyof typeof at]}>{C.see}</ButtonLink> : null}</div>} /> : null}
     </>
   );
 }

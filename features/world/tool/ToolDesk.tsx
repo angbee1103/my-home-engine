@@ -12,13 +12,13 @@ import { useDoor } from "@/lib/data/useDoor";
 import { ROUTES } from "@/lib/routes";
 import { useDocTitle } from "@/lib/shell/title";
 import { w_get, w_tool_base, w_tool_char, w_tool_world } from "@/lib/world/data";
-import { BAR } from "@/lib/world/limits";
+import { BAR, TOOL } from "@/lib/world/limits";
 import { TL } from "@/lib/world/textTool";
-import type { ToolBase, ToolChar } from "@/lib/world/tool/form";
+import type { ToolBase, ToolChar, ToolWorld } from "@/lib/world/tool/form";
 import type { WorldDetail } from "@/lib/world/types";
 import { GmFrame, SideTabs, type Side } from "../gm/GmFrame";
 import gm from "../gm/gm.module.css";
-import { Meter, Pv } from "../gm/Pv";
+import { Kv, Meter, Pv } from "../gm/Pv";
 import set from "../set/set.module.css";
 import { useLeaveAsk } from "../set/useLeaveAsk";
 import { WorldOff } from "../WorldOff";
@@ -28,7 +28,7 @@ import { CharPane, CharPick } from "./CharPane";
 import { CheckPane } from "./CheckPane";
 import { LogPane } from "./LogPane";
 import { useToolDraft, type ToolDraft } from "./useToolDraft";
-import { WorldPane } from "./WorldPane";
+import { WorldPane, worldVals } from "./WorldPane";
 
 const SECS = ["chr", "bulk", "world", "log", "check"] as const;
 type Sec = (typeof SECS)[number];
@@ -100,14 +100,17 @@ function Desk({ d, b, boardId }: { d: WorldDetail; b: ToolBase; boardId: string 
           </div>
         </div>
       </section>
-      {!pv ? null : sec === "bulk" ? <BulkPv rows={bulk.rows} /> : <After b={b} dr={dr} c={sec === "chr" ? char : null} />}
+      {!pv ? null : sec === "bulk" ? <BulkPv rows={bulk.rows} /> : <After b={b} dr={dr} c={sec === "chr" ? char : null} w={sec === "world" && w.data?.ok ? w.data.data : null} />}
       {leave}
     </GmFrame>
   );
 }
 
-/** 적용하면 — 고른 캐릭터의 막대와 모아 둔 바꿀 것 */
-function After({ b, dr, c }: { b: ToolBase; dr: ToolDraft; c: ToolChar | null }) {
+/** 적용하면 — 고른 캐릭터의 막대와 상태이상 · 세계의 지금 모습(바꿀 것까지 넣어서) · 모아 둔 바꿀 것 */
+function After({ b, dr, c, w }: { b: ToolBase; dr: ToolDraft; c: ToolChar | null; w: ToolWorld | null }) {
+  const vals = w ? worldVals(w) : {};
+  const ails = c ? b.ails.filter((x) => dr.val({ k: "ail", at: c.id, x: x.id }, c.vals) === true) : [];
+  const on = w ? b.flags.filter((f) => f.scope === "world" && dr.val({ k: "flag", at: "", x: f.id }, vals) === true) : [];
   return (
     <Pv where={TL.after} testId="tool-pv">
       {c ? (
@@ -117,6 +120,18 @@ function After({ b, dr, c }: { b: ToolBase; dr: ToolDraft; c: ToolChar | null })
             const v = Number(dr.val({ k: "bar", at: c.id, x: x.k }, c.vals));
             return <Meter key={x.k} n={x.n} v={String(v)} pct={((v - BAR.min) / (BAR.max - BAR.min)) * 100} />;
           })}
+          {b.ails.length ? <Kv rows={[[TL.ails, ails.map((x) => x.n).join(" · ") || TL.ailOff]]} /> : null}
+        </div>
+      ) : null}
+      {w ? (
+        <div className={gm.card}>
+          <b>{TL.dayOf(Number(dr.val({ k: "day", at: "", x: "" }, vals)))}</b>
+          <Kv
+            rows={[
+              ...(b.tz.length ? w.rooms.slice(0, TOOL.rows).map((r) => [r.n, b.tz[Number(dr.val({ k: "tz", at: r.id, x: "" }, vals))] ?? ""] as const) : []),
+              [TL.flagsOn, [on.slice(0, TOOL.rows).map((f) => f.n).join(" · "), on.length > TOOL.rows ? TL.check.rest(on.length - TOOL.rows) : ""].filter(Boolean).join(" ") || TL.ailOff],
+            ]}
+          />
         </div>
       ) : null}
       {dr.n ? <HeldList b={b} dr={dr} /> : <p className={gm.none}>{TL.bar.none}</p>}

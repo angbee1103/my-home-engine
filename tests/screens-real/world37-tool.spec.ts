@@ -77,6 +77,7 @@ test("준비 중인 세계: 앞의 세 칸은 까닭 · 기록과 점검은 됨 
   await expect(g.page.getByTestId("tool-sec-chr")).toContainText("진행 중에 사용");
   await g.page.getByTestId("tool-sec-check").click();
   await expect(g.page.getByTestId("recent-row").first()).toContainText("세계 설정");
+  await expect(g.page.getByTestId("recent-row").first().getByRole("link", { name: "열기" })).toHaveAttribute("href", /\/edit/);
   await shot(g.page, "01-prep");
   clean(g);
 });
@@ -216,6 +217,7 @@ test("세계 진행: 일차 · 플래그와 쓰는 곳 · 전투 멈추고 적 �
   const g = await person(browser, GM!);
   await tool(g.page, "?s=world");
   await g.page.getByTestId("put-day").getByRole("button", { name: "일차 늘리기" }).click();
+  await expect(g.page.getByTestId("tool-pv")).toContainText("2일차");
   await shot(g.page, "12-time");
   await tab(g.page, "플래그");
   await shot(g.page, "13-flag");

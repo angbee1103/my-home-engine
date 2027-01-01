@@ -13,7 +13,7 @@ export const TL = {
     chr: (n: number) => `${num(n)}명 · 상태 · 스탯 · 아이템`, noChar: "아직 캐릭터 없음", bulk: "모두 · 대화방 · 골라서 한 번에", world: (day: string, rooms: number) => `${day} · 대화방 ${num(rooms)}개`,
     log: (n: number) => (n ? `${num(n)}건 · GM과 공동 GM만 열람` : "아직 없음"), check: "고칠 것 · 덜 채운 것 모아 보기",
   },
-  sides: ["수정", "미리보기"] as const, after: "적용하면", dayOf: (n: number) => `${num(n)}일차`, badge: (n: number) => `바꿀 것 ${num(n)}`, offBadge: "진행 중에 사용",
+  sides: ["수정", "미리보기"] as const, after: "적용하면", flagsOn: "켜진 세계 플래그", dayOf: (n: number) => `${num(n)}일차`, badge: (n: number) => `바꿀 것 ${num(n)}`, offBadge: "진행 중에 사용",
   prep: "준비 중인 세계 — 진행을 시작한 뒤 사용 가능.", done: "완결된 세계 — 기록과 점검만 사용 가능.",
   tabs: { bar: "상태", st: "스탯 · 특성", bag: "아이템 · 화폐", flag: "플래그 · 횟수", rel: "관계 · 퀘스트" }, tabList: "고칠 내용",
   who: "고칠 캐릭터", pickChar: "고칠 캐릭터를 골라 주세요", dead: "사망", by: (n: string) => `오너 ${n}`, room: (n: string) => `지금 "${n}"`, noRoom: "들어간 대화방 없음",
