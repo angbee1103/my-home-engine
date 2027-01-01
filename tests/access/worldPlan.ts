@@ -15,7 +15,7 @@ import type { TablePlan } from "./types";
 export type WPlanLine = readonly [id: string, bundle: string, say: string];
 
 /** 끝난 세계형 묶음 — 이 묶음의 줄은 정답지에 모두 있어야 해요 */
-export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b", "W8-3", "W8-3b", "W8-4", "W9-1", "W9-2", "W9-2b", "W9-2c", "W9-2d", "W9-3", "W9-3b", "W9-4"];
+export const W_DONE: readonly string[] = ["W0-3", "W1-1", "W1-2", "W1-3", "W2-1", "W2-2", "W2-3", "W3-1", "W3-2", "W4-1", "W4-2", "W4-3", "W5-1", "W5-2", "W5-3", "W6-1", "W6-2", "W7-1", "W7-2", "W7-3", "W7-4", "W7-5", "W7-6", "W7-7", "W8-1", "W8-1b", "W8-2", "W8-2b", "W8-3", "W8-3b", "W8-4", "W9-1", "W9-2", "W9-2b", "W9-2c", "W9-2d", "W9-3", "W9-3b", "W9-4", "W9-5"];
 
 /** 묶음 이름의 차례(늦지 않게 켰나를 볼 때) — "W4-2" → 4.2 · 둘로 나눈 묶음의 뒤쪽은 b(W8-①-나 = "W8-1b" → 8.15) */
 export function wOrder(bundle: string): number {

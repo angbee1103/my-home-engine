@@ -120,7 +120,27 @@ afterAll(async () => {
   await sql.end();
 });
 
+/** 읽기 문 하나를 못 보는 사람 모두로 — 표식 낱말(목록 · 플래그 · 까닭)이 답에 없어요 */
+const readOnly = (id: string, door: string, ...args: unknown[]) => async () => {
+  await flag("fl-gt", "CANARY-GT 문", "world");
+  await list("it-gt", "item", "CANARY-GT 자루", { cat: "없는 분류" });
+  await must({ puts: [put("flag", "", "fl-gt", false, true)], why: "CANARY-WHY 까닭" });
+  const was = await shot();
+  expect((await call("member1", door, W.guest, ...args)).ok, "GM").toBe(true);
+  for (const who of peopleOf(id)) {
+    const r = await call(who, door, W.guest, ...args);
+    expect(r.ok, `${who} ${door}`).toBe(false);
+    for (const x of line(id).leak!) expect(JSON.stringify(r), who).not.toContain(x);
+  }
+  expect(await shot()).toBe(was);
+};
 const PROBES: Record<string, () => Promise<void>> = {
+  "Y208-char": readOnly("Y208-char", "w_tool_char", P.one),
+  "Y208-lines": readOnly("Y208-lines", "w_tool_lines"),
+  "Y208-world": readOnly("Y208-world", "w_tool_world"),
+  "Y208-log": readOnly("Y208-log", "w_tool_log", {}),
+  "Y208-recent": readOnly("Y208-recent", "w_tool_recent"),
+  "Y208-check": readOnly("Y208-check", "w_tool_check"),
   Y208: async () => {
     await flag("fl-gt", "CANARY-GT 문", "world");
     await must({ puts: [put("bar", P.one, "hp", 50, 60)], why: "CANARY-WHY 계산 오류" });
