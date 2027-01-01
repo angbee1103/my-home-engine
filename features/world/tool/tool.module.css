@@ -1,0 +1,257 @@
+/* GM 도구(시안 11-7) — 화면의 틀 · 구역 줄은 gm/gm.module.css, 칸 사이의 간격은 set/set.module.css. 여기는 고치는 한 줄 · 기록 줄 · 확인 창 */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 14px;
+}
+
+.row[data-on] {
+  background-color: color-mix(in srgb, var(--c-ac) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--c-ac);
+}
+
+.wrap {
+  flex-wrap: wrap;
+  padding: 8px 6px;
+}
+
+.wrap > span {
+  flex: 1 1 140px;
+}
+
+.row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row small,
+.logs small {
+  display: block;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.fixed {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 켜고 끄기 — 줄 전체를 눌러요 */
+.sw.sw {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sw > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sw > i {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border: 1.5px solid var(--c-tx-soft);
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.sw > i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: var(--c-tx-soft);
+}
+
+.sw[aria-checked="true"] > i {
+  border-color: var(--c-ac);
+  background-color: var(--c-ac);
+}
+
+.sw[aria-checked="true"] > i::after {
+  left: 19px;
+  background-color: var(--w-on);
+}
+
+.sw:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chips > span {
+  padding: 3px 9px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 999px;
+  color: var(--c-tx-soft);
+  font-size: 12px;
+}
+
+.chips > span[data-bad] {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: var(--border) solid var(--c-warn);
+  border-radius: var(--w-rd, 0);
+  font-size: 13px;
+}
+
+.alert > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.fight {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: var(--border) solid var(--c-line-soft);
+  border-radius: var(--w-rd, 0);
+}
+
+.fightHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fightHead > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.fightHead b,
+.fightHead small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* 기록 · 점검 · 확인 창의 줄 */
+.logs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.logs > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.logs > li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.logs p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.logs [data-warn] {
+  color: var(--c-warn);
+}
+
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.find > input {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+}
+
+.who > b {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who > span {
+  flex: none;
+  max-width: 60%;
+}
+
+.who[data-off] {
+  color: var(--c-tx-soft);
+}
+
+.why {
+  margin: 12px 0;
+}
+
+@media (max-width: 640px) {
+  .logs > li {
+    flex-wrap: wrap;
+  }
+
+  .logs > li > div {
+    flex-basis: 100%;
+  }
+}
+
+.uses {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.secs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

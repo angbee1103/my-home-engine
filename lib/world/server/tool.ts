@@ -1,6 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/server/db";
 import { ACT_SYS } from "../engine/acts";
+import { dayKey } from "../engine/dayKey";
 import { ACTS } from "../engine/effects";
 import { favorOn } from "../engine/mpc";
 import type { BattleWait } from "../engine/battle";
@@ -88,6 +89,9 @@ export async function toolBase(tx: Tx, world: string, now: Date): Promise<ToolBa
 
 /* ── 지금 값 ── */
 
+/** 지금 세는 횟수의 열쇠인가 — "하루 N번"은 오늘(실제 하루 · 세계 일차)의 것만. 지난날의 줄은 돌려줄 것이 없어요 */
+const live = (v: Record<string, ToolVal>, h: number, now: number, day: number): Record<string, ToolVal> =>
+  Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith("cnt|") || (!/:dd?:/.test(k) || k.endsWith(`:d:${dayKey(now, h)}`) || k.endsWith(`:dd:${day}`))));
 /** 켜진 플래그 · 쓴 진입 횟수 — 캐릭터들의 것(chars) · 방과 세계의 것(rooms) */
 export async function marksNow(tx: Tx, world: string, at: { chars?: readonly string[]; rooms?: readonly string[] }): Promise<Record<string, ToolVal>> {
   const chars = [...(at.chars ?? [])];
@@ -106,7 +110,7 @@ export async function marksNow(tx: Tx, world: string, at: { chars?: readonly str
 export async function toolChar(tx: Tx, world: string, id: string, now: Date): Promise<ToolChar | null> {
   const c = (await charRows(tx, world)).find((x) => x.id === id);
   if (!c) return null;
-  const [l, marks, at, fights] = await Promise.all([loadSheets(tx, world, [id], now), marksNow(tx, world, { chars: [id] }), roomsNow(tx, [id]), fightRows(tx, world)]);
+  const [l, marks, at, fights, [ws]] = await Promise.all([loadSheets(tx, world, [id], now), marksNow(tx, world, { chars: [id] }), roomsNow(tx, [id]), fightRows(tx, world), tx`select day from app.w_world_state where world_id = ${world}` as unknown as Promise<Raw[]>]);
   const s = l.now.get(id);
   if (!s) return null;
   const { kit } = l.w;
@@ -114,7 +118,7 @@ export async function toolChar(tx: Tx, world: string, id: string, now: Date): Pr
   const grade = (g: number | null) => (g === null ? "" : (kit.craft?.craftN[g] ?? ""));
   const nameOf = (i: string) => kit.item(i)?.n ?? kit.live?.pet(i)?.n ?? "";
   return {
-    id, n: c.n, by: c.by, dead: c.dead, vals: { ...valsOf(s, kit), ...marks }, room: at.get(id) ?? null,
+    id, n: c.n, by: c.by, dead: c.dead, vals: { ...valsOf(s, kit), ...live(marks, kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)) }, room: at.get(id) ?? null,
     fight: f ? { id: f.room, n: f.n, block: f.w.block, paused: f.w.left !== null } : null,
     bag: [...s.bag].sort((a, b) => Number(b.slot !== null) - Number(a.slot !== null) || a.ord - b.ord).map((b) => ({
       id: b.id, n: nameOf(b.item), c: b.n, sub: [kit.catName?.(kit.item(b.item)?.cat ?? "") ?? "", grade(b.grade), b.slot !== null ? TL.worn : ""].filter(Boolean).join(" · "),
@@ -148,7 +152,7 @@ export async function toolWorld(tx: Tx, world: string, now: Date): Promise<ToolW
   return {
     day: Number(ws?.day ?? 1),
     rooms: rooms.map((r) => ({ id: r.id, n: r.n, place: r.place, tz: tzFit(w.dayRules, r.tz), people: r.chars.length })),
-    vals,
+    vals: live(vals, w.kit.dayH ?? 5, now.getTime(), Number(ws?.day ?? 1)),
     fights: fights.map(({ room, n, w: f }): ToolFight => ({
       room, n, block: f.block, round: f.round, paused: f.left !== null, spar: !!f.spar, left: f.left, ends: f.ends === null ? null : new Date(f.ends).toISOString(), max,
       foes: f.foes.map((x) => ({ id: x.id, n: x.n, hp: x.hp, max: x.d.hp, ch: !!x.ch })),

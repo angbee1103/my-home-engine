@@ -1,5 +1,5 @@
 "use client";
-/** 소개 칸의 GM 탭(시안 10-5 tGm) — 진행 상태 · 캐릭터 승인 · 초대하기 · 세계 설정으로 가기. 편집기 · GM 도구 · 파일은 그 묶음이 더해요 */
+/** 소개 칸의 GM 탭(시안 10-5 tGm) — 진행 상태 · 캐릭터 승인 · 초대하기 · 세계 설정으로 가기. 파일은 그 묶음이 더해요 */
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/common/Button";
 import type { Viewer } from "@/lib/auth/types";
@@ -16,6 +16,7 @@ import { LT } from "@/lib/world/textList";
 import { BE } from "@/lib/world/textBlocks";
 import { PE } from "@/lib/world/textPlaceEdit";
 import { CT } from "@/lib/world/textChar";
+import { TL } from "@/lib/world/textTool";
 import { Face } from "./char/parts";
 import { useDecide } from "./char/useDecide";
 import char from "./char/char.module.css";
@@ -43,6 +44,7 @@ export function GmTab({ d, viewer, view, boardId, onMoved }: { d: WorldDetail; v
         <ButtonLink href={ROUTES.worldLists(boardId, d.id)}>{LT.open}</ButtonLink>
         <ButtonLink href={ROUTES.worldPlaces(boardId, d.id)}>{PE.open}</ButtonLink>
         <ButtonLink href={ROUTES.worldBlocks(boardId, d.id)}>{BE.open}</ButtonLink>
+        <ButtonLink href={ROUTES.worldTool(boardId, d.id)}>{TL.open}</ButtonLink>
       </div>
       {invite.result === "blocked" ? <p className={styles.small}>{whyText(invite.reason, "")}</p> : null}
       <InviteDialog worldId={d.id} name={d.name} open={inviting && invite.result === "ok"} onClose={() => setInviting(false)} />

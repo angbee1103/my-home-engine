@@ -17,6 +17,7 @@ import { WT } from "@/lib/world/text";
 import { PT } from "@/lib/world/textPlay";
 import { TT as TimeT } from "@/lib/world/textTime";
 import { HT } from "@/lib/world/textHunt";
+import { TL } from "@/lib/world/textTool";
 import { FT } from "@/lib/world/textBattle";
 import { BDT } from "@/lib/world/textBody";
 import { SPT } from "@/lib/world/textSpar";
@@ -59,11 +60,13 @@ type Props = {
   onSpar?: ((v: Voice) => void) | null;
   /** (GM 모드) 추적자 창(W8-②-가) — 전투를 켠 세계의 GM 모드에서만 */
   onTrack?: (() => void) | null;
+  /** (GM 모드) GM 도구로(W9-⑤) — 진행 중인 세계에서만 */
+  onTool?: (() => void) | null;
   /** 지금 말하는 이가 바뀌면(진입 버튼은 말하는 이로 눌러요 — W4-① 고침 2026-12-18) */
   onWho?: (key: string) => void;
 };
 
-export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onMut = null, onSpar = null, onGm, onFill = null, onTrack = null, onWho }: Props) {
+export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, onGive, onRadio = null, onHeal = null, onMut = null, onSpar = null, onGm, onFill = null, onTrack = null, onTool = null, onWho }: Props) {
   const toast = useToast();
   const narrow = useNarrow();
   const [d, setD] = useState(() => readDraft(room));
@@ -141,6 +144,12 @@ export function Composer({ room, speakers, onTyping, onSend, onRoll, onPhoto, on
             <button type="button" onClick={() => (setPop(""), onTrack())} data-testid="track-open">
               <b>{HT.stop.menu}</b>
               <small>{HT.stop.sub}</small>
+            </button>
+          ) : null}
+          {onTool ? (
+            <button type="button" onClick={() => (setPop(""), onTool())} data-testid="tool-open">
+              <b>{TL.title}</b>
+              <small>{TL.menuSub}</small>
             </button>
           ) : null}
           <button type="button" autoFocus={!onGm} onClick={() => (setPop(""), onPhoto(me))} data-testid="photo-open">

@@ -33,6 +33,8 @@ import type { DiceAsk } from "@/lib/world/dice";
 import type { FaceNews, MsgLine, PlayRoom, PlayView, SpeakAs } from "@/lib/world/types";
 import world from "../world.module.css";
 import { useToast } from "@/components/common/toast/ToastProvider";
+import { useRouter } from "next/navigation";
+import { ROUTES } from "@/lib/routes";
 import { ActFill } from "./ActFill";
 import { Composer, type Voice } from "./Composer";
 import { TrackBox } from "./TrackBox";
@@ -118,6 +120,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const [fac, setFac] = useState<BaseCard | null>(null);
   const toast = useToast();
+  const router = useRouter();
 
   // 말할 이 — 이 방에 든 살아 있는 내 캐릭터 · GM이면 시스템 계정도(모두에게 한 줄 쓸 때 — 시안의 "관측자")
   const voices: Voice[] = [
@@ -477,6 +480,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
           onRadio={v.panes.comm ? setRadio : null}
           onGm={gmSay && gmOn ? () => setGm(true) : null}
           onFill={gmOn && v.world.status !== "done" ? () => setFill(true) : null}
+          onTool={gmOn && v.world.status === "live" ? () => router.push(ROUTES.worldTool(v.world.board, v.world.id, { s: "chr", r: room.id })) : null}
           onTrack={gmOn && v.world.status !== "done" ? () => setTrack(true) : null}
           onWho={setSpeaker}
         />

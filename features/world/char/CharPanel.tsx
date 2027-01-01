@@ -14,6 +14,7 @@ import { w_char_cancel, w_char_edit } from "@/lib/world/data";
 import { WT, whyText } from "@/lib/world/text";
 import { UT } from "@/lib/world/textBond";
 import { CHAR_STATE_NAME, CT } from "@/lib/world/textChar";
+import { TL } from "@/lib/world/textTool";
 import type { CharView } from "@/lib/world/types";
 import { introHref } from "../ToList";
 import { useAct } from "../useAct";
@@ -122,6 +123,11 @@ export function CharPanel({ c, pop, onDirty }: { c: CharView; pop?: boolean; onD
                 </Button>
               </>
             ) : null}
+          </div>
+        ) : null}
+        {c.gm && c.state === "ok" && c.world.status === "live" ? (
+          <div className={world.btns}>
+            <ButtonLink href={ROUTES.worldTool(c.world.board, c.world.id, { s: "chr", c: c.id })}>{TL.openChar}</ButtonLink>
           </div>
         ) : null}
         {gone ? null : (

@@ -48,6 +48,11 @@ export const ROUTES = {
   worldPlaces: (boardId: string, worldId: string) => `/b/${seg(boardId)}/${seg(worldId)}/places`,
   /** 세계의 블록 편집기(GM 쪽) — entry = 그 진입을 연 채로 */
   worldBlocks: (boardId: string, worldId: string, entry?: string) => `/b/${seg(boardId)}/${seg(worldId)}/blocks${entry ? `?it=${seg(entry)}` : ""}`,
+  /** 세계의 GM 도구(W9-⑤) — GM · 공동 GM만 · s = 칸 · c = 캐릭터 · r = 대화방 */
+  worldTool: (boardId: string, worldId: string, o: { s?: string; c?: string; r?: string } = {}) => {
+    const q = Object.entries(o).flatMap(([k, v]) => (v ? [`${k}=${seg(v)}`] : [])).join("&");
+    return `/b/${seg(boardId)}/${seg(worldId)}/tool${q ? `?${q}` : ""}`;
+  },
   /** 세계 하나의 소개를 연 세계 목록(세계형) */
   world: (boardId: string, worldId: string) => `/b/${seg(boardId)}?w=${seg(worldId)}`,
   /** 세계 초대 링크를 연 화면 — 링크 값은 # 뒤에(서버 · 방문 기록에 안 남게) · [내 세계](나와 이어진 세계 모음) */
@@ -88,5 +93,5 @@ export function toHomeTab(v: string | null | undefined): HomeTab {
 
 /** 글쓰기 · 고치기 · 세계의 플레이 화면 · GM 화면(목록 관리 · 장소 · 블록)인가 — 폰에서는 머리줄 · 아래 탭 없이 그 화면만 그려요(시안 2-6 · 10-10 · AppShell) */
 export function isWritePath(pathname: string | null | undefined): boolean {
-  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/play|[^/]+\/lists|[^/]+\/places|[^/]+\/blocks|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
+  return /^\/b\/[^/]+\/(write|[^/]+\/edit|[^/]+\/play|[^/]+\/lists|[^/]+\/places|[^/]+\/blocks|[^/]+\/tool|[^/]+\/log\/(import|book))\/?$/.test(pathname ?? "");
 }
