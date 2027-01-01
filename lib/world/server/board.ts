@@ -500,7 +500,7 @@ async function markVisit(tx: Tx, world: string, room: string, place: string, now
  * 플래그 값 적기 — 열쇠: 세계 = 플래그 / 방 = 플래그@r(흐름이 지금 있는 방) · 플래그@r:방(흐름이 [이동]으로 떠나기 전 방 — W5-①) / 캐릭터 = 플래그@캐릭터.
  * 켜짐 = 줄 넣기(있으면 그대로) · 꺼짐 = 줄 지우기
  */
-async function saveFlags(tx: Tx, world: string, room: string, out: ReadonlyMap<string, boolean>, now: Date): Promise<void> {
+export async function saveFlags(tx: Tx, world: string, room: string, out: ReadonlyMap<string, boolean>, now: Date): Promise<void> {
   for (const [k, on] of [...out].sort(([a], [c]) => (a < c ? -1 : 1))) {
     const [flag, at] = k.split("@") as [string, string | undefined];
     const roomId = at === "r" ? room : at?.startsWith("r:") ? at.slice(2) : null;

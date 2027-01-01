@@ -1,11 +1,11 @@
 import "server-only";
 import { NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
-import { newId } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
 import { huntCands, huntOn, trackerOf } from "../../engine/hunt";
 import type { TrackView } from "../../types";
 import { loadBoard } from "../board";
 import { done, isFail, lockWorld, onceDoor, refuse } from "../common";
+import { gmLog } from "../gmLog";
 import { peekRoom } from "../rooms";
 
 /**
@@ -55,7 +55,7 @@ export const w_track_stop = defineDoor<{ world: unknown; off: boolean; key: unkn
         insert into app.w_world_state (world_id, hunt_off, updated_at) values (${w.id}, ${input.off}, ${now}::timestamptz)
         on conflict (world_id) do update set hunt_off = excluded.hunt_off, updated_at = excluded.updated_at where app.w_world_state.hunt_off <> excluded.hunt_off
         returning world_id`;
-      if (got.length) await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${w.id}, ${now}::timestamptz, ${v.id}, 'hunt_stop', ${tx.json({ off: input.off } as never)})`;
+      if (got.length) await gmLog(tx, w.id, v.id, now, "hunt_stop", { off: input.off });
       return done({ off: input.off });
     }),
 });

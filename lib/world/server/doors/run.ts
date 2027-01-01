@@ -9,6 +9,7 @@ import { myVotes, stopTimer, tidyTimer, timerFace } from "../../engine/flow";
 import { FLOW, ROOM_LIMITS } from "../../limits";
 import type { EntryView, RunDone } from "../../types";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
+import { gmLog } from "../gmLog";
 import { readWant } from "../../spars";
 import { readBattleAct, type BattleSkill, type BattleView } from "../../battleCard";
 import { UT } from "../../textBond";
@@ -41,7 +42,7 @@ async function withSkillText(ctx: DoorCtx, x: Loaded2, bt: BattleView | null): P
 
 const WHY: Record<Exclude<RunWhy, "entry_gone">, Parameters<typeof stop>[0]> = {
   locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
-  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
+  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", running: "battle_on", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
   spar_off: "spar_off", spar_real: "spar_real", spar_dare: "spar_dare", spar_mut: "spar_mut", spar_day: "spar_day", spar_who: "spar_who", spar_gone: "spar_gone",
   item_nogive: "item_nogive", item_held: "item_held", item_quest: "item_quest", no_money: "no_money", no_room: "no_room", to_full: "to_full",
 };
@@ -86,6 +87,15 @@ export async function withBoard(ctx: DoorCtx, room: unknown, entry: string | nul
   tidyTimer(x.b, kit);
   const bad = await saveBoard(ctx, x);
   return bad ?? done(out);
+}
+
+/** GM이 흐름에 손댄 일이 정말 됐을 때만 기록에 한 줄(W9-⑤ — 밀린 것만 하고 끝난 요청 · 막힌 요청은 안 적어요) */
+export async function logged(ctx: DoorCtx, what: "run_end" | "timer" | "battle", data: () => Raw, went: ReturnType<typeof withBoard>, room: unknown): ReturnType<typeof withBoard> {
+  const r = await went;
+  if (!r.ok || r.data.settled) return r;
+  const [x] = (await ctx.tx`select world_id, name from app.w_rooms where id = ${room as string}`) as unknown as Raw[];
+  if (x) await gmLog(ctx.tx, x.world_id as string, ctx.viewer.id, ctx.now, what, { room: x.name, ...data() });
+  return r;
 }
 
 /** 이 방의 진입 버튼 줄 — 내 캐릭터마다(그 방에 든 살아 있는 것) · GM 쪽에는 GM 겉과 "진행 중" */
@@ -197,11 +207,15 @@ export const w_answer = defineDoor<{ room: unknown; block: string; act: Act; cha
     return act && isIdLike(args[1]) && (char === null || isIdLike(char)) ? { ok: true, value: { room: args[0], block: args[1] as string, act, char: char as string | null, key: args[4] } } : { ok: false, fail: invalid("act") };
   },
   run: (ctx, input) =>
-    onceDoor<RunDone>(ctx, "w_answer", input.key, () =>
-      withBoard(ctx, input.room, null, (r) => whoOf(ctx, r, input.char, "run.answer"), (x, who) => {
+    onceDoor<RunDone>(ctx, "w_answer", input.key, () => {
+      const went = withBoard(ctx, input.room, null, (r) => whoOf(ctx, r, input.char, "run.answer"), (x, who) => {
         const got = answer(x.b, x.l.w.kit, input.block, who?.as === "char" ? who.id : null, who?.as === "gm", input.act);
         return got.ok ? { settled: false, run: x.b.run?.id ?? null } : failOf(got.why);
-      }),
+      });
+      // GM의 전투 멈추기 · 다시 시작은 손댄 기록에(W9-⑤ — 전에는 빠져 있었어요)
+      const act = input.act;
+      return act.t === "pause" ? logged(ctx, "battle", () => ({ on: act.on }), went, input.room) : went;
+    },
     { keep: false }),
 });
 
@@ -229,18 +243,21 @@ export const w_run_end = defineDoor<{ room: unknown; key: unknown }, RunDone>({
   open: "signed_in",
   input: (args) => ({ ok: true, value: { room: args[0], key: args[1] } }),
   run: (ctx, input) =>
-    onceDoor<RunDone>(ctx, "w_run_end", input.key, () =>
-      withBoard(
+    onceDoor<RunDone>(ctx, "w_run_end", input.key, () => {
+      let was = "";
+      return logged(ctx, "run_end", () => ({ run: was }), withBoard(
         ctx, input.room, null,
         (r) => {
           const a = worldCan(ctx.viewer, "run.force_end", r.w.t);
           return a.result === "ok" ? null : a.result === "hidden" ? NOT_FOUND : refuse(a);
         },
         (x) => {
+          was = x.b.run?.name ?? "";
           const got = voidRun(x.b, x.l.w.kit, { gm: true });
           return got.ok ? { settled: false, run: null } : failOf(got.why);
         },
-      ),
+      ), input.room);
+    },
     { keep: false }),
 });
 
@@ -251,17 +268,20 @@ export const w_timer_stop = defineDoor<{ room: unknown; key: unknown }, RunDone>
   open: "signed_in",
   input: (args) => ({ ok: true, value: { room: args[0], key: args[1] } }),
   run: (ctx, input) =>
-    onceDoor<RunDone>(ctx, "w_timer_stop", input.key, () =>
-      withBoard(
+    onceDoor<RunDone>(ctx, "w_timer_stop", input.key, () => {
+      let was = "";
+      return logged(ctx, "timer", () => ({ label: was }), withBoard(
         ctx, input.room, null,
         (r) => {
           const a = worldCan(ctx.viewer, "run.force_end", r.w.t);
           return a.result === "ok" ? null : a.result === "hidden" ? NOT_FOUND : refuse(a);
         },
         (x) => {
+          was = x.b.timer?.label ?? "";
           const got = stopTimer(x.b, x.l.w.kit);
           return got.ok ? { settled: false, run: x.b.run?.id ?? null } : failOf(got.why);
         },
-      ),
+      ), input.room);
+    },
     { keep: false }),
 });

@@ -443,5 +443,10 @@ export const SPAR = { max: { min: 0, max: 10 }, max0: 3, coin: 5, memo: 80, hp: 
 export const HEAL = { dice: { min: 1, max: 5 }, list: ["1D4", "1D6", "1D8", "1D10", "2D6", "2D10", "3D10"] } as const;
 /** 플레이 화면의 배경(W9-① · 시안 World-Play 막대) — dim = 배경 그림을 바탕색으로 덮는 정도(%) · tr = 칸 투명도(%) · d = 처음 값 */
 export const SKIN = { dim: { min: 0, max: 80, step: 5, d: 35 }, tr: { min: 0, max: 40, step: 5, d: 0 } } as const;
+/**
+ * GM 도구(W9-⑤ · 시안 11-7) — puts = 한 번에 적용하는 칸 · many = 한꺼번에 주기의 줄 · chars = 그 한 줄이 받는 사람 · why = 까닭의 글자 수 · give = 한 번에 주는 개수 ·
+ * line = 주인에게 보이는 줄의 글자 수 · per · perPhone = 기록 · 가방의 한 쪽 · q = 찾기 · check = 점검이 종류마다 보여 주는 줄 · round = 고칠 수 있는 라운드의 끝
+ */
+export const TOOL = { puts: 80, many: 12, chars: 128, why: 60, give: { min: 1, max: 99 }, coin: 1_000_000, line: 300, per: 12, perPhone: 8, q: 30, check: 60, round: 999 } as const;
 /** 최근 고친 것 — 세계마다 남기는 줄 수(D1 4-7) */
 export const RECENT_EDITS = 50;

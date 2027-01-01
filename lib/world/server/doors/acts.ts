@@ -1,6 +1,6 @@
 import "server-only";
 import { NOT_FOUND, defineDoor, invalid } from "@/lib/server/door";
-import { isIdLike, newId } from "@/lib/server/ids";
+import { isIdLike } from "@/lib/server/ids";
 import { gmSide, worldCan } from "../../can";
 import { ACT_SYS, actsView, giveAct, isAct, type ActKind } from "../../engine/acts";
 import { ACTS } from "../../engine/effects";
@@ -9,6 +9,7 @@ import { TIME } from "../../limits";
 import { TT } from "../../textTime";
 import type { ActFillPick, ActFillView } from "../../types";
 import { done, isFail, lockWorld, onceDoor, refuse, type Raw } from "../common";
+import { gmLog } from "../gmLog";
 import { faceOf } from "../../bag";
 import { sendFaces } from "../live";
 import { sysLine } from "../lines";
@@ -90,7 +91,7 @@ export const w_act_fill = defineDoor<{ world: unknown; pick: ActFillPick | null;
         for (const [room, chars] of byRoom)
           await sysLine(tx, room, now, pick.chars === "all" ? TT.fillLine : TT.fillLineSome(chars.map((c) => (alive.find((r) => r.id === c)?.name as string) ?? "")));
       }
-      await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${w.id}, ${now}::timestamptz, ${v.id}, 'act_fill', ${tx.json({ n: filled.length, all: pick.chars === "all", add: pick.add } as never)})`;
+      await gmLog(tx, w.id, v.id, now, "act_fill", { n: filled.length, all: pick.chars === "all", add: pick.add });
       return done({ n: filled.length });
     }),
 });

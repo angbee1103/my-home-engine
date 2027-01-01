@@ -8,6 +8,7 @@ import { ROOM_LIMITS } from "../../limits";
 import { lineText } from "../../text-clean";
 import { PT } from "../../textPlay";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw } from "../common";
+import { gmLog } from "../gmLog";
 import { arriveBy, ringDue } from "../letters";
 import { cut, sendRoomNews } from "../live";
 import { sysLine } from "../lines";
@@ -187,7 +188,7 @@ export const w_room_chars = defineDoor<{ room: unknown; add: string[]; remove: s
         await putChars(tx, r.id, add, now);
         await sysLine(tx, r.id, now, PT.line.in(namesOf(add.map((c) => c.name))));
         if (came.far.length && gmSide(r.w.t.seat))
-          await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${r.w.id}, ${now}::timestamptz, ${v.id}, 'room_add', ${tx.json({ room: r.id, chars: came.far } as never)})`;
+          await gmLog(tx, r.w.id, v.id, now, "room_add", { room: r.id, chars: came.far });
         if (came.text) await addLine(tx, r.id, now, { kind: "acct", by: "acct", name: (r.w.row.sys_name as string) || "", text: came.text, card: { v: 1, rich: [{ t: came.text }] } });
         if (came.ok && came.fx) await sysLine(tx, r.id, now, came.fx);
         if (r.place) await tx`update app.w_char_state set at_room = ${r.id} where character_id = any(${add.map((c) => c.id)})`;

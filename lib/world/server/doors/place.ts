@@ -12,9 +12,9 @@ import { TT, placeFxFace } from "../../textTime";
 import { mapMove, moveWhy, type MoveFail } from "../../engine/run";
 import type { MapFace, PlaceFace, PlacesView } from "../../types";
 import { done, isFail, onceDoor, peekWorld, stop, type Raw } from "../common";
+import { gmLog } from "../gmLog";
 import { loadBoard, lockRun, saveBoard } from "../board";
 import { lookFrom, nearCheck, placeSet, seenRooms, seerFor, type PlaceSet } from "../places";
-import { newId } from "@/lib/server/ids";
 import { peekRoom, type RoomLock } from "../rooms";
 import { whereIs } from "../where";
 import { settle } from "../../engine/run";
@@ -255,7 +255,7 @@ export const w_move = defineDoor<{ room: unknown; place: string; from: string | 
       const bad = await saveBoard(ctx, x);
       if (bad) return bad;
       // GM 비상구는 손댄 기록에(누가 · 어느 방을 · 어디서 어디로)
-      if (gm) await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${r.w.id}, ${ctx.now}::timestamptz, ${v.id}, 'room_move', ${tx.json({ room: r.id, from: input.from, to: input.place } as never)})`;
+      if (gm) await gmLog(tx, r.w.id, v.id, ctx.now, "room_move", { room: r.id, from: input.from, to: input.place });
       return done({ done: true as const });
     }),
 });

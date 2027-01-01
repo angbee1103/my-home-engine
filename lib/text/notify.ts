@@ -59,6 +59,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_battle: "전투",
   w_tracker: "추적자",
   w_pair: "페어",
+  w_gm: "GM 도구",
 };
 
 const WHAT: Record<CoBackupWhat, string> = {
@@ -117,6 +118,8 @@ export function noteText(n: NotifyItem, today: string): string {
       return `세계 "${t}" — 추적자 등장`;
     case "w_pair":
       return `세계 "${t}" — ${n.what === "made" ? "페어 맺음" : n.what === "ended" ? "페어 해제" : "페어 신청 도착"}`;
+    case "w_gm":
+      return `세계 "${t}" — GM이 내 캐릭터의 값 수정`;
     case "w_hand":
       return n.count > 1 ? `세계 "${t}" — 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 편지 또는 무전 도착`;
     case "w_done":
@@ -246,6 +249,8 @@ export const PUSH_TEXT = {
         return "추적자 등장";
       case "w_pair":
         return "페어 소식 도착";
+      case "w_gm":
+        return "GM이 내 캐릭터의 값 수정";
       case "w_hand":
         return count > 1 ? `편지 · 무전 ${count}개 도착` : "편지 또는 무전 도착";
       case "w_done":

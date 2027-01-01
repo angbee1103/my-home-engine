@@ -264,6 +264,21 @@ function pauseBattle(b: Board, kit: Kit, run: Run, on: boolean): RunRes {
   fix(b, kit, run, w, on ? "pause" : "wait");
   return { ok: true };
 }
+/** 적 체력 · 라운드 · 남은 시간 고치기(W9-⑤ · D11 11장 · Y14) — **멈춘 전투에서만.** 적 자리에 선 캐릭터의 체력은 캐릭터 칸에서 · 대련은 멈추기만 돼요 */
+export type BattleFix = { foes?: Readonly<Record<string, number>>; round?: number; /** 밀리초 */ left?: number };
+export function fixBattle(b: Board, kit: Kit, x: BattleFix): RunRes {
+  const run = b.run;
+  const w = run?.wait;
+  if (!run || w?.t !== "battle" || w.spar) return { ok: false, why: "no_run" };
+  if (w.left === null) return { ok: false, why: "running" };
+  const rows = Object.entries(x.foes ?? {}).map(([id, hp]) => ({ f: w.foes.find((f) => f.id === id), hp }));
+  if (rows.some(({ f, hp }) => !f || f.ch || f.hp <= 0 || hp < 1 || hp > f.d.hp)) return { ok: false, why: "bad_pick" };
+  for (const { f, hp } of rows) f!.hp = hp;
+  if (x.round !== undefined) w.round = x.round;
+  if (x.left !== undefined) w.left = Math.min(x.left, set(kit).turn * 60_000);
+  fix(b, kit, run, w, "pause");
+  return { ok: true };
+}
 /** 볼 때 계산 — 빠진 사람 · 시간 끝 · 다 낸 셈이 됨. 바뀐 것이 있으면 true */
 export function settleBattle(b: Board, kit: Kit, run: Run): boolean {
   const w = run.wait as BattleWait;

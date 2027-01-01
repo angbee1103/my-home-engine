@@ -136,6 +136,7 @@ export type WorldReason =
   | "pair_busy" /** 둘 가운데 하나가 전투 중 */
   | "in_battle" /** 전투 중 — 물건 쓰기 · 장착 · 회복 · 스킬은 행동 줄에서만(Y155) */
   | "battle_paused" /** GM이 전투를 멈춤 */
+  | "battle_on" /** 도는 전투 — 멈춰야 고칠 수 있어요(Y14 · W9-⑤) */
   | "item_no" /** 전투에서 못 쓰는 물건 */
   | "revive_off" | "revive_busy" /** 부활을 끈 세계 · 그 방이 전투 중(Y160 — W8-①-나) */
   | "spar_off" | "spar_real" | "spar_dare" | "spar_mut" | "spar_day" | "spar_who" | "spar_gone" /** 대련(Y181 · Y185 — W8-③-나): 끈 세계 · 실제 상태를 막음 · 걸기를 막음 · 변이한 캐릭터 · 하루 횟수를 다 씀 · 대련할 수 없는 상대 · 신청한 사람이 지금 못 함 */
@@ -288,6 +289,8 @@ type WorldTargets = {
   "act.fill": WorldTarget;
   /** GM 쪽의 〈추적자 잠깐 멈추기〉와 그 창(W8-②-가 · D11 10장 · Y168 — 손댄 기록) */
   "hunt.stop": WorldTarget;
+  /** GM 도구로 캐릭터 · 세계를 고치기(W9-⑤ · Y208 · Y209 — 손댄 기록). 준비 중 = 막힘 + 까닭 */
+  "gm.tool": WorldTarget;
   /** 지도 이동(W5-① · 시안 10-13 "이동은 그 방을 만든 사람과 GM만") — made = 내가 만든 방 · by_gm = GM이 만든 방(GM 쪽만) */
   "room.move": WorldTarget & { made: boolean; by_gm: boolean; done: boolean };
 };
@@ -418,6 +421,8 @@ export function worldCan<A extends WorldAction>(v: Viewer, action: A, target: Wo
     case "act.fill":
     case "hunt.stop":
       return w.status === "prep" || !(gmSide(w.seat) && memberish(v)) ? HIDDEN : playing(w) ? OK : stop("world_done");
+    case "gm.tool":
+      return !(gmSide(w.seat) && memberish(v)) ? HIDDEN : w.status === "prep" ? stop("not_started") : playing(w) ? OK : stop("world_done");
     case "room.move": {
       const r = target as WorldTargets["room.move"];
       if (w.status === "prep" || !((gmSide(w.seat) && memberish(v)) || (player(v, w) && r.made && !r.by_gm))) return HIDDEN;

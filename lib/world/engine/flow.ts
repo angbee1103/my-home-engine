@@ -304,6 +304,18 @@ export function stopTimer(b: Board, kit: Kit): RunRes {
   sys1(b, kit, "room", `GM — 제한시간 "${t.label}" 중단.`);
   return { ok: true };
 }
+/** 남은 시간 고치기(W9-⑤ · GM 도구) — 지금부터 secs초 뒤에 끝나요 */
+export function setTimer(b: Board, kit: Kit, secs: number): RunRes {
+  const t = b.timer;
+  if (!t) return { ok: false, why: "no_run" };
+  const ends = kit.now + secs * 1000;
+  const face: TimerCard = { ...t.face, ends: new Date(ends).toISOString(), secs: Math.max(t.face.secs, secs) };
+  b.timer = { ...t, ends, face };
+  b.out.fixes.push({ room: b.room, id: t.card, card: face, text: t.label });
+  b.out.timerChanged = true;
+  sys1(b, kit, "room", `GM — 제한시간 "${t.label}" 남은 시간 변경.`);
+  return { ok: true };
+}
 /** 제한시간의 겉(그 방을 읽는 사람 — 머리줄 칩 · 막대) */
 export type TimerFace = { label: string; ends: string; show: boolean; lock: boolean };
 export const timerFace = (b: Board): TimerFace | null => (b.timer ? { label: b.timer.label, ends: new Date(b.timer.ends).toISOString(), show: b.timer.show, lock: b.timer.lock } : null);

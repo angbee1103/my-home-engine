@@ -10,6 +10,7 @@ import type { SparAskIn } from "./spars";
 import type { PairAct } from "./pairs";
 import type { ListBase } from "./lists/spec";
 import type { BlockBase, BlockSave, BlockSaved, EntryOpen, FlagUses } from "./blockEdit/form";
+import type { LogFlt, RecentRow, ToolBase, ToolChar, ToolCheck, ToolFix, ToolLine, ToolLogs, ToolSave, ToolSaved, ToolWorld } from "./tool/form";
 import type { PlaceBase, PlaceSave, PlaceSaved, PlaceUses } from "./placeEdit/form";
 import type { ListAsk, ListOpen, ListRows, ListSave, ListSaved, ListUses } from "./lists/types";
 import { remote } from "@/lib/data/server/remote";
@@ -75,6 +76,18 @@ export const w_block_base = remote<(world: string) => Promise<Result<BlockBase>>
 export const w_block_open = remote<(world: string, entry: string) => Promise<Result<EntryOpen | null>>>("w_block_open");
 export const w_flag_uses = remote<(world: string, flag: string) => Promise<Result<FlagUses>>>("w_flag_uses");
 export const w_block_save = write<[string, BlockSave], BlockSaved>("w_block_save");
+/* ── GM 도구(W9-⑤) ── */
+export const w_tool_base = remote<(world: string) => Promise<Result<ToolBase>>>("w_tool_base");
+export const w_tool_char = remote<(world: string, char: string) => Promise<Result<ToolChar>>>("w_tool_char");
+export const w_tool_lines = remote<(world: string) => Promise<Result<ToolLine[]>>>("w_tool_lines");
+export const w_tool_world = remote<(world: string) => Promise<Result<ToolWorld>>>("w_tool_world");
+export const w_tool_log = remote<(world: string, ask: { flt: LogFlt; q: string; page: number; per: number }) => Promise<Result<ToolLogs>>>("w_tool_log");
+export const w_tool_recent = remote<(world: string) => Promise<Result<RecentRow[]>>>("w_tool_recent");
+export const w_tool_check = remote<(world: string) => Promise<Result<ToolCheck>>>("w_tool_check");
+/** 바꿀 것을 한 번에 — 전부 되거나 전부 안 돼요 */
+export const w_tool_save = write<[string, ToolSave], ToolSaved>("w_tool_save");
+/** 바로 되는 것 — 멈춘 전투 · 도는 제한시간(방 번호) */
+export const w_tool_fix = write<[string, ToolFix], RunDone>("w_tool_fix");
 export const w_list_save = write<[string, ListSave], ListSaved>("w_list_save");
 /** 표 붙여넣기(W9-②-다) — 확인 · 넣기 · 방금 넣은 것 되돌리기 */
 export const w_paste_look = remote<(world: string, ask: PasteAsk) => Promise<Result<PasteLook>>>("w_paste_look");

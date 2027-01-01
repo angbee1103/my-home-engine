@@ -53,6 +53,25 @@ export function huntLater(ctx: RegroupCtx, room: string): void {
   );
 }
 
+/**
+ * GM 도구가 캐릭터 · 플래그를 고친 뒤(W9-⑤) — 그 방들에서 기다리던 것 · 도는 제한시간을 새 값으로 바로 다시 세요(저장된 뒤 새 거래로 · regroupLater와 같은 까닭).
+ * 아무것도 안 도는 방은 그대로(몸 상태의 줄은 적용한 문이 이미 냈어요)
+ */
+export function againLater(ctx: RegroupCtx, rooms: readonly string[]): void {
+  if (!rooms.length) return;
+  const ids = [...new Set(rooms)].sort();
+  ctx.afterCommit(async (db) => {
+    const rows = (await db`select room_id from app.w_runs where room_id = any(${ids}::text[]) union select room_id from app.w_timers where room_id = any(${ids}::text[]) order by room_id`) as unknown as Raw[];
+    for (const r of rows)
+      await one(ctx, db, r.room_id as string, (b, kit) => {
+        const was = b.timer;
+        const moved = regroup(b, kit);
+        tidyTimer(b, kit);
+        return moved || b.timer !== was;
+      });
+  });
+}
+
 async function one(from: DoorCtx, db: Db, room: string, work: (b: Board, kit: Kit) => boolean = regroup): Promise<void> {
   for (let n = 1; ; n++) {
     try {

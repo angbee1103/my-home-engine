@@ -10,6 +10,7 @@ import type { MakeDone } from "../../types";
 import { listedInBattle } from "../battle";
 import { loadBoard, lockRun, saveBoard } from "../board";
 import { done, isFail, onceDoor, refuse, stop, type Raw } from "../common";
+import { gmLog } from "../gmLog";
 
 /**
  * 부활 버튼(W8-①-나 · 기획서 10장 · 시안 World-Play 상태 칸 · D11 8-2 · D11-W8-1b 3장) — how "self" = 내 사망한 캐릭터 · "gm" = GM 쪽이 누구든.
@@ -47,6 +48,9 @@ export const w_revive = defineDoor<{ room: unknown; char: string; how: "gm" | "s
       wakeOne(x.b, input.char);
       const text = AT.revive.line(got.name, got.bars.hp);
       emit(x.b, kit, { room: x.b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text });
-      return (await saveBoard(ctx, x)) ?? done({ settled: false, res: { win: true, text } });
+      const bad = await saveBoard(ctx, x);
+      if (bad) return bad;
+      if (input.how === "gm") await gmLog(ctx.tx, r.w.id, v.id, ctx.now, "revive", { room: r.name, who: got.name });
+      return done({ settled: false, res: { win: true, text } });
     }),
 });

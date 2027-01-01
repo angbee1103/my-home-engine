@@ -195,7 +195,7 @@ function hungry(p: PetRow, def: PetDef, times: number): PetRow {
   return times > 0 ? { ...p, hp: Math.max(0, p.hp - def.hunger.amt * times) } : p;
 }
 /** 펫을 적어요 — 배고픔 알림(30% 아래로 내려가는 순간 한 번) · 죽음 · 다음에 알릴 때를 여기 한 곳에서 정해요 */
-function putPet(s: Sheet, p0: PetRow, def: PetDef): Sheet {
+export function putPet(s: Sheet, p0: PetRow, def: PetDef): Sheet {
   const p = { ...p0, hp: Math.min(def.hp, p0.hp) };
   if (p.hp <= 0) return { ...s, pet: { ...p, hp: 0, low: true, note: "dead", alertT: null, alertD: null } };
   if (!isLow(p.hp, def.hp)) [p.low, p.note] = [false, null];

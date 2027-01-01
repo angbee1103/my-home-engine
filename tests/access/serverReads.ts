@@ -53,6 +53,41 @@ export const SERVER_READS: { door: string; why: string; since: string }[] = [
     since: "W9-4",
   },
   {
+    door: "w_tool_base",
+    why: "GM 도구의 바탕(캐릭터 · 방 · 플래그 이름 · 규칙)은 안쪽 읽기 역할에 안 여는 표를 같이 봐요. 문이 그 세계의 GM · 공동 GM인지(worldCan world.config) 먼저 보고 아니면 거절해요(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_char",
+    why: "캐릭터 한 명의 상태 · 가방 · 플래그 · 횟수 표는 아무도 직접 못 읽어요(P19). GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_lines",
+    why: "한꺼번에 주기의 미리보기 — w_tool_char와 같은 표에서 겉만 · GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_world",
+    why: "일차 · 플래그 값 · 횟수 · 도는 전투와 제한시간(w_runs · w_timers)은 아무도 직접 못 읽어요. GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_log",
+    why: "손댄 기록은 GM 쪽에게 열려 있지만, 쓴 사람의 닉네임과 옛 줄의 장소 이름을 같이 찾아야 해요. GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_recent",
+    why: "최근 고친 것의 닉네임을 같이 찾아요. GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
+    door: "w_tool_check",
+    why: "점검은 목록 · 장소 · 진입 편집기의 바탕을 모두 봐요(장소 표는 안쪽 읽기 역할에도 안 엶 — Y66). GM · 공동 GM만(Y208)",
+    since: "W9-5",
+  },
+  {
     door: "w_entries",
     why: "횟수 기록(w_counters) · 도는 흐름(w_runs)은 안쪽 읽기 역할에도 안 열고, 진입 · 플래그 표는 GM 쪽에게만 열어요(P1 · P3). 진입 버튼 줄은 참여자에게도 '겉'(버튼 글 · 종류 · 남은 횟수 · 잠긴 문구)을 줘야 해서 서버 그대로 읽고, 주는 칸은 lib/world/engine/run.ts의 chipsFor · gmChipsFor · runFace 하나예요. 방을 읽을 수 있나는 peekRoom(D6a 9-2)이 먼저 봐요 — 정답지 P2 · P3이 서버 문으로 지켜요",
     since: "W4-1",

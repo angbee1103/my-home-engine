@@ -117,6 +117,7 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   pair_busy: "전투 중에는 페어 변경 불가",
   in_battle: "전투 중 — 입력창 위 행동 줄에서 사용",
   battle_paused: "전투 일시정지 중 — 재개 후 제출 가능",
+  battle_on: "진행 중인 전투 — 일시정지 후 수정 가능",
   item_no: "전투에서 사용 불가한 아이템",
   bond_off: "유대 · 스킬을 쓰지 않는 세계",
   gacha_off: "뽑기를 쓰지 않는 세계",

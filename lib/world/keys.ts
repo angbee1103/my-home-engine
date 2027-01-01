@@ -100,9 +100,11 @@ export type MediaKind = (typeof MEDIA_KINDS)[number];
 /** 주사위: 숫자 / 선택지 / 예 · 아니오 */
 export const DICE_KINDS = ["num", "pick", "yn"] as const;
 export type DiceKind = (typeof DICE_KINDS)[number];
-/** 손댄 기록의 "무슨 일"(W9-⑤가 더해요) */
-/** 손댄 기록의 종류(★) — msg_delete = 남의 줄 지우기 · room_add = 다른 장소의 캐릭터를 검사 없이 방에 넣음(W5-①) */
-export const GM_LOG = ["msg_delete", "room_add", "room_move", "room_delete", "room_restore"] as const;
+/**
+ * 손댄 기록의 종류(★) — msg_delete = 남의 줄 지우기 · room_add = 다른 장소의 캐릭터를 검사 없이 방에 넣음(W5-①) · act_fill = 행동 횟수 채우기 · hunt_stop = 추적자 멈추기 ·
+ * run_end = 진행 강제 종료 · timer = 제한시간 멈추기와 고치기 · battle = 전투 멈추기와 고치기 · revive = GM이 부활시킴 · tool = GM 도구로 고친 것 하나(W9-⑤)
+ */
+export const GM_LOG = ["msg_delete", "room_add", "room_move", "room_delete", "room_restore", "act_fill", "hunt_stop", "run_end", "timer", "battle", "revive", "tool"] as const;
 export type GmLogWhat = (typeof GM_LOG)[number];
 
 /* ── 상태 · 가방 · 장비 · 효과(W3-① · D6b 22장 C) ── 효과 종류 63의 표는 lib/world/engine/effects.ts */

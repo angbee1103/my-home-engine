@@ -1,15 +1,14 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { FORBIDDEN, defineDoor, invalid } from "@/lib/server/door";
-import { isIdLike, newId } from "@/lib/server/ids";
+import { isIdLike } from "@/lib/server/ids";
 import { worldCan } from "../../can";
 import { diceLine, readAsk, rollDice, type DiceAsk } from "../../dice";
-import type { GmLogWhat } from "../../keys";
 import { MSG_MAX } from "../../limits";
 import { bodyText } from "../../text-clean";
 import type { MsgSent } from "../../types";
-import type { Tx } from "@/lib/server/db";
 import { done, isFail, onceDoor, refuse, stop } from "../common";
+import { gmLog } from "../gmLog";
 import { lockLine } from "../lineLock";
 import { addLine, changeLine } from "../lines";
 import { dropMsgMedia } from "../msgPics";
@@ -43,11 +42,6 @@ export const w_msg_edit = defineDoor<{ msg: unknown; text: string; key: unknown 
       return done({ done: true });
     }),
 });
-
-/** 손댄 기록 한 줄(W9-⑤가 다른 일도 이 길로) — 지운 글의 내용은 안 적어요 */
-async function gmLog(tx: Tx, world: string, actor: string, at: Date, what: GmLogWhat, data: Record<string, unknown>): Promise<void> {
-  await tx`insert into app.w_gm_log (id, world_id, at, actor_id, what, data) values (${newId()}, ${world}, ${at}::timestamptz, ${actor}, ${what}, ${tx.json(data as never)})`;
-}
 
 /** 지우기 — 내 대화 줄(언제든) / GM 쪽은 남의 줄 · 지문 · 주사위도(손댄 기록에 남음). 글 · 사진 · 카드는 서버에서도 비워요. 되돌리기 없음 */
 export const w_msg_delete = defineDoor<{ msg: unknown; key: unknown }, Done>({
