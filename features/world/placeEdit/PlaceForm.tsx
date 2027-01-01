@@ -70,6 +70,7 @@ export function PlaceForm({ worldId, dr, open, tab, setTab, go, jump, back, side
       <BackBar title={open.n || (open.isArea ? PE.area : PE.list)} back={back} side={side} setSide={setSide} labels={[PE.sideEd, PE.map]}>
         {e?.del ? null : (
           <>
+            {open.rev && !open.isArea ? <PlaceBlocks place={open.id}>{PE.toBlocks}</PlaceBlocks> : null}
             <Button onClick={copy} disabled={dr.list.length >= PLACE.max} data-testid="place-copy">
               {PE.copy}
             </Button>
@@ -163,7 +164,6 @@ function Uses({ worldId, open, dr, go }: { worldId: string; open: PlaceOpen; dr:
   const to = (x: PlaceUse) => (x.at === "start" ? "cfg" : ["link", "area", "place"].includes(x.at) ? x.id : null);
   return (
     <div data-testid="place-uses">
-      {open.rev && !open.isArea ? <PlaceBlocks place={open.id}>{PE.toBlocks}</PlaceBlocks> : null}
       <p className={world.small}>{usedNow(u) ? U.say : U.none}</p>
       {u.rooms ? <p>{U.rooms(u.rooms)}</p> : null}
       {u.built ? <p>{U.built(u.built)}</p> : null}

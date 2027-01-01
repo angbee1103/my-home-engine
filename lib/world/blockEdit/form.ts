@@ -120,6 +120,26 @@ export function insert(l: readonly EBlock[], s: Slot, i: number, b: EBlock): EBl
     return [...ch.slice(0, at), b, ...ch.slice(at)];
   });
 }
+/** 그 자리의 줄 */
+export const slotOf = (l: readonly EBlock[], s: Slot): readonly EBlock[] => (s.in ? (locate(l, s.in)?.b.br.find((x) => x.k === s.k)?.ch ?? []) : l);
+/** 옮겨 놓을 자리(빼기 전의 차례로) — [끝] 뒤는 끝 앞으로 · 자기 안이나 제자리면 null */
+export function landAt(l: readonly EBlock[], id: string, s: Slot, i: number): number | null {
+  const was = locate(l, id);
+  if (!was || (s.in && has(was.b, s.in))) return null;
+  const ch = slotOf(l, s);
+  let at = Math.min(i, ch.length);
+  while (at > 0 && ch[at - 1]!.t === "end" && ch[at - 1]!.id !== id) at--;
+  return was.slot.in === s.in && was.slot.k === s.k && (at === was.i || at === was.i + 1) ? null : at;
+}
+/** 같은 진입 안에서 옮기기 — 옮길 것이 없으면 null */
+export function moveTo(l: readonly EBlock[], id: string, s: Slot, i: number): EBlock[] | null {
+  const was = locate(l, id);
+  const at = landAt(l, id, s, i);
+  if (!was || at === null) return null;
+  // 같은 줄에서 앞의 것을 빼면 자리가 하나 당겨져요
+  const to = was.slot.in === s.in && was.slot.k === s.k && was.i < at ? at - 1 : at;
+  return mapSlot(cut(l, id), s, (ch) => [...ch.slice(0, to), was.b, ...ch.slice(to)]);
+}
 /** 번호를 새로 — 복사 · 진입 복제("한 번만 실행"과 도는 자리가 번호를 가리켜서 겹치면 안 돼요) */
 export const renew = (b: EBlock, fresh: () => string): EBlock => ({ ...b, id: fresh(), br: b.br.map((x) => ({ k: x.k, ch: x.ch.map((c) => renew(c, fresh)) })) });
 /** 이 줄로 온 흐름이 여기서 끝나나 — [끝]이 있거나, 갈림길의 모든 갈래가 끝남(엔진의 합류 규칙과 같아요) */

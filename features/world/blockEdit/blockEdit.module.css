@@ -12,6 +12,18 @@
   min-width: 0;
 }
 
+/* 머리(이름 · 찾기 · 버튼 줄)는 아래로 넘겨도 늘 보여요 */
+.treeHead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: 1px solid var(--ln);
+  background-color: var(--w-sf);
+}
+
 .treeTop {
   display: flex;
   align-items: center;
@@ -52,7 +64,7 @@
   margin: 0 12px 8px;
 }
 
-.group {
+.group + .group {
   border-top: 1px solid var(--ln);
 }
 
@@ -108,6 +120,7 @@
 
 .group li {
   position: relative;
+  scroll-margin-top: 168px;
 }
 
 .group li > button[class] {
@@ -196,6 +209,33 @@
   background-color: var(--w-wn);
 }
 
+/* 설정을 접었을 때 — 블록 칸이 남은 높이에 꼭 맞아서 바깥은 안 넘어가요(폰은 화면째 넘겨 봐요) */
+@media (min-width: 901px) {
+  .fit {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 12px;
+  }
+
+  .fit > * {
+    flex: none;
+  }
+
+  .fit > [data-view-box] {
+    flex: 0 1 auto;
+    min-height: 200px;
+  }
+}
+
+/* 블록 수 · 확인할 것 · 순서 목록 / 흐름도 · 그만두기 — 아래로 넘겨도 늘 보여요 */
+.deck {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 6px 0 2px;
+  background-color: var(--w-bg);
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -207,9 +247,11 @@
 .issues {
   display: grid;
   gap: 6px;
+  max-height: 34dvh;
   margin: 0 0 10px;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
 }
 
 .issues [data-btn][data-btn] {
@@ -225,116 +267,6 @@
 
 .issues [data-btn][data-bad] {
   border-color: var(--w-wn);
-}
-
-/* 블록 줄 */
-.rows {
-  margin-top: 10px;
-}
-
-.none {
-  margin: 0 0 8px;
-  padding: 18px 12px;
-  border: 1px dashed var(--ln);
-  border-radius: var(--w-rd);
-  color: var(--mu);
-  text-align: center;
-}
-
-.chain {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chain > li {
-  min-width: 0;
-}
-
-.line {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-}
-
-.no {
-  flex: none;
-  align-self: center;
-  width: 22px;
-  color: var(--mu);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.block.block {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  min-width: 0;
-  min-height: 46px;
-  padding: 6px 10px 6px 16px;
-  border: 1px solid var(--ln);
-  border-radius: var(--w-rd);
-  background-color: var(--w-sf);
-  color: var(--w-tx);
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.block > b {
-  flex: none;
-  font-size: 13.5px;
-}
-
-.block > span {
-  flex: 1 1 120px;
-  min-width: 0;
-  color: var(--mu);
-  font-size: 12.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.block.block[aria-pressed="true"],
-.node.node[aria-pressed="true"] {
-  border-color: var(--w-ac);
-  background-color: color-mix(in srgb, var(--w-ac) 14%, var(--w-sf));
-  box-shadow: 0 0 0 1px var(--w-ac);
-}
-
-.block.block[data-bad],
-.node.node[data-bad] {
-  border-color: var(--w-wn);
-}
-
-.block em,
-.node em,
-.pickOne em {
-  flex: none;
-  padding: 0 7px;
-  border: 1px solid var(--mu);
-  border-radius: 999px;
-  color: var(--mu);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.block em[data-bad],
-.node em[data-bad] {
-  border-color: var(--w-wn);
-  color: color-mix(in srgb, var(--w-wn) 70%, var(--w-tx));
 }
 
 /* 네 묶음의 색 띠 — 테마 색에서 만들어요(색을 새로 두지 않아요) */
@@ -357,208 +289,6 @@
 
 .cat[data-cat="flow"] {
   background-color: var(--w-tx);
-}
-
-.foldBtn.foldBtn {
-  flex: none;
-  width: var(--touch);
-  border: 1px solid var(--ln);
-  border-radius: var(--w-rd);
-  background: none;
-  color: var(--w-tx);
-  cursor: pointer;
-}
-
-.foldSay {
-  display: block;
-  min-height: var(--touch);
-  margin: 0 0 0 28px;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: var(--mu);
-  font: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.fork {
-  margin: 6px 0 0 28px;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--w-ac);
-}
-
-/* 겹이 깊어지면 들여쓰기를 줄여요(폰 · 좁은 칸) */
-.fork[data-deep] {
-  margin-left: 8px;
-  padding-left: 8px;
-}
-
-.forkName {
-  margin: 0 0 6px;
-  font-size: 12.5px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.tail {
-  margin: 2px 0 4px;
-  color: var(--mu);
-  font-size: 12px;
-}
-
-.tail[data-end] {
-  color: var(--w-tx);
-}
-
-.adds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0;
-}
-
-.addr.addr {
-  flex: 1 1 140px;
-  min-height: var(--touch);
-  padding: 0 12px;
-  border: 1px dashed var(--mu);
-  border-radius: var(--w-rd);
-  background: none;
-  color: var(--mu);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.addr[data-main],
-.addr[data-paste] {
-  border-color: var(--w-ac);
-  color: var(--w-tx);
-}
-
-.chain:not(:empty) + .adds {
-  margin-left: 28px;
-}
-
-/* 흐름도 */
-.flow {
-  position: relative;
-  max-height: 70dvh;
-  min-height: 260px;
-  border: 1px solid var(--ln);
-  border-radius: var(--w-rd);
-  background-color: var(--w-bg);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.zoom {
-  position: sticky;
-  top: 6px;
-  left: 6px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 6px;
-  padding: 2px 4px;
-  border-radius: var(--w-rd);
-  background-color: var(--w-sf);
-}
-
-.zoom [data-btn][data-btn] {
-  width: var(--touch);
-  padding: 0;
-}
-
-.zoom output {
-  min-width: 44px;
-  font-size: 12px;
-  text-align: center;
-}
-
-.flow > div:last-child {
-  margin: 0 auto;
-}
-
-.board {
-  position: relative;
-  transform-origin: 0 0;
-}
-
-.board > * {
-  position: absolute;
-  box-sizing: border-box;
-}
-
-.wire {
-  background-color: var(--mu);
-}
-
-.head {
-  width: 0;
-  height: 0;
-  border: 5px solid transparent;
-  border-top: 8px solid var(--mu);
-  border-bottom: 0;
-}
-
-.chip {
-  display: block;
-  padding: 0 8px;
-  border: 1px solid var(--w-ac);
-  border-radius: 999px;
-  background-color: var(--w-sf);
-  font-size: 11.5px;
-  line-height: 24px;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip[data-dead] {
-  border-color: var(--w-wn);
-  border-style: dashed;
-  color: var(--mu);
-}
-
-.node.node {
-  position: absolute;
-  padding: 8px 10px 8px 16px;
-  border: 1px solid var(--ln);
-  border-radius: var(--w-rd);
-  background-color: var(--w-sf);
-  color: var(--w-tx);
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.node[data-dead] {
-  opacity: 0.55;
-}
-
-.node > b {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-}
-
-.node > span {
-  display: -webkit-box;
-  margin-top: 2px;
-  color: var(--mu);
-  font-size: 11.5px;
-  line-height: 1.35;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 /* ── 오른쪽: 고른 블록의 칸 ── */
@@ -732,6 +462,18 @@
   cursor: default;
 }
 
+.pickOne em {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--mu);
+  border-radius: 999px;
+  color: var(--mu);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .pickOne > b {
   display: flex;
   align-items: center;
@@ -893,6 +635,10 @@
     width: auto;
   }
 
+  .treeHead {
+    background-color: var(--w-bg);
+  }
+
   .slimBtn.slimBtn {
     display: none;
   }
@@ -924,8 +670,12 @@
     border-top: var(--w-bd) solid var(--w-ac);
     background-color: var(--w-sf);
   }
+}
 
-  .flow {
-    max-height: 60dvh;
+/* 가로로 눕힌 폰처럼 아주 낮은 화면 — 붙여 두면 볼 자리가 없어요 */
+@media (max-height: 480px) {
+  .treeHead,
+  .deck {
+    position: static;
   }
 }

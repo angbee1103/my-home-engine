@@ -31,7 +31,12 @@ const NONE: Draft = { edits: {}, order: {}, flags: { add: [], name: {}, del: [] 
 export const newId = () => `b${rand(15)}`;
 const at = (p: string | null) => p ?? "";
 /** 저장되는 모양으로 견줘요 — 적다 만 글자가 아니라 뜻이 같으면 같은 것 */
-const face = (o: EntryOpen) => { const e = entryOf(o); return { n: o.n, kind: o.kind, place: o.place, draft: o.draft, d: entryData(e) }; };
+const face = (o: EntryOpen) => {
+  const e = entryOf(o);
+  // 이름을 아직 안 고른 조건 줄은 읽으면서 빠져요 — 세지 않으면 [조건 더하기]로 만든 줄이 "안 바뀐 것"이 되어 바로 사라져요
+  const half = (Array.isArray(o.d.conds) ? o.d.conds.length : 0) - e.conds.length;
+  return { n: o.n, kind: o.kind, place: o.place, draft: o.draft, d: entryData(e), half };
+};
 const same = (a: EntryOpen, b: EntryOpen) => sameValue(face(a), face(b)) && sameValue(a.blocks, b.blocks);
 
 export function useBlockDraft(worldId: string, base: BlockBase) {

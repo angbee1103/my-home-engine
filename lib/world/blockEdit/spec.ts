@@ -47,7 +47,7 @@ export const isChase = (d: Raw, c: ListCtx): boolean => (Array.isArray(d.foes) ?
 function ruleSay(d: Raw, c: ListCtx): string {
   const s = [...c.rules.stats, ...c.rules.traits].find((x) => x.id === d.stat)?.n ?? "";
   const die = typeof d.dice === "string" && d.dice.trim() ? d.dice.trim() : d.dice && typeof d.dice === "object" ? dieText(d.dice as { n: number; m: number }) : B.dieWorld(ROLL_KIND_NAME[d.kind as RollKind] ?? "");
-  return B.rule1(`${[s, die, ...(s ? [B.bonus] : [])].filter(Boolean).join(" + ")} ≥ ${String(d.dc)}`);
+  return B.rule1(`${[s, die, B.bonus].filter(Boolean).join(" + ")} ≥ ${String(d.dc)}`);
 }
 
 export const BLOCKS: Record<BlockKind, BlockSpec> = {
@@ -68,7 +68,7 @@ export const BLOCKS: Record<BlockKind, BlockSpec> = {
   roll: {
     cat: "judge", br: true,
     fields: [
-      { t: "seg", k: "kind", l: B.kind, opts: ROLL_KINDS.map((k) => [k, ROLL_KIND_NAME[k]] as const), d: "search" }, { t: "dd", k: "stat", l: B.stat, src: "statsT", none: B.statNone },
+      { t: "seg", k: "kind", l: B.kind, opts: ROLL_KINDS.map((k) => [k, ROLL_KIND_NAME[k]] as const), d: "search", hint: B.kindH }, { t: "dd", k: "stat", l: B.stat, src: "statsT", none: B.statNone, hint: B.statH },
       { t: "num", k: "dc", l: B.dc, min: L.dc.min, max: L.dc.max, d: 8, u: "" }, { t: "die", k: "dice", l: B.die }, { t: "note", text: ruleSay },
       seg("who", B.who, O.rollWho, { hint: B.whoH }), { t: "num", k: "coop", l: B.coop, min: L.coop.min, max: L.coop.max, d: 2, u: B.people, show: is("who", "coop") }, seg("rule", B.rule, O.rule, { hint: B.ruleH, show: is("who", "each") }),
       { t: "tgl", k: "hide", l: B.hide, d: false, sub: B.hideH }, { t: "txt", k: "hmsg", l: B.hmsg, max: L.hmsg, ph: B.hmsgPh, show: is("hide", true) },

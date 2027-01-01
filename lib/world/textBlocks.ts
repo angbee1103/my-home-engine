@@ -82,7 +82,7 @@ export const BE = {
   folded: (br: number, n: number) => `갈래 ${num(br)}개 접힘 · 안에 블록 ${num(n)}개 — 펴기`, foldBr: "갈래 접기", unfoldBr: "갈래 펴기", empty: "아직 블록 없음 — [+ 블록 넣기]로 시작",
   zoomIn: "크게", zoomOut: "작게",
   /* 블록 고르기 창 */
-  pick: { title: "블록 넣기", end: "맨 끝에 넣기 (끝 블록이 있으면 그 앞)", after: "고른 블록 바로 아래에 넣기", in: (n: string) => `갈래 "${n}" 안에 넣기`, br: "갈림길", off: (s: string) => `꺼진 시스템 — ${s}` },
+  pick: { title: "블록 넣기", end: "맨 끝에 넣기 (끝 블록이 있으면 그 앞)", top: "맨 앞에 넣기", after: (n: string) => `"${n}" 바로 아래에 넣기`, in: (n: string) => `갈래 "${n}" 안에 넣기`, br: "갈림길", off: (s: string) => `꺼진 시스템 — ${s}` },
   /* 오른쪽 */
   panel: "고른 블록", copy: "복사", move: "옮기기", del: "지우기", after: "아래에 넣기", close: "닫기", issues: "확인할 것",
   wait: { choice: "고를 때까지 멈춤", vote: "마감될 때까지 멈춤", puzzle: "맞히거나 횟수를 다 쓸 때까지 멈춤", battle: "전투가 끝날 때까지 멈춤", pause: "정한 초만큼 쉬었다가 이어짐", roll: "굴릴 사람이 다 모일 때까지 멈춤", move: "갈 사람을 고를 때까지 멈춤", picked: "받을 사람을 고를 때까지 멈춤" },
@@ -92,7 +92,7 @@ export const BE = {
     sees: "보이는 대상", seesH: "모두가 아니면 그 사람과 GM에게만 표시. 판정한 사람 = 바로 앞 판정을 굴린 사람.", tw: "어떤 사람", twn: { flag: "플래그", item: "아이템", trait: "특성" }, shown: "그림 · 영상", pic: "그림 넣기", clip: "영상 넣기", clipUp: "영상 올리는 중", clipOn: "영상 넣음", drop: "빼기",
     q: "질문", qPh: "예: 어떻게 할까?", opts: "선택지", opt: (n: number) => `선택지 ${num(n)}`, optAdd: "+ 선택지 더하기", optC: "보이는 조건", optAlways: "늘 보임", chWho: "누가 고르나", chTie: "다수결이 동점이면 다시 고르기.", hideMode: "조건이 안 맞는 선택지", lockMsg: "잠긴 선택지에 보일 문구", lockPh: "예: 열쇠가 있어야 해요", lim: "제한시간", limH: "0 = 제한 없음", limU: "제한시간 단위", tdef: "시간이 끝나면 고를 것",
     lines: "대사", line: "대사", w: "비율", lineAdd: "+ 대사 더하기", lineH: "비율이 클수록 자주 등장 (3이면 1의 세 배).",
-    kind: "판정 종류", stat: "스탯", statNone: "스탯 없이 주사위만", dc: "성공수치", die: "주사위 바꾸기", diePh: "비우면 세계 설정의 주사위", who: "누가", whoH: "방에서 정한 사람 = 방의 참여자들이 굴릴 사람을 선택.", coop: "협동 인원", people: "명", rule: "갈림길 기준", ruleH: "방은 한 길로만 이동. 효과 · 얻기는 각자 자기 결과대로 가능.", hide: "결과 숨김", hideH: "판정한 사람에게는 아래 문구만, 다른 사람에게는 판정했다는 줄만 표시.", hmsg: "판정한 사람에게 보일 문구", hmsgPh: "예: 무언가 스쳐 지나간 느낌이 든다…", crit: "대성공 · 대실패 갈래", critH: "끄면 대성공은 성공 쪽, 대실패는 실패 쪽.", critOff: "세계 설정에서 대성공 · 대실패를 끈 세계", great: "대성공 갈래", fumble: "대실패 갈래",
+    kind: "판정 종류", kindH: "종류마다 주사위와 더해지는 보너스가 다름.", stat: "스탯", statH: "주사위에 더할 능력치.", statNone: "스탯 없이 주사위만", dc: "성공수치", die: "주사위 바꾸기", diePh: "비우면 세계 설정의 주사위", who: "누가", whoH: "방에서 정한 사람 = 방의 참여자들이 굴릴 사람을 선택.", coop: "협동 인원", people: "명", rule: "갈림길 기준", ruleH: "방은 한 길로만 이동. 효과 · 얻기는 각자 자기 결과대로 가능.", hide: "결과 숨김", hideH: "판정한 사람에게는 아래 문구만, 다른 사람에게는 판정했다는 줄만 표시.", hmsg: "판정한 사람에게 보일 문구", hmsgPh: "예: 무언가 스쳐 지나간 느낌이 든다…", crit: "대성공 · 대실패 갈래", critH: "끄면 대성공은 성공 쪽, 대실패는 실패 쪽.", critOff: "세계 설정에서 대성공 · 대실패를 끈 세계", great: "대성공 갈래", fumble: "대실패 갈래",
     rule1: (s: string) => `성공 기준: ${s}`, dieWorld: (k: string) => `"${k}" 주사위`, bonus: "보정",
     probs: "갈래마다 확률 (%)", prob: (n: number) => `갈래 ${num(n)}`, probAdd: "+ 갈래 더하기", rest: (n: number) => `나머지 ${num(n)}%`, cond: "무엇을 보나",
     vote: "후보", cand: (n: number) => `후보 ${num(n)}`, votes: "후보 목록", voteAdd: "+ 후보 더하기", tie: "동점이면", tieH: "GM이 정함 = GM이 고를 때까지 기다림.", charsSay: "\"뽑힌 캐릭터에게\" 갈래의 누른 사람 = 뽑힌 캐릭터. 동점이면 모두.", openV: "공개", openVs: "누가 무엇을 골랐는지 표시. 끄면 개수만(GM도).", abst: "기권 허용", closeBy: "마감", close: "마감 시간", min: "분",
@@ -110,6 +110,7 @@ export const BE = {
   turn: { on: "켜기", off: "끄기", st: "상태", isOn: "켜져 있으면", isOff: "꺼져 있으면" },
   /* 묻는 창 */
   ask: { title: "확인", del: (n: string, c: number) => `"${n}" 블록과 안에 든 블록 ${num(c)}개를 지울까요?`, delE: (n: string, c: number) => `"${n}" 진입과 블록 ${num(c)}개를 지울까요?`, row: (c: number) => `이 줄을 빼면 그 갈래의 블록 ${num(c)}개도 지워져요. 뺄까요?`, cand: (c: number) => `후보 방식을 바꾸면 갈래 안의 블록 ${num(c)}개가 지워져요. 바꿀까요?`, crit: (c: number) => `이 갈래를 끄면 안의 블록 ${num(c)}개가 지워져요. 끌까요?`, no: "그만두기", yes: "지우기", out: "빼기", change: "바꾸기", off: "끄기" },
+  drag: "끌어서 옮기기", drop: { top: "맨 앞으로", end: "맨 끝으로", after: (n: string) => `"${n}" 아래로`, in: (f: string) => `갈래 "${f}" 안으로`, none: "놓을 자리로 끌기" },
   deleted: "지움 — [되돌리기]로 취소 가능", pasted: "붙여 넣음", moved: "옮김",
   /* 플래그 */
   flags: {

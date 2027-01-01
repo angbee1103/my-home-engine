@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { asks, bad, blockCtx, checkEntry, flagsOnBy, type BlockWorld } from "@/lib/world/blockEdit/check";
 import { flagSpots, flagUsesNow } from "@/lib/world/blockEdit/flags";
 import { BOX, layout } from "@/lib/world/blockEdit/flow";
-import { ROOT, blockFiles, count, cut, depthOf, dropFork, each, ends, entryOf, entryOpenOf, fork, inner, insert, locate, mapBlock, renew, shut, type EBlock, type EntryOpen } from "@/lib/world/blockEdit/form";
+import { ROOT, blockFiles, count, cut, depthOf, dropFork, each, ends, entryOf, entryOpenOf, fork, inner, insert, landAt, locate, mapBlock, moveTo, renew, slotOf, shut, type EBlock, type EntryOpen } from "@/lib/world/blockEdit/form";
 import { paint, retext, tidy } from "@/lib/world/blockEdit/rich";
 import { forkSay, rest, sumBlock, sumEntry, waitSay } from "@/lib/world/blockEdit/say";
 import { BLOCKS, fieldsOf, isOwn, newBlock } from "@/lib/world/blockEdit/spec";
@@ -156,6 +156,50 @@ describe("검사 — 고칠 것과 확인할 것", () => {
   });
 });
 
+describe("끌어서 옮기기", () => {
+  const ids = (l: readonly EBlock[] | null) => l?.map((b) => b.id);
+  it("같은 줄에서 앞 · 뒤로 · 제자리면 아무것도 안 해요", () => {
+    const [a, b, d] = [T("가"), T("나"), T("다")];
+    const l = [a, b, d];
+    expect(ids(moveTo(l, a.id, ROOT, 2))).toEqual([b.id, a.id, d.id]);
+    expect(ids(moveTo(l, a.id, ROOT, 3))).toEqual([b.id, d.id, a.id]);
+    expect(ids(moveTo(l, d.id, ROOT, 0))).toEqual([d.id, a.id, b.id]);
+    for (const i of [1, 2]) expect(moveTo(l, b.id, ROOT, i)).toBeNull();
+    expect(moveTo(l, "없음", ROOT, 0)).toBeNull();
+  });
+  it("[끝] 뒤는 끝 앞으로 · [끝]을 스스로 옮길 때는 그대로", () => {
+    const [a, b, z] = [T("가"), T("나"), END()];
+    const l = [a, b, z];
+    expect(landAt(l, a.id, ROOT, 3)).toBe(2);
+    expect(ids(moveTo(l, a.id, ROOT, 3))).toEqual([b.id, a.id, z.id]);
+    expect(moveTo(l, b.id, ROOT, 3)).toBeNull();
+    expect(moveTo(l, z.id, ROOT, 3)).toBeNull();
+    expect(ids(moveTo(l, z.id, ROOT, 0))).toEqual([z.id, a.id, b.id]);
+  });
+  it("갈래 안팎 · 자기 안으로는 못 가요 · 블록 수는 늘 그대로", () => {
+    const [a, x] = [T("가"), T("안")];
+    const box = B("roll", {}, { ok: [x], fail: [] });
+    const l = [a, box];
+    const s = { in: box.id, k: "fail" };
+    const into = moveTo(l, a.id, s, 0)!;
+    expect([ids(into), ids(slotOf(into, s))]).toEqual([[box.id], [a.id]]);
+    expect(ids(moveTo(into, x.id, ROOT, 0))).toEqual([x.id, box.id]);
+    expect([landAt(l, box.id, s, 0), moveTo(l, box.id, { in: box.id, k: "ok" }, 0)]).toEqual([null, null]);
+    for (let k = 1; k <= 40; k++) {
+      const t = tree(k * 104729);
+      const all: EBlock[] = [];
+      each(t, (b) => void all.push(b));
+      for (const b of all) for (const to of all) for (const br of to.br) {
+        const r = moveTo(t, b.id, { in: to.id, k: br.k }, k % 4);
+        if (!r) continue;
+        const got: string[] = [];
+        each(r, (q) => void got.push(q.id));
+        expect(got.sort()).toEqual(all.map((q) => q.id).sort());
+      }
+    }
+  });
+});
+
 describe("흐름도의 자리", () => {
   it("아무 나무에서나 상자가 하나씩 · 안 겹치고 · 판 안에", () => {
     for (let s = 1; s <= 60; s++) {
@@ -168,6 +212,14 @@ describe("흐름도의 자리", () => {
       });
     }
     expect(layout([])).toMatchObject({ nodes: [], lines: [] });
+  });
+  it("상자마다 든 줄과 차례 · 갈래 이름표는 상자와 안 겹쳐요", () => {
+    for (let s = 1; s <= 40; s++) {
+      const l = tree(s * 7919);
+      const f = layout(l);
+      for (const x of f.nodes) expect([slotOf(l, x.s)[x.i]?.id, slotOf(l, x.s).length]).toEqual([x.b.id, x.n]);
+      for (const h of f.chips) for (const x of f.nodes) expect(h.x + h.w <= x.x || x.x + BOX.w <= h.x || h.y + BOX.chip <= x.y || x.y + BOX.h <= h.y, `${s} 이름표`).toBe(true);
+    }
   });
   it("앞이 끝나서 안 오는 블록은 흐리게", () => {
     const t = T("가");

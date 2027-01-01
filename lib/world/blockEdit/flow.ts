@@ -1,14 +1,15 @@
 /** 흐름도의 자리 셈(시안 `placeChain`) — 상자 · 선 · 이름표의 자리만 정해요. 그리는 것은 features/world/blockEdit/FlowView.tsx */
-import { shut, type EBlock } from "./form";
+import { ROOT, shut, type EBlock, type Slot } from "./form";
 
-export const BOX = { w: 176, h: 72, gx: 28, gy: 30, chip: 26, bus: 16, empty: 128 } as const;
-export type Node = { b: EBlock; x: number; y: number; /** 앞이 다 끝나서 안 오는 블록 */ dead: boolean };
+/** h = 이름과 요약(64) + 누르는 단추 줄(44) */
+export const BOX = { w: 232, h: 112, gx: 28, gy: 30, chip: 32, bus: 18, empty: 156 } as const;
+export type Node = { b: EBlock; x: number; y: number; /** 앞이 다 끝나서 안 오는 블록 */ dead: boolean; /** 든 줄 · 그 줄의 몇 번째 · 그 줄의 블록 수 */ s: Slot; i: number; n: number };
 export type Line = { x: number; y: number; w: number; h: number };
-export type Chip = { x: number; y: number; w: number; /** 갈래면 그 블록과 열쇠 · 없으면 "아래는 안 와요" */ of?: { b: EBlock; k: string } };
+export type Chip = { x: number; y: number; w: number; /** 갈래면 그 블록과 열쇠 · 없으면 "아래는 안 와요" */ of?: { b: EBlock; k: string; n: number } };
 export type Flow = { nodes: Node[]; lines: Line[]; chips: Chip[]; heads: { x: number; y: number }[]; w: number; h: number };
 
 const widths = new WeakMap<EBlock, number>();
-const wide = (l: readonly EBlock[]): number => l.reduce((n, b) => Math.max(n, boxW(b)), l.length ? 0 : 120);
+const wide = (l: readonly EBlock[]): number => l.reduce((n, b) => Math.max(n, boxW(b)), l.length ? 0 : BOX.w);
 function boxW(b: EBlock): number {
   let w = widths.get(b);
   if (w === undefined) widths.set(b, (w = b.br.length ? Math.max(BOX.w, b.br.reduce((s, x) => s + Math.max(wide(x.ch), BOX.empty), 0) + BOX.gx * (b.br.length - 1)) : BOX.w));
@@ -19,14 +20,14 @@ export function layout(list: readonly EBlock[]): Flow {
   const out: Flow = { nodes: [], lines: [], chips: [], heads: [], w: wide(list) + 40, h: 0 };
   const v = (x: number, y: number, h: number) => h > 0 && out.lines.push({ x: x - T / 2, y, w: T, h });
   const hz = (a: number, b: number, y: number) => b > a && out.lines.push({ x: a, y: y - T / 2, w: b - a, h: T });
-  const chain = (l: readonly EBlock[], x0: number, w: number, y0: number, gone: boolean): { y: number; open: boolean } => {
+  const chain = (l: readonly EBlock[], s: Slot, x0: number, w: number, y0: number, gone: boolean): { y: number; open: boolean } => {
     let y = y0;
     let dead = gone;
     const cx = x0 + w / 2;
     let open = true;
     l.forEach((b, i) => {
       if (!dead && out.nodes.length) out.heads.push({ x: cx, y });
-      out.nodes.push({ b, x: cx - BOX.w / 2, y, dead });
+      out.nodes.push({ b, x: cx - BOX.w / 2, y, dead, s, i, n: l.length });
       y += BOX.h;
       const more = i < l.length - 1;
       if (!b.br.length) {
@@ -43,11 +44,11 @@ export function layout(list: readonly EBlock[]): Flow {
       const ends = b.br.map((br, j) => {
         const mid = x + cols[j]! / 2;
         v(mid, bus, BOX.bus);
-        out.chips.push({ x: mid - 62, y: top, w: 124, of: { b, k: br.k } });
+        out.chips.push({ x: mid - 76, y: top, w: 152, of: { b, k: br.k, n: br.ch.length } });
         let e = { y: top + BOX.chip, open: true };
         if (br.ch.length) {
           v(mid, e.y, BOX.bus);
-          e = chain(br.ch, x, cols[j]!, e.y + BOX.bus, dead);
+          e = chain(br.ch, { in: b.id, k: br.k }, x, cols[j]!, e.y + BOX.bus, dead);
         }
         x += cols[j]! + BOX.gx;
         return { mid, ...e, open: e.open && b.t !== "timer" };
@@ -65,6 +66,6 @@ export function layout(list: readonly EBlock[]): Flow {
     });
     return { y, open };
   };
-  out.h = chain(list, 20, out.w - 40, 20, false).y + 20;
+  out.h = chain(list, ROOT, 20, out.w - 40, 20, false).y + 20;
   return out;
 }

@@ -1,0 +1,510 @@
+/* 블록 편집기의 가운데 — 순서 목록 · 흐름도 · 블록마다 붙는 단추와 손잡이(색 띠 .cat은 blockEdit.module.css) */
+
+/* 블록 줄 */
+.rows,
+.flow {
+  /* 머리줄 · 저장 줄 · 위의 버튼 줄을 뺀 만큼 — 더 길면 이 칸 안에서 넘겨 봐요 */
+  --room: max(260px, calc(var(--vvh, 100dvh) - 300px));
+  position: relative;
+  max-height: var(--room);
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-bg);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.rows {
+  padding: 8px 8px 2px;
+  overflow-x: hidden;
+}
+
+/* 끄는 동안 */
+:is(.rows, .flow)[data-drag] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+:is(.rows, .flow)[data-drag] * {
+  cursor: grabbing;
+}
+
+.grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: var(--touch);
+  color: var(--mu);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  display: grid;
+  max-width: 240px;
+  padding: 6px 12px;
+  border: 1px solid var(--w-ac);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.ghost > span {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.tools {
+  flex: none;
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.tool.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  cursor: pointer;
+}
+
+.tool.tool:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--w-ac) 18%, transparent);
+}
+
+.tool.tool:disabled {
+  color: var(--mu);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.none {
+  margin: 0 0 8px;
+  padding: 18px 12px;
+  border: 1px dashed var(--ln);
+  border-radius: var(--w-rd);
+  color: var(--mu);
+  text-align: center;
+}
+
+.chain {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain > li {
+  position: relative;
+  min-width: 0;
+}
+
+/* 놓을 자리 */
+.chain > li[data-here]::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: 0;
+  left: 28px;
+  z-index: 2;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--w-ac);
+}
+
+.chain > li[data-held],
+.node[data-held] {
+  opacity: 0.45;
+}
+
+:is(.adds, .flowAdd)[data-here] > .addr:first-child {
+  border: 2px solid var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 18%, transparent);
+  color: var(--w-tx);
+}
+
+.line {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.no {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  color: var(--mu);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.card {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  padding-left: 6px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+  overflow: hidden;
+}
+
+.block.block {
+  flex: 1 1 200px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px 8px 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.block > b {
+  flex: none;
+  font-size: 13.5px;
+}
+
+.block > span {
+  flex: 1 1 120px;
+  min-width: 0;
+  color: var(--mu);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card[data-on],
+.node[data-on] {
+  border-color: var(--w-ac);
+  background-color: color-mix(in srgb, var(--w-ac) 14%, var(--w-sf));
+  box-shadow: 0 0 0 1px var(--w-ac);
+}
+
+.card[data-bad],
+.node[data-bad] {
+  border-color: var(--w-wn);
+}
+
+.block em,
+.node em {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--mu);
+  border-radius: 999px;
+  color: var(--mu);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.block em[data-bad],
+.node em[data-bad] {
+  border-color: var(--w-wn);
+  color: color-mix(in srgb, var(--w-wn) 70%, var(--w-tx));
+}
+
+.foldBtn.foldBtn {
+  flex: none;
+  width: var(--touch);
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background: none;
+  color: var(--w-tx);
+  cursor: pointer;
+}
+
+.foldSay {
+  display: block;
+  min-height: var(--touch);
+  margin: 0 0 0 28px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fork {
+  margin: 6px 0 0 28px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--w-ac);
+}
+
+/* 겹이 깊어지면 들여쓰기를 줄여요(폰 · 좁은 칸) */
+.fork[data-deep] {
+  margin-left: 8px;
+  padding-left: 8px;
+}
+
+.forkName {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tail {
+  margin: 2px 0 4px;
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.tail[data-end] {
+  color: var(--w-tx);
+}
+
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.addr.addr {
+  flex: 1 1 140px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: 1px dashed var(--mu);
+  border-radius: var(--w-rd);
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.addr[data-main],
+.addr[data-paste] {
+  border-color: var(--w-ac);
+  color: var(--w-tx);
+}
+
+.chain:not(:empty) + .adds {
+  margin-left: 28px;
+}
+
+/* 흐름도 */
+.flow {
+  min-height: 260px;
+}
+
+.zoom {
+  position: sticky;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px;
+  padding: 2px 4px;
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+}
+
+.zoom [data-btn][data-btn] {
+  width: var(--touch);
+  padding: 0;
+}
+
+.zoom output {
+  min-width: 44px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.sheetIn {
+  margin: 0 auto;
+}
+
+.flowAdd {
+  position: sticky;
+  left: 0;
+  display: flex;
+  padding: 0 10px 10px;
+}
+
+.board {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.board > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.wire {
+  background-color: var(--mu);
+}
+
+.head {
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top: 8px solid var(--mu);
+  border-bottom: 0;
+}
+
+.chip {
+  display: block;
+  padding: 0 8px;
+  border: 1px solid var(--w-ac);
+  border-radius: 999px;
+  background-color: var(--w-sf);
+  font-size: 11.5px;
+  line-height: 30px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip[data-dead] {
+  border-color: var(--w-wn);
+  border-style: dashed;
+  color: var(--mu);
+}
+
+.chip:is(button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  overflow: visible;
+  color: var(--w-tx);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* 손가락으로 누르는 자리는 44px — 이름표는 낮게 */
+.chip:is(button)::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip[data-here] {
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--w-ac) 26%, var(--w-sf));
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  padding-left: 6px;
+  border: 1px solid var(--ln);
+  border-radius: var(--w-rd);
+  background-color: var(--w-sf);
+}
+
+.node > i {
+  border-radius: var(--w-rd) 0 0 var(--w-rd);
+}
+
+.node[data-here]::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 5px;
+  border-radius: 3px;
+  background-color: var(--w-ac);
+}
+
+.node[data-here="end"]::before {
+  top: auto;
+  bottom: -9px;
+}
+
+.nodeTop {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.nodeIn.nodeIn {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 4px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--w-tx);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.node[data-dead] {
+  opacity: 0.55;
+}
+
+.nodeIn > b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.nodeIn > span {
+  display: -webkit-box;
+  margin-top: 2px;
+  color: var(--mu);
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 손가락으로 쓰는 기기 — 손잡이도 넓게 */
+@media (pointer: coarse) {
+  .grip {
+    width: var(--touch);
+  }
+}

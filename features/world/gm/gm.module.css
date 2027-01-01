@@ -664,7 +664,8 @@
     overflow-y: auto;
   }
 
-  .body[data-view] > * {
+  /* 창(dialog)은 빼요 — 숨기면 화면은 막혔는데 창이 안 보여서 멈춘 것처럼 돼요 */
+  .body[data-view] > *:not(dialog) {
     display: none;
     width: auto;
     border: 0;

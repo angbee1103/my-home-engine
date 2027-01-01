@@ -51,16 +51,18 @@ export function EntryTree({ dr, it, first, go, toPlaces, onFlags, onPlace, onAdd
         <span>{open?.n}</span>
       </button>
       <div className={css.treeIn}>
-        <div className={css.treeTop}>
-          <b>{BE.list}</b>
-          <small>{BE.countOf(dr.list.length, WORLD_SIZE.entries)}</small>
-          <button type="button" className={`${gm.ib} ${css.slimBtn}`} onClick={() => setSlim(true)} aria-label={BE.fold} data-testid="tree-fold"><Icon name="chevronLeft" size={16} /></button>
-        </div>
-        <input type="search" className={css.q} value={q} placeholder={BE.search} aria-label={BE.search} onChange={(e) => (setQ(e.target.value), setAt(1))} data-testid="entry-q" />
-        <div className={css.treeBtns}>
-          <Button onClick={onFlags} data-testid="flags-open">{BE.flags.btn}</Button>
-          <Button onClick={onPlace} data-testid="place-stub">{BE.addP}</Button>
-          <ButtonLink href={toPlaces}>{BE.toPlace}</ButtonLink>
+        <div className={css.treeHead} data-testid="tree-head">
+          <div className={css.treeTop}>
+            <b>{BE.list}</b>
+            <small>{BE.countOf(dr.list.length, WORLD_SIZE.entries)}</small>
+            <button type="button" className={`${gm.ib} ${css.slimBtn}`} onClick={() => setSlim(true)} aria-label={BE.fold} data-testid="tree-fold"><Icon name="chevronLeft" size={16} /></button>
+          </div>
+          <input type="search" className={css.q} value={q} placeholder={BE.search} aria-label={BE.search} onChange={(e) => (setQ(e.target.value), setAt(1))} data-testid="entry-q" />
+          <div className={css.treeBtns}>
+            <Button onClick={onFlags} data-testid="flags-open">{BE.flags.btn}</Button>
+            <Button onClick={onPlace} data-testid="place-stub">{BE.addP}</Button>
+            <ButtonLink href={toPlaces}>{BE.toPlace}</ButtonLink>
+          </div>
         </div>
         {full ? <p className={gm.strip}>{BE.full(WORLD_SIZE.entries)}</p> : null}
         {groups.slice((page - 1) * BLOCK_EDIT.page, page * BLOCK_EDIT.page).map((g) => {
