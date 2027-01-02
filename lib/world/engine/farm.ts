@@ -124,7 +124,7 @@ export function doReap(b: Board, kit: Kit, f: FarmDef, p: PlotRow, char: string)
     const it = kit.item(y.i);
     if (!it) return [];
     const full = Math.min(FARM.most, Math.max(0, y.a + (y.b > y.a ? kit.roll(1, y.b - y.a + 1) - 1 : 0) + plus));
-    const n = ok ? full : f.failY === "half" ? Math.max(1, Math.floor(full / 2)) : 0;
+    const n = ok ? full : f.failY === "half" && full > 0 ? Math.max(1, Math.floor(full / 2)) : 0; // 수확량을 빼는 효과로 0개면 실패해도 0개
     return n > 0 ? [{ it, n }] : [];
   });
   // 그 뒤의 칸 — 다시 자람은 처음 거둔 뒤 regN번 더(D11-W7-1 7장 9번) · 생산은 거둔 때부터 다시 한 번 치

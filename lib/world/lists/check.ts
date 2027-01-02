@@ -3,6 +3,7 @@
  * - 〈고칠 것〉(hard)이 하나라도 있으면 저장이 막혀요. 비어 있는 칸(soft)은 〈덜 채움〉 항목이면 안 막아요.
  * - 돌려주는 내용 묶음은 스키마에 있는 칸만이고, 지금 안 보이는 칸은 처음 값으로 돌아가요(안 쓰는 칸에 옛 값이 남지 않게).
  */
+import { ACT_NAME } from "../textEffect";
 import { FLEE_DICE } from "../battleSet";
 import { ACTS } from "../engine/effects";
 import { BOND_ROOM, CHAR_CONDS, readCond } from "../engine/cond";
@@ -74,7 +75,7 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
     case "rars": return c.lists.rars;
     case "slots": return c.rules.eq;
     case "chars": return c.chars;
-    case "acts": return ACTS.map((a) => ({ id: a, n: a }));
+    case "acts": return ACTS.map((a) => ({ id: a, n: ACT_NAME[a] }));
     case "flags": return c.flags;
     case "places": return c.places.filter((p) => p.k !== "a");
     case "places+": return c.places;

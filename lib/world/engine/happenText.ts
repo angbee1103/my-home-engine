@@ -1,6 +1,6 @@
 /** 일어나는 일 블록이 대화에 내는 글의 조각(W4-②) — 효과 이름 · 걸린 효과 한 줄. 효과 이름의 원본은 lib/world/textEffect.ts */
 import { BT } from "../textBag";
-import { signed, EFFECT_NAME, BLOCK_NAME } from "../textEffect";
+import { signed, ACT_NAME, EFFECT_NAME, BLOCK_NAME } from "../textEffect";
 import { isEffect, pickOf, unitOf, type BlockKey, type EffectKey } from "./effects";
 import type { FxRow, Kit } from "./types";
 
@@ -18,7 +18,7 @@ export function fxLine(f: Pick<FxRow, "k" | "pick" | "amt" | "unit" | "ends" | "
   const k = f.k as EffectKey;
   const kind = pickOf(k);
   const base = effectNameOf(k, kit);
-  const of = kind === "stat" ? kit.rules.stats.find((s) => s.id === f.pick)?.n : kind === "trait" ? kit.rules.traits.find((s) => s.id === f.pick)?.n : undefined;
+  const of = kind === "stat" ? kit.rules.stats.find((s) => s.id === f.pick)?.n : kind === "trait" ? kit.rules.traits.find((s) => s.id === f.pick)?.n : kind === "act" ? ACT_NAME[f.pick as keyof typeof ACT_NAME] : undefined;
   const head = kind === "block" ? `${base} (${BLOCK_NAME[f.pick as BlockKey] ?? f.pick})` : k === "stat" || k === "trait" ? (of ?? base) : of ? `${of} ${base.replace("스탯 ", "")}` : base;
   const amt = unitOf(k) === "x" ? "" : ` ${signed(f.amt, f.unit)}${each.length > 1 && each.length <= EACH ? ` (${each.map((n) => signed(n, f.unit)).join(", ")})` : ""}`;
   const end =

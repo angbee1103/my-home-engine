@@ -4,7 +4,7 @@
  * - 〈확인할 것〉(ask) = 쓰다 만 칸 · 안 도는 블록 — 알리기만 해요(확정 2027-01-01 · 2장 ②).
  */
 import { bgmSource } from "@/lib/media/youtube";
-import { isAct } from "../engine/acts";
+import { ACT_SYS, isAct } from "../engine/acts";
 import { WHO5, amtText, readAmt, readRich, richText, type Amt, type BlockKind } from "../engine/blocks";
 import { BOND_ROOM } from "../engine/cond";
 import { entryMpc } from "../engine/mpc";
@@ -16,6 +16,7 @@ import type { Field, ListCtx, Raw } from "../lists/spec";
 import { readDie } from "../rollRules";
 import { lineText } from "../text-clean";
 import { BE } from "../textBlocks";
+import { ACT_NAME } from "../textEffect";
 import { SYS_NAME } from "../textFlow";
 import { LT } from "../textList";
 import { count, depthOf, each, entryOf, shut, type BlockBase, type EBlock, type EntryOpen, type FlagRow } from "./form";
@@ -144,6 +145,11 @@ function checkBlock(b: EBlock, w: BlockWorld, each1: boolean, say: (k: string, w
       const k = b.t === "letter" ? "icnt" : "cnt";
       if (live.some((f) => f.t === "cnt") && !cntOk(v[k], AMTS[b.t]!(v))) say(k, W.amt);
       if (b.t === "letter" && v.by === "at" && !isClock(v.at)) say("at", W.clock);
+      if (b.t !== "letter" && v.kind === "act" && isAct(v.name)) {
+        const s = ACT_SYS[v.name];
+        if (!c.sys[s]) say("name", A.off(SYS_NAME[s][0]), true);
+        else if (!c.rules.acts[v.name]) say("name", A.actFree(ACT_NAME[v.name]), true);
+      }
       const kind = b.t === "letter" ? "item" : ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet" } as const)[str(v.kind) as "item"];
       if (kind) stub(b.t === "letter" ? "item" : "name", c.names[kind].get(str(b.t === "letter" ? v.item : v.name)));
       break;

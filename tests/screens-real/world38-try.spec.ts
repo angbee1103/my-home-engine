@@ -310,6 +310,48 @@ test("블록 편집기의 [시험 플레이] — 저장 안 한 모습 그대로
   clean(g);
 });
 
+test("[잃기] · [얻기]의 행동 횟수 — 편집기의 칸 · 시험 플레이에서 2/2 → 1/2 → 0/2(막힘) → 1/2 · PC와 폰", async ({ browser }) => {
+  const g = await person(browser, GM!);
+  const p = g.page;
+  await open(p, "blocks");
+  await p.getByTestId("entry-q").fill("가파른 비탈");
+  await p.getByTestId("entry-item").filter({ hasText: "가파른 비탈" }).first().click();
+  const row = p.locator('[data-testid="block-row"][data-t="lose"]').first();
+  await expect(row).toContainText("행동 횟수 · 탐색 1");
+  await row.click();
+  const panel = p.getByTestId("block-panel");
+  await expect(panel.getByRole("combobox", { name: "어느 행동 횟수" })).toHaveValue("explore");
+  await expect(panel).toContainText("3 / 3 → 2 / 3");
+  await shot(p, "17-lose-act");
+  // 종류를 바꾸면 앞에서 고른 것이 안 남고, 하루 횟수를 안 정한 종류는 알려 줘요
+  await panel.getByRole("button", { name: "화폐", exact: true }).click();
+  await panel.getByRole("button", { name: "행동 횟수", exact: true }).click();
+  await expect(panel.getByRole("combobox", { name: "어느 행동 횟수" })).toHaveValue("");
+  await panel.getByRole("combobox", { name: "어느 행동 횟수" }).selectOption("search");
+  await expect(panel.getByTestId("block-soft")).toContainText("하루 횟수를 정하지 않은 세계");
+  await panel.getByRole("combobox", { name: "어느 행동 횟수" }).selectOption("explore");
+  await expect(panel.getByTestId("block-soft")).toHaveCount(0);
+  await p.setViewportSize(phone);
+  await shot(p, "17-lose-act-phone");
+  expect([await fits(p), await wide(p), await small(p)]).toEqual([true, [], []]);
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.getByTestId("block-try").click();
+  await p.getByTestId("try-start").click();
+  const go = async (opt: string, want: string) => {
+    await log(p).getByRole("button", { name: opt }).last().click();
+    await expect(log(p)).toContainText(want);
+  };
+  await go("단숨에 오른다", "행동 횟수(탐색) 1 잃음 · 남은 횟수 1 / 2");
+  await press(p, "가파른 비탈");
+  await go("단숨에 오른다", "행동 횟수(탐색) 1 잃음 · 남은 횟수 0 / 2");
+  await expect((await ent(p, "잔해 뒤지기")).getByTestId("try-press")).toHaveText("조건 무시하고 누르기");
+  await press(p, "가파른 비탈");
+  await go("잠깐 쉰다", "행동 횟수(탐색) 1 회복 · 남은 횟수 1 / 2");
+  await expect((await ent(p, "잔해 뒤지기")).getByTestId("try-press")).toHaveText("누르기");
+  await shot(p, "18-lose-act-run");
+  clean(g);
+});
+
 test("덜 채운 항목 — GM에게 한 줄 · 누르면 그 항목으로", async ({ browser }) => {
   const g = await person(browser, GM!);
   await open(g.page, "blocks");

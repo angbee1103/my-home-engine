@@ -29,8 +29,8 @@ import { explore } from "./explore";
 import { exploreRows } from "../explores";
 import { HT } from "../textHappen";
 import { effectNameOf, fxLine } from "./happenText";
-import { ACT_NAME } from "../textTime";
-import { nextEdge, type ActKind } from "./acts";
+import { ACT_NAME, TT } from "../textTime";
+import { actMax, actLeft, backAct, isAct, loseAct, nextEdge, type ActKind } from "./acts";
 import { ALL_GAUGES } from "./effects";
 import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
 import type { GiveCard } from "../runCards";
@@ -86,6 +86,8 @@ export type Hand = {
   tz?: number | null;
   /** 제작 시스템이 켜져 있나([얻기 · 레시피] — W7-①) */
   craftOn?: boolean;
+  /** 그 행동 횟수를 세는 시스템이 켜져 있나([얻기 · 잃기 · 행동 횟수]) */
+  actOn?: (k: ActKind) => boolean;
   /** 소환 판정(W7-④) — 그 캐릭터가 굴려요(판정 줄까지) · 성공했나 */
   summon?: (def: PetDef, char: string) => boolean;
   /** 편지 시스템이 켜져 있나 · 시스템 계정 이름 · 편지 한 통(바로 도착이면 그 방에 카드까지 — W7-③) */
@@ -192,6 +194,7 @@ function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
   if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
   if (v.kind === "pet") return LV.gain(kit.live?.pet(v.name)?.n ?? "");
+  if (v.kind === "act") return actLabel(v);
   if (v.kind === "explore") return HT.explore.head; // 표의 이름은 GM의 것이라 방에 안 적어요(Y195)
   // 아이템이 아닌 종류(아직 지원하지 않는 것)의 번호로 아이템을 찾지 않아요 — 판에 실린 것에 따라 이름이 달라졌어요
   const it = v.kind === "item" ? kit.item(v.name) : undefined;
@@ -201,6 +204,7 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   if (v.kind === "recipe") return recipeGain(h, kit, v, who, card);
   if (v.kind === "pet") return petGain(h, kit, v, who, card);
   if (v.kind === "explore") return exploreGain(h, kit, v, who, card);
+  if (v.kind === "act") return actMove(h, kit, v, who, card, false);
   if (v.kind !== "item" && v.kind !== "coin") {
     // 정보 · 핸드아웃은 W10-①에서
     h.note(`아직 지원하지 않는 종류 — 건너뜀(얻기 · ${v.kind})`);
@@ -347,9 +351,42 @@ function letterBlock(h: Hand, kit: Kit, v: LetterV, who: readonly string[], card
   end(rows);
 }
 
+/* ── 행동 횟수(W9-⑤-나 확인 고침 · D11-W9-5 16장) ── */
+
+const actLabel = (v: GainV | LoseV): string => `${TT.actCost(v.name as ActKind)} ${amtText(v.cnt)}`;
+/**
+ * [잃기 · 행동 횟수] 3/3 → 2/3 · [얻기 · 행동 횟수] 2/3 → 3/3 — 하루 가득은 안 바꿔요(그건 효과 "행동 횟수 최대").
+ * 남은 수는 그 캐릭터의 주인과 GM 쪽만 아는 것이라(P5) 숫자는 그 사람에게만 가는 줄로 · 모두가 보는 카드에는 이름만.
+ * 무제한 · 끈 시스템 · 바뀔 것이 없는 사람은 GM에게만 한 줄
+ */
+function actMove(h: Hand, kit: Kit, v: GainV | LoseV, who: readonly string[], card: GiveCard | null, lose: boolean): void {
+  const k = v.name;
+  const rows: GiveCard["rows"] = [];
+  const end = () => (card ? h.card({ ...card, st: "done", cands: [], rows }, card.head) : undefined);
+  if (!isAct(k) || h.actOn?.(k) === false || !(kit.rules.acts?.[k] ?? 0)) return h.note(TT.actSkip(isAct(k) ? k : null)), end();
+  const same: string[] = [];
+  for (const id of who) {
+    const s = h.sheet(id);
+    if (!s) continue;
+    const want = rollAmt(v.cnt, kit);
+    const x = lose ? loseAct(s, kit, k, want) : backAct(s, kit, k, want);
+    const n = "took" in x ? x.took : x.got;
+    if (!n) {
+      same.push(s.name);
+      continue;
+    }
+    h.setSheet(id, x.s);
+    rows.push({ id, n: s.name, t: TT.actCost(k) });
+    h.say(`${s.name} — ${(lose ? TT.actLost : TT.actBack)(k, n, actLeft(x.s, kit, k) ?? 0, actMax(x.s, kit, k) ?? 0)}`, [id]);
+  }
+  end();
+  if (same.length) h.note(TT.actSame(lose, k, same.join(" · ")));
+}
+
 /* ── 잃기 ── */
 
 function loseLabel(h: Hand, kit: Kit, v: LoseV): string {
+  if (v.kind === "act") return actLabel(v);
   return v.kind === "coin" ? `${amtText(v.cnt)}${h.coin}` : `${kit.item(v.name)?.n ?? ""} ×${amtText(v.cnt)}`;
 }
 /**
@@ -374,6 +411,7 @@ export function takeItem(s: Sheet, item: string, want: number): { s: Sheet; took
   return { s: { ...s, bag, fx }, took: want - left };
 }
 function loseBlock(h: Hand, kit: Kit, v: LoseV, who: readonly string[], card: GiveCard | null): void {
+  if (v.kind === "act") return actMove(h, kit, v, who, card, true);
   const it = v.kind === "item" ? kit.item(v.name) : null;
   if (v.kind === "item" && !it) {
     h.note("목록에 없는 아이템 — 건너뜀");

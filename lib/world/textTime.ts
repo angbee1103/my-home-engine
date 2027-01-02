@@ -6,10 +6,10 @@ import type { ActKind } from "./engine/acts";
 import type { CharRules, REFILLS, REFILL_BASES } from "./rules";
 import type { DurKey } from "./engine/effects";
 import type { Effect } from "./engine/types";
-import { fxText } from "./textEffect";
+import { ACT_NAME, fxText } from "./textEffect";
 
-/** 행동 횟수 종류의 이름(시안 World-Set — 훈련은 "성장" 시스템) */
-export const ACT_NAME: Record<ActKind, string> = { search: "조사", explore: "탐색", craft: "제작", farm: "키우기", train: "훈련" };
+/** 행동 횟수 종류의 이름 — 효과의 글도 써서 거기에 있어요 */
+export { ACT_NAME };
 export const REFILL_NAME: Record<(typeof REFILLS)[number], string> = { day: "실제 하루마다", gm: "GM이 채움", both: "둘 다" };
 export const REFILL_BASE_NAME: Record<(typeof REFILL_BASES)[number], string> = { real: "실제 하루", day: "세계 일차" };
 /** 채우는 시각(시안 "새벽 N시 / 아침 N시") */
@@ -47,6 +47,11 @@ export const TT = {
   actNone: (k: ActKind) => `행동 횟수(${ACT_NAME[k]}) 없음`,
   /** 쓴 뒤 — 누른 사람 · GM 쪽에만(D11-W5-3 9장 5번) */
   actUsed: (k: ActKind, n: number, left: number, max: number) => `행동 횟수(${ACT_NAME[k]}) ${n} 사용 · 남은 횟수 ${left} / ${max}`,
+  /** [잃기] · [얻기]의 행동 횟수(그 캐릭터의 주인 · GM 쪽에게만) · GM에게만 가는 줄 */
+  actLost: (k: ActKind, n: number, left: number, max: number) => `행동 횟수(${ACT_NAME[k]}) ${n} 잃음 · 남은 횟수 ${left} / ${max}`,
+  actBack: (k: ActKind, n: number, left: number, max: number) => `행동 횟수(${ACT_NAME[k]}) ${n} 회복 · 남은 횟수 ${left} / ${max}`,
+  actSkip: (k: ActKind | null) => (k ? `행동 횟수(${ACT_NAME[k]}) — 하루 횟수를 정하지 않았거나 시스템이 꺼져 있어 건너뜀` : "행동 횟수의 종류 미선택 — 건너뜀"),
+  actSame: (lose: boolean, k: ActKind, who: string) => `${who} — 행동 횟수(${ACT_NAME[k]}) ${lose ? "남은 것 없음" : "이미 가득"}, 그대로`,
   /** 이동 비용(시안 "행동 횟수(탐색) 1") */
   actCost: (k: ActKind) => `행동 횟수(${ACT_NAME[k]})`,
 

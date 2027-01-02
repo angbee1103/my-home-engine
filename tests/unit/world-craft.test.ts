@@ -281,6 +281,8 @@ describe("키우기", () => {
     expect([count(me(none.b), "potato") + count(me(none.b), "rare"), texts(none.b).at(-1)]).toEqual([0, "하나 — 약초 수확 · 얻은 것 없음 (판정 실패)"]);
     const more = go([10, 1], { fx: [fx("harvest_amt", 4, "n")] });
     expect(count(me(more.b), "potato")).toBe(9);
+    // 수확량을 빼는 효과로 0개면 실패(절반)해도 0개 — 성공했을 때보다 많이 나오지 않아요(확인 고침 2027-01-02)
+    for (const rolls of [[10, 1], [4, 1]]) expect(count(me(go(rolls, { fx: [fx("harvest_amt", -99, "n")] }).b), "potato")).toBe(0);
   });
   it("생산: 며칠 두어도 한 번 치만 · 거둔 때부터 다시 N시간 · 가방이 가득하면 받을 것으로 · 비우기", () => {
     const b = plant("hen");

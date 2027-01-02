@@ -153,6 +153,8 @@ function cond(c: Ctx): Raw {
 const fx = (c: Ctx): Raw => {
   const base = { pick: "", tg: "me", min: null, max: null, unit: "n", dur: "now", cond: "none" };
   const pickOne = c.r.int(0, 4);
+  // 하루 최대 ±(time 흐름만) — 아래의 차례로는 한 번도 안 나와서 먼저 골라요. 빼기는 0까지 깎이게(확인 고침 2027-01-02)
+  if (c.time && c.seq % 9 === 5) return { ...base, k: "act_max", pick: "explore", parts: [c.seq % 2 ? { sign: 1, kind: "num", v: 1 } : { sign: -1, kind: "num", v: c.seq % 4 ? 9 : 1 }], dur: "day" };
   // 생존 게이지 ± · 펫 얻기(W7-④ — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
   if (c.p.live && c.seq % 6 === 1) return { ...base, k: "gauge", pick: [c.p.live.turn, c.p.live.day, "all", c.p.live.ghost, c.p.live.turn][c.seq % 5], parts: [{ sign: c.seq % 4 ? -1 : 1, kind: "num", v: [10, 45, 100][c.seq % 3] }] };
   // 유대 · 뽑기 좋은 결과(W7-⑤)
@@ -176,7 +178,7 @@ const fx = (c: Ctx): Raw => {
     // 레시피 배우기(W7-①) — 넷에 하나
     case 2: return c.p.recipe && c.seq % 4 === 0 ? { ...base, k: "learn_recipe", pick: anyRecipe(c), parts: [] } : { ...base, k: "stat", pick: c.p.stat, parts: [{ sign: 1, kind: "num", v: 2 }], dur: "turn", durN: c.r.int(1, 3) };
     // 행동 횟수 효과(W5-③-가 — time 흐름만 · 주사위를 더 굴리지 않게 차례로 골라요)
-    case 3: return c.time && c.seq % 5 === 0 ? { ...base, k: "act_refill", pick: "explore", parts: [] } : c.time && c.seq % 5 === 1 ? { ...base, k: "act_max", pick: "explore", parts: [{ sign: 1, kind: "num", v: 1 }], dur: "day" } : { ...base, k: "dice_adv", parts: [], dur: "next" };
+    case 3: return c.time && c.seq % 5 === 0 ? { ...base, k: "act_refill", pick: "explore", parts: [] } : { ...base, k: "dice_adv", parts: [], dur: "next" };
     // 호감도(W6-① — MPC가 있는 재료만) · 이 세계에 안 맞는 효과(꺼진 상태 막대) — 그 줄만 건너뛰어야 해요
     default: return c.p.mpc && c.seq % 2 === 0 ? { ...base, k: "favor", pick: anyMpc(c), parts: [{ sign: c.r.pick([1, 1, -1]), kind: "num", v: c.r.pick([5, 20, 400, 999]) }] } : { ...base, k: "men", parts: [{ sign: -1, kind: "num", v: 5 }] };
   }
@@ -228,9 +230,11 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
   gain: (c) => {
     const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "pet", "pet", "recipe", "recipe"]);
     const name = kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost;
+    if (c.time && c.seq % 3 === 1) return { v: { kind: "act", name: c.seq % 5 ? "explore" : "craft", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
     return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : kind === "explore" && c.p.explore ? anyExplore(c) : name, ...(kind === "explore" ? { rare: c.seq % 3 === 0 } : {}), title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
   },
-  lose: (c) => ({ v: { kind: c.r.pick(["item", "coin"]), name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, cnt: amt(c), who: c.r.pick(WHO5), ...aim(c) } }),
+  // 행동 횟수(time 흐름만 — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)
+  lose: (c) => { const v = { kind: c.r.pick(["item", "coin"]) as string, name: c.r.chance(0.85) ? c.p.item : c.p.itemGhost, cnt: amt(c), who: c.r.pick(WHO5), ...aim(c) }; return { v: c.time && c.seq % 3 === 0 ? { ...v, kind: "act", name: c.seq % 5 ? "explore" : "craft" } : v }; },
   flag: (c) => ({ v: { name: anyFlag(c), on: c.r.chance(0.7), to: c.r.pick(["presser", "room", "branch", "cond"]), ...aim(c) } }),
   bgm: (c) => ({ v: { mode: c.r.pick(["set", "world", "off"]), yt: c.r.chance(0.8) ? c.p.yt : "", title: "무작위 브금", scope: c.r.pick(["room", "world"]), fade: c.r.pick(["now", "slow"]) } }),
   vote: (c, _id, d) => {

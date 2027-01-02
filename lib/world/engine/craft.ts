@@ -109,7 +109,7 @@ export function give(b: Board, kit: Kit, char: string, it: ItemDef, n: number, s
 export function sayAct(b: Board, kit: Kit, char: string, k: "craft" | "farm"): void {
   const s = b.sheets.get(char)!;
   const max = actMax(s, kit, k);
-  if (max) sys1(b, kit, "chars", TT.actUsed(k, 1, actLeft(s, kit, k) ?? 0, max), [char]);
+  if (max !== null) sys1(b, kit, "chars", TT.actUsed(k, 1, actLeft(s, kit, k) ?? 0, max), [char]);
 }
 /** 만든 · 거둔 결과. win = 판정 성공(★ ok로 부르지 않아요 — 문이 "거절"로 읽어서 되돌려 버려요) */
 export type MakeRes = { win: boolean; text: string };

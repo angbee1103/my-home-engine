@@ -199,7 +199,7 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
           const filled = fillAct(t, e.pick);
           if (filled === t) continue;
           t = filled;
-          const max = actMax(t, kit, e.pick);
+          const max = actMax(t, kit, e.pick) ?? 0;
           changes.push({ t: "act", who: id, k: e.pick, to: max, max });
           now.set(id, t);
           continue;

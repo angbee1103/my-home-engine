@@ -42,7 +42,7 @@ export const BLOCK_SYS: Partial<Record<BlockKind, SysKey>> = { vote: "vote", tim
  * W5-③-가(시간대 · 행동 횟수 · 장소 효과 — D11-W5-3 10장)의 연습실 몫 — 장소 연습실(lib/world/labPlaces.ts)에 하나씩 있어야 해요.
  * 새 블록 · 시스템이 아니라 칸이라서 위의 목록 대신 여기에 적어요(빠지면 빠짐 검사가 떨어져요)
  */
-export const TIME_PARTS: readonly { part: string; bundle: string; key: "tzNext" | "tzSet" | "tod" | "act" | "costAct" | "enter" | "pturn" | "phour" | "always" | "refill" | "plus" }[] = [
+export const TIME_PARTS: readonly { part: string; bundle: string; key: "tzNext" | "tzSet" | "tod" | "act" | "costAct" | "enter" | "pturn" | "phour" | "always" | "refill" | "plus" | "loseAct" | "backAct" }[] = [
   { part: "시간대 — [시간 넘기기] 다음 시간대", bundle: "W5-3", key: "tzNext" },
   { part: "시간대 — [시간 넘기기] 정한 시간대로", bundle: "W5-3", key: "tzSet" },
   { part: "시간대 — 진입의 시간대 칸", bundle: "W5-3", key: "tod" },
@@ -50,6 +50,8 @@ export const TIME_PARTS: readonly { part: string; bundle: string; key: "tzNext" 
   { part: "행동 횟수 — 이동 비용", bundle: "W5-3", key: "costAct" },
   { part: "행동 횟수 — 효과 채우기", bundle: "W5-3", key: "refill" },
   { part: "행동 횟수 — 효과 +N", bundle: "W5-3", key: "plus" },
+  { part: "[잃기 · 행동 횟수]", bundle: "W9-5b", key: "loseAct" },
+  { part: "[얻기 · 행동 횟수]", bundle: "W9-5b", key: "backAct" },
   { part: "장소 효과 — 들어올 때 한 번", bundle: "W5-3", key: "enter" },
   { part: "장소 효과 — 턴마다", bundle: "W5-3", key: "pturn" },
   { part: "장소 효과 — 실제 N시간마다", bundle: "W5-3", key: "phour" },

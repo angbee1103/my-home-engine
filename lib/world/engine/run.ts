@@ -395,7 +395,7 @@ export function press(b: Board, kit: Kit, e: Entry | undefined, char: string | n
         const u = spendAct(t, kit, act.k, act.n);
         if (u && u !== t) {
           t = u;
-          used = { ...act, left: actLeft(t, kit, act.k) ?? 0, max: actMax(t, kit, act.k) };
+          used = { ...act, left: actLeft(t, kit, act.k) ?? 0, max: actMax(t, kit, act.k) ?? 0 };
         }
       }
       b.sheets.set(char, t);
@@ -681,6 +681,7 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
       else emit(b, kit, { room: b.room, kind: "item", scope: "room", to: [], by: null, name: "", text, card });
     },
     craftOn: b.sys.craft,
+    actOn: (k) => b.sys[ACT_SYS[k]] === true,
     tz: b.dayRules.tzOn ? b.tz : null,
     // 탐색 추가 재료(W8-①-나) — 탐색 진입에서 누른 사람이 처음 받는 물건에 한 번
     explore: (id) => {

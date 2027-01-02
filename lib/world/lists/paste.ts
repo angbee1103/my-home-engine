@@ -12,7 +12,7 @@ import { lineText } from "../text-clean";
 import { effectsFor, freshEff, picksOf, targetsOf, anyPick, effectOf, ALL_GAUGES, PART_0, type EffDraft, type FxPick, type PartDraft } from "../engine/effDraft";
 import { EFFECT_KEYS, durationsOf, isEffect, pickOf, unitOf, type DurKey, type EffectKey } from "../engine/effects";
 import { validEffect, type EffectFault } from "../engine/valid";
-import { effectName } from "../textEffect";
+import { EFFECT_NAME, effectName } from "../textEffect";
 import { UT } from "../textBond";
 import { KIND_NAME, LT } from "../textList";
 import { PA } from "../textPaste";
@@ -188,7 +188,7 @@ function effCols(f: FieldOf<"eff">, c: ListCtx): PasteCol[] {
   return [
     ...(f.byG && c.grades.length ? [col({ k: "g", l: L.grade, need: false, opts: (a) => a.c.grades.map((n, i) => ({ id: String(i), n })), read: (raw, a) => choose(raw, a.c.grades.map((n, i) => ({ id: String(i), n }))), help: (a) => PA.help.more(a.c.grades.slice(0, 3), a.c.grades.length), on: (a) => Array.isArray(a.d[f.byG!]) })] : []),
     // 여기에 안 되는 효과면 "없는 이름"이 아니라 그렇게 알려요
-    col({ k: "k", l: L.kind, need: true, opts: kinds, read: (raw, a) => { const got = choose(raw, kinds(a)); return "v" in got ? got : ALL_KINDS(a.c).some((o) => bare(o.n) === bare(raw)) ? { why: W.here } : got; }, help: () => PA.help.eff, ex: (a) => kinds(a)[0]?.n ?? "" }),
+    col({ k: "k", l: L.kind, need: true, opts: kinds, read: (raw0, a) => { const raw = oldKind(raw0); const got = choose(raw, kinds(a)); return "v" in got ? got : ALL_KINDS(a.c).some((o) => bare(o.n) === bare(raw)) ? { why: W.here } : got; }, help: () => PA.help.eff, ex: (a) => kinds(a)[0]?.n ?? "" }),
     col({ k: "pick", l: L.pick, need: false, opts: what, read: (raw, a) => choose(raw, what(a)), on: (a) => what(a).length > 0, help: () => PA.help.pick }),
     ...(["item", "skill", "pet", "enemy", "place"].includes(f.ctx({ cat: "" }, c)) ? [
       col({ k: "tg", l: L.tg, need: false, opts: tgs, form: Object.values(UT.set.tgs), read: (raw, a) => choose(raw, tgs(a)), help: () => names(Object.values(UT.set.tgs).map((n) => ({ id: n, n }))), ex: (a) => tgs(a)[0]?.n ?? "" }),
@@ -200,6 +200,8 @@ function effCols(f: FieldOf<"eff">, c: ListCtx): PasteCol[] {
     ...(enemy ? [col({ k: "pct", l: L.pct, need: false, read: (raw: string) => readNum(raw.replace(/%$/, ""), FX.pct.min, FX.pct.max), help: () => PA.help.num(FX.pct.min, FX.pct.max), ex: () => "100" })] : []),
   ];
 }
+/** 이름이 바뀐 효과는 전에 만들어 둔 표의 이름으로도 읽어요("행동 횟수" → "행동 횟수 최대" · 2027-01-02) */
+const oldKind = (raw: string): string => (bare(raw) === bare("행동 횟수") ? EFFECT_NAME.act_max : raw);
 const allMemo = new WeakMap<ListCtx, Opt[]>();
 const ALL_KINDS = (c: ListCtx): Opt[] => { const had = allMemo.get(c); if (had) return had; const l = EFFECT_KEYS.map((k) => ({ id: k, n: effectName(k, c.rules) })); allMemo.set(c, l); return l; };
 

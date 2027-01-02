@@ -316,6 +316,14 @@ export function labPlaceEntries(x: LabIds, p: string, stat = "s1"): LabPlaceEntr
     { key: "breathe", place: "swamp", name: "숨을 고른다", kind: "act", data: { blocks: [T(b("tb"), "늪의 냄새가 코를 찌른다.", { to: "presser" })] } },
     { key: "gauge", place: "rad", name: "계측기를 본다", kind: "act", data: { blocks: [T(b("tg"), "바늘이 떨리고 있다.", { to: "presser" })] } },
     { key: "dig", place: "yard", name: "잔해 뒤지기", kind: "explore", data: { act: "explore", actN: 1, blocks: [T(b("td"), "잔해 밑에서 찌그러진 깡통을 찾았다.", { to: "presser" })] } },
+    // [잃기 · 행동 횟수] 3/3 → 2/3 · [얻기 · 행동 횟수] 2/3 → 3/3(확인 고침 2027-01-02 · D11-W9-5 16장) — 최대는 그대로
+    {
+      key: "slope", place: "yard", name: "가파른 비탈 앞에 선다", kind: "act",
+      data: { blocks: [{ id: b("sl"), t: "choice", v: { q: "어떻게 할까?", opts: [{ t: "단숨에 오른다" }, { t: "잠깐 쉰다" }] }, br: [
+        { k: "0", ch: [{ id: b("sl-l"), t: "lose", v: { kind: "act", name: "explore", cnt: 1, who: "presser" } }, T(b("sl-a"), "숨이 턱까지 찼다.", { to: "presser" })] },
+        { k: "1", ch: [{ id: b("sl-g"), t: "gain", v: { kind: "act", name: "explore", cnt: 1, to: "presser" } }, T(b("sl-b"), "다리에 힘이 돌아왔다.", { to: "presser" })] },
+      ] }] },
+    },
     // ── 상점 · 호감도 · 선물(W6-① · D11-W6-1 7장): MPC 진입(이름이 MPC 이름) · 진입 종류 "상점" · [상점 열기] 사기 / 팔기 · [선물 받기] · 효과 · 조건 "호감도" ──
     { key: "gran", place: "market", name: "상인 할머니", kind: "mpc", data: { blocks: [say(b("ga"), M("gran"), "어서 와. 필요한 거 있으면 골라 봐."), { id: b("gb"), t: "shop", v: { shop: M("gran"), tab: "buy" } }] } },
     { key: "gran-sell", place: "market", name: "할머니께 물건 팔기", kind: "act", data: { blocks: [{ id: b("gs"), t: "shop", v: { shop: M("gran"), tab: "sell" } }] } },

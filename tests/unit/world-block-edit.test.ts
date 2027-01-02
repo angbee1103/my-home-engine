@@ -143,6 +143,20 @@ describe("검사 — 고칠 것과 확인할 것", () => {
     expect(on).toEqual(["fw", "fc"]);
     expect(checkEntry(E([T("가")], e), mk(true, on))).toEqual([]);
   });
+  it("[잃기] · [얻기]의 행동 횟수 — 안 고름 · 하루 횟수를 안 정한 종류 · 끈 시스템은 알리기만 · 없는 종류는 막아요", () => {
+    const at = (explore: number, on = true): BlockWorld => { const b = base(); return { ...w, c: blockCtx({ base: { ...b, rules: { ...b.rules, acts: { ...b.rules.acts, explore } }, sys: { ...b.sys, explore: on } }, mpcs: {}, boards: {}, crit: true }, flags) }; };
+    for (const t of ["lose", "gain"] as const) {
+      expect(why([B(t, { kind: "act", name: "explore" })], {}, at(3))).toEqual([]);
+      expect(why([B(t, { kind: "act", name: "" })], {}, at(3))).toEqual([["name", true]]);
+      expect(why([B(t, { kind: "act", name: "explore" })], {}, at(0))).toEqual([["name", true]]);
+      expect(why([B(t, { kind: "act", name: "explore" })], {}, at(3, false))).toEqual([["name", true]]);
+      expect(why([B(t, { kind: "act", name: "fly" })], {}, at(3))).toEqual([["name", false]]);
+      expect(why([B(t, { kind: "act", name: "explore", cnt: "0" })], {}, at(3))).toEqual([["cnt", false]]);
+      expect(sumBlock(B(t, { kind: "act", name: "explore", cnt: "2" }), c)).toBe("행동 횟수 · 탐색 2");
+      // 저장했다 다시 읽어도 그대로(★ kind = act · name = 종류)
+      expect(readBlocks([{ id: "z", t, v: { kind: "act", name: "explore", cnt: "2" } }])[0]!.v).toMatchObject({ kind: "act", name: "explore", cnt: { n: 2, m: 0, add: 0 } });
+    }
+  });
   it("깊이 · 수의 끝", () => {
     const deep = (d: number): EBlock => B("prob", { rows: [{ p: 5 }] }, d > 1 ? { 0: [deep(d - 1)] } : {});
     expect(depthOf([deep(L.depth)])).toBe(L.depth);

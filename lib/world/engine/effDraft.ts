@@ -2,6 +2,7 @@
  * 큰 효과 창의 "고치는 중" 모양(W9-② · 시안 11-4 · D11-W9-2 3-3) — 적는 중인 글자를 그대로 들고 있다가, 넣을 때 효과 한 줄로 바꿔요.
  * 고르는 목록에는 **그 자리에서 지금 실제로 도는 것만** 나와요. 마지막 답은 늘 validEffect예요(화면 · 서버가 같은 함수).
  */
+import { ACT_NAME, BLOCK_NAME } from "../textEffect";
 import { BARS, type BarKey, type ItemWhen } from "../keys";
 import { EFFECT as L } from "../limits";
 import { skillFits } from "../skills";
@@ -78,8 +79,8 @@ export function picksOf(kind: EffectPick | null, p: FxPick): readonly Named[] {
     case null: return [];
     case "stat": return p.rules.stats;
     case "trait": return p.rules.traits;
-    case "block": return BLOCK_PICKS.map((b) => ({ id: b, n: b }));
-    case "act": return ACTS.map((a) => ({ id: a, n: a }));
+    case "block": return BLOCK_PICKS.map((b) => ({ id: b, n: BLOCK_NAME[b] }));
+    case "act": return ACTS.map((a) => ({ id: a, n: ACT_NAME[a] }));
     default: return p.of[kind] ?? [];
   }
 }

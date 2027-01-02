@@ -374,6 +374,29 @@ describe("시간 연습실", () => {
     expect((await move("co", R.open, yard, rest)).ok).toBe(true);
     expect(await stat()).toBe(0);
   });
+  it("[잃기] · [얻기]의 행동 횟수 — 진짜 문으로 2/2 → 1/2 → 0/2(막힘) → 1/2 · 숫자는 그 사람과 GM에게만(P5)", async () => {
+    const [slope, dig] = [await entryOf("가파른 비탈 앞에 선다"), await entryOf("잔해 뒤지기")];
+    const pick = async (i: number) => {
+      expect((await press("co", slope, P.one)).ok).toBe(true);
+      const block = (await sql`select data -> 'wait' ->> 'block' as b from app.w_runs where room_id = ${R.open}`)[0]!.b as string;
+      expect(await call("co", "w_answer", R.open, block, { t: "pick", n: i }, P.one, key())).toMatchObject({ ok: true });
+      return (await good<CharBag>("co", "w_bag", P.one)).acts.find((a) => a.k === "explore");
+    };
+    expect(await pick(0)).toEqual({ k: "explore", left: 1, max: 2 });
+    expect(await pick(0)).toEqual({ k: "explore", left: 0, max: 2 });
+    expect(await press("co", dig, P.one)).toEqual(stop("act_none"));
+    expect(await pick(1)).toEqual({ k: "explore", left: 1, max: 2 });
+    expect((await press("co", dig, P.one)).ok).toBe(true);
+    const line = (t: string) => t.includes("행동 횟수(탐색) 1 잃음 · 남은 횟수 0 / 2");
+    expect([(await texts("co", R.open)).some(line), (await texts("member1", R.open)).some(line), (await texts("co2", R.open)).some((t) => t.includes("남은 횟수"))]).toEqual([true, true, false]);
+  });
+  it("[효과]로 하루 최대가 0이 되면 무제한이 아니라 막혀요 — 진입 · 상태 칸 0 / 0(확인 고침 2027-01-02)", async () => {
+    const dig = await entryOf("잔해 뒤지기");
+    await sql`update app.w_entries set data = jsonb_set(data, '{blocks}', ${sql.json([{ id: "cap", t: "effect", v: { list: [{ k: "act_max", pick: "explore", tg: "me", parts: [{ sign: -1, kind: "num", v: 2 }], min: null, max: null, unit: "n", dur: "day", cond: "none" }], who: "presser" } }] as never)}) where id = ${dig}`;
+    expect((await press("co", dig, P.one)).ok).toBe(true);
+    expect((await good<CharBag>("co", "w_bag", P.one)).acts).toContainEqual({ k: "explore", left: 0, max: 0 });
+    expect(await press("co", dig, P.one)).toEqual(stop("act_none"));
+  });
   it("각성제 · 에너지 바 — 행동 횟수 채우기 · 오늘 하루 +1", async () => {
     const dig = await entryOf("잔해 뒤지기");
     await press("co", dig, P.one);

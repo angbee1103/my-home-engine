@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readEntry, type Entry } from "@/lib/world/engine/blocks";
-import { actLeft, actMax, actsView, fillAct, giveAct, nextEdge, realDay, refillActs, refillKey, spendAct } from "@/lib/world/engine/acts";
+import { actLeft, actMax, actsView, backAct, fillAct, giveAct, loseAct, nextEdge, realDay, refillActs, refillKey, spendAct } from "@/lib/world/engine/acts";
 import { applyEffects } from "@/lib/world/engine/apply";
 import { hourOn, placeEffects, placeOn, stayRows } from "@/lib/world/engine/placeFx";
 import { costLack, costText, moveCheck, payCost, readPlace, type PlaceDef } from "@/lib/world/engine/places";
-import { boardBase, chipsFor, newOut, press, type BChar, type Board } from "@/lib/world/engine/run";
+import { answer, boardBase, chipsFor, newOut, press, type BChar, type Board } from "@/lib/world/engine/run";
 import { condOk, scoreOf } from "@/lib/world/engine/sheet";
 import type { Effect, Kit, Sheet } from "@/lib/world/engine/types";
 import { DAY_RULES_0, readDayRules, tzFit, tzLine, tzName, tzNext, tzOf } from "@/lib/world/day";
@@ -207,6 +207,77 @@ describe("행동 횟수(acts.ts)", () => {
     expect(actLeft(got.all.get("a")!, kitOf(), "explore")).toBe(2);
     const again = applyEffects([e], got.all, { me: "a", pick: null, room: ["a"] }, { ctx: "item", from: "각성제", ref: null }, kitOf(), 0);
     expect(again.changes).toEqual([]);
+  });
+});
+
+/** 하루 가득을 by만큼 바꾸는 줄 */
+const capFx = (by: number): Sheet["fx"][number] => ({ id: "cap", k: "act_max", pick: "explore", amt: by, unit: "n", cond: "none", condP: null, condV: null, ctx: "reward", from: "비탈", ref: null, ends: "time", left: null, until: NOW + H, ord: 1 });
+describe("깎여서 0이 된 것은 무제한이 아니라 0 / 0(확인 고침 2027-01-02)", () => {
+  const zero = (by = -2) => sheet("a", { fx: [capFx(by)] });
+  it("남은 수 0 · 못 씀 · 상태 칸에 0 / 0 · 세계 설정이 0이면 그대로 무제한", () => {
+    const k = kitOf();
+    for (const by of [-2, -9]) expect([actMax(zero(by), k, "explore"), actLeft(zero(by), k, "explore"), spendAct(zero(by), k, "explore", 1)]).toEqual([0, 0, null]);
+    expect(actsView(zero(), k, () => true)).toEqual([{ k: "explore", left: 0, max: 0 }]);
+    const free = sheet("a", { fx: [{ ...capFx(-5), pick: "search" }] });
+    expect([actMax(free, k, "search"), actLeft(free, k, "search"), spendAct(free, k, "search", 3)]).toEqual([null, null, free]);
+  });
+  it("진입 · 이동 비용 · [효과] 블록으로 깎은 바로 뒤에도 막혀요", () => {
+    const k = kitOf();
+    const e = entry([], { act: "explore", actN: 1 }, "잔해 뒤지기");
+    const b = boardOf({ sheets: new Map([["a", zero()], ["b", sheet("b")]]) });
+    expect([chipsFor(b, k, [e], "a")[0]!.lock, press(b, k, e, "a")]).toEqual(["행동 횟수(탐색) 없음", { ok: false, why: "act_none", msg: "explore" }]);
+    const c = boardOf();
+    press(c, k, entry([{ id: "x", t: "effect", v: { list: [{ k: "act_max", pick: "explore", tg: "me", parts: [{ sign: -1, kind: "num", v: 2 }], min: null, max: null, unit: "n", dur: "day", cond: "none" }], who: "presser" } }]), "a");
+    expect(texts(c).some((t) => t.includes("탐색 행동 횟수 최대 −2"))).toBe(true);
+    expect(press(c, k, e, "a").ok).toBe(false);
+    const p = P("p2", "창고", { cost: { on: true, rows: [{ k: "act", x: "explore", n: 1 }] } });
+    expect(costLack(p, [zero()], { kit: k, on: () => true })).toEqual([expect.objectContaining({ k: "act", have: 0, need: 1 })]);
+  });
+});
+
+describe("[잃기] · [얻기]의 행동 횟수(확인 고침 2027-01-02)", () => {
+  const lose = (cnt: string, o: object = {}) => entry([{ id: "l", t: "lose", v: { kind: "act", name: "explore", cnt, who: "presser", ...o } }]);
+  const gain = (cnt: string, o: object = {}) => entry([{ id: "g", t: "gain", v: { kind: "act", name: "explore", cnt, to: "presser", ...o } }]);
+  const act = (e: Entry): Entry => ({ ...e, kind: "act" }); // 탐색을 끈 세계에서도 눌리는 버튼
+  const left = (b: Board, k = kitOf()) => [actLeft(b.sheets.get("a")!, k, "explore"), actMax(b.sheets.get("a")!, k, "explore")];
+  it("최대는 그대로 남은 수만 — 2/2 → 1/2 → 0/2(막힘) · 더 잃을 것이 없으면 GM에게만 · 돌려주면 다시 됨", () => {
+    const b = boardOf();
+    press(b, kitOf(), lose("1"), "a");
+    expect([left(b), texts(b).at(-1)]).toEqual([[1, 2], "[a] 하나 — 행동 횟수(탐색) 1 잃음 · 남은 횟수 1 / 2"]);
+    press(b, kitOf(), lose("5"), "a"); // 남은 것보다 많으면 남은 만큼만
+    expect([left(b), texts(b).at(-1)]).toEqual([[0, 2], "[a] 하나 — 행동 횟수(탐색) 1 잃음 · 남은 횟수 0 / 2"]);
+    expect(press(b, kitOf(), entry([], { act: "explore", actN: 1 }), "a").ok).toBe(false);
+    press(b, kitOf(), lose("1"), "a");
+    expect(texts(b).at(-1)).toMatch(/^\[gm\] .*하나 — 행동 횟수\(탐색\) 남은 것 없음, 그대로/);
+    press(b, kitOf(), gain("1"), "a");
+    expect([left(b), texts(b).at(-1)]).toEqual([[1, 2], "[a] 하나 — 행동 횟수(탐색) 1 회복 · 남은 횟수 1 / 2"]);
+    press(b, kitOf(), gain("9"), "a"); // 하루 끝을 못 넘어요
+    expect(left(b)).toEqual([2, 2]);
+  });
+  it("무제한 · 끈 시스템 · 안 고른 종류는 아무것도 안 바뀌고 GM에게만 한 줄", () => {
+    for (const [e, o] of [[lose("1", { name: "search" }), {}], [lose("1", { name: "" }), {}], [gain("1", { name: "search" }), {}], [lose("1"), { sys: { ...readSys(null), explore: false } }]] as const) {
+      const b = boardOf(o);
+      expect(press(b, kitOf(), act(e), "a").ok).toBe(true);
+      expect([b.sheets.get("a")!.acts, texts(b).some((t) => t.includes("남은 횟수")), texts(b).at(-1)!.startsWith("[gm]")]).toEqual([undefined, false, true]);
+    }
+  });
+  it("숫자는 그 사람의 줄에만 — 방에서 정한 사람의 카드에는 이름만(P5)", () => {
+    const b = boardOf();
+    press(b, kitOf(), lose("1", { who: "picked" }), "a");
+    expect(b.run?.wait?.t).toBe("pick");
+    answer(b, kitOf(), "l", "a", false, { t: "choose", char: "b" });
+    const card = b.out.fixes.at(-1)!.card as { st: string; rows: { n: string; t: string }[] };
+    expect([card.st, card.rows.map((r) => [r.n, r.t])]).toEqual(["done", [["두리", "행동 횟수(탐색)"]]]);
+    expect(b.out.lines.filter((l) => l.text.includes("남은 횟수")).map((l) => [l.scope, l.to])).toEqual([["chars", ["b"]]]);
+  });
+  it("같은 방 전원 · 주사위 · 최대가 줄어 쓴 수가 더 많을 때도 돌려준 만큼 남아요", () => {
+    const b = boardOf();
+    press(b, kitOf({ roll: () => 1 }), lose("1d2", { who: "room" }), "a");
+    expect([...b.sheets.values()].map((s) => s.acts?.used.explore)).toEqual([1, 1]);
+    const s = sheet("a", { fx: [capFx(-1)], acts: { used: { explore: 2 }, at: "r:2026-12-20" } });
+    const got = backAct(s, kitOf(), "explore", 1);
+    expect([actLeft(s, kitOf(), "explore"), got.got, actLeft(got.s, kitOf(), "explore")]).toEqual([0, 1, 1]);
+    expect([loseAct(s, kitOf(), "explore", 1).took, loseAct(s, kitOf(), "search", 1).took]).toEqual([0, 0]);
   });
 });
 

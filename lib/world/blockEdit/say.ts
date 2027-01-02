@@ -5,6 +5,7 @@ import { condSay } from "../lists/more";
 import { options } from "../lists/check";
 import type { ListCtx, Raw } from "../lists/spec";
 import { BE, BLOCK_NAME, SCOPE_NAME } from "../textBlocks";
+import { ACT_NAME } from "../textEffect";
 import { ROLL_KIND_NAME } from "../textRun";
 import type { RollKind } from "../keys";
 import { cntText } from "./check";
@@ -37,6 +38,7 @@ export function sumBlock(b: EBlock, c: ListCtx): string {
     case "gain": case "lose": {
       const l = b.t === "lose" ? O.lose : O.gain;
       if (v.kind === "coin") return `${c.lists.coin} ${cntText(v.cnt)}`;
+      if (v.kind === "act") return `${of(l, v.kind)} · ${ACT_NAME[str(v.name) as keyof typeof ACT_NAME] ?? NONE} ${cntText(v.cnt)}`;
       const k = ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet" } as const)[str(v.kind) as "item"];
       const n = k ? c.names[k].get(str(v.name))?.n : str(v.title);
       return `${of(l, v.kind) || str(v.kind)} · ${n || NONE}${v.kind === "item" || v.kind === "explore" ? ` ×${cntText(v.cnt)}` : ""}`;

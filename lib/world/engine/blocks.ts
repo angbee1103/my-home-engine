@@ -85,10 +85,12 @@ export type CondV = Common & Cond;
 /* ── 일어나는 일(W4-② · D6b 22장 B + D11 13-3 — 열쇠는 시안 `BT` 그대로) ── */
 /** [효과] — 효과 줄은 목록 관리와 같은 한 줄(D6b 5-6 · 자리 규칙은 퀘스트 보상과 같게 — D11-W4-2 6장 1번). 줄의 대상은 늘 "나"(= 받는 캐릭터) */
 export type EffectBV = Common & { list: Effect[] } & Target;
-export const GAIN_KINDS = ["item", "explore", "coin", "info", "recipe", "handout", "pet"] as const;
+export const GAIN_KINDS = ["item", "explore", "coin", "info", "recipe", "handout", "pet", "act"] as const;
 export type GainKind = (typeof GAIN_KINDS)[number];
 export type GainV = Common & { kind: GainKind; name: string; title: string; body: string; cnt: Amt; rare: boolean } & Target;
-export type LoseV = Common & { kind: "item" | "coin"; name: string; cnt: Amt } & Target;
+/** name = 아이템 번호 · 행동 횟수면 그 종류(ACTS — 얻기도 같아요 · W9-⑤-나 확인 고침) */
+export const LOSE_KINDS = ["item", "coin", "act"] as const;
+export type LoseV = Common & { kind: (typeof LOSE_KINDS)[number]; name: string; cnt: Amt } & Target;
 /** [플래그] — to = 범위가 "그 캐릭터만"일 때 누구 것을(D11 7장 13번 — 방에서 정한 사람은 없어요) */
 export const FLAG_TO = ["presser", "room", "branch", "cond"] as const;
 export type FlagV = Common & { name: string; on: boolean; to: (typeof FLAG_TO)[number]; tw: Tw; twn: string };
@@ -294,8 +296,8 @@ function readV(t: BlockKind, raw: unknown): Block["v"] {
       } satisfies GainV;
     }
     case "lose": {
-      const kind = v.kind === "coin" ? "coin" : "item";
-      return { ...c, kind, name: kind === "item" ? id(v.name) : "", cnt: amt(v.cnt, kind === "coin" ? H.coin : H.cnt), ...target(v, "who") } satisfies LoseV;
+      const kind = one(v.kind, LOSE_KINDS, "item");
+      return { ...c, kind, name: kind === "coin" ? "" : id(v.name), cnt: amt(v.cnt, kind === "coin" ? H.coin : H.cnt), ...target(v, "who") } satisfies LoseV;
     }
     case "flag":
       return { ...c, name: id(v.name), on: v.on !== false, to: one(v.to, FLAG_TO, "presser"), tw: one(v.tw, TW, "flag"), twn: id(v.twn) } satisfies FlagV;

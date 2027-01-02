@@ -1,3 +1,4 @@
+import { actLeft, actMax } from "@/lib/world/engine/acts";
 import { SPAR_SET_0, type SparAskIn, type SparSet, type SparWant } from "@/lib/world/spars";
 import { askSpar, betsOf, sparFoes } from "@/lib/world/engine/sparAsk";
 import { liveFresh, splitZero, syncPets, takeSay } from "@/lib/world/engine/lively";
@@ -708,6 +709,14 @@ export class Sim {
     // 시간대 · 행동 횟수(W5-③-가): 시간대 번호는 늘 시간대 수 안 · 쓴 행동 횟수는 0 이상의 정수이고 하루 끝(+ 효과)을 안 넘어요
     if (b.dayRules.tzOn && (b.tz < 0 || b.tz >= b.dayRules.tzN.length)) bad("3-모양", `시간대 번호가 시간대 수 밖이에요(${b.tz})`);
     if (b.out.tzs.size) this.seen.add("tz");
+    // 정한 횟수가 효과로 깎여 0이 돼도 무제한이 되지 않아요(확인 고침 2027-01-02)
+    for (const sh of b.sheets.values()) {
+      const k0: Kit = { ...this.kitBase, now: this.now, roll: () => 1, id: () => "x" };
+      const [cap, left] = [actMax(sh, k0, "explore"), actLeft(sh, k0, "explore")];
+      if (((this.kitBase.rules.acts?.explore ?? 0) > 0) !== (cap !== null) || (cap === null) !== (left === null)) bad("3-모양", `행동 횟수의 무제한이 세계 설정과 달라요(${sh.id} · ${cap} · ${left})`);
+      if (cap === 0) this.seen.add("act:zero");
+    }
+    for (const l of b.out.lines) if (l.scope === "chars" && /행동 횟수\(.+\) \d+ (잃음|회복)/.test(l.text)) this.seen.add(l.text.includes("잃음") ? "act:lost" : "act:back");
     for (const sh of b.sheets.values())
       for (const [k, n] of Object.entries(sh.acts?.used ?? {})) {
         if (!Number.isInteger(n) || (n ?? 0) < 0) bad("3-모양", `쓴 행동 횟수가 이상해요(${sh.id} · ${k} · ${n})`);

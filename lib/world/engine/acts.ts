@@ -4,6 +4,7 @@
  * - 종류는 조사 · 탐색 · 제작 · 키우기 · 훈련(★ ACTS). 세계 설정의 수 = 하루 가득(0 = 무제한).
  * - 가득 = 세계 설정의 수 + 걸린 효과 "행동 횟수 +N"(오늘 하루 · 실제 시간 · 다음 스토리 · 영구 — 걸린 효과 줄) + 특성. 캐릭터에는 **쓴 수**만 적어요.
  *   그래서 "+N" 효과가 걸리는 순간 남은 수도 N 늘고, 효과가 끝나면 줄어요.
+ * - **무제한은 세계 설정이 0일 때뿐이에요**(늘 null로). 정한 횟수가 효과로 깎여 0이 된 것은 "0 / 0" — 막혀요(확인 고침 2027-01-02 · D11-W9-5 16장).
  * - **볼 때 채우기**(D11-W0-4 4-5): 캐릭터를 실을 때 마지막으로 채운 기준(at)이 지금 기준과 다르면 쓴 수를 비워요.
  *   세계 일차 기준이면 기준 = 일차 번호라, 두 방이 같이 일차를 넘겨도 · GM이 일차를 낮췄다 올려도 한 번만 채워져요(R25 · D11 6장 · D11-W5-3 9장 4번).
  * - DB도 시계도 몰라요 — 지금 기준(at)은 부르는 쪽이 셈해서 넘겨요(refillKey).
@@ -54,16 +55,16 @@ export function refillActs(s: Sheet, key: string | null): Sheet {
   return { ...s, acts: { used: {}, at: key } };
 }
 
-/** 그 종류의 하루 가득(0 = 무제한 — 효과가 걸려도 무제한) */
-export function actMax(s: Sheet, kit: Kit, k: ActKind): number {
+/** 그 종류의 하루 가득(null = 무제한 — 세계 설정이 0 · 효과가 걸려도 무제한). 효과로 깎여 0이 될 수 있어요 */
+export function actMax(s: Sheet, kit: Kit, k: ActKind): number | null {
   const base = kit.rules.acts?.[k] ?? 0;
-  if (!base) return 0;
+  if (!base) return null;
   return Math.max(0, base + Math.round(sumOf(s, kit, "act_max", k).n));
 }
 /** 남은 수(null = 무제한) */
 export function actLeft(s: Sheet, kit: Kit, k: ActKind): number | null {
   const max = actMax(s, kit, k);
-  if (!max) return null;
+  if (max === null) return null;
   return Math.max(0, max - (s.acts?.used[k] ?? 0));
 }
 /** n번 써요 — 모자라면 null(아무것도 안 바뀜). 무제한이면 그대로 */
@@ -102,11 +103,26 @@ export function giveAct(s: Sheet, k: ActKind, n: number | "full"): Sheet {
   else delete out[k];
   return { ...s, acts: { used: out, at: s.acts?.at ?? "" } };
 }
+/** [잃기 · 행동 횟수] — 남은 수보다 많으면 남은 만큼만. took = 실제로 줄어든 수(무제한이면 0) */
+export function loseAct(s: Sheet, kit: Kit, k: ActKind, want: number): { s: Sheet; took: number } {
+  const took = Math.min(actLeft(s, kit, k) ?? 0, want);
+  return took > 0 ? { s: spendAct(s, kit, k, took) ?? s, took } : { s, took: 0 };
+}
+/** [얻기 · 행동 횟수] — 쓴 수에서 돌려줘요(하루 끝을 못 넘음). got = 실제로 돌아온 수(무제한 · 이미 가득이면 0) */
+export function backAct(s: Sheet, kit: Kit, k: ActKind, want: number): { s: Sheet; got: number } {
+  const was = actLeft(s, kit, k);
+  if (was === null || want <= 0) return { s, got: 0 };
+  // 가득이 효과로 줄어서 쓴 수가 더 많을 수도 있어요 — 넘친 몫부터 돌려주면 남은 수가 그대로라, 가득을 쓴 것으로 보고 돌려줘요
+  const max = actMax(s, kit, k)!;
+  const used = Math.min(s.acts?.used[k] ?? 0, max);
+  const got = Math.min(used, want);
+  return got > 0 ? { s: giveAct(s, k, (s.acts?.used[k] ?? 0) - used + got), got } : { s, got: 0 };
+}
 /** 남은 수를 종류마다(무제한인 종류는 빼요) — 상태 칸 · 진입 줄(주인 · GM 쪽만 — P5) */
 export function actsView(s: Sheet, kit: Kit, on: (k: ActKind) => boolean): { k: ActKind; left: number; max: number }[] {
   return ACTS.flatMap((k) => {
     if (!on(k)) return [];
     const max = actMax(s, kit, k);
-    return max ? [{ k, left: Math.max(0, max - (s.acts?.used[k] ?? 0)), max }] : [];
+    return max !== null ? [{ k, left: Math.max(0, max - (s.acts?.used[k] ?? 0)), max }] : [];
   });
 }

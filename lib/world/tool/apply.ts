@@ -94,9 +94,10 @@ export function applyPut(all: Map<string, Sheet>, p: ToolPut, kit: Kit): ToolWhy
     case "coin":
       return n > BAG.moneyMax ? "range" : set({ ...s, money: n });
     case "act": {
-      if (!isAct(p.x) || !actMax(s, kit, p.x)) return "off";
+      const max = isAct(p.x) ? actMax(s, kit, p.x) : null;
+      if (!isAct(p.x) || max === null) return "off";
       if (n === 0) return set(fillAct(s, p.x));
-      return n > actMax(s, kit, p.x) ? "range" : set({ ...s, acts: { used: { ...(s.acts?.used ?? {}), [p.x]: n }, at: s.acts?.at || (kit.actAt ?? "") } });
+      return n > max ? "range" : set({ ...s, acts: { used: { ...(s.acts?.used ?? {}), [p.x]: n }, at: s.acts?.at || (kit.actAt ?? "") } });
     }
     case "favor": {
       const m = kit.mpc?.(p.x);

@@ -143,11 +143,12 @@ describe("빠짐 검사", () => {
     const effs = places.flatMap((p) => (((p.data.eff as { list?: { dur: string }[] } | undefined)?.list) ?? []));
     const items = LAB_PLACE_ITEMS.flatMap((i) => ((i.data.eff as { k: string }[] | undefined) ?? []));
     const times: string[] = [];
-    for (const e of read) walk(e.blocks, (b) => void (b.t === "time" && times.push(b.v.mode)));
+    const acts: string[] = [];
+    for (const e of read) walk(e.blocks, (b) => void (b.t === "time" ? times.push(b.v.mode) : (b.t === "lose" || b.t === "gain") && b.v.kind === "act" && acts.push(b.t)));
     const has: Record<(typeof TIME_PARTS)[number]["key"], boolean> = {
       tzNext: times.includes("next"), tzSet: times.includes("set"), tod: read.some((e) => e.tod !== ""), act: read.some((e) => e.act !== ""),
       costAct: places.some((p) => ((p.data.cost as { rows?: { k: string }[] } | undefined)?.rows ?? []).some((r) => r.k === "act")),
-      refill: items.some((e) => e.k === "act_refill"), plus: items.some((e) => e.k === "act_max"),
+      refill: items.some((e) => e.k === "act_refill"), plus: items.some((e) => e.k === "act_max"), loseAct: acts.includes("lose"), backAct: acts.includes("gain"),
       enter: effs.some((e) => e.dur === "enter"), pturn: effs.some((e) => e.dur === "pturn"), phour: effs.some((e) => e.dur === "phour"), always: effs.some((e) => e.dur === "always"),
     };
     for (const p of TIME_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);

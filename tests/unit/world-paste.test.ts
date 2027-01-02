@@ -130,6 +130,13 @@ describe("여러 줄짜리 칸 · 효과의 표", () => {
     expect(r.puts[0]!.d.eff).toMatchObject([{ k: "hp", tg: "picks", tgN: 3, dur: "now", parts: [{ kind: "dice", v: 1, m: 6 }, { kind: "num", v: 2 }] }]);
     expect(why(r)).toEqual([`1:효과 종류:${PA.why.none}`, `2:아이템 이름:${PA.why.noPar("없는 것", "아이템")}`, `3:수치:${PA.why.val}`]);
   });
+  it("이름이 바뀐 효과 — 옛 표의 \"행동 횟수\"도 \"행동 횟수 최대\"로 읽어요", () => {
+    const row = (k: string) => `아이템 이름\t효과 종류\t고를 것\t수치\t얼마 동안\n붕대\t${k}\t탐색\t1\t오늘 하루`;
+    for (const k of ["행동 횟수", "행동 횟수 최대"]) expect(run("item", "e:eff", row(k), { had: [item()] }).puts[0]?.d.eff, k).toMatchObject([{ k: "act_max", pick: "explore", dur: "day" }]);
+    // 고를 것도 화면의 이름으로(전에는 영어 열쇠로만 읽혔어요)
+    const stun = run("item", "e:eff", "아이템 이름\t효과 종류\t고를 것\t얼마 동안\tN\n붕대\t행동 못 함\t전투 행동\tN턴 동안\t2", { had: [item()] });
+    expect([stun.puts[0]?.d.eff, why(stun)]).toMatchObject([[{ k: "stun", pick: "battle", dur: "turn", durN: 2 }], []]);
+  });
   it("뒤에 더하기 · 바꾸기(그 이름의 옛 줄만 비움) · 한 항목의 줄 끝", () => {
     const old = { k: "men", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 1 }], min: null, max: null, unit: "n", dur: "now", cond: "none" };
     const c = ctxOf(baseOf({ item: [["i1", "붕대", 0, cat("use").id]] }));

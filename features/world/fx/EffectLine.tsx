@@ -13,7 +13,7 @@ import { EFFECT as EL } from "@/lib/world/limits";
 import { UT } from "@/lib/world/textBond";
 import { BLOCK_NAME, GROUP_NAME, effectName } from "@/lib/world/textEffect";
 import { LT } from "@/lib/world/textList";
-import { ACT_NAME, TT } from "@/lib/world/textTime";
+import { TT } from "@/lib/world/textTime";
 import { NamePick } from "../lists/NamePick";
 import world from "../world.module.css";
 import styles from "./fx.module.css";
@@ -64,7 +64,7 @@ export function EffectLine({ d, set, ctx, when, p, coop }: Props) {
   const u = d.k ? unitOf(d.k) : "x";
   const keys = effectsFor(ctx, when, p);
   const picks = picksOf(kind, p);
-  const pickName = (id: string, n: string) => (kind === "block" ? (BLOCK_NAME[id as BlockKey] ?? id) : kind === "act" ? ACT_NAME[id as keyof typeof ACT_NAME] : n);
+  
   const always = d.dur === "always";
   const aims = d.k ? targetsOf(ctx, d.k, when) : [];
   const pick = (k: string) => set(isEffect(k) ? freshEff(k, ctx, when, p, d.k ? d : undefined) : { ...d, k: "" });
@@ -107,10 +107,10 @@ export function EffectLine({ d, set, ctx, when, p, coop }: Props) {
         ) : kind ? (
           <PickBox label={T.pick} value={d.pick} onChange={(x) => put({ pick: x })} testId="eff-pick">
             {d.k && anyPick(d.k) ? kind === "gauge" ? <option value={ALL_GAUGES}>{E.allGauges}</option> : <option value="">{E.anyAil}</option> : null}
-            {d.pick && d.pick !== ALL_GAUGES && !picks.some((x) => x.id === d.pick) ? <option value={d.pick}>{kind === "block" || kind === "act" ? pickName(d.pick, d.pick) : LT.lost}</option> : null}
+            {d.pick && d.pick !== ALL_GAUGES && !picks.some((x) => x.id === d.pick) ? <option value={d.pick}>{kind === "block" ? (BLOCK_NAME[d.pick as BlockKey] ?? LT.lost) : LT.lost}</option> : null}
             {picks.map((x) => (
               <option key={x.id} value={x.id}>
-                {pickName(x.id, x.n)}
+                {x.n}
               </option>
             ))}
           </PickBox>

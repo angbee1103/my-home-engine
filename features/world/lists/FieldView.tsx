@@ -13,7 +13,6 @@ import { BACK_RATIO, backPic } from "@/lib/world/fit";
 import { LT } from "@/lib/world/textList";
 import { PE } from "@/lib/world/textPlaceEdit";
 import { ST } from "@/lib/world/textSet";
-import { ACT_NAME } from "@/lib/world/textTime";
 import { CountField } from "../Field";
 import { EffectList } from "../fx/EffectList";
 import { PickBox, TextNum } from "../fx/EffectLine";
@@ -97,7 +96,7 @@ export function FieldView({ f, d, c, id, kind, fresh, err, set, make }: Props) {
               {now && !list.some((o) => o.id === now) ? <option value={now}>{LT.lost}</option> : null}
               {list.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {f.src === "acts" ? ACT_NAME[o.id as keyof typeof ACT_NAME] : o.n}
+                  {o.n}
                 </option>
               ))}
             </PickBox>

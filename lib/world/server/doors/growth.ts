@@ -64,7 +64,7 @@ export const w_growth = defineDoor<{ char: unknown; room: unknown }, GrowthView>
       }
     }
     return done({
-      char: { id: x.id, name: x.name }, acts: max ? { left: actLeft(x.s, kit, "train") ?? 0, max } : null,
+      char: { id: x.id, name: x.name }, acts: max !== null ? { left: actLeft(x.s, kit, "train") ?? 0, max } : null,
       stats: x.w.rules.stats.map((t) => ({ n: t.n, v: x.s.stats[t.id] ?? RULE_LIMITS.stat.min })), traits: x.w.rules.traits.map((t) => ({ n: t.n, v: x.s.traits[t.id] ?? RULE_LIMITS.trait.min })),
       max: { stat: RULE_LIMITS.stat.max, trait: RULE_LIMITS.trait.max }, where: where.slice(0, GROWTH.places),
       log: log.map((r) => ({ at: iso(r.at), day: Number(r.day), k: r.kind as "train" | "edu", n: r.name as string, res: r.res as string, cost: r.cost as string })),
