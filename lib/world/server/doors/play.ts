@@ -56,8 +56,9 @@ export async function roomPrep(ctx: DoorCtx, room: unknown): Promise<Record<stri
  * 안쪽 읽기 역할에는 쓴 계정 · 방의 차례 번호 칸이 없어서(칸마다 권한) `select *`를 쓰지 않고 칸을 적어요.
  */
 
-/** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만. 유대 · 스킬(W7-⑤)의 유대는 모두가 봐요 */
-const panesFor = (on: PlayView["panes"], inside: boolean): PlayView["panes"] => ({ ...on, base: on.base && inside, storage: on.storage && inside, letter: on.letter && inside, comm: on.comm && inside, growth: on.growth && inside, pet: on.pet && inside });
+/** 거점 · 공동 창고(Y113) · 편지 · 통신 · 성장(W7-③) · 펫(W7-④)은 참여자 · GM 쪽에게만. 유대 · 스킬(W7-⑤)의 유대는 모두가 봐요. 도감(W10-①-가)은 모두에게(구경꾼은 세계관과 공개된 핸드아웃만) · 도감을 끄고 엔딩 수집만 켠 세계면 참여자에게만 */
+type PaneOn = PlayView["panes"] & { /** 엔딩 수집을 켰나(도감을 끈 세계에서도 도감창의 엔딩 탭) */ ends: boolean };
+const panesFor = ({ ends, ...on }: PaneOn, inside: boolean): PlayView["panes"] => ({ ...on, base: on.base && inside, storage: on.storage && inside, letter: on.letter && inside, comm: on.comm && inside, growth: on.growth && inside, pet: on.pet && inside, dex: on.dex || (ends && inside) });
 /** 시스템 계정의 그림 — 고른 그림 · 대표 그림(둘 다 세계를 보는 사람이면 볼 수 있는 겉 그림이에요 — 0019). 대표 그림이 없거나 "기본 마크"면 없음 */
 const sysFace = (row: Raw): CharPic | null => {
   const p = readSysPic(row.sys_pic);
@@ -107,7 +108,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     keep.pair = on.pair ? pairSetOf(raw).n : 0;
     const arms = readLists(raw.lists).cats.filter((c) => c.m === "gun").map((c) => c.id);
     keep.gun = arms.length > 0 && (await ctx.tx`select 1 from app.w_list_items where world_id = ${w.id} and kind = 'item' and data ->> 'cat' = any(${arms}) and data ? 'gun' limit 1`).length > 0;
-    keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet, bond: on.bond };
+    keep.panes = { quest: on.quest, craft: on.craft, farm: on.farm, base: on.base, storage: on.storage, letter: on.letter, comm: on.comm, growth: on.growth, pet: on.pet, bond: on.bond, dex: on.dex, ends: on.endings };
     return got.set;
   },
   run: async (ctx, input) => {
@@ -170,7 +171,7 @@ export const w_play = defineDoor<{ id: unknown }, PlayView>({
     const day: PlayView["day"] = { n: Number(st?.day ?? 1) || 1, rules: readDayRules(st?.rules) };
     return done({
       day,
-      panes: panesFor((ctx.pre.panes as PlayView["panes"] | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false }, gm || chars.some((c) => c.mine)),
+      panes: panesFor((ctx.pre.panes as PaneOn | undefined) ?? { quest: false, craft: false, farm: false, base: false, storage: false, letter: false, comm: false, growth: false, pet: false, bond: false, dex: false, ends: false }, gm || chars.some((c) => c.mine)),
       world: { id: w.id, board: w.board_id, name: w.name, design: w.design, status: w.status, sys_name: w.row.sys_name as string, sys_pic: readSysPic(w.row.sys_pic) ?? { t: "mark" }, sys_face: sysFace(w.row) },
       gm,
       revive: (ctx.pre.revive as PlayView["revive"] | undefined) ?? { mode: "off", hp: 50, fresh: false },

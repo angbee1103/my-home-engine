@@ -1,5 +1,6 @@
 /** 판(Board)을 싣고 적을 때 서버와 시험 플레이가 같이 하는 셈(W9-⑤-나) */
 import { takeAil } from "../engine/ail";
+import { takeDex } from "../engine/dex";
 import { reap } from "../engine/death";
 import { takeSay } from "../engine/lively";
 import type { Board } from "../engine/run";
@@ -32,4 +33,11 @@ export function lastLines(b: Board, kit: Kit): void {
   }
   // 턴이 끝나며(게이지 · 걸린 효과) 체력이 0이 된 사람도 그 자리에서 사망(W8-①)
   reap(b, kit);
+  // 도감에 적을 것(W10-①-가) — 한 벌들에서 꺼내고, 아직 안 보여 준 카드(아이템 · 보상으로 얻은 것)를 여기서
+  const got = takeDex(b.sheets, kit, new Set(b.chars.map((c) => c.id)));
+  b.out.dex.push(...got.out);
+  // 핸드아웃을 받은 사람의 주인에게 알림(비밀이면 그 사람만 알아요)
+  const handed = [...new Set(got.out.filter((x) => x.k === "handout").map((x) => x.char))];
+  if (handed.length) b.out.notes.push({ kind: "w_hand", to: "room", chars: handed });
+  for (const l of got.lines) b.out.lines.push({ id: kit.id(), room: b.room, kind: l.kind, scope: l.to.length ? "chars" : "room", to: l.to, by: null, name: "", text: l.text, card: l.card });
 }

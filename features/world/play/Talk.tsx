@@ -10,9 +10,10 @@ import { callsIn, canGmSay, closedOf, dayBefore, isMine, lineActs, speakersOf, t
 import { typingText } from "@/lib/world/live";
 import { PT } from "@/lib/world/textPlay";
 import { PLT } from "@/lib/world/textPlace";
+import { DT } from "@/lib/world/textDex";
 import scroll from "../scroll.module.css";
 import place from "./place.module.css";
-import { w_answer, w_ask_answer, w_dice_open, w_entries, w_msg_delete, w_msg_edit, w_tick, w_trade_answer } from "@/lib/world/data";
+import { w_answer, w_ask_answer, w_dice_open, w_entries, w_hand_open, w_msg_delete, w_msg_edit, w_tick, w_trade_answer } from "@/lib/world/data";
 import { useDoor } from "@/lib/data/useDoor";
 import { useQueryClient } from "@tanstack/react-query";
 import { TimerHead } from "./TimerHead";
@@ -74,13 +75,15 @@ type Props = {
   onBase: (c: BaseCard) => void;
   /** 편지창 열기(시스템 탭 — W7-③) */
   onLetter: () => void;
+  /** 정보 · 핸드아웃 카드의 [도감에서 보기](W10-①-가) */
+  onDex: () => void;
 };
 /** 맨 아래에 붙어 있다고 볼 거리(px) */
 const STICK = 24;
 /** 승인 부탁에 답하면 새로 받는 문(W7-②) */
 const ASK_DOORS: readonly unknown[] = ["w_base", "w_store", "w_bag", "w_entries", "w_craft", "w_farm"];
 
-export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest, onBase, onLetter }: Props) {
+export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChanged, onNews, onQuest, onBase, onLetter, onDex }: Props) {
   const f = feed.feeds[room.id];
   const got = useMemo(() => f?.lines ?? [], [f?.lines]);
   // 한 흐름이 한꺼번에 낸 줄은 1초씩 차례로 보여요(진입 버튼 줄이 새로 받는 표시는 받은 줄 그대로 — got)
@@ -196,6 +199,12 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
       quest: onQuest,
       base: onBase,
       letter: onLetter,
+      ...(v.panes.dex ? { dex: onDex } : {}),
+      handOpen: async (hand, char) => {
+        const r = await w_hand_open(room.id, char, hand).catch(() => null);
+        toast.show(r?.ok ? DT.revealed : whyText(r && !r.ok ? r.reason : undefined, DT.act));
+        await fresh(room.id);
+      },
       // 승인 부탁(W7-②) — 답한 뒤 그 방과 시스템 창 · 가방을 새로(비용이 모자라면 까닭이 뜨고 부탁은 그대로예요)
       ask: async (l, act) => {
         const r = await w_ask_answer(l.id, act).catch(() => null);
@@ -205,7 +214,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
         void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "door" && ASK_DOORS.includes(q.queryKey[2]) });
       },
     };
-  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest, onBase, onLetter]);
+  }, [room.id, patch, fresh, toast, v, setHold, onFace, setAccept, qc, setMpc, setBoard, onQuest, onBase, onLetter, onDex]);
   const roll = async (as: SpeakAs, ask: DiceAsk, secret: boolean): Promise<boolean> => {
     live.sent();
     const r = await feed.roll(room.id, as, ask, secret);

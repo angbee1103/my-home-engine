@@ -32,7 +32,7 @@ const base = (o: Partial<ListBase> = {}): ListBase => ({
     item: [["it1", "붕대", 0, "k0"], ["it2", "천", 0, "k2"], ["itG", "만두", 4, "k0"]], ailment: [["ail1", "출혈", 0]], enemy: [["en1", "그림자", 0]], mpc: [["mp1", "상인", 0]], recipe: [["rc1", "죽", 0]], facility: [["fc1", "부엌", 0]], training: [["tr1", "단련", 0]],
     quest: [["qs1", "배달", 0]], ending: [["ed1", "탈출", 0]], pet: [["pt1", "고양이", 0]], bond_stage: [["bs1", "공명", 0]],
   },
-  flags: [{ id: "fl1", n: "문 열림" }], places: [{ id: "pl1", n: "다락" }, { id: "camp", n: "거점", k: "c" }, { id: "area", n: "숲", k: "a" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }], ...o,
+  infos: [], flags: [{ id: "fl1", n: "문 열림" }], places: [{ id: "pl1", n: "다락" }, { id: "camp", n: "거점", k: "c" }, { id: "area", n: "숲", k: "a" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }], ...o,
 });
 const c = ctxOf(base());
 const hp = (o: Raw = {}) => ({ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });

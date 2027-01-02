@@ -3,7 +3,7 @@
  *
  * - ★ 열쇠(배포 뒤 못 바꿔요): pic · inT(나타날 때 문구) · when(enter 그 장소에 들어올 때 · pturn 머무는 동안 턴마다) · pct(확률 %) · places[장소 번호](비우면 모든 위험 지역) · conds[조건 줄](세계 · 방을 보는 것만) ·
  *   deal(run 도주만 · fight 싸울 수도) · foe(싸울 때 쓰는 적) · rs(도주 판정 스탯 — 비움 세계 설정대로 · `_dice` 주사위만) · rv(도주 성공수치) · fail(dmg 피해 · ail 상태이상 · drag 끌려감) · fDmg(수치 조각 — 숫자 · 주사위만) · fAil · fPl ·
- *   chase{ on, n, unit(turn 턴 · move 장소 옮기기) }
+ *   chase{ on, n, unit(turn 턴 · move 장소 옮기기) } · dex(도감에 보일 글 — W10-①-가)
  * - 시안의 "제한시간 끝 · 특정 장소 · 블록에서" · "확률 더하기" · 실패 "블록"은 없어요(D11 10장이 새것 · 블록으로 부르는 길은 [전투] 블록의 적 자리).
  * - 틀린 줄은 버리고 범위를 넘는 수는 잘라요. 상태이상 · 장소가 있는지는 쓸 때 엔진이 봐요.
  */
@@ -11,6 +11,7 @@ import { CHAR_CONDS, readConds, type Cond } from "./engine/cond";
 import type { Part } from "./engine/types";
 import { TRACK as T } from "./limits";
 import { atkParts } from "./pets";
+import { dexNote } from "./handouts";
 import { lineText } from "./text-clean";
 import { fitPut, type Shot } from "./fit";
 
@@ -23,6 +24,7 @@ export type TrackerDef = {
   id: string; n: string; pic: string | null; fit?: Shot; inT: string; when: (typeof TRACK_WHEN)[number]; pct: number; places: string[]; conds: Cond[];
   deal: (typeof TRACK_DEAL)[number]; foe: string; rs: string; rv: number; fail: (typeof TRACK_FAIL)[number]; fDmg: Part[]; fAil: string; fPl: string;
   chase: { on: boolean; n: number; unit: ChaseUnit };
+  /** 도감 글(W10-①-가) — 전에 시작한 전투의 사본에는 없어요 */ dex?: string;
 };
 /** 방에 따라붙은 추적자 — n = 남은 수(그만큼 더 굴려요) */
 export type Chase = { id: string; n: number; unit: ChaseUnit };
@@ -51,6 +53,7 @@ export function readTracker(tid: string, name: string, raw: unknown): TrackerDef
     places: [...new Set((Array.isArray(d.places) ? d.places : []).map(id).filter((x) => x))].slice(0, T.places), conds: readConds(d.conds, T.conds).filter((x) => !CHAR_CONDS.includes(x.what)),
     deal: one(d.deal, TRACK_DEAL, "run"), foe: id(d.foe), rs: id(d.rs), rv: num(d.rv, T.rv, T.rv0), fail: one(d.fail, TRACK_FAIL, "dmg"), fDmg: atkParts(d.fDmg), fAil: id(d.fAil), fPl: id(d.fPl),
     chase: { on: c.on === true, n: num(c.n, T.chase, T.chase0), unit: one(c.unit, CHASE_UNIT, "turn") },
+    dex: dexNote(d.dex),
   };
 }
 /** 방에 적어 둔 따라붙음 — 모르는 모양이면 없음 */

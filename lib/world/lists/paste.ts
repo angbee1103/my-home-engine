@@ -168,7 +168,7 @@ function cell(x: Col, c: ListCtx): PasteCol | null {
 /** 창이 고르는 목록들 — 숨긴 것은 새로 안 고르게 뺌(효과 창 · 붙여넣기가 같이 써요) */
 export function fxPicks(c: ListCtx): FxPick {
   const of = (k: ListKind) => [...c.names[k]].filter(([, x]) => !x.hidden).map(([id, x]) => ({ id, n: x.n }));
-  return { rules: c.rules, w: c.fx, of: { ail: of("ailment"), gauge: c.sys.gauge ? of("gauge") : [], recipe: c.sys.craft ? of("recipe") : [], pet: c.sys.pet ? of("pet") : [], mpc: of("mpc"), flag: c.flags, place: c.places }, tz: c.tz };
+  return { rules: c.rules, w: c.fx, of: { ail: of("ailment"), gauge: c.sys.gauge ? of("gauge") : [], recipe: c.sys.craft ? of("recipe") : [], pet: c.sys.pet ? of("pet") : [], mpc: of("mpc"), handout: c.sys.handout ? of("handout") : [], info: c.infos, flag: c.flags, place: c.places }, tz: c.tz };
 }
 const fxMemo = new WeakMap<ListCtx, FxPick>();
 const picks = (c: ListCtx): FxPick => { const had = fxMemo.get(c); if (had) return had; const p = fxPicks(c); fxMemo.set(c, p); return p; };

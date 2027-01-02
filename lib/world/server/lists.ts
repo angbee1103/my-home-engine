@@ -12,16 +12,23 @@ export { listBaseOf } from "../lists/base";
 /** 목록 관리의 DB 쪽(W9-② · D6b 5-5 · 13장) — 화면의 바탕 · 항목 열기 · 쓰는 곳. 읽을 수 있는 사람은 문이 봐요(GM · 공동 GM만) */
 
 export async function loadListBase(tx: Tx, world: string, rules?: unknown): Promise<ListBase> {
-  const [p, names, flags, places, chars, sk] = await Promise.all([
+  const [p, names, flags, places, chars, sk, infos] = await Promise.all([
     rules === undefined ? (tx`select rules from app.w_world_private where world_id = ${world}` as unknown as Promise<Raw[]>) : Promise.resolve([{ rules }] as Raw[]),
     tx`select id, kind, name, draft, hidden, case when kind = 'item' then data ->> 'cat' end as cat, coalesce(kind = 'item' and jsonb_typeof(data -> 'effG') = 'array', false) as by_g from app.w_list_items where world_id = ${world} and kind <> 'skill' order by kind, ord, name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_flag_defs where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
     tx`select id, name, kind, is_area from app.w_places where world_id = ${world} order by name, id` as unknown as Promise<Raw[]>,
     tx`select id, name from app.w_characters where world_id = ${world} and owner_id is not null and state in ('ok', 'wait') order by name, id` as unknown as Promise<Raw[]>,
     tx`select count(*)::int as n from app.w_list_items where world_id = ${world} and kind = 'skill'` as unknown as Promise<Raw[]>,
+    infosOf(tx, world),
   ]);
-  return listBaseOf(p[0]?.rules, { skills: Number(sk[0]?.n ?? 0), names, flags, places, chars });
+  return listBaseOf(p[0]?.rules, { skills: Number(sk[0]?.n ?? 0), names, flags, places, chars, infos });
 }
+/** [얻기 · 정보] 블록들(번호 · 제목) — 효과 "정보 얻기" · 적의 보상 정보가 골라요(W10-①-가). 덜 채운 진입의 것은 빼요 */
+export const infosOf = (tx: Tx, world: string): Promise<Raw[]> =>
+  tx`
+    select distinct on (x.v ->> 'id') x.v ->> 'id' as id, btrim(x.v -> 'v' ->> 'title') as name
+      from app.w_entries e, jsonb_path_query(e.data, '$.** ? (@.t == "gain" && @.v.kind == "info")') x (v)
+     where e.world_id = ${world} and e.data ->> 'draft' is distinct from 'true' and position('"info"' in e.data::text) > 0 and coalesce(btrim(x.v -> 'v' ->> 'title'), '') <> '' order by x.v ->> 'id'` as unknown as Promise<Raw[]>;
 
 /** 저장된 한 줄 → 화면이 고치는 모양(스킬의 주인은 내용 묶음의 owner로 얹어요 · 연습실의 표시는 안 실어요) */
 export function openOf(r: Raw): ListOpen {
@@ -98,6 +105,8 @@ export async function heldOf(tx: Tx, world: string, kind: ListKind, id: string):
     // 시설은 지어 둔 베이스캠프의 수(승인을 기다리는 부탁도)
     case "facility":
       return n(tx`select count(*)::int as n from (select place_id from app.w_facility_levels where facility_id = ${id} union select place_id from app.w_asks where facility_id = ${id}) x` as unknown as Promise<unknown>);
+    case "handout":
+      return n(tx`select count(*)::int as n from app.w_handouts where handout_id = ${id}` as unknown as Promise<unknown>);
     case "ending":
       return n(tx`select count(*)::int as n from app.w_endings where ending_id = ${id}` as unknown as Promise<unknown>);
     default:

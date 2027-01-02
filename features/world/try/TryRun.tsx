@@ -64,7 +64,7 @@ export function TryRun({ t, v, who, setWho, boardId }: { t: Try; v: Shown; who: 
   const { answer, act } = t;
   const acts = useMemo<Acts>(() => {
     const win = (n: string | null) => void (n && toast.show(TY.opens(n)));
-    return { hold: () => undefined, edit: no, del: no, open: () => undefined, face: () => undefined, trade: nil, ask: nil, answer, tick: () => undefined, nums: () => undefined, mpc: (c) => win(windowOf(c)), board: (c) => win(windowOf(c)), base: (c) => win(windowOf(c)), quest: () => win(TY.win.quests), letter: () => win(TY.win.letter) };
+    return { hold: () => undefined, edit: no, del: no, open: () => undefined, face: () => undefined, trade: nil, ask: nil, answer, tick: () => undefined, nums: () => undefined, mpc: (c) => win(windowOf(c)), board: (c) => win(windowOf(c)), base: (c) => win(windowOf(c)), quest: () => win(TY.win.quests), letter: () => win(TY.win.letter), dex: () => win(TY.win.dex), handOpen: async () => win(TY.win.dex) };
   }, [answer, toast]);
 
   /* 전투 */

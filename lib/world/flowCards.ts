@@ -5,10 +5,11 @@
  *   - 익명 투표: 누가 무엇을 골랐나는 카드 어디에도 없어요(개수만 — GM도 · P4). 내 표는 읽는 문 · 답한 문으로 그 사람에게만 가요(Y57).
  *   - 퍼즐: 정답은 겉에 없고 GM 덧칸에만(Y58). 힌트는 나오는 때가 된 뒤에만 겉에 실려요.
  *   - 제한시간: 멈추는 플래그의 이름은 GM 덧칸에만(P2 · Y58).
- * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②) · letter · radio(W7-③) · gacha · skill(W7-⑤) · battle(W8-①)(lib/world/keys.ts `FLOW_KINDS`).
+ * - 메시지 종류(★): vote · puzzle · timer · ending · day · pause · send(W5-①) · mpc(W6-①) · quest · board(W6-②) · base · ask(W7-②) · letter · radio(W7-③) · gacha · skill(W7-⑤) · battle(W8-①) · info · handout(W10-①-가)(lib/world/keys.ts `FLOW_KINDS`).
  */
 import type { FlowKind } from "./keys";
-import { SKILL } from "./limits";
+import { DEX, HAPPEN, SKILL } from "./limits";
+import { HAND_OPEN, type HandOpen } from "./handouts";
 import { readBattle, type BattleCard } from "./battleCard";
 import { readHunt, type HuntCard } from "./huntCard";
 import { readMutAsk, type MutAskCard } from "./mutCard";
@@ -105,7 +106,13 @@ export type GachaCard = {
  * 글은 head 세계의 대사(이름을 넣은 뒤) → say 주인의 대사 → desc 설명 → fx 바뀐 것(사람마다 한 줄). 빈 것은 안 그려요. head가 없으면(옛 카드) 줄의 글로
  */
 export type SkillCard = { v: 1; t: "skill"; who: Who; name: string; pic: string | null; fit?: Shot; head: string; say: string; desc: string; fx: string[] };
-export type FlowCard = VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard | BattleCard | HuntCard | MutAskCard | SparAskCard;
+/**
+ * 정보 · 핸드아웃(W10-①-가 · 시안 World-Cards 5번 · D11-W10-1) — 정보와 비밀 아닌 핸드아웃은 방 전체에, 비밀 핸드아웃(sec)은 받은 사람 · GM 쪽에게만 가는 줄에 실려요(남에게는 줄도 없음 — Y216).
+ * how = 공개 방법(화면의 설명) · self = 본인 공개가 켜진 핸드아웃 · shown = 받은 사람이 스스로 공개한 카드(방 전체)
+ */
+export type InfoCard = { v: 1; t: "info"; name: string; body: string; who: Who[] };
+export type HandCard = { v: 1; t: "handout"; id: string; name: string; body: string; pic: string | null; fit?: Shot; sec: boolean; how: HandOpen; self: boolean; shown: boolean; who: Who[] };
+export type FlowCard = InfoCard | HandCard | VoteCard | PuzzleCard | TimerCard | EndingCard | DayCard | PauseCard | SendCard | MpcCard | QuestCard | BoardCard | BaseCard | AskCard | LetterCard | RadioCard | GachaCard | SkillCard | BattleCard | HuntCard | MutAskCard | SparAskCard;
 
 const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
 const str = (x: unknown, max = 400): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -187,6 +194,13 @@ export function readFlow(kind: string, raw: unknown): FlowCard | null {
       const w = who(c.who);
       return w ? { v: 1, t: "skill", who: w, name: str(c.name, 40), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, ...fitPut(c.fit), head: str(c.head, 200), say: str(c.say, SKILL.say * 2), desc: str(c.desc, SKILL.desc * 2), fx: (Array.isArray(c.fx) ? c.fx : []).slice(0, 60).map((x) => str(x, 300)).filter((x) => x) } : null;
     }
+    case "info":
+      return { v: 1, t: "info", name: str(c.name, 80), body: str(c.body, HAPPEN.body * 2), who: whos(c.who) };
+    case "handout":
+      return {
+        v: 1, t: "handout", id: str(c.id, 120), name: str(c.name, 80), body: str(c.body, DEX.body * 2), pic: typeof c.pic === "string" ? str(c.pic, 120) : null, ...fitPut(c.fit),
+        sec: c.sec !== false, how: one(c.how, HAND_OPEN, "never"), self: c.self === true, shown: c.shown === true, who: whos(c.who),
+      };
     case "battle":
       return readBattle(c);
     case "hunt":

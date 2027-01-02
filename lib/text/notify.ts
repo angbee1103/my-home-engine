@@ -53,7 +53,7 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   w_story: "스토리 진행",
   w_done: "제작 · 수확",
   w_ask: "승인 요청",
-  w_hand: "편지 · 통신",
+  w_hand: "핸드아웃 · 편지 · 통신",
   w_pet: "펫",
   w_skill: "스킬",
   w_battle: "전투",
@@ -121,7 +121,7 @@ export function noteText(n: NotifyItem, today: string): string {
     case "w_gm":
       return `세계 "${t}" — GM이 내 캐릭터의 값 수정`;
     case "w_hand":
-      return n.count > 1 ? `세계 "${t}" — 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 편지 또는 무전 도착`;
+      return n.count > 1 ? `세계 "${t}" — 핸드아웃 · 편지 · 무전 ${n.count}개 도착` : `세계 "${t}" — 핸드아웃 · 편지 · 무전 도착`;
     case "w_done":
       return n.count > 1 ? `세계 "${t}" — 제작 · 수확 ${n.count}개 완료` : `세계 "${t}" — 제작 · 수확 완료`;
   }
@@ -252,7 +252,7 @@ export const PUSH_TEXT = {
       case "w_gm":
         return "GM이 내 캐릭터의 값 수정";
       case "w_hand":
-        return count > 1 ? `편지 · 무전 ${count}개 도착` : "편지 또는 무전 도착";
+        return count > 1 ? `핸드아웃 · 편지 · 무전 ${count}개 도착` : "핸드아웃 · 편지 · 무전 도착";
       case "w_done":
         return count > 1 ? `제작 · 수확 ${count}개 완료` : "제작 · 수확 완료";
     }

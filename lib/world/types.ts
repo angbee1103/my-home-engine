@@ -13,6 +13,7 @@ import type { SparSet } from "./spars";
 import type { BattleView } from "./battleCard";
 import type { Amt } from "./engine/types";
 import type { ActKind } from "./engine/acts";
+import type { DexHow, DexSet, HandOpen } from "./handouts";
 import type { RollRules, SysRules } from "./rollRules";
 import type { ChoiceCard, GiveCard, GmNote, JudgeCard } from "./runCards";
 import type { FlowCard } from "./flowCards";
@@ -91,7 +92,7 @@ export type WorldGmSide = {
   /** 세계 설정 › 시간(W4-③ — 일차 표시 · 표기) */
   time: DayRules;
   /** 세계 설정 › 시스템 › 상점(W6-①) */
-  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet; sparSet: SparSet;
+  shop: ShopFields; craftSet: CraftSet; farmSet: FarmSet; boxSet: BoxSet; letterSet: LetterSet; commSet: CommSet; combatSet: CombatSet; healSet: HealSet; pairSet: PairSet; sparSet: SparSet; dexSet: DexSet;
   /** 세계 설정 › 지도(W5-① · W5-③-나) */
   map: MapFields;
   /** 세계 설정 › 알림 · 권한(W9-①) */
@@ -220,6 +221,8 @@ export type WorldFields = {
   combatSet: CombatSet;
   healSet: HealSet;
   pairSet: PairSet;
+  /** 세계 설정 › 시스템 › 도감 · 엔딩 수집(W10-①-가 — 규칙 묶음의 `dex`) */
+  dexSet: DexSet;
   sparSet: SparSet;
 } & RollRules & DayRules;
 export type ShopFields = { coin: string; loveW: boolean };
@@ -373,7 +376,7 @@ export type PlayView = {
   /** 지금 일차 · 세계 설정 › 시간의 표시 · 표기(W4-③ — 머리줄 칩 · 일차 띠) */
   day: { n: number; rules: DayRules };
   /** 시스템 탭에 나오는 것(켠 것만 — W6-② 퀘스트부터) */
-  panes: { quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
+  panes: { /** 도감(W10-①-가) — 모두가 봐요(구경꾼은 세계관과 공개된 핸드아웃만) */ dex: boolean; quest: boolean; craft: boolean; farm: boolean; /** 거점 · 공동 창고(W7-②)는 참여자 · GM 쪽에게만 켜져요(구경꾼에게는 있는 줄도 모르게 — Y113) */ base: boolean; storage: boolean; /** 편지 · 통신(+ 메뉴의 무전) · 성장(W7-③) — 참여자 · GM 쪽에게만 */ letter: boolean; comm: boolean; growth: boolean; /** 유대 · 스킬(W7-⑤) — 유대는 세계 안을 읽는 사람 모두가 봐요(D11 5장) */ bond: boolean; /** 펫(W7-④) — 참여자 · GM 쪽에게만 */ pet: boolean };
   /** 지금 전투 밖에서 회복할 수 있는 것(+ 메뉴 — W8-①). 껐으면 빈 목록 */
   heals: HealOpt[];
   /** 페어(W8-③-가 · 끈 세계면 null) — n = 한 사람의 페어 수 · all = 맺은 페어(모두가 봐요) · asks = 기다리는 신청(내 캐릭터가 보냈거나 받은 것만 — Y177) */
@@ -691,8 +694,28 @@ export type RadioView = {
 /** 성장창 — acts = 남은 훈련 횟수(무제한이면 null) · where = 지금 볼 수 있는 곳의 훈련 진입만(Y131) */
 export type GrowthView = {
   char: { id: string; name: string }; acts: { left: number; max: number } | null; stats: { n: string; v: number }[]; traits: { n: string; v: number }[]; max: { stat: number; trait: number };
-  where: { place: string; name: string; n: number }[]; log: { at: string; day: number; k: "train" | "edu"; n: string; res: string; cost: string }[];
+  /** 배울 곳(W10-①-가) — 본 것만 · place 장소 이름 · by 교육이면 그 MPC · n 쓰는 훈련 횟수(훈련만) · up 오르는 것(교육은 본 그대로 · 훈련은 해 본 뒤의 결과) · price 교육의 값 */
+  learn: { k: "train" | "edu"; place: string; by: string; name: string; n: number; up: string; price: string }[]; log: { at: string; day: number; k: "train" | "edu"; n: string; res: string; cost: string }[];
 };
+
+/**
+ * 도감(W10-①-가 · 시안 World-Rec `dxV`) — 한 줄. k = 정보 · 핸드아웃 · 적 · 추적자 · 아이템 · 엔딩. place · day · at = 얻은(만난 · 본) 곳과 때.
+ * sec = 아직 비밀인 핸드아웃 · can = 내가 지금 공개할 수 있나 · how = 공개 방법 · flag · who(얻은 캐릭터) · kills = GM 쪽에게만
+ */
+export type DexRow = {
+  k: "info" | "ho" | "enemy" | "tracker" | "item" | "end"; id: string; n: string; b: string; pic: string | null; fit?: import("./fit").Shot; place: string; day: number; at: string | null;
+  cat?: string; have?: number; kill?: number; sec?: boolean; self?: boolean; can?: boolean; how?: HandOpen; flag?: string; who?: string[];
+};
+/**
+ * 도감창 — char = 누구의 도감(GM 모드 · 구경꾼이면 null) · gm = 아무도 못 얻은 것까지 모두 · on = 켠 시스템(도감 · 엔딩 수집) · rows = 정보 · 핸드아웃 · 적 · 아이템 · ends = 엔딩.
+ * all = 이 세계의 전체 수(물음표일 때만 · 숨김 · GM이면 null) · endAll = 엔딩의 전체 수(늘) · how = 못 얻은 것을 보이는 법 · cats = 아이템의 종류 이름(그 세계의 차례)
+ */
+export type DexView = {
+  char: { id: string; name: string } | null; gm: boolean; on: { dex: boolean; end: boolean }; lore: { t: string; b: string; pic: { file: string; fit: import("./fit").IntroFit } | null };
+  rows: DexRow[]; ends: DexRow[]; all: { info: number | null; enemy: number | null; item: number | null }; endAll: number; how: { end: DexHow; item: DexHow; enemy: DexHow; info: DexHow }; cats: string[];
+};
+/** 핸드아웃을 줄 수 있는 캐릭터 — had = 이미 받음 */
+export type HandWho = { n: string; open: HandOpen; chars: { id: string; n: string; had: boolean }[] };
 
 /** (제어판 › 멤버 › 세계형) 제때 오는 알림 — st: ok 켜짐 · off 아직 배포 전 · nourl 홈 주소를 모름 · absent 이 DB에 예약이 없음 · denied 켜지 못함(code) / hit = 마지막으로 우리 서버에 닿은 때 */
 export type WakeLook = { st: "ok" | "off" | "nourl" | "absent" | "denied"; code: string; hit: string | null };

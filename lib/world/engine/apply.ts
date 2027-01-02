@@ -7,6 +7,7 @@ import { cureMut, delayMut } from "./body";
 import { revive } from "./death";
 import { clampBar, condOk, round, scoreOf, sumOf } from "./sheet";
 import { actLeft, actMax, fillAct, isAct } from "./acts";
+import { gainHand, gainInfo } from "./dex";
 import { learn } from "./know";
 import { givePet, moveGauge } from "./lively";
 import { moveFavor } from "./mpc";
@@ -14,10 +15,10 @@ import { bondAll, bondOf, bondOn, bondWith } from "./bond";
 import type { Change, Effect, FxEnd, FxRow, Kit, Part, Sheet } from "./types";
 
 /** 지금 할 수 있는 "한 번 바뀌는 효과" — 나머지(상태이상 · 플래그 · 호감도 …)는 그 시스템이 생기는 묶음이 여기에 더해요(행동 횟수 채우기 = W5-③-가 · 레시피 배우기 = W7-① · 생존 게이지 ± · 펫 얻기 = W7-④ · 유대 = W7-⑤ · 상태이상 둘 · 부활 = W8-①-나 · 변이 둘 = W8-②-나) */
-const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond", "ail_add", "ail_cure", "revive", "mut_cure", "mut_delay"];
+const NOW_OK: readonly EffectKey[] = ["hp", "pol", "men", "act_refill", "favor", "learn_recipe", "gauge", "pet_get", "bond", "ail_add", "ail_cure", "revive", "mut_cure", "mut_delay", "info_get", "handout_get"];
 /** 적에게만 되는 한 번짜리(전투의 라운드 안에서 — engine/foe.ts) */
 const FOE_NOW: readonly EffectKey[] = ["hp", "aoe", "foe_ail", "pet_atk"];
-/** 아직 이 엔진이 못 하는 효과 — 정보 · 핸드아웃(W10-①) · 대상 "펫". 적이 대상인 것은 전투 안에서만 되고, 그 밖의 자리에서는 아무에게도 안 가요 */
+/** 아직 이 엔진이 못 하는 효과 — 대상 "펫". 적이 대상인 것은 전투 안에서만 되고, 그 밖의 자리에서는 아무에게도 안 가요 */
 export const effectLater = (e: Effect): boolean => (classOf(e.k) === "one" && !(isFoe(e.tg) ? FOE_NOW : NOW_OK).includes(e.k)) || e.tg === "pet";
 
 /** 수치 조각을 값 하나로(조각 사이의 + − → 최소 · 최대 → 반올림은 쓰는 곳에서) */
@@ -169,6 +170,17 @@ export function applyEffects(effects: readonly Effect[], all: ReadonlyMap<string
           if (!r || !next) continue;
           t = next;
           changes.push({ t: "recipe", who: id, id: r.id, n: r.n });
+          now.set(id, t);
+          continue;
+        }
+        if (e.k === "info_get" || e.k === "handout_get") {
+          // 정보 얻기 · 핸드아웃 받기(W10-①-가) — 끈 시스템 · 없는 것 · 이미 가진 것이면 바뀐 것 없음(쓴 물건도 안 사라져요)
+          const x = e.k === "info_get" ? kit.dex?.info(e.pick) : undefined;
+          const h = e.k === "handout_get" ? kit.dex?.hand(e.pick) : undefined;
+          const next = x ? gainInfo(t, kit, x) : h ? gainHand(t, kit, h) : null;
+          if (!next) continue;
+          t = next;
+          changes.push({ t: "dex", who: id, k: x ? "info" : "handout", n: x?.t ?? h!.n, sec: !!h && h.open !== "all" });
           now.set(id, t);
           continue;
         }

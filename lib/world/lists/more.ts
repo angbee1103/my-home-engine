@@ -77,6 +77,7 @@ export function sumMore(kind: ListKind, d: Raw, c: ListCtx): string[] {
     case "farm": return [d.fk === "ani" ? P.ani : P.crop, rowsIn(d.yield).map((y) => thingN(c, y.i)).join(" · ")];
     case "facility": return [P.max(d.maxLv ?? 1), n(d.conds) ? condsSay(d.conds, c) : ""];
     case "ending": return [str(d.body)];
+    case "handout": return [P.openOf[str(d.open)] ?? P.openOf.never!, str(d.body)];
     default: return [];
   }
 }
@@ -204,6 +205,11 @@ export function previewMore(kind: ListKind, n: string, d: Raw, c: ListCtx, out: 
     case "ending":
       chip(`${P.seen} 1 / ${c.names.ending.size}`);
       out.d = str(d.body);
+      break;
+    case "handout":
+      out.d = str(d.body);
+      kv(P.open, d.open === "flag" ? (c.flags.find((f) => f.id === d.flag)?.n ? `${P.openOf.flag} · ${c.flags.find((f) => f.id === d.flag)!.n}` : P.openOf.flag!) : (P.openOf[str(d.open)] ?? P.openOf.never!));
+      if (d.open !== "all" && d.self === true) chip(P.self);
       break;
     default:
   }

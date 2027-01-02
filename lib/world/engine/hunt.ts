@@ -6,6 +6,7 @@
  * - 나타나면 [전투] 블록 하나짜리 흐름을 열어요 — 블록으로 부를 때와 같은 길. "싸울 수도"면 전투(battle.ts) · "도주만"이면 여기의 도주 판정 카드.
  * - 후보 · 확률 · 따라붙음은 GM에게만 보이는 줄로만(Y13).
  */
+import { metFoe } from "./dex";
 import type { BLine } from "../battleCard";
 import type { HuntCard } from "../huntCard";
 import { TRACK } from "../limits";
@@ -114,6 +115,7 @@ export function startHunt(b: Board, kit: Kit, run: Run, block: string, tk: Track
   const w: HuntWait = { t: "hunt", block, card: "", tk, need: who, got: [], out: [], ends: kit.now + set(kit).turn * 60_000 };
   run.wait = w;
   run.bound = [...who];
+  for (const id of who) b.sheets.set(id, metFoe(b.sheets.get(id)!, kit, "tracker", tk.id)); // 도감의 "만난 추적자"(W10-①-가)
   b.out.runChanged = true;
   w.card = emit(b, kit, { room: b.room, kind: "hunt", scope: "room", to: [], by: null, name: "", text: HT.text(tk.n), card: card(b, kit, run, w, "wait", "") }).id;
   b.out.notes.push({ kind: "w_tracker", to: "room", chars: [...who] });

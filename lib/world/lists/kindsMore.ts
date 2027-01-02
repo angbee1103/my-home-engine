@@ -2,7 +2,7 @@
  * 목록마다의 칸 — 물건 · 전투 · 사람 · 거점 · 기록의 열셋(W9-②-나 · 시안 11-3 `KD` · D11-W9-2 3-2). ★ 열쇠 이름은 그 목록의 읽기 함수(crafts · explores · gacha · enemies · trackers · mpcs · quests · bonds · pets · bases · board의 엔딩)의 것이에요.
  * 캐릭터 묶음과 아이템은 ./kinds.ts. 목록을 하나 더하려면 여기 한 덩어리 + 차례표(`KIND_ORDER`) 한 줄.
  */
-import { BASE, BATTLE, BOND, CRAFT, EXPLORE, FARM, FLOW, GACHA, GAUGE, HAPPEN, MPC, PET, QUEST, TRACK, TRAIN } from "../limits";
+import { BASE, BATTLE, BOND, CRAFT, DEX, EXPLORE, FARM, FLOW, GACHA, GAUGE, HAPPEN, MPC, PET, QUEST, TRACK, TRAIN } from "../limits";
 import type { ListKind } from "../keys";
 import { LK } from "../textKinds";
 import { LT } from "../textList";
@@ -116,6 +116,7 @@ const enemy: KindSpec = {
       { t: "txt", k: "inT", l: F.inT, max: BATTLE.text, ph: LK.ph.inT },
       { t: "rows", k: "atkT", l: F.atkT, max: BATTLE.lines, add: LK.add.line, cols: [{ k: "t", l: F.line, t: "txt", max: BATTLE.text, need: true }] },
       { t: "txt", k: "dieT", l: F.dieT, max: BATTLE.text, ph: LK.ph.dieT },
+      { t: "area", k: "dex", l: F.dex, max: DEX.note, hint: N.dex },
     ] },
     { id: "eff", l: LT.tab.eff, fields: [
       { t: "eff", k: "hitE", l: F.hitE, ctx: () => "enemy", max: BATTLE.eff },
@@ -134,6 +135,8 @@ const enemy: KindSpec = {
       { t: "note", text: N.cat },
       { t: "num", k: "rewB", l: F.rewB, ...BATTLE.rewB, d: 0, u: LK.u.pt },
       offNote("bond"),
+      { t: "dd", k: "rewInfo", l: F.rewInfo, src: "infos", none: LK.none.info },
+      { t: "note", text: N.rewInfo },
     ] },
   ],
 };
@@ -143,6 +146,7 @@ const tracker: KindSpec = {
     { id: "base", l: LK.tab.come, fields: [
       { t: "pic", k: "pic", l: F.pic, frame: FRAME.tracker },
       { t: "txt", k: "inT", l: F.inTk, max: TRACK.text, need: true, ph: LK.ph.inTk },
+      { t: "area", k: "dex", l: F.dex, max: DEX.note, hint: N.dex },
       { t: "seg", k: "when", l: F.when, opts: O.when, d: "enter" },
       { t: "note", text: LT.note.turn, show: is("when", "pturn") },
       { t: "num", k: "pct", l: F.chance, ...TRACK.pct, d: TRACK.pct0, u: LK.u.pct },
@@ -385,4 +389,20 @@ const ending: KindSpec = {
   tabs: [{ id: "base", l: LK.tab.card, fields: [{ t: "pic", k: "pic", l: F.cardPic }, { t: "area", k: "body", l: F.body, max: FLOW.ending.text, need: true }, { t: "note", text: N.ending }] }],
 };
 
-export const KINDS_MORE: Partial<Record<ListKind, KindSpec>> = { recipe, explore, gacha, enemy, tracker, mpc, quest, training, bond_stage, pet, farm, facility, ending };
+/** 핸드아웃(W10-①-가 · 시안 11-3 `KD.ho`) — "받는 캐릭터" 칸 대신 [캐릭터에게 주기] 단추(확정 2027-01-02) */
+const handout: KindSpec = {
+  name: DEX.name, ph: LK.ph.handout, on: (b) => b.sys.handout,
+  tabs: [
+    { id: "base", l: LK.tab.hand, fields: [{ t: "area", k: "body", l: F.handB, max: DEX.body, need: true }, { t: "pic", k: "pic", l: F.pic }] },
+    { id: "who", l: LK.tab.open, fields: [
+      { t: "seg", k: "open", l: F.open, opts: O.open, d: "all" },
+      { t: "dd", k: "flag", l: F.flag, src: "flags", need: true, show: is("open", "flag") },
+      { t: "note", text: N.openFlag, show: is("open", "flag") },
+      { t: "note", text: (d) => (d.open === "all" ? N.openAll : N.openSec) },
+      { t: "tgl", k: "self", l: F.self, sub: N.self, d: false, show: (d) => d.open !== "all" },
+      { t: "note", text: N.handGive },
+    ] },
+  ],
+};
+
+export const KINDS_MORE: Partial<Record<ListKind, KindSpec>> = { recipe, explore, gacha, enemy, tracker, mpc, quest, training, bond_stage, pet, farm, facility, ending, handout };

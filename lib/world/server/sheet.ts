@@ -10,7 +10,9 @@ import type { CharBody } from "../keys";
 import { baseKit } from "./base";
 import { BAG } from "../limits";
 import { freshen, type PetLine, type Spot } from "../kit/fresh";
-import { addBooks, addItems, booksOf, defsOf, kitOf, wantOf, type WorldKit } from "../kit/make";
+import { addBooks, addItems, booksOf, defsOf, infosOf, kitOf, wantOf, type WorldKit } from "../kit/make";
+import { INFO_REF } from "../kit/refs";
+import { handsOf, infoDefs } from "./dex";
 import type { PlaceDef } from "../engine/places";
 import { saveBody } from "./battle";
 import { ailRow, saveAils } from "./ails";
@@ -53,7 +55,7 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
     // 퀘스트 · 교육(W6-②) · 레시피 · 키울 것(W7-①) — 받은 것(진행 중 · 끝낸 것 · 초대) · 심은 것과 부르는 쪽이 고른 것만. 숨긴 퀘스트 · 키울 것도 읽어요(이미 받은 · 심은 사람은 끝까지). 생존 게이지는 전부 · 펫은 함께하는 것 · 맡아 둔 것 · 버프를 주는 것(W7-④)
     tx`
       select id, name, kind, data, hidden, owner_char from app.w_list_items
-       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'explore', 'enemy', 'ailment', 'madness', 'threshold')
+       where world_id = ${world} and kind in ('quest', 'training', 'recipe', 'farm', 'pet', 'gauge', 'bond_stage', 'coop_skill', 'skill', 'gacha', 'explore', 'enemy', 'ailment', 'madness', 'threshold', 'handout')
          and ((kind in ('gauge', 'bond_stage', 'coop_skill') and not hidden) or kind in ('ailment', 'madness', 'threshold') or (kind = 'skill' and owner_char = any(${[...need]})) or id = any(${[...extra]}) or id in (select quest_id from app.w_quests where character_id = any(${[...need]}))
               or id in (select farm_id from app.w_farm_slots where character_id = any(${[...need]}))
               or id in (select pet_id from app.w_pets where character_id = any(${[...need]}) or buff_to = any(${[...need]})) or id in (select item_id from app.w_claims where pet and character_id = any(${[...need]})))
@@ -77,7 +79,10 @@ export async function worldKit(tx: Tx, world: string, now: Date, need: readonly 
   addItems(d, itemRows as unknown as Raw[]);
   // 책 · 알이 가리키는 것이 있을 때만 한 번 더 물어요
   const books = booksOf(d);
-  if (books.length) addBooks(d, (await tx`select id, name, kind, data, hidden from app.w_list_items where world_id = ${world} and kind in ('recipe', 'pet') and id = any(${books})`) as unknown as Raw[]);
+  if (books.length) addBooks(d, (await tx`select id, name, kind, data, hidden from app.w_list_items where world_id = ${world} and kind in ('recipe', 'pet', 'handout') and id = any(${books})`) as unknown as Raw[]);
+  // 정보(W10-①-가) — 효과 · 적의 보상 · 블록이 [얻기 · 정보] 블록을 가리킬 때만 진입을 뒤져요
+  const infos = [...new Set([...infosOf(d), ...extra.flatMap((x) => (x.startsWith(INFO_REF) ? [x.slice(INFO_REF.length)] : []))])];
+  if (infos.length) d.infos = await infoDefs(tx, world, infos);
   return kitOf(world, d, base, ws, now, { roll: (n, m) => (testRoll ? testRoll(n, m) : Array.from({ length: n }, () => randomInt(1, m + 1)).reduce((a, b) => a + b, 0)), id: newId });
 }
 
@@ -114,8 +119,10 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
     tx`select character_id, table_id, n from app.w_gacha_pity where character_id = any(${list})`,
     // 걸린 상태이상(W8-①-나)
     tx`select character_id, ail_id, n, left_n, until_at, tick_at, auto_at, ord from app.w_char_ails where character_id = any(${list}) order by ord, ail_id`,
+    // 아는 정보 · 받은 핸드아웃(W10-①-가)
+    handsOf(tx, list),
   ]);
-  const [chars, states, bags, fxs, claims, trades, dares, favors, qs, known, jobs, plots, pets, bonds, pairs, pity, ails] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[], Raw[]];
+  const [chars, states, bags, fxs, claims, trades, dares, favors, qs, known, jobs, plots, pets, bonds, pairs, pity, ails, hands] = rows as unknown as [Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], Raw[], PetLine[], Raw[], Raw[], Raw[], Raw[], Raw[]];
   for (const p of pairs)
     for (const [x, y] of [[p.a, p.b], [p.b, p.a]] as [string, string][]) w.kit.pair!.of.set(x, new Set([...(w.kit.pair!.of.get(x) ?? []), y]));
   const held = [...trades.map((t) => ({ id: t.from_char as string, row: t.row_id as string, n: Number(t.n) })), ...dares.filter((d) => d.k === "item").map((d) => ({ id: d.character_id as string, row: d.row_id as string, n: Number(d.n) }))];
@@ -154,6 +161,7 @@ export async function loadSheets(tx: Tx, world: string, ids: readonly string[], 
       gauges: gaugesOf(s?.gauges), gsay: (s?.gauge_say as string | undefined) ?? "", pet: pets.find((p) => p.char === id)?.row ?? null,
       bonds: Object.fromEntries(bonds.flatMap((x): [string, number][] => (x.a === id ? [[x.b as string, Number(x.n)]] : x.b === id ? [[x.a as string, Number(x.n)]] : []))),
       ails: ails.filter((a) => a.character_id === id).map(ailRow), asay: (s?.ail_say as string | undefined) ?? "",
+      hands: hands.filter((x) => x.character_id === id).map((x) => x.k as string).sort(),
       pity: Object.fromEntries(pity.filter((x) => x.character_id === id).map((x) => [x.table_id as string, Number(x.n)])),
     });
   }
@@ -385,6 +393,9 @@ export async function dropStates(tx: Tx, ids: readonly string[], now: Date): Pro
   await tx`update app.w_prefs set bond_pins = bond_pins - ${[...ids]}::text[] where bond_pins ?| ${[...ids]}::text[]`;
   // 편지 · 훈련 기록(W7-③) — 오는 중이던 편지의 물건은 보낸 사람에게
   await dropLetters(tx, ids, now);
+  // 도감 · 받은 핸드아웃(W10-①-가)
+  await tx`delete from app.w_dex where character_id = any(${[...ids]})`;
+  await tx`delete from app.w_handouts where character_id = any(${[...ids]})`;
   // 본 엔딩(W4-③)도 같은 길
   await tx`delete from app.w_endings where character_id = any(${[...ids]})`;
 }

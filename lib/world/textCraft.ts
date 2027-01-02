@@ -30,8 +30,8 @@ export const KT = {
     title: "시스템",
     list: "시스템 목록",
     back: "시스템 목록으로",
-    name: { quest: "퀘스트", craft: "제작", farm: "키우기", base: "거점", storage: "공동 창고", letter: "편지", bond: "유대 · 스킬", pet: "펫", growth: "성장" },
-    desc: { quest: "받은 퀘스트의 진행 확인 · 완료.", craft: "재료로 아이템 제작.", farm: "작물과 가축 돌보기(심기 · 돌보기 · 거두기).", base: "베이스캠프에 시설 건설 · 레벨 상승.", storage: "모두 같이 쓰는 보관함에 물건 넣기 · 꺼내기.", letter: "다른 캐릭터에게 편지 쓰기 · 받은 편지 읽기.", pet: "함께하는 펫에게 먹이 주기 · 버프 대상 선택.", bond: "내 스킬 사용 · 서로의 유대 확인.", growth: "스탯과 남은 훈련 횟수, 훈련 기록 확인." },
+    name: { quest: "퀘스트", craft: "제작", farm: "키우기", base: "거점", storage: "공동 창고", letter: "편지", bond: "유대 · 스킬", pet: "펫", growth: "성장", dex: "도감" },
+    desc: { quest: "받은 퀘스트의 진행 확인 · 완료.", craft: "재료로 아이템 제작.", farm: "작물과 가축 돌보기(심기 · 돌보기 · 거두기).", base: "베이스캠프에 시설 건설 · 레벨 상승.", storage: "모두 같이 쓰는 보관함에 물건 넣기 · 꺼내기.", letter: "다른 캐릭터에게 편지 쓰기 · 받은 편지 읽기.", pet: "함께하는 펫에게 먹이 주기 · 버프 대상 선택.", bond: "내 스킬 사용 · 서로의 유대 확인.", growth: "스탯과 남은 훈련 횟수, 훈련 기록 확인.", dex: "세계관 · 얻은 정보와 핸드아웃 · 만난 적 · 아이템 · 엔딩 모음." },
     badge: { quest: (n: number) => `초대 ${num(n)}`, craft: (n: number) => `완성 ${num(n)}`, farm: (n: number) => `수확 ${num(n)}`, letter: (n: number) => `새 편지 ${num(n)}` },
     /** 탭 버튼의 딱지를 읽어 주는 말 */
     all: (n: number) => `확인할 것 ${num(n)}개`,

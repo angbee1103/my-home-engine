@@ -14,12 +14,14 @@ import { shown, tabShown } from "@/lib/world/lists/spec";
 import { titleOf } from "@/lib/world/lists/sum";
 import { usesNow } from "@/lib/world/lists/uses";
 import type { ListOpen, ListUses } from "@/lib/world/lists/types";
+import { DT } from "@/lib/world/textDex";
 import { KIND_NAME, LT } from "@/lib/world/textList";
 import { CountField } from "../Field";
 import { SideTabs, type Side } from "../gm/GmFrame";
 import gm from "../gm/gm.module.css";
 import world from "../world.module.css";
 import { FieldView, type Make } from "./FieldView";
+import { HandGive } from "./HandGive";
 import { UseList } from "./UseList";
 import styles from "./lists.module.css";
 import type { ListDraft } from "./useListDraft";
@@ -76,6 +78,8 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
   const mine = !!dr.edits[open.id];
   /** 지우기 — 누른 자리에서 바로 알려요: 쓰는 곳이 있으면 지움 표시를 하지 않고 〈쓰는 곳〉을 열어요 */
   const [stop, setStop] = useState<string | null>(null);
+  /** [캐릭터에게 주기] 창(핸드아웃만 — W10-①-가) */
+  const [give, setGive] = useState(false);
   const remove = async () => {
     const u: ListUses = await dr.whoUses(open.id, open.rev > 0);
     if (u.n || u.held || u.run) {
@@ -100,6 +104,11 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
             <Button onClick={copy} data-testid="list-copy">
               {LT.copy}
             </Button>
+            {kind === "handout" ? (
+              <Button disabled={!was || mine || open.draft || open.hidden} title={!was || mine ? DT.give.save : undefined} onClick={() => setGive(true)} data-testid="list-give">
+                {DT.give.btn}
+              </Button>
+            ) : null}
             <Button onClick={() => put({ hidden: !open.hidden })} data-testid="list-hide">
               {open.hidden ? LT.show : LT.hide}
             </Button>
@@ -118,6 +127,7 @@ function Form({ worldId, kind, dr, tab, setTab, go, back, side, setSide, open, w
           </Button>
         ) : null}
       </BackBar>
+      {give ? <HandGive worldId={dr.worldId} hand={open.id} onClose={() => setGive(false)} /> : null}
       {gone ? (
         <p className={gm.strip} data-bad="1">
           {LT.goneSay}

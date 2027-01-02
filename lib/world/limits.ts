@@ -213,6 +213,11 @@ export const FLOW = {
   ending: { body: 2000, card: 2000, /** 목록 관리에서 적는 이름 · 카드 글(시안 11-3) */ name: 16, text: 300 },
   dayOwn: 12,
 } as const;
+/**
+ * 도감 · 핸드아웃(W10-①-가 · 시안 World-Rec · 11-3 `KD.ho`) — name · body = 핸드아웃의 제목과 내용 · note = 적과 추적자의 도감 글 · per = 도감의 한 쪽(PC · 폰) · ends = 엔딩의 한 쪽 ·
+ * give = 한 번에 줄 캐릭터 수 · place = 적어 두는 장소 이름 · learn = 한 캐릭터에 남기는 배울 곳의 수
+ */
+export const DEX = { name: 20, body: 1000, note: 300, per: 5, ends: 4, give: 100, place: 40, learn: 300 } as const;
 /** 세계 브금 · [브금 바꾸기]의 "천천히"(밀리초 — D6b 14장 `BGM_FADE` · 시안 "천천히 (2초)") */
 export const BGM_FADE = 2000;
 /** 블록 편집기(W9-④) — load = 한 번에 받는 진입들의 글자 수 끝(넘는 진입은 열 때 받아요 — Vercel의 답 끝 4.5MB 안쪽) · undo = 되돌리기 걸음 · page · mobile = 장소 목록 한 쪽의 줄 · flags = 플래그 창 한 쪽 */

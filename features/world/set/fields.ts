@@ -29,7 +29,9 @@ import { validEffect } from "@/lib/world/engine/valid";
 import { BDT } from "@/lib/world/textBody";
 import { PAIR_SET_0 } from "@/lib/world/pairs";
 import { PRT } from "@/lib/world/textPair";
+import { DEX_0, DEX_KEYS } from "@/lib/world/handouts";
 import { SPAR_SET_0 } from "@/lib/world/spars";
+import { DT } from "@/lib/world/textDex";
 import { SPT } from "@/lib/world/textSpar";
 import { CRAFT_SET_0, FARM_SET_0, checkCraftSet } from "@/lib/world/crafts";
 import { shopOf } from "@/lib/world/items";
@@ -43,7 +45,7 @@ import { AT } from "@/lib/world/textAil";
 import { MT } from "@/lib/world/textMpc";
 import { ACT_NAME, REFILL_BASE_NAME, REFILL_NAME, TT, hourName } from "@/lib/world/textTime";
 
-export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act", "dead"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "pair", "spar", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "back", "cur", "bgm"], alert: ["al", "perm"] } as const;
+export const SECS = { basic: ["intro", "entry"], people: ["gm", "join"], chr: ["stat", "trait", "bar", "make", "pf", "bag", "act", "dead"], dice: ["die", "kind", "crit"], time: ["day", "tz"], sys: ["on", "map", "battle", "heal", "pair", "spar", "dex", "shop", "craft", "farm", "box", "letter", "comm"], design: ["theme", "font", "back", "cur", "bgm"], alert: ["al", "perm"] } as const;
 export type Sec = keyof typeof SECS;
 export type Sub = (typeof SECS)[Sec][number];
 export const SEC_KEYS = Object.keys(SECS) as Sec[];
@@ -60,7 +62,7 @@ export const PLACE: Record<WorldFieldKey, [Sec, Sub]> = {
   acts: ["chr", "act"], refill: ["chr", "act"], refillH: ["chr", "act"], refillBase: ["chr", "act"], revive: ["chr", "dead"], reviveV: ["chr", "dead"], newChar: ["chr", "dead"],
   dieN: ["dice", "die"], dieM: ["dice", "die"], succ: ["dice", "die"], show: ["dice", "die"], anim: ["dice", "die"], perKind: ["dice", "kind"],
   critOn: ["dice", "crit"], critHi: ["dice", "crit"], fumLo: ["dice", "crit"], coop: ["dice", "crit"],
-  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"], boxSet: ["sys", "box"], letterSet: ["sys", "letter"], commSet: ["sys", "comm"], combatSet: ["sys", "battle"], healSet: ["sys", "heal"], pairSet: ["sys", "pair"], sparSet: ["sys", "spar"],
+  dayOn: ["time", "day"], dayFmt: ["time", "day"], dayOwn: ["time", "day"], tzOn: ["time", "tz"], tzN: ["time", "tz"], sys: ["sys", "on"], map: ["sys", "map"], shop: ["sys", "shop"], craftSet: ["sys", "craft"], farmSet: ["sys", "farm"], boxSet: ["sys", "box"], letterSet: ["sys", "letter"], commSet: ["sys", "comm"], combatSet: ["sys", "battle"], healSet: ["sys", "heal"], pairSet: ["sys", "pair"], sparSet: ["sys", "spar"], dexSet: ["sys", "dex"],
 };
 
 /** w_get이 준 세계 → 설정 칸 값(서버의 fieldsNow와 같은 모양 — "내가 본 값"으로 다시 보내요) */
@@ -72,7 +74,7 @@ export function fieldsOf(d: WorldDetail): WorldFields {
     style: d.design.style, pal: d.design.pal, cust: d.design.cust, font: d.design.font, tfont: d.design.tfont,
     bgmOn: d.design.bgmOn, bgmYt: d.design.bgmYt, bgmList: d.design.bgmList, bgmT: d.design.bgmT, bgmVol: d.design.bgmVol, bg: d.design.bg, bgDim: d.design.bgDim, bgTr: d.design.bgTr, fx: d.design.fx, dark: d.design.dark, cur: d.design.cur, al: g?.al ?? AL_0, approve: d.approve, ...(g?.rules ?? RULES_0), ...(g?.roll ?? ROLL_0),
     ...(g?.time ?? DAY_RULES_0), sys: g?.sys ?? readSys(null), map: g?.map ?? mapFieldsOf(null), shop: g?.shop ?? shopOf(null), craftSet: g?.craftSet ?? CRAFT_SET_0, farmSet: g?.farmSet ?? FARM_SET_0, boxSet: g?.boxSet ?? BOX_SET_0,
-    letterSet: g?.letterSet ?? LETTER_SET_0, commSet: g?.commSet ?? COMM_SET_0, combatSet: g?.combatSet ?? COMBAT_SET_0, healSet: g?.healSet ?? HEAL_SET_0, pairSet: g?.pairSet ?? PAIR_SET_0, sparSet: g?.sparSet ?? SPAR_SET_0,
+    letterSet: g?.letterSet ?? LETTER_SET_0, commSet: g?.commSet ?? COMM_SET_0, combatSet: g?.combatSet ?? COMBAT_SET_0, healSet: g?.healSet ?? HEAL_SET_0, pairSet: g?.pairSet ?? PAIR_SET_0, sparSet: g?.sparSet ?? SPAR_SET_0, dexSet: g?.dexSet ?? DEX_0,
   };
 }
 
@@ -209,6 +211,10 @@ export function say(key: WorldFieldKey, v: unknown): string {
     case "sparSet": {
       const p = v as WorldFields["sparSet"];
       return SPT.set.say(p.real, p.dare, p.day, p.bond);
+    }
+    case "dexSet": {
+      const p = v as WorldFields["dexSet"];
+      return DEX_KEYS.map((k) => `${DT.set.key[k]} ${DT.set.how[p[k]]}`).join(" · ");
     }
     case "farmSet": {
       const f = v as WorldFields["farmSet"];

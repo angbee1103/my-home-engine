@@ -34,6 +34,7 @@ import { moveChars } from "./move";
 import { startOf } from "./places";
 import { ammoOf, gunOf } from "./gun";
 import { syncPets, turnStart, withPet } from "./lively";
+import { gainInfo, metFoe } from "./dex";
 import { markKill } from "./quest";
 import { actors, blockOf, bump, countOf, emit, enter, gmNote, go, next, placeTurn, sys1, told, voidRun, type Board, type Run, type RunRes } from "./run";
 import { endOf, passTurn, scoreOf, spendNext, stunned, sumOf, turnMarks } from "./sheet";
@@ -126,6 +127,8 @@ export function startBattle(b: Board, kit: Kit, run: Run, blk: Blk): void {
   for (const d of new Map(foes.map((f) => [f.d.id, f.d])).values()) say(d.inT);
   const w: BattleWait = { t: "battle", block: blk.id, card: "", round: 1, foes, who, acts: {}, out: {}, ends: kit.now + set(kit).turn * 60_000, left: null, prev: [], ...(tk ? { tk } : {}) };
   w.prev = meet(b, kit, w);
+  // 도감의 "만난 적"(W10-①-가) — 추적자와의 싸움이면 추적자만(싸우는 적의 이름은 안 보여 준 것이라)
+  for (const id of who) for (const [k, x] of tk ? ([["tracker", tk.id]] as const) : [...new Set(foes.map((f) => f.d.id))].map((x) => ["enemy", x] as const)) put(b, id, metFoe(b.sheets.get(id)!, kit, k, x));
   openBattle(b, kit, run, w);
 }
 /** 첫 라운드 카드를 띄워요 — [전투] 블록 · 추적자 · 변이 전투(mutBattle.ts)가 같이 써요 */
@@ -536,7 +539,10 @@ function rewards(b: Board, kit: Kit, w: BattleWait, k: "win" | "lose" | "flee"):
     const s = b.sheets.get(id)!;
     const grew = set(kit).pet ? withPet(s, kit) : null;
     if (grew?.up) out.push({ t: LV.line.up(grew.n, grew.up), c: "ok" });
-    const t = markKill(grew?.s ?? s, kit, kills);
+    let t = markKill(grew?.s ?? s, kit, kills);
+    // 도감(W10-①-가) — 물리친 수(추적자와의 싸움이면 추적자를 한 번) · 적의 보상 정보(적 종류마다 · 이미 알면 그대로)
+    for (const [k, x, n] of w.tk ? ([["tracker", w.tk.id, 1]] as const) : [...kills].map(([x, n]) => ["enemy", x, n] as const)) t = metFoe(t, kit, k, x, n);
+    for (const x of new Set(w.foes.flatMap((f) => (f.d.rewInfo ? [f.d.rewInfo] : [])))) { const info = kit.dex?.info(x); t = (info && gainInfo(t, kit, info)) ?? t; }
     if (t !== s) put(b, id, t);
   }
   for (const id of who) out.push(...dropsFor(b, kit, w, id));

@@ -6,7 +6,7 @@
  * - 값 · 재고 · 호감도는 늘 서버가 셈한 것을 그대로 그려요. 사고팔면 서버의 답(새 겉)으로 바꿔요(실패하면 까닭을 띄우고 다시 받아요).
  * - 좋아하는 · 싫어하는 선물 · 단계 기준 수치는 이 창에 오지 않아요(Y90).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
@@ -14,7 +14,7 @@ import { useToast } from "@/components/common/toast/ToastProvider";
 import type { Result } from "@/lib/data/types";
 import { useDoor } from "@/lib/data/useDoor";
 import { QT } from "@/lib/world/textQuest";
-import { w_edu, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "@/lib/world/data";
+import { w_edu, w_learn_seen, w_gift, w_mpc, w_shop_buy, w_shop_sell } from "@/lib/world/data";
 import { SHOP } from "@/lib/world/limits";
 import { whyText } from "@/lib/world/text";
 import { MT, type MpcTab } from "@/lib/world/textMpc";
@@ -39,6 +39,11 @@ export function MpcBox({ room, mpc, tab: tab0, char: char0, onClose, onDone }: P
   const failed = !q.isPending && q.data !== undefined && !q.data.ok;
   const now = v ? (v.tabs.includes(tab) ? tab : "talk") : tab;
   const me = v?.me ?? null;
+  // 배울 곳(W10-①-가) — 교육 칸을 열면 서버에 한 번 알려요(무엇을 봤는지는 서버가 다시 봐요)
+  const learner = now === "edu" && v?.edu.length ? me?.char : undefined;
+  useEffect(() => {
+    if (learner) void w_learn_seen(room.id, learner, mpc).catch(() => undefined);
+  }, [learner, room.id, mpc]);
   // 지금 대사의 표정 — 없으면 기본 그림
   const said = line ?? v?.lines[0];
   const look = said?.pic ? said : v;

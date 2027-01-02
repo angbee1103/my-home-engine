@@ -134,6 +134,7 @@ export async function heldSet(tx: Tx, world: string, kind: ListKind, ids: readon
     case "quest": return of(tx`select quest_id as id from app.w_quests where quest_id = any(${l})` as unknown as Promise<unknown>);
     case "farm": return of(tx`select farm_id as id from app.w_farm_slots where farm_id = any(${l})` as unknown as Promise<unknown>);
     case "facility": return of(tx`select facility_id as id from app.w_facility_levels where facility_id = any(${l}) union select facility_id from app.w_asks where facility_id = any(${l})` as unknown as Promise<unknown>);
+    case "handout": return of(tx`select handout_id as id from app.w_handouts where handout_id = any(${l})` as unknown as Promise<unknown>);
     case "ending": return of(tx`select ending_id as id from app.w_endings where ending_id = any(${l})` as unknown as Promise<unknown>);
     default: return new Set();
   }

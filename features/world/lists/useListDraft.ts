@@ -211,6 +211,6 @@ export function useListDraft(worldId: string, base: ListBase) {
   const own = (["cats", "rars", "boards"] as const).find((k) => cfg[k] && names(ctx.lists[k])) ?? (cfg.bond && !ctx.lists.bond.name.trim() ? ("bond" as const) : undefined);
   const back = told.find((p) => p.id === "");
   const cfgBad = back ? { k: back.k as CfgKey, why: back.why } : own ? { k: own, why: "" } : undefined;
-  return { base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, addPlace, whoUses, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
+  return { worldId, base, ctx, edits, cfg, faults, cfgBad, n, busy, put, add, del, undo, setCfg, undoCfg, addPlace, whoUses, save: () => send(edits, cfg), clash, closeClash: () => setClash(null), settle };
 }
 export type ListDraft = ReturnType<typeof useListDraft>;

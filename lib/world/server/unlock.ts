@@ -2,8 +2,10 @@ import "server-only";
 import type { Tx } from "@/lib/server/db";
 import type { DoorCtx } from "@/lib/server/door";
 import { walk, type Block } from "../engine/blocks";
+import { DT } from "../textDex";
 import { PLT } from "../textPlace";
 import { type Raw } from "./common";
+import { openByFlag } from "./dex";
 import { addLine } from "./lines";
 import { lockedRooms } from "./locked";
 import { lookFrom, placesById, seerFor } from "./places";
@@ -126,5 +128,7 @@ export async function itemFlags(ctx: DoorCtx, world: string, room: string, uses:
       values (${world}, ${flag}, ${at === "r" ? room : null}, ${at && at !== "r" ? at : null}, ${now}::timestamptz)
       on conflict (flag_id, coalesce(room_id, ''), coalesce(character_id, '')) do nothing`;
   }
+  // 이 플래그로 공개되는 비밀 핸드아웃(W10-①-가)
+  for (const n of await openByFlag(tx, world, room, out)) await addLine(tx, room, now, { kind: "sys", by: null, text: DT.line.flag(n) });
   await unlockLines(ctx, world, before, out, room, room);
 }

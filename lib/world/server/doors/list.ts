@@ -27,6 +27,7 @@ import { boxSetOf } from "../../bases";
 import { letterSetOf } from "../../letters";
 import { combatSetOf, healSetOf } from "../../battleSet";
 import { pairSetOf } from "../../pairs";
+import { dexSetOf } from "../../handouts";
 import { sparSetOf } from "../../spars";
 import { commSetOf } from "../../comms";
 import { shopOf } from "../../items";
@@ -222,6 +223,7 @@ export const w_get = defineDoor<{ id: unknown }, WorldDetail>({
         healSet: healSetOf(p?.rules),
         pairSet: pairSetOf(p?.rules),
         sparSet: sparSetOf(p?.rules),
+        dexSet: dexSetOf(p?.rules),
         locked: stats.any,
         held: Number(((await tx`select app.w_bag_held(${id}) as n`) as unknown as Raw[])[0]?.n ?? 0),
         waiting: wait.map((c): WaitingChar => ({ id: c.id as string, name: c.name as string, by: who.get(c.owner_id as string) ?? "", pic: readCharPic(c.pic), asked: iso(c.asked_at), need: need.has(c.id as string) })),

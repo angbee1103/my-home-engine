@@ -176,6 +176,13 @@ async function loadMpc(ctx: DoorCtx, r: RoomLock, mpcId: unknown, lock: boolean)
   return { m, x, items, more };
 }
 
+/** 그 캐릭터가 지금 이 MPC의 교육 칸에서 보는 것(배울 곳에 적어 둘 모습 — W10-①-가). 교육 칸이 없으면 빈 목록 */
+export async function eduSeen(ctx: DoorCtx, r: RoomLock, mpc: unknown, char: string): Promise<Fail | { mpc: { id: string; n: string }; list: EduFace[] }> {
+  const got = await loadMpc(ctx, r, mpc, false);
+  if (isFail(got)) return got;
+  return { mpc: { id: got.m.id, n: got.m.n }, list: tabsOf(got.m, got.x).includes("edu") ? eduFaces(got.m, got.x, got.x.b.sheets.get(char)) : [] };
+}
+
 /** 창 열기 · 다시 보기 — char = 고른 내 캐릭터(비우면 첫 캐릭터 · 캐릭터가 없는 GM 쪽은 보기만) */
 export const w_mpc = defineDoor<{ room: unknown; mpc: unknown; char: unknown }, MpcView>({
   name: "w_mpc",

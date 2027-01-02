@@ -13,7 +13,7 @@ import { useToast } from "@/components/common/toast/ToastProvider";
 import { Icon } from "@/components/icons/Icon";
 import { useDoor } from "@/lib/data/useDoor";
 import type { Chip } from "@/lib/world/engine/run";
-import { w_entries, w_press, w_run_end } from "@/lib/world/data";
+import { w_entries, w_learn_seen, w_press, w_run_end } from "@/lib/world/data";
 import { WT, whyText } from "@/lib/world/text";
 import { TT } from "@/lib/world/textTime";
 import { ENTRY_KIND_NAME, RT } from "@/lib/world/textRun";
@@ -45,6 +45,8 @@ type Props = {
   onDone: () => Promise<void>;
 };
 
+/** 이미 알린 훈련의 모습(이 화면을 여는 동안) */
+const told = new Set<string>();
 export function EntryBar({ room, speaker, onDone }: Props) {
   const toast = useToast();
   // 줄 모양이 바뀔 때 새로 받는 것은 Talk가 해요(전투 중에는 이 줄 대신 행동 줄이 떠서)
@@ -70,6 +72,16 @@ export function EntryBar({ room, speaker, onDone }: Props) {
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [hasRow]);
+  // 배울 곳(W10-①-가 · 28 문서 8-7) — 훈련 버튼이 보이면 서버에 한 번 알려요. 무엇이 보이는지는 서버가 다시 봐요. 같은 모습이면 다시 안 알려요
+  const spot = v && speaker && v.chars.some((c) => c.id === speaker) ? speaker : v?.chars[0]?.id;
+  const train = spot ? (v?.chips[spot] ?? []).filter((c) => c.act?.k === "train").map((c) => `${c.id}${c.name}${c.act!.n}`).join("|") : "";
+  useEffect(() => {
+    if (!spot || !train) return;
+    const key = `${room.id}:${room.place?.id ?? ""}:${spot}:${train}`;
+    if (told.has(key)) return;
+    told.add(key);
+    void w_learn_seen(room.id, spot, null).then((r) => !r.ok && told.delete(key), () => told.delete(key));
+  }, [room.id, room.place?.id, spot, train]);
   if (!v || (!v.chars.length && !v.gm)) return null;
   // 누구로: 말하는 이가 이 방의 내 캐릭터면 그 캐릭터 · 시스템 계정이면 GM 쪽 · 모르면 첫 캐릭터 → GM
   const actor = speaker && v.chars.some((c) => c.id === speaker) ? speaker : speaker === "acct" && v.gm ? "gm" : (v.chars[0]?.id ?? "gm");

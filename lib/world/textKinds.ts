@@ -5,7 +5,7 @@ const num = (n: number) => n.toLocaleString("ko-KR");
 export const LK = {
   tab: {
     out: "결과 · 등급", mats: "재료", how: "만들기", table: "뽑기 표", guide: "쓰는 법", rows: "항목", cost: "비용 · 천장", text: "지문", weak: "약점 · 보상", come: "나타남", deal: "대처", can: "할 수 있는 것", talk: "대사", love: "호감도 · 선물",
-    edu: "교육", shop: "상점", goal: "완수 조건", rew: "보상", rep: "반복 · 포기 · 초대", pay: "비용 · 판정", stage: "단계", grow: "성장 · 얻기", farm: "단계", care: "돌봄 · 수확", lv: "레벨마다", card: "엔딩 카드",
+    edu: "교육", shop: "상점", goal: "완수 조건", rew: "보상", rep: "반복 · 포기 · 초대", pay: "비용 · 판정", stage: "단계", grow: "성장 · 얻기", farm: "단계", care: "돌봄 · 수확", lv: "레벨마다", card: "엔딩 카드", hand: "내용", open: "공개 방법",
   },
   f: {
     /* 레시피 */
@@ -29,6 +29,8 @@ export const LK = {
     hunger: "배고픔", every: "몇 시간마다", hunN: "깎이는 체력", fk: "종류", seed: "시작 아이템 (씨앗 · 새끼)", whereF: "키우는 곳", farmStages: "단계 (실제 시간)", name: "이름", hours: "시간", then: "그때 글", care: "돌봄 행동", careN: "돌봄 이름", careH: "간격", careB: "돌보면", careV: "더하는 양", hchk: "수확 판정", ymode: "수확물이 나오는 법",
     yield: "수확물", item: "아이템", failY: "판정에 실패하면", after: "수확 후", regN: "다시 자라는 횟수", prodH: "생산 간격",
     maxLv: "최대 레벨", condsF: "짓는 조건 (모두 맞아야)", who: "짓는 사람", pay: "비용 내는 곳", camps: "지을 수 있는 곳 (비우면 모든 베이스캠프)", levels: "레벨마다", lvPick: "고칠 레벨", coin: "비용 화폐", items: "비용 아이템", effF: "효과 (지어 두면 항상)", cardPic: "카드 그림", body: "카드 글",
+    /* 도감 · 핸드아웃(W10-①-가) */
+    dex: "도감 글", rewInfo: "보상 정보", handB: "내용", open: "공개 방법", flag: "플래그", self: "본인 공개 버튼 허용",
   },
   o: {
     gm: [["world", "세계 기본"], ["none", "성공 · 실패만"], ["own", "이 레시피만 따로"]],
@@ -40,15 +42,16 @@ export const LK = {
     chk: [["no", "없음 (내면 바로 오름)"], ["yes", "있음"]], role: [["atk", "직접 공격"], ["buff", "버프만"], ["none", "전투 제외"]], get: [["reward", "보상 (블록 · 퀘스트)"], ["summon", "소환 판정"]], hunger: [["none", "없음"], ["turn", "턴마다"], ["hour", "실제 N시간마다"], ["day", "일차마다"]],
     fk: [["crop", "작물 (작물 칸)"], ["ani", "가축 (가축 칸)"]], careB: [["chk", "수확 판정 +"], ["amt", "수확량 +"]], ymode: [["all", "모두 나옴"], ["one", "하나만 나옴 (가중치대로)"]], failY: [["none", "없음"], ["half", "절반"]], after: [["gone", "사라짐"], ["regrow", "다시 자람"], ["prod", "N시간마다 생산"]],
     who: [["all", "누구나"], ["gm", "GM 승인"]], pay: [["inv", "내 가방"], ["box", "공동 창고"], ["both", "둘 다"]],
+    open: [["all", "비밀 아님 (받을 때 모두에게 보임)"], ["flag", "비밀 · 플래그가 켜지면 모두에게"], ["never", "비밀 · 끝까지"]],
   },
   u: { ea: "개", min: "분", hour: "시간", time: "번", pt: "점", pct: "%", over: "점 이상" },
-  none: { fail: "없음 (재료만 사라짐)", place: "어디서나", eduS: "호감도 안 봄", item: "없음", from: "퀘스트를 준 MPC", places: "장소 없음 — 장소 먼저 필요", camps: "베이스캠프 없음 — 장소 먼저 필요", face: "기본 그림", flee: "세계 설정대로" },
+  none: { fail: "없음 (재료만 사라짐)", place: "어디서나", eduS: "호감도 안 봄", item: "없음", from: "퀘스트를 준 MPC", places: "장소 없음 — 장소 먼저 필요", camps: "베이스캠프 없음 — 장소 먼저 필요", face: "기본 그림", flee: "세계 설정대로", info: "없음" },
   /** 한 일 바로 뒤의 대사(lib/world/mpcs.ts REACTS) */
   react: { buy: "물건을 샀을 때", sell: "물건을 팔았을 때", like: "좋아하는 선물을 받았을 때", hate: "싫어하는 선물을 받았을 때", gift: "그 밖의 선물을 받았을 때", edu: "교육 · 훈련을 받았을 때" },
   add: { grade: "+ 등급 더하기", mat: "+ 재료 더하기", row: "+ 줄 더하기", line: "+ 지문 더하기", weak: "+ 약점 더하기", drop: "+ 보상 더하기", face: "+ 표정 더하기", say: "+ 대사 더하기", stage: "+ 단계 더하기", more: "+ 더하기", edu: "+ 교육 더하기", sell: "+ 파는 물건 더하기", buy: "+ 사는 물건 더하기", goal: "+ 완수 조건 더하기", love: "+ 호감도 더하기", feed: "+ 먹이 더하기", yield: "+ 수확물 더하기" },
   ph: {
     recipe: "예: 만두 빚기", okT: "예: 김이 모락모락", ngT: "예: 반죽이 다 터졌다", explore: "예: 숲 가장자리", gacha: "예: 행운 상자", enemy: "예: 그림자 환자", inT: "예: 복도 끝에서 무언가 기어 온다", dieT: "예: 검은 물이 되어 흩어진다", tracker: "예: 3층의 그것", inTk: "예: 천장에서 긁는 소리가 난다", mpc: "예: 상인 할머니",
-    quest: "예: 약 배달", goalT: "예: 창고의 불 켜기", letT: "예: 약 고마웠어요. 다음에 또 들러요.", training: "예: 체력 단련", say: "예: 땀을 흠뻑 흘렸다", bond: "예: 공명", bd: "예: 협동 스킬을 쓸 수 있는 사이", pet: "예: 길고양이", farm: "예: 버섯 상자", careN: "예: 물 주기", facility: "예: 부엌", ending: "예: 탈출",
+    quest: "예: 약 배달", goalT: "예: 창고의 불 켜기", letT: "예: 약 고마웠어요. 다음에 또 들러요.", training: "예: 체력 단련", say: "예: 땀을 흠뻑 흘렸다", bond: "예: 공명", bd: "예: 협동 스킬을 쓸 수 있는 사이", pet: "예: 길고양이", farm: "예: 버섯 상자", careN: "예: 물 주기", facility: "예: 부엌", ending: "예: 탈출", handout: "예: 원장의 일기 조각",
   },
   note: {
     gmWorld: "세계 설정 › 시스템별 설정 › 제작의 등급과 확률 사용. 특성(요리사 등)은 좋은 쪽으로 이동.", gmOff: "제작 등급을 끈 세계 — \"결과 아이템\" 하나만 사용. 세계 설정 › 제작에서 등급 켜기 가능.", gmSame: "같은 아이템을 골라도 가능. \"등급마다 효과 따로\"인 아이템은 나온 등급대로 효과 적용.",
@@ -78,6 +81,9 @@ export const LK = {
     grow: "방치해도 시들지 않음. 마지막 단계가 되면 수확 알림.", yOne: "수확할 때마다 가중치대로 한 줄 선택. 개수는 최소 ~ 최대 사이에서 무작위.", care: "물 주기 · 먹이 주기 같은 행동", hchk: "스탯으로 판정",
     fac: "안 맞으면 시설은 보이되 [짓기]가 막히고 까닭 표시.", lv: "이 시설의 창을 여는 진입(종류 \"시설\")은 시설을 짓기 전까지 저절로 잠김. 레벨 2 이상이 필요한 것은 그쪽 조건에 \"시설 레벨\" 추가.", payOff: "공동 창고를 끈 세계 — 늘 내 가방에서 냄.",
     ending: "블록의 [엔딩]으로 표시. 안 본 엔딩은 참여자에게 이름도 그림도 비공개.", stageGone: "호감도 단계 확인 필요",
+    dex: "한 번 만난 참여자의 도감에 이름 · 그림과 함께 표시. 체력과 공격 수치는 비공개.", rewInfo: "이기면 얻는 정보. 블록 [얻기 · 정보]에 적어 둔 정보 중에서 선택.",
+    openAll: "받는 순간 그 대화방의 모두에게 카드가 보이고, 도감에서는 이 세계 모두가 열람 가능.", openSec: "받은 사람과 GM만 열람 가능. 다른 사람에게는 받았다는 줄도 없음.", openFlag: "플래그가 켜지는 순간 이미 받은 사람의 것이 공개. 한 번 공개되면 플래그를 꺼도 그대로.",
+    self: "받은 사람이 도감이나 카드에서 스스로 공개 가능", handGive: "주는 때는 블록 [얻기 · 핸드아웃]이나 효과 \"핸드아웃 받기\"로 결정. 블록 없이 바로 주려면 목록의 [캐릭터에게 주기] 사용.",
     sysOff: (n: string) => `${withJosa(n, "을/를")} 끈 세계 — 적어 두면 켰을 때 적용.`,
   },
   sys: { shop: "상점 시스템", growth: "성장 시스템", quest: "퀘스트 시스템", bond: "유대 시스템", letter: "편지 시스템", base: "거점 시스템", ailment: "상태이상 시스템", battle: "전투 시스템" },
@@ -92,7 +98,8 @@ export const LK = {
   },
   parts: { add: "+ 조각 더하기", plus: "더하기", minus: "빼기", sign: "더하기 · 빼기", how: "수치의 꼴", num: "숫자", dice: "주사위", v: "숫자", n: "몇 개", m: "몇 면", del: "이 조각 빼기" },
   pv: {
-    where: { recipe: "시스템창 › 제작", explore: "블록 [얻기 · 탐색 표]", gacha: "시스템창 › 뽑기", enemy: "전투 카드", tracker: "추적자 등장", mpc: "대화 · 상점", quest: "시스템창 › 퀘스트", training: "MPC › 교육", bond_stage: "유대", pet: "시스템창 › 펫", farm: "시스템창 › 키우기", facility: "거점", ending: "도감 › 엔딩" },
+    where: { recipe: "시스템창 › 제작", explore: "블록 [얻기 · 탐색 표]", gacha: "시스템창 › 뽑기", enemy: "전투 카드", tracker: "추적자 등장", mpc: "대화 · 상점", quest: "시스템창 › 퀘스트", training: "MPC › 교육", bond_stage: "유대", pet: "시스템창 › 펫", farm: "시스템창 › 키우기", facility: "거점", ending: "도감 › 엔딩", handout: "대화방 카드 · 도감" },
+    openOf: { all: "비밀 아님", flag: "플래그로 공개", never: "끝까지 비밀" } as Record<string, string>, self: "본인 공개 가능", open: "공개 방법", info: "보상 정보",
     x: (n: string, c: unknown) => `${n} ×${String(c)}`, ok: "성공하면", ng: "실패하면", ngNone: "재료만 사라짐", ngSome: (n: string) => `${n} (재료는 사라짐)`, mats: "재료", roll: "판정", rollOf: (s: string, v: unknown) => `${s ? `${s} · ` : ""}성공수치 ${String(v)}`, time: "시간", now: "바로", mins: (n: unknown) => `${String(n)}분`,
     byRar: "희귀도대로", one: " · 그중 하나", cost: "비용", reward: "블록 보상으로만", ceil: "천장", ceilOf: (n: unknown, r: string) => `${String(n)}번 안에 ${r} 이상`, hp: "체력", atk: "공격", atkOf: (a: string, n: unknown) => `${a} × ${String(n)}번`, hit: "맞으면", weak: "약점", drops: "처치하면", noIn: "(나타날 때 지문 없음)", foes: "적",
     come: "나타나는 때", deal: "대처", run: (s: string, v: unknown) => `도주만 · ${s ? `${s} ` : ""}${String(v)}`, fight: (n: string) => `도주 또는 전투 (${n})`, fail: "도주에 실패하면", places: "나타나는 곳", anyDanger: "모든 위험 지역", noSay: "(문구 없음)", noTalk: "(평소 대사 없음)", place: "있는 곳", conds: "나타나는 조건", love: (l: string) => `호감도 ${l}`, eduOf: (n: string) => `교육 · ${n}`, over: (n: string) => `호감도 "${n}" 이상`, perItem: "아이템마다 기본 가격", left: (k: string, n: unknown) => (k === "n" ? ` (${String(n)}개)` : k === "day" ? ` (하루 ${String(n)}개)` : ""), more: (n: number) => `그 밖에 ${num(n)}줄`, moreK: "…",

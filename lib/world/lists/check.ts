@@ -44,7 +44,7 @@ export function ctxOf(b: ListBase, more: readonly { kind: ListKind; id: string; 
     ...b, names, method: (cat) => methodOf(b.lists, typeof cat === "string" ? cat : ""),
     fx: {
       ...fx, craft: b.craft,
-      has: { ...fx.has, gauge: has("gauge"), recipe: has("recipe"), pet: has("pet"), mpc: has("mpc"), handout: has("handout"), flag: (id) => b.flags.some((f) => f.id === id), place: (id) => b.places.some((p) => p.id === id) },
+      has: { ...fx.has, gauge: has("gauge"), recipe: has("recipe"), pet: has("pet"), mpc: has("mpc"), handout: has("handout"), info: (id) => b.infos.some((x) => x.id === id), flag: (id) => b.flags.some((f) => f.id === id), place: (id) => b.places.some((p) => p.id === id) },
     },
   };
 }
@@ -57,7 +57,7 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
   const cats = (): Opt[] => c.lists.cats.map((x) => ({ id: `cat:${x.id}`, n: LT.catAll(x.n) }));
   const stages = (): Opt[] => (Array.isArray(d.stages) ? d.stages.map(obj) : []).flatMap((s) => (typeof s.id === "string" && s.id ? [{ id: s.id, n: String(s.n ?? "") || LT.noName }] : []));
   switch (src) {
-    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": case "gauges": case "tables": case "draws": case "recipes": case "quests": case "endings": case "pets": return of(SRC_KIND[src]!);
+    case "items": case "enemies": case "ails": case "mpcs": case "facs": case "trains": case "gauges": case "tables": case "draws": case "recipes": case "quests": case "endings": case "pets": case "handouts": return of(SRC_KIND[src]!);
     case "foes": return [...of("enemy"), ...of("tracker")];
     // 그 창을 끈 MPC는 새로 안 고르게(이미 고른 것은 이름이 보여요)
     case "shops": case "edus": case "gifts": { const k = src === "shops" ? "shop" : src === "edus" ? "edu" : "gift"; return of("mpc").map((x) => ({ ...x, hidden: x.hidden || !c.be?.mpcs[x.id]?.[k] })); }
@@ -77,6 +77,7 @@ export function options(src: Src, c: ListCtx, d: Raw = {}): Opt[] {
     case "chars": return c.chars;
     case "acts": return ACTS.map((a) => ({ id: a, n: ACT_NAME[a] }));
     case "flags": return c.flags;
+    case "infos": return c.infos;
     case "places": return c.places.filter((p) => p.k !== "a");
     case "places+": return c.places;
     case "camps": return c.places.filter((p) => p.k === "c");
@@ -98,7 +99,7 @@ const fitAt = (k: string, raw: unknown, frame?: Frame): Raw => {
   return fit ? { [`${k}_fit`]: fit } : {};
 };
 /** 이름을 적어 고르는 칸인가(목록이 길 수 있는 것) */
-export const byName = (src: Src): boolean => !!SRC_KIND[src] || ["areas", "layer", "inner", "kicks"].includes(src) || src === "places" || src === "places+" || src === "camps" || src === "flags" || ["foes", "shops", "edus", "gifts"].includes(src);
+export const byName = (src: Src): boolean => !!SRC_KIND[src] || ["areas", "layer", "inner", "kicks"].includes(src) || src === "places" || src === "places+" || src === "camps" || src === "flags" || src === "infos" || ["foes", "shops", "edus", "gifts"].includes(src);
 const known = (src: Src, id: string, c: ListCtx, d: Raw): boolean => {
   const cat = id.startsWith("cat:") && ["items+", "drops", "weak"].includes(src) && c.lists.cats.some((x) => `cat:${x.id}` === id);
   if (cat || (src === "drops" && id === "coin")) return true;

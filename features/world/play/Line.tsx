@@ -27,6 +27,7 @@ import type { Act } from "@/lib/world/engine/run";
 import { RT } from "@/lib/world/textRun";
 
 const NOBODY: CardWho = { mine: [], gm: false, room: [], at: "", place: "", draws: "" };
+import { HandCardView, InfoCardView } from "./DexCards";
 import { EditBox } from "./EditBox";
 import lines from "./lines.module.css";
 import { Media, Shown } from "./Media";
@@ -52,6 +53,9 @@ export type Acts = {
   ask: (l: MsgLine, act: "ok" | "no" | "cancel") => Promise<void>;
   /** 편지 카드의 [편지함 열기](W7-③) */
   letter: () => void;
+  /** 정보 · 핸드아웃 카드의 [도감에서 보기] · [공개하기](W10-①-가) — 도감이 없는 세계면 dex가 없어요 */
+  dex?: () => void;
+  handOpen: (hand: string, char: string) => Promise<void>;
 };
 type Props = {
   l: MsgLine; char?: PlayChar; /** 시스템 계정의 그림(고른 세계만 — W9-②-다) */ sysFace?: PlayChar["pic"]; mine: boolean; day: string | null; narrow: boolean; acts: Acts;
@@ -193,7 +197,7 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
         </div>
       </div>
     );
-  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "radio" || l.kind === "gacha") && (l.flow || l.gone)) {
+  } else if ((l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "radio" || l.kind === "gacha" || l.kind === "info" || l.kind === "handout") && (l.flow || l.gone)) {
     body = (
       <div className={styles.msg} data-k="msg" data-testid="run-card">
         <div className={`${styles.b} ${lines.wide}`}>
@@ -210,6 +214,10 @@ export const Line = memo(function Line({ l, char, sysFace, mine, day, narrow, ac
               <AskCardView c={l.flow} gm={l.gm} who={cardWho ?? NOBODY} can={canTrade} onAnswer={(act) => acts.ask(l, act)} />
             ) : l.flow?.t === "letter" ? (
               <LetterCardView c={l.flow} who={cardWho ?? NOBODY} onOpen={acts.letter} />
+            ) : l.flow?.t === "info" ? (
+              <InfoCardView c={l.flow} onDex={acts.dex} />
+            ) : l.flow?.t === "handout" ? (
+              <HandCardView c={l.flow} who={cardWho ?? NOBODY} can={canTrade} onDex={acts.dex} onOpen={acts.handOpen} />
             ) : l.flow?.t === "radio" ? (
               <RadioCardView c={l.flow} gm={l.gm} />
             ) : l.flow?.t === "gacha" ? (

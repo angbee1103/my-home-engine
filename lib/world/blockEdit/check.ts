@@ -56,7 +56,7 @@ function checkBlock(b: EBlock, w: BlockWorld, each1: boolean, say: (k: string, w
   const live = liveFields(b.t, v, c);
   const sys = sysOf(b);
   if (sys && !c.sys[sys]) say("", A.off(SYS_NAME[sys][0]), true);
-  // 그 목록이 아직 없는 종류(정보 · 핸드아웃 — W10-①)는 적힌 대로 두고 알리기만
+  // 모르는 종류(더 새 버전에서 적은 것)는 적힌 대로 두고 알리기만
   if (b.t === "gain" && !(GAIN_NOW as readonly unknown[]).includes(v.kind)) return say("kind", A.later, true);
   // 목록 관리와 같은 칸 — 빈 칸(soft)은 여기서는 확인할 것
   for (const f of checkFields(live.filter((f): f is Field => !isOwn(f)).map((f) => ({ tab: "", f })), b.id, v, c).faults) say(f.k, f.why === LT.why.empty ? emptySay(b.t, f.k) : f.why, f.soft);
@@ -150,7 +150,8 @@ function checkBlock(b: EBlock, w: BlockWorld, each1: boolean, say: (k: string, w
         if (!c.sys[s]) say("name", A.off(SYS_NAME[s][0]), true);
         else if (!c.rules.acts[v.name]) say("name", A.actFree(ACT_NAME[v.name]), true);
       }
-      const kind = b.t === "letter" ? "item" : ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet" } as const)[str(v.kind) as "item"];
+      const kind = b.t === "letter" ? "item" : ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet", handout: "handout" } as const)[str(v.kind) as "item"];
+      if (b.t === "gain" && v.kind === "handout" && !c.sys.handout) say("kind", A.off(SYS_NAME.handout[0]), true);
       if (kind) stub(b.t === "letter" ? "item" : "name", c.names[kind].get(str(b.t === "letter" ? v.item : v.name)));
       break;
     }

@@ -243,6 +243,13 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
     if (narrow) setTab("sys");
     else setLtab("sys");
   }, [narrow]);
+  // 정보 · 핸드아웃 카드의 [도감에서 보기](W10-①-가)
+  const openDex = useCallback(() => {
+    setSysAt("dex");
+    setSysFac(null);
+    if (narrow) setTab("sys");
+    else setLtab("sys");
+  }, [narrow]);
   // 시설 카드(W7-②) — 그 시설의 창(제작 · 키우기 · 거점)을 시스템 탭에. fac = 그 시설 것만 볼 때(목록에서 직접 고르면 비워요)
   const openBase = useCallback((c: BaseCard) => {
     setSysAt(c.what);
@@ -327,6 +334,7 @@ export function PlayScreen({ v: got, reload: load }: { v: PlayView; reload: () =
             onQuest={openQuest}
             onBase={openBase}
             onLetter={openLetter}
+            onDex={openDex}
             onChanged={async () => {
               await again();
             }}

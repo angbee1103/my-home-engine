@@ -40,8 +40,17 @@ export function recipeRefs(list: readonly Block[]): string[] {
   const out = new Set<string>();
   walk(list, (b) => {
     if (b.t === "draw" && b.v.table) out.add(b.v.table); // 뽑기 표(W7-⑤)
-    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet" || b.v.kind === "explore") && b.v.name) out.add(b.v.name); // 탐색 표(W9-②-나)
-    if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
+    if (b.t === "gain" && (b.v.kind === "recipe" || b.v.kind === "pet" || b.v.kind === "explore" || b.v.kind === "handout") && b.v.name) out.add(b.v.name); // 탐색 표(W9-②-나) · 핸드아웃(W10-①-가)
+    if (b.t === "effect") for (const e of b.v.list) if (["learn_recipe", "pet_get", "handout_get"].includes((e as { k: string }).k) && typeof (e as { pick?: unknown }).pick === "string") out.add((e as { pick: string }).pick);
+  });
+  return [...out];
+}
+/** 효과 "정보 얻기"가 가리키는 [얻기 · 정보] 블록(W10-①-가) — 목록 항목이 아니라 진입 속의 블록이라 앞에 표시를 붙여서 넘겨요 */
+export const INFO_REF = "info:";
+export function infoRefs(list: readonly Block[]): string[] {
+  const out = new Set<string>();
+  walk(list, (b) => {
+    if (b.t === "effect") for (const e of b.v.list) if ((e as { k?: unknown }).k === "info_get" && typeof (e as { pick?: unknown }).pick === "string") out.add(INFO_REF + (e as { pick: string }).pick);
   });
   return [...out];
 }

@@ -155,7 +155,7 @@ export const KIND_ORDER: readonly { g: string; kinds: readonly ListKind[] }[] = 
   { g: LT.group.fight, kinds: ["enemy", "tracker"] },
   { g: LT.group.people, kinds: ["mpc", "quest", "training", "bond_stage"] },
   { g: LT.group.base, kinds: ["farm", "facility"] },
-  { g: LT.group.rec, kinds: ["ending"] },
+  { g: LT.group.rec, kinds: ["ending", "handout"] },
 ];
 export const LIST_NOW: readonly ListKind[] = KIND_ORDER.flatMap((g) => g.kinds);
 export const isListNow = (k: unknown): k is ListKind => (LIST_NOW as readonly unknown[]).includes(k);

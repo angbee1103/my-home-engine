@@ -25,6 +25,7 @@ import { w_letter_read, w_letter_send, w_letter_take, w_letters } from "./letter
 import { w_radio, w_radio_send } from "./comm";
 import { w_growth } from "./growth";
 import { w_bond, w_bond_pin, w_skill_use } from "./bond";
+import { w_dex, w_hand_give, w_hand_open, w_hand_who, w_learn_seen } from "./dex";
 import { w_heal } from "./heal";
 import { w_revive } from "./revive";
 import { w_pair } from "./pair";
@@ -71,5 +72,6 @@ export const WORLD_DOORS = {
   w_pet, w_pet_feed, w_pet_name, w_pet_buff, w_pet_free,
   w_bond, w_bond_pin, w_skill_use, w_heal, w_revive, w_pair, w_skill_set, w_skill_del, w_skill_pic, w_skill_text, w_draw_look, w_draw,
   w_quests, w_board, w_quest_take, w_quest_done, w_quest_quit, w_quest_invite, w_quest_answer,
+  w_dex, w_hand_open, w_hand_who, w_hand_give, w_learn_seen,
   w_rt_token, w_rt_probe, w_rt_ping,
 };

@@ -22,9 +22,12 @@ import type { FaceNews } from "../types";
 import { isFail, peekWorld, stop, type Raw } from "./common";
 import { addLine, changeLine } from "./lines";
 import { cut, sendFaces, sendRoomNews } from "./live";
+import { cutPlace } from "../engine/dex";
+import { DT } from "../textDex";
+import { openByFlag, saveDex } from "./dex";
 import { endingsOf, lastLines } from "../kit/board";
 import { timeOn } from "../kit/fresh";
-import { battleRefs, endingRefs, itemRefs, placeRefs, questRefs, recipeRefs, trackersOf, wakeRefs } from "../kit/refs";
+import { battleRefs, endingRefs, infoRefs, itemRefs, placeRefs, questRefs, recipeRefs, trackersOf, wakeRefs } from "../kit/refs";
 import { richOf } from "../kit/lines";
 import { warnAt } from "./battle";
 import { chaseData, readChase } from "../trackers";
@@ -154,7 +157,7 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const foeIds = [...new Set([...battleRefs(blocks), ...trackers.flatMap((t) => (t.deal === "fight" && t.foe ? [t.foe] : []))])];
   // 캐릭터 · 장소(이 방의 장소 + 블록이 가리키는 곳) · 엔딩 · 본 엔딩도 한 번에
   const [l, places, endings, seen, mateFlags] = await Promise.all([
-    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...recipeRefs(blocks), ...foeIds, ...(extra.items ?? [])], { room: r.id }),
+    loadSheets(tx, world, all, now, [...itemRefs(blocks), ...questRefs(blocks), ...recipeRefs(blocks), ...infoRefs(blocks), ...foeIds, ...(extra.items ?? [])], { room: r.id }),
     placesById(tx, world, [...(r.place ? [r.place] : []), ...placeRefs(blocks), ...wakeRefs(rules, foeIds), ...trackers.flatMap((t) => (t.fail === "drag" && t.fPl ? [t.fPl] : []))]),
     endingDefs(tx, world, endingRefs(blocks)),
     seenOf(tx, ids),
@@ -179,6 +182,8 @@ export async function loadBoard(ctx: DoorCtx, r: RoomLock, lock = true, extra: {
   const sheets = new Map(l.now);
   const hourLine = timeOn(l.w, sheets, { place: r.place ? (places.get(r.place) ?? null) : null, here, paused: r.w.status !== "live" });
   Object.assign(l.w.kit, { trackers });
+  // 도감에 적을 "얻은 곳"(W10-①-가) — 흐름이 도중에 장소를 옮기거나 일차를 넘기면 그때의 것으로
+  l.w.kit.dex!.spot = () => ({ p: b.place ? (b.places.get(b.place)?.name ?? "") : "", d: b.dayRules.dayOn ? b.day : 0 });
   const b: Board = {
     tz, hunt: { off: ws?.hunt_off === true, rest: Number(mk?.hunt_rest ?? 0), chase: readChase(mk?.hunt) },
     place: r.place, places, visited: new Set((mk?.visited as string[] | undefined) ?? []), meta: { mode: r.mode, hidden: r.hidden }, roomsLeft: Math.max(0, ROOM_LIMITS.open - Number(open?.n ?? 0)),
@@ -294,20 +299,23 @@ export async function saveBoard(ctx: DoorCtx, x: Loaded2): Promise<Fail | null> 
     await tx`
       insert into app.w_room_marks (room_id, world_id, hunt, hunt_rest, updated_at) values (${room}, ${world}, ${h.chase ? tx.json(chaseData(h.chase) as never) : null}, ${h.rest}, ${now}::timestamptz)
       on conflict (room_id) do update set hunt = excluded.hunt, hunt_rest = excluded.hunt_rest, updated_at = excluded.updated_at`;
+  // 도감 · 받은 핸드아웃(W10-①-가) — 캐릭터 상태보다 먼저(가방의 아이템은 DB가 저절로) · 플래그로 공개된 것의 줄은 이 방에
+  await saveDex(tx, world, b.out.dex, now, b.room);
+  for (const n of await openByFlag(tx, world, b.room, b.out.flags)) b.out.lines.push({ id: l.w.kit.id(), room: b.room, kind: "sys", scope: "room", to: [], by: null, name: "", text: DT.line.flag(n) });
   // 본 엔딩(W4-③) — 세계 전체면 그 세계의 승인된 살아 있는 캐릭터 모두
   for (const e of b.out.endings) {
     if (e.chars === "world")
       await tx`
-        insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
-        select ${world}, c.id, ${e.ending}, ${r.id}, ${now}::timestamptz from app.w_characters c
+        insert into app.w_endings (world_id, character_id, ending_id, room_id, at, day, place)
+        select ${world}, c.id, ${e.ending}, ${r.id}, ${now}::timestamptz, ${e.at.d}, ${cutPlace(e.at.p)} from app.w_characters c
          where c.world_id = ${world} and c.state = 'ok' and c.owner_id is not null and c.body <> 'dead' and c.id <> all(${b.chars.map((c) => c.id)}::text[])
         on conflict (character_id, ending_id) do nothing`;
     // 이 방의 사람은 판이 아는 대로(이 요청에서 사망하거나 깨어난 사람은 DB의 몸 상태가 아직 옛것이에요 — W8-①)
     const mine = e.chars === "world" ? b.chars.filter((c) => b.seen.has(`${c.id}:${e.ending}`)).map((c) => c.id) : e.chars;
     if (mine.length)
       await tx`
-        insert into app.w_endings (world_id, character_id, ending_id, room_id, at)
-        select ${world}, x, ${e.ending}, ${r.id}, ${now}::timestamptz from unnest(${mine}::text[]) x
+        insert into app.w_endings (world_id, character_id, ending_id, room_id, at, day, place)
+        select ${world}, x, ${e.ending}, ${r.id}, ${now}::timestamptz, ${e.at.d}, ${cutPlace(e.at.p)} from unnest(${mine}::text[]) x
         on conflict (character_id, ending_id) do nothing`;
   }
   // 캐릭터 상태(턴이 지나 끝난 효과 · 판정에 쓴 "다음 한 번" · 블록이 주고 뺀 것)

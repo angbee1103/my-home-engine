@@ -30,6 +30,8 @@ import { exploreRows } from "../explores";
 import { HT } from "../textHappen";
 import { effectNameOf, fxLine } from "./happenText";
 import { ACT_NAME, TT } from "../textTime";
+import { DT } from "../textDex";
+import { gainHand, gainInfo, handLines, infoLine, type DexLine } from "./dex";
 import { actMax, actLeft, backAct, isAct, loseAct, nextEdge, type ActKind } from "./acts";
 import { ALL_GAUGES } from "./effects";
 import type { Change, Effect, FxRow, Kit, Sheet } from "./types";
@@ -94,6 +96,8 @@ export type Hand = {
   letterOn?: boolean;
   sysName?: string;
   letter?: (x: Omit<LetterOut, "id">) => void;
+  /** 정보 · 핸드아웃 카드(W10-①-가) — to가 비면 방 전체 */
+  dexCard?: (l: DexLine) => void;
   /** 그 캐릭터의 점수가 영구히 올랐어요 — "힘 +1"(훈련 기록에 모아요 · W7-③) */
   scored?: (id: string, text: string) => void;
 };
@@ -193,6 +197,9 @@ export function pickHead(h: Hand, kit: Kit, blk: HappenBlock): { act: GiveCard["
 function gainLabel(h: Hand, kit: Kit, v: GainV): string {
   if (v.kind === "coin") return `${amtText(v.cnt)}${h.coin}`;
   if (v.kind === "recipe") return KT.gain(kit.recipe?.(v.name)?.n ?? "");
+  if (v.kind === "info") return DT.gm.info(v.title);
+  // 비밀 핸드아웃의 제목은 고르는 카드에도 안 적어요(방 전체가 봐요 — Y216)
+  if (v.kind === "handout") { const d = kit.dex?.hand(v.name); return d && d.open === "all" ? DT.gm.hand(d.n) : DT.title_hand; }
   if (v.kind === "pet") return LV.gain(kit.live?.pet(v.name)?.n ?? "");
   if (v.kind === "act") return actLabel(v);
   if (v.kind === "explore") return HT.explore.head; // 표의 이름은 GM의 것이라 방에 안 적어요(Y195)
@@ -205,12 +212,7 @@ function gainBlock(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: Gi
   if (v.kind === "pet") return petGain(h, kit, v, who, card);
   if (v.kind === "explore") return exploreGain(h, kit, v, who, card);
   if (v.kind === "act") return actMove(h, kit, v, who, card, false);
-  if (v.kind !== "item" && v.kind !== "coin") {
-    // 정보 · 핸드아웃은 W10-①에서
-    h.note(`아직 지원하지 않는 종류 — 건너뜀(얻기 · ${v.kind})`);
-    if (card) h.card({ ...card, st: "done", cands: [] }, card.head);
-    return;
-  }
+  if (v.kind === "info" || v.kind === "handout") return dexGain(h, kit, v, who, card);
   const it = v.kind === "item" ? kit.item(v.name) : null;
   if (v.kind === "item" && !it) {
     h.note("목록에 없는 아이템 — 건너뜀");
@@ -298,6 +300,32 @@ function recipeGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: G
   if (!rows.length) return end();
   const head = card?.head ?? `[얻기] ${KT.gain(r.n)}`;
   h.card({ v: 1, run: h.runId, block: card?.block ?? "", act: "gain", head, rows, cands: [], st: "done" }, `${rows.map((x) => x.n).join(" · ")} — 레시피 ${KT.learn(`"${r.n}"`)}`);
+}
+
+/**
+ * [얻기 · 정보] · [얻기 · 핸드아웃](W10-①-가 · D11-W10-1) — 카드는 그 자리에서 바로. 비밀 핸드아웃은 받은 사람 · GM 쪽에게만 가고, 남에게는 줄도 없어요(Y216).
+ * "방에서 정한 사람"으로 비밀 핸드아웃을 주면, 사람을 고른 카드에는 누가 받았는지를 안 적어요(고른 사람만 알아요).
+ * 끈 시스템 · 없는 것 · 빈 정보는 GM에게만 한 줄 · 이미 가진 사람은 건너뛰어요
+ */
+function dexGain(h: Hand, kit: Kit, v: GainV, who: readonly string[], card: GiveCard | null): void {
+  const def = v.kind === "handout" ? kit.dex?.hand(v.name) : undefined;
+  const info = v.kind === "info" ? { t: v.title.trim(), b: v.body } : undefined;
+  const end = () => (card ? h.card({ ...card, st: "done", cands: [] }, card.head) : undefined);
+  if (info ? !info.t : !def || !kit.dex?.handOn) return h.note(info ? DT.gm.infoGone : kit.dex?.handOn ? DT.gm.handGone : DT.gm.handOff), end();
+  const got: { id: string; n: string }[] = [];
+  for (const id of who) {
+    const s = h.sheet(id);
+    if (!s) continue;
+    const next = info ? gainInfo(s, kit, info, true) : gainHand(s, kit, def!, true);
+    if (!next) {
+      h.note(info ? DT.gm.infoHad(s.name, info.t) : DT.gm.handHad(s.name, def!.n));
+      continue;
+    }
+    h.setSheet(id, next);
+    got.push({ id, n: s.name });
+  }
+  end();
+  if (got.length) for (const l of info ? [infoLine(info, got)] : handLines(def!, got)) h.dexCard?.(l);
 }
 
 /**
@@ -481,6 +509,11 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
       h.note(LV.gm.off);
       continue;
     }
+    // 정보 · 핸드아웃(W10-①-가) — 없는 것 · 숨긴 것 · 끈 시스템이면 GM에게만 한 줄
+    if ((got.value.k === "info_get" && !kit.dex?.info(got.value.pick)) || (got.value.k === "handout_get" && (!kit.dex?.handOn || !kit.dex.hand(got.value.pick)))) {
+      h.note(got.value.k === "handout_get" && !kit.dex?.handOn ? DT.gm.handOff : DT.gm.fxGone);
+      continue;
+    }
     if (got.value.k === "pet_get" && (!kit.live?.petOn || !kit.live.pet(got.value.pick))) {
       h.note(kit.live?.petOn ? LV.gm.petGone : LV.gm.petOff);
       continue;
@@ -510,7 +543,8 @@ export function effectBlock(h: Hand, kit: Kit, v: Pick<EffectBV, "list">, who: r
       }
       // 호감도는 그 캐릭터의 주인 · GM 쪽에게만 한 줄씩(Y86 — 방 전체 줄 · 카드에는 안 실어요)
       for (const c of mine)
-        if (c.t === "score") h.scored?.(id, changeText([c], kit));
+        if (c.t === "dex") fav ||= c.sec; // 비밀 핸드아웃은 그 사람의 카드로만 — "변화 없음"이 아니에요
+        else if (c.t === "score") h.scored?.(id, changeText([c], kit));
         else if (c.t === "favor") {
           fav = true;
           h.say(favorSay(c, kit.mpc?.(c.mpc)?.n ?? "", s.name), [id]);
@@ -558,6 +592,7 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
       if (c.t === "revive") return AT.revived(c.to);
       if (c.t === "mut") return c.how === "cure" ? BDT.cured(c.n) : BDT.delayed(c.left);
       if (c.t === "foe") return c.text;
+      if (c.t === "dex") return c.sec ? "" : c.k === "info" ? DT.line.infoFx(c.n) : DT.line.handFx(c.n); // 비밀 핸드아웃은 그 사람의 카드로만(Y216)
       if (c.t === "recipe") return KT.learn(c.n);
       if (c.t === "gauge") return `${c.n} ${c.by < 0 ? "−" : "+"}${Math.abs(c.by)} (${c.to} / ${BAR.max})`;
       if (c.t === "pet") return LV.take(c.n, c.kept);
@@ -578,7 +613,7 @@ export function changeText(cs: readonly Change[], kit: Kit): string {
  * 여러 개를 써서 같은 효과가 여러 줄 걸렸으면 더한 값과 하나하나의 값을 한 번에. 쓴 사람만 바뀌었으면 이름을 안 적어요.
  */
 export function gotTexts(changes: readonly Change[], me: string, name: (id: string) => string, kit: Kit): string[] {
-  const seen = changes.filter((c) => c.t !== "bond" && c.t !== "favor" && c.t !== "foe");
+  const seen = changes.filter((c) => c.t !== "bond" && c.t !== "favor" && c.t !== "foe" && !(c.t === "dex" && c.sec));
   const whos = [...new Set(seen.map((c) => c.who))];
   return whos.flatMap((id) => {
     const fx = new Map<string, FxRow[]>();

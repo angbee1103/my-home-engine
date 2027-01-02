@@ -60,7 +60,7 @@ export const TY = {
   /* 창 · 덜 채운 항목 */
   win: {
     shop: (n: string) => `${n} 상점 창`, gift: (n: string) => `${n} 선물 창`, edu: (n: string) => `${n} 교육 창`, quest: (n: string) => `${n} 퀘스트 창`, board: (n: string) => `${n} 게시판 창`,
-    craft: (n: string) => `${n} 제작 창`, farm: (n: string) => `${n} 키우기 창`, base: (n: string) => `${n} 거점 창`, quests: "퀘스트창", letter: "편지창",
+    craft: (n: string) => `${n} 제작 창`, farm: (n: string) => `${n} 키우기 창`, base: (n: string) => `${n} 거점 창`, quests: "퀘스트창", letter: "편지창", dex: "도감창",
   },
   opens: (n: string) => `〈${n}〉 열림 — 시험은 여기까지. 물건 · 화폐 · 호감도는 옆 칸에서 직접 변경`,
   stub: (kind: string, n: string) => `덜 채운 항목 — ${kind} "${n}"`, stubSee: "채우러 가기", fail: "진행 불가",

@@ -109,6 +109,8 @@ export const BLOCKS: Record<BlockKind, BlockSpec> = {
       seg("kind", B.give, O.gain),
       { t: "dd", k: "name", l: B.item, src: "items", need: true, show: is("kind", "item") }, { t: "dd", k: "name", l: B.table, src: "tables", need: true, hint: B.tableH, show: is("kind", "explore") },
       { t: "dd", k: "name", l: B.recipe, src: "recipes", need: true, show: is("kind", "recipe") }, { t: "dd", k: "name", l: B.pet, src: "pets", need: true, show: is("kind", "pet") },
+      { t: "dd", k: "name", l: B.hand, src: "handouts", need: true, hint: B.handH, show: is("kind", "handout") },
+      { t: "txt", k: "title", l: B.infoT, max: H.title, need: true, ph: B.infoTPh, show: is("kind", "info") }, { t: "area", k: "body", l: B.infoB, max: H.body, show: is("kind", "info") }, { t: "note", text: B.infoN, show: is("kind", "info") },
       { t: "dd", k: "name", l: B.actK, src: "acts", need: true, show: is("kind", "act") }, { t: "note", text: B.actGain, show: is("kind", "act") },
       { t: "cnt", k: "cnt", l: B.cnt, lc: (_c, d) => (d.kind === "coin" ? B.coinN : d.kind === "explore" ? B.drawN : d.kind === "act" ? B.actN : B.cnt), hint: B.cntH, show: is("kind", "item", "explore", "coin", "act") }, { t: "tgl", k: "rare", l: B.rare, d: false, show: is("kind", "explore") },
       ...target("to", B.to),
@@ -170,7 +172,7 @@ export const fieldsOf = (t: BlockKind): readonly BField[] => [...BLOCKS[t].field
 export const liveFields = (t: BlockKind, v: Raw, c: ListCtx): BField[] => fieldsOf(t).filter((f) => !f.show || f.show(v, c));
 /** 그 블록이 기대는 시스템 — 판정은 종류마다 */
 export const sysOf = (b: Pick<EBlock, "t" | "v">): SysKey | undefined => (b.t === "roll" ? ROLL_SYS[b.v.kind as RollKind] : BLOCKS[b.t].sys);
-/** 이 묶음에서 고를 수 있는 [얻기] — 정보 · 핸드아웃은 그 목록이 생기는 W10-①에서 */
+/** 지금 고를 수 있는 [얻기] */
 export const GAIN_NOW = GAIN_KINDS.filter((k) => O.gain.some(([x]) => x === k));
 
 /** 새 블록 */

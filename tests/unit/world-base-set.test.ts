@@ -15,7 +15,7 @@ it("기본 세트 — 모든 항목이 고칠 것 없이 저장되는 모양 · 
   const { rules, rows } = baseSet(() => `id${++n}`);
   const names: Partial<Record<ListKind, NameRow[]>> = {};
   for (const r of rows) (names[r.kind] ??= []).push([r.id, r.n, 0, ...(typeof r.d.cat === "string" ? [r.d.cat] : [])] as unknown as NameRow);
-  const base = { rules: readRules(rules), lists: readLists(rules.lists), sys: readSys(rules.sys), crit: "x2" as const, craft: "prob" as const, grades: [], names, skills: 0, flags: [], places: [], tz: [], chars: [] };
+  const base = { rules: readRules(rules), lists: readLists(rules.lists), sys: readSys(rules.sys), crit: "x2" as const, craft: "prob" as const, grades: [], names, skills: 0, infos: [], flags: [], places: [], tz: [], chars: [] };
   const c = ctxOf(base);
   for (const r of rows) {
     expect(KINDS[r.kind]!.on(base), `${r.kind}이(가) 꺼져 있어요`).toBe(true);

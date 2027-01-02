@@ -12,7 +12,7 @@ import { RULES_0 } from "@/lib/world/rules";
 import { PE } from "@/lib/world/textPlaceEdit";
 
 /** 장소 · 지도 편집의 셈(W9-③) — DB 없이. 진짜 문은 tests/db/world-place-edit.test.ts */
-const BASE: ListBase = { rules: RULES_0, lists: LISTS_0, sys: readSys({ sys: { map: true } }), crit: "x2", craft: "prob", grades: [], names: {}, skills: 0, flags: [{ id: "f1", n: "문 열림" }], places: [], tz: ["낮", "밤"], chars: [] };
+const BASE: ListBase = { rules: RULES_0, lists: LISTS_0, sys: readSys({ sys: { map: true } }), crit: "x2", craft: "prob", grades: [], names: {}, skills: 0, infos: [], flags: [{ id: "f1", n: "문 열림" }], places: [], tz: ["낮", "밤"], chars: [] };
 const mk = (id: string, d: Raw = {}, o: Partial<PlaceOpen> = {}): PlaceOpen => {
   const isArea = o.isArea === true;
   const c = placeCtx(placeBaseCtx(BASE, []), { id, isArea });

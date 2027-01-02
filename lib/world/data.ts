@@ -23,6 +23,7 @@ import type { Act } from "./engine/run";
 import type { AskDone, BaseView, CraftView, FarmView, MakeDone, PairDone, StoreView } from "./types";
 import type { CombatSet } from "./battleSet";
 import type { BondView, DrawLook, SkillRaw } from "./types";
+import type { DexView, HandWho } from "./types";
 import type { GrowthView, PetView, LetterSent, LettersView, RadioView, WakeLook } from "./types";
 import type { ActFillPick, ActFillView, TrackView, EntryView, RoomTrashItem, RunDone } from "./types";
 import type { BarKey, CharState, WorldStatus } from "./keys";
@@ -255,6 +256,12 @@ export const w_bond = remote<(char: string, room: string | null) => Promise<Resu
 export const w_bond_pin = remote<(char: string, who: string, on: boolean) => Promise<Result<{ pins: string[] }>>>("w_bond_pin");
 /** 셋째 = 스킬 번호 · 넷째 = 고른 캐릭터(그럴 스킬일 때만) */
 /** 전투 밖 회복(W8-①) — [방, 내 캐릭터, 무엇을, 누구를, 단계(0부터)] */
+/* 도감 · 핸드아웃(W10-①-가) */
+export const w_dex = remote<(world: string, char: string | null, gm: boolean) => Promise<Result<DexView>>>("w_dex");
+export const w_hand_open = write<[string, string | null, string], { done: true }>("w_hand_open");
+export const w_hand_who = remote<(world: string, hand: string) => Promise<Result<HandWho>>>("w_hand_who");
+export const w_hand_give = write<[string, string, string[]], { n: number }>("w_hand_give");
+export const w_learn_seen = remote<(room: string, char: string, mpc: string | null) => Promise<Result<{ done: true }>>>("w_learn_seen");
 export const w_heal = write<[string, string, BarKey, string, number], MakeDone>("w_heal");
 /** 페어(W8-③-가) — [내 캐릭터, 상대, 무엇을(ask 신청 · yes 수락 · no 거절 · cancel 신청 취소 · end 풀기)] */
 export const w_pair = write<[string, string, PairAct], PairDone>("w_pair");

@@ -24,7 +24,7 @@ const METH = METHODS.map((m, i) => ({ id: `k${i}`, n: m, m, a: "" }));
 const base = (o: Partial<ListBase> = {}): ListBase => ({
   rules: RULES, lists: { ...LISTS_0, cats: METH }, sys: readSys({ gauge: true, ailment: true, madness: true, bond: true, pet: true }), crit: "x2", craft: "prob", grades: ["보통", "좋음"],
   skills: 0,
-  names: { item: [["it1", "붕대", 0, "k0"], ["am1", "9mm", 0, `k${METHODS.indexOf("ammo")}`]], ailment: [["ail1", "출혈", 0]], gauge: [["g1", "허기", 0]] }, flags: [{ id: "fl1", n: "문 열림" }], places: [{ id: "pl1", n: "다락" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }], ...o,
+  names: { item: [["it1", "붕대", 0, "k0"], ["am1", "9mm", 0, `k${METHODS.indexOf("ammo")}`]], ailment: [["ail1", "출혈", 0]], gauge: [["g1", "허기", 0]] }, infos: [], flags: [{ id: "fl1", n: "문 열림" }], places: [{ id: "pl1", n: "다락" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }], ...o,
 });
 const c = ctxOf(base());
 const hp = (o: Raw = {}) => ({ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, kind: "num", v: 5 }], min: null, max: null, unit: "n", dur: "now", cond: "none", ...o });

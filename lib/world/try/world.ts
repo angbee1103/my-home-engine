@@ -9,7 +9,7 @@ import type { Board } from "../engine/run";
 import type { BaseKit, Kit } from "../engine/types";
 import { baseOf, noBase, type BaseRows } from "../kit/base";
 import { endingsOf } from "../kit/board";
-import { addItems, defsOf, kitOf, type Defs, type WorldKit } from "../kit/make";
+import { addItems, defsOf, kitOf, readInfos, type Defs, type WorldKit } from "../kit/make";
 import { placeSetOf, type PlaceSet } from "../kit/places";
 import type { Raw } from "../kit/raw";
 import { trackersOf } from "../kit/refs";
@@ -32,6 +32,7 @@ export function tryWorld(t: TryBase, entries: readonly EntryOpen[], flags: reado
   const rules = (t.rules ?? {}) as Raw;
   const defs = defsOf(rules, rows.filter((r) => r.kind !== "item" && r.kind !== "mpc" && (r.hidden !== true || KEEP.has(r.kind as string))), rows.filter((r) => r.kind === "mpc" && r.hidden !== true));
   addItems(defs, rows.filter((r) => r.kind === "item"));
+  defs.infos = new Map(entries.flatMap((e) => readInfos(entryOf(e).blocks))); // 정보(W10-①-가)
   const open = new Map(entries.map((e) => [e.id, e]));
   const made = new Map<string, { of: EntryOpen; e: Entry }>();
   const held = new Map<string, string>();

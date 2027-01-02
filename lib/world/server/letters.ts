@@ -42,6 +42,8 @@ export async function saveLetters(tx: Tx, world: string, x: { letters: readonly 
       insert into app.w_growth_log (id, world_id, character_id, at, day, kind, name, res, cost)
       values (${newId()}, ${world}, ${g.char}, ${now}::timestamptz, ${x.day}, ${g.k}, ${cutText(g.name, 60)}, ${cutText(g.res, 300)}, ${cutText(g.cost, 120)})`;
     await tx`delete from app.w_growth_log where character_id = ${g.char} and id in (select id from app.w_growth_log where character_id = ${g.char} order by at desc, id desc offset ${GROWTH.log})`;
+    // 배울 곳(W10-①-가)의 "지난번 결과"
+    await tx`update app.w_dex set data = data || ${tx.json({ r: cutText(g.res, 300) })} where character_id = ${g.char} and kind = ${g.k} and ref_id = ${g.ref}`;
   }
   return x.letters.some((l) => l.arrive <= now.getTime());
 }

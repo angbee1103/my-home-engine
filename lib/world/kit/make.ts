@@ -14,13 +14,15 @@ import { readDayRules, type DayRules } from "../day";
 import { dropRefs, type EnemyDef } from "../enemies";
 import { realDay, refillKey } from "../engine/acts";
 import { ACTS } from "../engine/effects";
-import type { BaseKit, ItemDef, Kit } from "../engine/types";
+import { walk, type Block } from "../engine/blocks";
+import type { BaseKit, InfoDef, ItemDef, Kit } from "../engine/types";
 import type { EffectWorld } from "../engine/valid";
 import { exploreRefs, readExplore, type ExploreDef } from "../explores";
 import { gachaRefs, readGacha, type GachaDef } from "../gacha";
 import { methodOf, readItem, readLists, type Lists } from "../items";
 import { pairSetOf } from "../pairs";
 import { readPet, type PetDef } from "../pets";
+import { readHandout, type HandoutDef } from "../handouts";
 import { readMpc, type MpcDef } from "../mpcs";
 import { readQuest, readTrain, type QuestDef, type TrainDef } from "../quests";
 import { readRoll, readSys, type RollRules, type SysRules } from "../rollRules";
@@ -40,6 +42,7 @@ export type Defs = {
   raw: Raw; rules: CharRules; lists: Lists; sys: SysRules; rows: readonly Raw[];
   ails: AilDef[]; seen: EffectWorld; quests: Map<string, QuestDef>; trains: Map<string, TrainDef>; recipes: Map<string, RecipeDef>; farms: Map<string, FarmDef>; pets: Map<string, PetDef>;
   stages: BondStage[]; coops: CoopDef[]; skills: Map<string, SkillDef[]>; gachas: Map<string, GachaDef>; explores: Map<string, ExploreDef>; foes: Map<string, EnemyDef>; mpcs: MpcDef[];
+  /** 핸드아웃(숨긴 것 빼고) · [얻기 · 정보] 블록의 번호 → 그 정보(W10-①-가 — 가리키는 것만) */ hands: Map<string, HandoutDef>; infos: Map<string, InfoDef>;
   /** 드롭 · 뽑기 · 탐색 표가 "분류 전체"로 가리키는 분류 */ cats: string[];
   items: Map<string, ItemDef>; hides: Set<string>;
 };
@@ -70,6 +73,7 @@ export function defsOf(rulesRaw: unknown, rows: readonly Raw[], mpcRows: readonl
     skills, gachas, explores, foes, mpcs: mpcRows.map((r) => readMpc(r.id as string, r.name as string, r.data)),
     cats: [...new Set([...[...gachas.values()].map(gachaRefs), ...[...explores.values()].map(exploreRefs)].flatMap((g) => g.cats).concat(dropRefs(foes.values()).cats))],
     items: new Map(), hides: new Set(),
+    hands: byKind(rows.filter((r) => r.hidden !== true), "handout", (r) => readHandout(r.id as string, r.name as string, r.data)), infos: new Map(),
   };
 }
 /** 같이 읽을 아이템 번호와 분류 — 퀘스트가 건네받고 주는 물건 · 교육의 값 · 레시피와 키울 것이 주고받는 물건 · 드롭 · 시작 아이템 */
@@ -88,17 +92,28 @@ export function addItems(d: Defs, rows: readonly Raw[]): void {
   d.hides = new Set(rows.filter((r) => r.hidden === true).map((r) => r.id as string));
   if ([...d.items.values()].some((i) => i.gun)) d.rules.eq = [...d.rules.eq, GUN_EQ];
 }
-/** 가방의 책 · 퀘스트 보상이 가르치는 레시피(효과 "레시피 배우기" — W7-①) · 알 · 보상이 주는 펫(효과 "펫 얻기" — W7-④) 가운데 아직 안 읽은 것 */
-export const booksOf = (d: Defs): string[] => [...new Set([...d.items.values(), ...[...d.quests.values()].map((q) => ({ eff: q.rewE, effG: null }))].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()].flatMap((e) => ((e.k === "learn_recipe" && e.pick && !d.recipes.has(e.pick)) || (e.k === "pet_get" && e.pick && !d.pets.has(e.pick)) ? [e.pick] : []))))];
+/** 아이템(등급마다의 것까지) · 퀘스트 보상의 효과 전부 */
+const fxOf = (d: Defs) => [...[...d.items.values()].flatMap((x) => [...x.eff, ...(x.effG ?? []).flat()]), ...[...d.quests.values()].flatMap((q) => q.rewE)].filter((e) => e.pick);
+/** 가방의 책 · 퀘스트 보상이 가르치는 레시피(W7-①) · 알 · 보상이 주는 펫(W7-④) · 효과가 주는 핸드아웃(W10-①-가) 가운데 아직 안 읽은 것 */
+export const booksOf = (d: Defs): string[] => [...new Set(fxOf(d).flatMap((e) => ((e.k === "learn_recipe" && !d.recipes.has(e.pick)) || (e.k === "pet_get" && !d.pets.has(e.pick)) || (e.k === "handout_get" && !d.hands.has(e.pick)) ? [e.pick] : [])))];
+/** 효과 "정보 얻기" · 적의 보상 정보가 가리키는 [얻기 · 정보] 블록의 번호(W10-①-가) — 없으면 진입을 안 뒤져요 */
+export const infosOf = (d: Defs): string[] => [...new Set([...fxOf(d).flatMap((e) => (e.k === "info_get" ? [e.pick] : [])), ...[...d.foes.values()].flatMap((f) => (f.rewInfo ? [f.rewInfo] : []))])];
+/** 블록 묶음 속의 정보들(번호 → 제목 · 내용) */
+export function readInfos(list: readonly Block[]): [string, InfoDef][] {
+  const out: [string, InfoDef][] = [];
+  walk(list, (b) => void (b.t === "gain" && b.v.kind === "info" && b.v.title.trim() && out.push([b.id, { t: b.v.title.trim(), b: b.v.body }])));
+  return out;
+}
 export function addBooks(d: Defs, rows: readonly Raw[]): void {
   for (const r of rows)
-    if (r.kind === "pet") d.pets.set(r.id as string, readPet(...args(r)));
+    if (r.kind === "handout") { if (r.hidden !== true) d.hands.set(r.id as string, readHandout(r.id as string, r.name as string, r.data)); }
+    else if (r.kind === "pet") d.pets.set(r.id as string, readPet(...args(r)));
     else d.recipes.set(r.id as string, readRecipe(...args(r)));
 }
 
 /** ws = 세계의 진행(상태 · 일차 · 시계) · roll = n개의 m면 합 */
 export function kitOf(world: string, d: Defs, base: BaseKit, ws: Raw | undefined, now: Date, by: Pick<Kit, "roll" | "id">): WorldKit {
-  const { raw, rules, lists, sys, rows, seen, quests, trains, recipes, farms, pets, stages, coops, skills, gachas, explores, foes, items, hides, mpcs } = d;
+  const { raw, rules, lists, sys, rows, seen, quests, trains, recipes, farms, pets, stages, coops, skills, gachas, explores, foes, items, hides, mpcs, hands, infos } = d;
   const day = Number(ws?.day ?? 1);
   // 행동 횟수를 채우는 열쇠(W5-③-가 · D11-W5-3 4장) — 실제 하루(채우는 시각) 또는 세계 일차 · GM만 채우면 없음
   const actAt = ACTS.some((k) => rules.acts[k] > 0) ? refillKey(rules, now.getTime(), day) : null;
@@ -119,6 +134,7 @@ export function kitOf(world: string, d: Defs, base: BaseKit, ws: Raw | undefined
       // 페어(W8-③-가) — 맺은 줄은 캐릭터를 실을 때(loadSheets) 채워요
       pair: { on: sys.pair, set: pairSetOf(raw), of: new Map() },
       spar: sparSetOf(raw), // 대련(W8-③-나)
+      dex: { on: sys.dex, handOn: sys.handout, hand: (id) => hands.get(id), info: (id) => infos.get(id) }, // 도감 · 핸드아웃(W10-①-가)
       gacha: (id) => gachas.get(id), explore: (id) => explores.get(id), itemsOf: (cat) => ofCat.get(cat) ?? [], hides: (id) => hides.has(id), rars: lists.rars, catName: (cat) => lists.cats.find((c) => c.id === cat)?.n ?? "",
       ails: ailKit(d.ails, sys.ailment, seen),
       // 변이 · 광기 · 수치 도달(W8-②-나)

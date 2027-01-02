@@ -29,6 +29,28 @@
   background-color: var(--w-sf);
 }
 
+/* 아직 못 얻은 도감 줄(???) */
+.it[data-off="1"] {
+  border-style: dashed;
+  color: var(--mu);
+}
+
+/* 줄바꿈이 있는 긴 글(도감 · 핸드아웃) */
+.it p.txt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 한 줄로 옆으로 미는 단추들(도감의 아이템 종류) */
+.many.one {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.many.one > button {
+  flex: none;
+}
+
 .it[data-ready="1"] {
   border-color: var(--w-ac);
 }

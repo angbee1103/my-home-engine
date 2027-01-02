@@ -21,7 +21,7 @@ import { BE, BLOCK_NAME } from "@/lib/world/textBlocks";
 const RULES = readRules({ v: 1, skill: true, bars: { hp: { on: true, n: "체력", start: 100 } } });
 const base = (): ListBase => ({
   rules: RULES, lists: LISTS_0, sys: readSys(Object.fromEntries(SYSTEMS.map((k) => [k, true]))), crit: "x2", craft: "prob", grades: ["보통", "좋음"], skills: 0,
-  names: { item: [["it1", "붕대", 0, ""]] }, flags: [], places: [{ id: "pl1", n: "다락" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }],
+  names: { item: [["it1", "붕대", 0, ""]] }, infos: [], flags: [], places: [{ id: "pl1", n: "다락" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "이슬" }],
 });
 const flags = [{ id: "fw", n: "정전", scope: "world" as const }, { id: "fc", n: "감염", scope: "char" as const }];
 const mk = (crit = true, on: string[] = ["fw", "fc"]): BlockWorld => ({ c: blockCtx({ base: base(), mpcs: {}, boards: {}, crit }, flags), on: new Set(on), drafts: new Map() });

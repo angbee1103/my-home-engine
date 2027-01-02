@@ -405,7 +405,7 @@ export function showEnding(b: Board, kit: Kit, run: Run, blk: Extract<Block, { t
   emit(b, kit, { room: b.room, kind: "ending", scope: "room", to: [], by: null, name: "", text: def.n, card });
   // 기록은 엔딩 수집 시스템을 따라요 — 끈 세계도 카드는 보여 줘요(D11-W4-3 6장 20번)
   if (b.sys.endings) {
-    b.out.endings.push({ ending: v.name, chars: v.to === "world" ? "world" : who });
+    b.out.endings.push({ ending: v.name, chars: v.to === "world" ? "world" : who, at: kit.dex?.spot?.() ?? { p: "", d: 0 } });
     if (v.to === "world") for (const c of alive(b)) b.seen.add(`${c.id}:${v.name}`);
     else for (const id of who) b.seen.add(`${id}:${v.name}`);
   }

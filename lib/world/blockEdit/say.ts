@@ -39,7 +39,7 @@ export function sumBlock(b: EBlock, c: ListCtx): string {
       const l = b.t === "lose" ? O.lose : O.gain;
       if (v.kind === "coin") return `${c.lists.coin} ${cntText(v.cnt)}`;
       if (v.kind === "act") return `${of(l, v.kind)} · ${ACT_NAME[str(v.name) as keyof typeof ACT_NAME] ?? NONE} ${cntText(v.cnt)}`;
-      const k = ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet" } as const)[str(v.kind) as "item"];
+      const k = ({ item: "item", explore: "explore", recipe: "recipe", pet: "pet", handout: "handout" } as const)[str(v.kind) as "item"];
       const n = k ? c.names[k].get(str(v.name))?.n : str(v.title);
       return `${of(l, v.kind) || str(v.kind)} · ${n || NONE}${v.kind === "item" || v.kind === "explore" ? ` ×${cntText(v.cnt)}` : ""}`;
     }

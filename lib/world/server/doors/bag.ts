@@ -109,6 +109,10 @@ export async function settle(ctx: DoorCtx, l: Loaded, after: Map<string, Sheet>,
     after.set(id, takeAil(s).s);
   }
   await fallIn(ctx, l.room, after, l.w.kit);
+  // 도감에 적을 것 · 정보와 핸드아웃의 카드(W10-①-가 — 비밀은 그 사람에게만)
+  const dex = takeDex(after, l.w.kit, new Set(l.room?.chars ?? []));
+  for (const x of dex.lines) await addLine(tx, l.room!.id, now, { kind: x.kind, by: null, text: x.text, card: x.card, scope: x.to.length ? "chars" : "room", to: x.to });
+  await saveDex(tx, l.w.world, dex.out, now, l.room?.id ?? null);
   const moved = await saveSheets(tx, l.w.world, l.before, after, now);
   // 사망한 캐릭터를 다른 방에서 기다리고 있으면 바로 다시 세요(W8-①)
   deathRooms(ctx, l.before, after);
@@ -169,7 +173,9 @@ function bagDoor(ctx: DoorCtx, name: string, act: Act, input: In, work: (r: Room
 }
 
 /** 행동 횟수를 채우는 때(세계 설정 › 채우는 시각 · 처음 값 새벽 5시)까지 — "오늘 하루" 효과가 끝나는 때(엔진의 dayEnd와 같은 셈 · W5-③-가) */
+import { takeDex } from "../../engine/dex";
 import { dayEnd, gotTexts } from "../../engine/happen";
+import { saveDex } from "../dex";
 export { dayEnd };
 
 /**

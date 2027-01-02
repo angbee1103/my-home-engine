@@ -23,6 +23,7 @@ import type { RunDone } from "../../types";
 import { fallIn } from "../battle";
 import { saveFlags } from "../board";
 import { done, isFail, lockWorld, onceDoor, refuse, stop, type Raw, type WorldLine } from "../common";
+import { openByFlag } from "../dex";
 import { noteFlow } from "../flowNotes";
 import { gmLog } from "../gmLog";
 import { applyKicks, noteLocked } from "../kick";
@@ -188,6 +189,7 @@ async function apply(ctx: DoorCtx, w: WorldLine, { puts, many, why, tell }: Tool
   for (const p of puts) if (p.k === "cnt") await tx`update app.w_counters set n = ${p.to as number}, at = ${now}::timestamptz where world_id = ${world} and k = ${p.x}`;
   const flags = new Map(puts.filter((p) => p.k === "flag").map((p) => [p.at === "" ? p.x : roomPut(p) ? `${p.x}@r:${p.at}` : `${p.x}@${p.at}`, p.to as boolean] as const));
   await saveFlags(tx, world, "", flags, now);
+  await openByFlag(tx, world, "", flags); // 비밀 핸드아웃의 공개(W10-①-가 — GM이 켠 플래그는 줄 없이 도감에만)
   // 새로 켜진 해금 플래그의 알림 줄 — 캐릭터의 것은 그 캐릭터가 있는 방에
   const own = (k: string) => person.has(k.split("@")[1] ?? "");
   await unlockLines(ctx, world, new Set(), new Map([...flags].filter(([k]) => !own(k))), "", "");

@@ -159,7 +159,21 @@ export type Sheet = {
   bonds?: Readonly<Record<string, number>>;
   /** 뽑기 천장(W7-⑤ — 뽑기 표 → 고른 희귀도 이상이 안 나온 채로 뽑은 수 · 그 캐릭터의 주인 · GM 쪽만) */
   pity?: Readonly<Record<string, number>>;
+  /** 아는 정보 · 받은 핸드아웃의 열쇠("info:제목" · "handout:번호" — W10-①-가 · 그 캐릭터의 주인 · GM 쪽만) · 이번에 일어난, 아직 도감에 안 적은 일(engine/dex.ts — 적기 직전에 비워져요) */
+  hands?: readonly string[];
+  dex?: readonly DexNew[];
 };
+/** 정보 하나 — t = 제목 · b = 내용([얻기 · 정보] 블록에 적은 글) */
+export type InfoDef = { t: string; b: string };
+/** 얻은 곳 — p = 장소 이름 · d = 일차(모르면 빈 글 · 0) */
+export type DexSpot = { p: string; d: number };
+/** 도감에 적힐 일(W10-①-가) — told = 카드를 이미 보여 줌 · n = 물리친 수(0 = 만나기만) */
+export type DexNew =
+  | { k: "info"; id: string; t: string; b: string; at: DexSpot; told: boolean }
+  | { k: "handout"; id: string; at: DexSpot; told: boolean }
+  | { k: "enemy" | "tracker"; id: string; n: number; at: DexSpot };
+/** 도감 · 핸드아웃(W10-①-가) — on = 도감을 켰나 · handOn = 핸드아웃을 켰나 · hand = 핸드아웃(실은 것만 · 숨긴 것 빼고) · info = [얻기 · 정보] 블록의 번호 → 그 정보(실은 것만) · spot = 지금 이 판의 장소와 일차 */
+export type DexKit = { on: boolean; handOn: boolean; hand: (id: string) => import("../handouts").HandoutDef | undefined; info: (block: string) => InfoDef | undefined; spot?: () => DexSpot };
 /**
  * 걸린 상태이상 하나 — ail = 종류 · n = 겹 · left = 남은 턴 · until = 끝나는 때 · t = 효과를 어디까지 셈했나(실제 N분마다) · a = 저절로 풀릴지를 어디까지 굴렸나(실제 N시간짜리) — 때는 모두 세계의 흐르는 시계(쉬는 중이면 멈춤).
  * 이어지는 효과의 값은 적지 않아요 — 셀 때마다 그 상태이상의 지금 설정으로(D11-W8-1b 4장)
@@ -240,6 +254,8 @@ export type Kit = {
   bond?: BondKit;
   /** 페어(W8-③-가 — 없거나 on이 아니면 시스템을 끈 것 · of = 캐릭터 → 맺은 페어들) */
   pair?: PairKit;
+  /** 도감 · 핸드아웃(W10-①-가 — 없으면 둘 다 없는 것) */
+  dex?: DexKit;
   /** 대련의 설정(W8-③-나 — 켰나는 판의 sys.spar) */
   spar?: SparSet;
   /** 협동 스킬을 쓰는 동안만 — 참여한 사람들의 스탯 합 · 가장 높은 값 · 참여한 사람 사이의 유대(이어진 것 가운데 가장 낮은 값 — D11-W8-3) */
@@ -329,6 +345,8 @@ export type Change =
   | { t: "fx"; who: string; k: EffectKey; row: FxRow }
   /** 레시피를 배움(W7-①) — n = 이름 */
   | { t: "recipe"; who: string; id: string; n: string }
+  /** 정보 얻음 · 핸드아웃 받음(W10-①-가) — n = 제목 · sec = 비밀(방 전체 줄에는 안 실어요) */
+  | { t: "dex"; who: string; k: "info" | "handout"; n: string; sec: boolean }
   /** 생존 게이지 ±(W7-④) — n = 이름 */
   | { t: "gauge"; who: string; id: string; n: string; by: number; to: number }
   /** 펫 얻기(W7-④) — kept = 이미 펫이 있어서 〈받을 것〉에 맡아 둠 */

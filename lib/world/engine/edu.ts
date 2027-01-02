@@ -82,7 +82,7 @@ export function doEdu(b: Board, kit: Kit, m: MpcDef, t: TrainDef, char: string):
     sys1(b, kit, "room", QT.line.edu(s.name, m.n, res, paid));
   } else sys1(b, kit, "room", QT.line.eduFail(s.name, m.n, t.n, paid));
   // 성장창의 "기록"(W7-③) — 그 캐릭터의 주인 · GM 쪽에게만
-  b.out.grow.push({ char, k: "edu", name: t.n, res, cost: [paid, max !== null && b.sys.growth ? GT.cost(1) : ""].filter((x) => x).join(" · ") });
+  b.out.grow.push({ char, k: "edu", ref: `${m.id}:${t.id}`, name: t.n, res, cost: [paid, max !== null && b.sys.growth ? GT.cost(1) : ""].filter((x) => x).join(" · ") });
   // 남은 횟수는 그 캐릭터의 주인 · GM 쪽에게만(P5)
   const left = QT.line.eduLeft(Math.max(0, t.day - countOf(b, key)), t.day);
   sys1(b, kit, "chars", max !== null && b.sys.growth ? `${left} · ${TT.actUsed("train", 1, actLeft(s, kit, "train") ?? 0, max)}` : left, [char]);

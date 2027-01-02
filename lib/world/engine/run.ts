@@ -34,6 +34,7 @@ import { dayKey } from "./dayKey";
 import { bondAll, bondLine } from "./bond";
 import { battleAct, settleBattle, startBattle, voidBattle, type BattleWait } from "./battle";
 import { reap } from "./death";
+import type { DexOut } from "./dex";
 import { huntAct, huntRoll, settleHunt, voidHunt, type HuntWait } from "./hunt";
 import { mutAskAct, settleMutAsk, voidMutAsk, type MutAsk } from "./mutBattle";
 import { settleSparAsk, sparAskAct, voidSparAsk, type SparAsk } from "./sparAsk";
@@ -101,7 +102,7 @@ export type Run = {
   turn?: string[];
 };
 /** 훈련 · 교육 기록 한 줄(W7-③ — 성장창의 "기록") */
-export type GrowOut = { char: string; k: "train" | "edu"; name: string; res: string; cost: string };
+export type GrowOut = { char: string; k: "train" | "edu"; /** 도감의 "배울 곳" 열쇠 — 진입 · MPC:교육(W10-①-가) */ ref: string; name: string; res: string; cost: string };
 export type Board = {
   room: string;
   /** 시스템 계정 이름(말하는 이 = 시스템 계정) */
@@ -161,7 +162,7 @@ export type Moved =
 export type Out = {
   lines: Emit[]; fixes: Fix[]; turned: Set<string>; runChanged: boolean; flags: Map<string, boolean>; bgm: BgmOut[];
   /** W4-③: 새 일차 · 제한시간이 바뀜 · 본 엔딩(받는 캐릭터 또는 세계 전체) · 알림(투표 · 스토리 진행 — 받는 범위) */
-  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world" }[]; notes: { kind: "w_vote" | "w_story" | "w_ask" | "w_battle" | "w_tracker"; to: "room" | "world" | "gm"; /** 이 캐릭터들의 주인에게만(전투 — 도주한 사람에게는 안 가요) */ chars?: string[] }[];
+  day: number | null; timerChanged: boolean; endings: { ending: string; chars: string[] | "world"; at: { p: string; d: number } }[]; notes: { kind: "w_vote" | "w_story" | "w_ask" | "w_battle" | "w_tracker" | "w_hand"; to: "room" | "world" | "gm"; /** 이 캐릭터들의 주인에게만(전투 — 도주한 사람에게는 안 가요) */ chars?: string[] }[];
   /** 이 요청에서 돌린 블록의 발자국(흐름 번호 · 블록 번호 · 차례대로) — 저장하지 않아요. 무작위 조합 시험이 "길이 맞나"를 봐요(D11-review-4 2장 ⑤) */
   trace: { run: string; block: string }[];
   /** W5-①: 방 · 장소가 바뀐 것 · 캐릭터의 지금 있는 방(마지막으로 행동한 방 — D11 6장) · 흐름이 다른 방으로 옮겨 가기 전 방의 제한시간 */
@@ -176,11 +177,13 @@ export type Out = {
   faced: Set<string>;
   /** W8-②-가: 방마다 추적자 자리가 바뀐 것(방 → 쉬는 굴림 · 따라붙음) */
   hunts: Map<string, { rest: number; chase: Chase | null }>;
+  /** W10-①-가: 도감에 적을 것(정보 · 핸드아웃 · 만난 적과 물리친 수 — 적기 직전에 한 벌들에서 꺼내요 · kit/board.ts lastLines) */
+  dex: DexOut[];
 };
 export type Card = ChoiceCard | JudgeCard | GiveCard | FlowCard;
 /** 새 줄 — room "*" = 세계의 열린 방 모두(공지) · scope: room 방 전체 / chars 고른 캐릭터에게만 / gm GM만 */
 export type Emit = {
-  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask" | "sparask"; scope: "room" | "chars" | "gm"; to: string[];
+  id: string; room: string; kind: "sys" | "acct" | "choice" | "judge" | "item" | "vote" | "puzzle" | "timer" | "ending" | "day" | "pause" | "send" | "mpc" | "quest" | "board" | "base" | "ask" | "letter" | "gacha" | "skill" | "battle" | "hunt" | "mutask" | "sparask" | "info" | "handout"; scope: "room" | "chars" | "gm"; to: string[];
   by: "acct" | "mpc" | "name" | null; name: string; text: string; /** 말하는 MPC의 그림 · 시스템 계정의 줄이면 같이 나가는 그림(들어갈 때 지문의 그림 — W9-③) */ pic?: string; fit?: Shot; rich?: Rich[]; notice?: boolean; /** 블록이 덧붙인 그림 · 영상(W9-④) */ shot?: ShownCard["shot"]; sfit?: Shot; clip?: ShownCard["clip"]; card?: Card; gm?: GmNote;
 };
 /** 고친 카드 — room = 그 카드가 있는 방(흐름이 [이동]으로 다른 방에 옮겨 간 뒤에도 맞는 방에 적게 · 없으면 잠근 방) */
@@ -189,7 +192,7 @@ export type Fix = { room?: string; id: string; card: Card; gm?: GmNote; text: st
 export const boardBase = (): Pick<Board, "day" | "dayRules" | "timer" | "endings" | "seen" | "place" | "places" | "visited" | "meta" | "roomsLeft" | "tz" | "hunt"> => ({
   day: 1, dayRules: DAY_RULES_0, timer: null, endings: new Map(), seen: new Set(), place: null, places: new Map(), visited: new Set(), meta: { mode: "all", hidden: false }, roomsLeft: 0, tz: 0, hunt: HUNT_0,
 });
-export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [], died: [], told: new Set(), hunts: new Map(), faced: new Set() });
+export const newOut = (): Out => ({ lines: [], fixes: [], turned: new Set(), runChanged: false, flags: new Map(), bgm: [], day: null, timerChanged: false, endings: [], notes: [], trace: [], moves: [], at: new Map(), stash: [], tzs: new Map(), letters: [], grow: [], died: [], told: new Set(), hunts: new Map(), faced: new Set(), dex: [] });
 
 /** 막힌 까닭(★ 화면은 이 낱말로 글을 골라요 — D6b 22장 D) */
 export type RunWhy =
@@ -506,7 +509,7 @@ function finish(b: Board, kit: Kit, cut = false): void {
     b.out.turned.add(presser!);
   }
   const g = b.run?.grow;
-  if (g) b.out.grow.push({ char: g.char, k: "train", name: b.run!.name, res: g.got.join(" · ") || GT.none, cost: GT.cost(g.n) });
+  if (g) b.out.grow.push({ char: g.char, k: "train", ref: b.run!.entry, name: b.run!.name, res: g.got.join(" · ") || GT.none, cost: GT.cost(g.n) });
   b.run = null;
   b.out.runChanged = true;
   // 턴을 센 행동이 끝났어요 — 추적자를 굴려요(결과 없이 끊긴 흐름 · GM이 누른 흐름은 안 굴려요 · D11 10장)
@@ -717,6 +720,7 @@ export function hand(b: Board, kit: Kit, run: Run, block: string): Hand {
     letterOn: b.sys.letter,
     sysName: b.sysName,
     letter: (x) => sendLetter(b, kit, x),
+    dexCard: (l) => void emit(b, kit, { room: b.room, kind: l.kind, scope: l.to.length ? "chars" : "room", to: l.to, by: null, name: "", text: l.text, card: l.card }),
     scored: (id, text) => {
       if (run.grow?.char === id) run.grow.got.push(text);
     },

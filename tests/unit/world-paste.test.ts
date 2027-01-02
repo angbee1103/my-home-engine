@@ -14,7 +14,7 @@ import { colName, formOf, sheetNames } from "@/lib/world/lists/xlsx";
 
 /** 표 붙여넣기의 읽기와 셈(W9-②-다 · D11-W9-2 3-4) — DB 없이. 진짜 문으로 하는 일은 tests/db/world-paste.test.ts */
 const SYS = Object.fromEntries(["ailment", "gauge", "madness", "bond", "craft", "explore", "gacha", "battle", "quest", "growth", "pet", "farm", "base", "shop", "storage", "letter", "endings"].map((k) => [k, true]));
-const baseOf = (names: ListBase["names"] = {}, o: Partial<ListBase> = {}): ListBase => ({ rules: { ...RULES_0, skill: true }, lists: LISTS_0, sys: SYS as never, crit: "x2", craft: "prob", grades: [], names, skills: 0, flags: [{ id: "f1", n: "비밀 문" }], places: [{ id: "p1", n: "현관" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "하나" }, { id: "ch2", n: "두울" }], ...o });
+const baseOf = (names: ListBase["names"] = {}, o: Partial<ListBase> = {}): ListBase => ({ rules: { ...RULES_0, skill: true }, lists: LISTS_0, sys: SYS as never, crit: "x2", craft: "prob", grades: [], names, skills: 0, infos: [], flags: [{ id: "f1", n: "비밀 문" }], places: [{ id: "p1", n: "현관" }], tz: ["낮", "밤"], chars: [{ id: "ch1", n: "하나" }, { id: "ch2", n: "두울" }], ...o });
 const have = (kind: ListKind, id: string, n: string, d: Raw, o: Partial<Had> = {}): Had => ({ id, n, d, draft: false, hidden: false, rev: 1, owner: null, ...o, ...(kind === "skill" ? {} : {}) });
 let id = 0;
 function run(kind: ListKind, table: string, rows: string[][] | string, o: { had?: Had[]; base?: ListBase; same?: PasteAsk["same"]; mode?: PasteAsk["mode"]; n?: number; live?: number } = {}) {

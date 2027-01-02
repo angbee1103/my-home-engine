@@ -254,3 +254,35 @@ label.lab {
   background: none;
   cursor: pointer;
 }
+
+/* [캐릭터에게 주기](W10-①-가) — 사람이 많으면 이 칸 안에서 내려가요 */
+.giveList {
+  composes: thin from "../scroll.module.css";
+  display: grid;
+  gap: 2px;
+  max-height: 50dvh;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.giveList label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.giveList label[data-off="1"] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.giveList span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
