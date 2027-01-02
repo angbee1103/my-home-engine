@@ -5,7 +5,7 @@
  * - 메모리: 씨앗 FUZZ_N개(처음 값 20,000 — 1분쯤)
  * - 진짜 DB와 견주기: 씨앗 FUZZ_DB_N개(처음 값 300 — 1분쯤 · 이 컴퓨터에 PostgreSQL이 있거나 TEST_DATABASE_URL이 있어야 해요. 없으면 메모리만)
  * - 시험 플레이와 견주기: 씨앗 FUZZ_TRY_N개(처음 값 300 — 1분쯤 · W9-⑤-나 — 대련을 켠 세계도 끝까지)
- * - GM 화면이 만들 수 있는 조합(9단계 뒤 검토 · D11-review-9 2장): 씨앗 FUZZ_GM_N개(처음 값 60 — 6분쯤 · 진짜 저장 문에 무작위 저장 → 화면 · 진입 · 지운 번호 · 동시에 저장 · 노는 중에 저장)
+ * - GM 화면이 만들 수 있는 조합(9단계 뒤 검토 · D11-review-9 2장): 씨앗 FUZZ_GM_N개(처음 값 60 — 3 ~ 4분쯤 · 진짜 저장 문에 무작위 저장 → 화면 · 진입 · 지운 번호 · 동시에 저장 · 노는 중에 저장)
  * - 시작 씨앗을 바꾸려면 FUZZ_SEED=100001처럼. 떨어진 씨앗 하나만 다시: FUZZ_SEED=씨앗 FUZZ_N=1 npx vitest run tests/unit/world-fuzz.test.ts
  */
 import { spawnSync } from "node:child_process";
