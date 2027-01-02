@@ -289,6 +289,9 @@ const PROBES: Record<string, () => Promise<void>> = {
       won.add(a!.ok ? "go" : "rm");
       expect((await sql`select 1 from app.w_rooms r left join app.w_places p on p.id = r.place_id where r.place_id is not null and p.id is null`).length).toBe(0);
       await putAt(R.open, yard);
+      // 옮겨 가기가 이겨서 남은 장소는 걷어요 — 쌓이면 마당의 연결 수 끝에 걸려 준비 저장이 거절돼요(확인 2027-01-03)
+      await sql`delete from app.w_place_links where a = ${pid} or b = ${pid}`;
+      await sql`delete from app.w_places where id = ${pid}`;
     }
     expect(won.size).toBeGreaterThan(0);
   },
