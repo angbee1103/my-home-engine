@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { person } from "./helpers";
+import { person, worldBoard } from "./helpers";
 
 /**
  * 9단계 뒤 짧은 검토(프로젝트 문서 design/D11-review-9 3장)의 화면 시험(진짜 서버) — 세계 설정에서 서로 안 맞게 되던 두 조합:
@@ -37,13 +37,7 @@ let world = "";
 test("준비: 세계형 게시판 · 준비 중인 세계(캐릭터 없음)", async ({ browser }) => {
   const o = await person(browser, OWNER);
   await door(o.page, "w_home_set", [{ on: true, makers: "member" }], false);
-  await o.page.goto("/admin/boards");
-  await o.page.getByTestId("board-add").click();
-  await o.page.getByTestId("board-new-name").fill("검토 세계");
-  await o.page.getByTestId("board-new").getByRole("button", { name: "세계형", exact: true }).click();
-  await o.page.getByTestId("board-new-ok").click();
-  await expect(o.page).toHaveURL(/board=/);
-  board = new URL(o.page.url()).searchParams.get("board")!;
+  board = await worldBoard(o.page, "검토 세계");
   const g = await person(browser, GM);
   world = (await door<{ id: string }>(g.page, "w_create", [{ board, name: "마른 우물", one: "두레박 소리만 남은 곳" }])).id;
   expect((await side(g.page)).healSet.hp.stat).toBe("s4");
