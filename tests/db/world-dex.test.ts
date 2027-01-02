@@ -390,6 +390,18 @@ describe("얻기와 도감", () => {
     expect(names((await dex("guest", null)).rows, "ho")).toEqual([H.flag]);
     expect((await msgs("guest")).some((l) => l.text.includes("모두에게 공개됨")), "어느 방의 일이 아니라서 줄은 없어요").toBe(false);
   });
+  it("사망해도 그 캐릭터가 받은 비밀은 주인이 계속 봐요(공개하기만 못 해요) · 받은 사람이 있는 핸드아웃은 못 지워요", async () => {
+    await press("co", E.self, P.one);
+    await sql`update app.w_characters set body = 'dead' where id = ${P.one}`;
+    expect(hands(await msgs("co"))).toHaveLength(1);
+    const r = (await dex()).rows.find((x) => x.k === "ho")!;
+    expect([r.n, r.sec, r.can]).toEqual([H.self, true, false]);
+    await no(async () => reveal("co", r.id), stop("char_dead"), "사망");
+    const open = (await good<{ kind: string }>("member1", "w_list_open", W.guest, r.id)) as Record<string, unknown>;
+    const gone = await call("member1", "w_list_save", W.guest, { items: [{ ...((open.item as object | undefined) ?? open), del: true }], cfg: {} }, key());
+    expect(JSON.stringify(gone)).not.toContain('"saved":true');
+    expect((await sql`select 1 from app.w_list_items where id = ${r.id}`).length).toBe(1);
+  });
   it("방에 없는 캐릭터에게 주면 도감과 알림만 · 줄은 어디에도 없어요", async () => {
     await sql`delete from app.w_room_chars where character_id = ${P.two}`;
     const n = Number((await sql`select count(*)::int as n from app.w_messages`)[0]!.n);

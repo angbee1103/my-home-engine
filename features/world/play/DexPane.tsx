@@ -120,7 +120,7 @@ function Body({ v, room, got, again, onDone }: { v: PlayView; room: PlayRoom | n
         </div>
       ) : tab === "end" ? (
         <>
-          {list(ends, endLack, DEX.ends, DT.none.end)}
+          {list(ends, endLack, narrow ? DEX.ends - 1 : DEX.ends, DT.none.end)}
           <p className={world.small}>{`${DT.foot.end} ${hideOf("end")}`}</p>
         </>
       ) : (

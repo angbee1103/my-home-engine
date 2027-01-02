@@ -54,7 +54,7 @@ export const w_dex = defineDoor<{ id: unknown; char: unknown; gm: boolean }, Dex
     if (worldCan(v, "world.enter", w.t).result !== "ok") return NOT_FOUND;
     const gm = asGm && gmSide(w.t.seat) && memberish(v);
     if (asGm && !gm) return FORBIDDEN;
-    const [c] = !gm && isIdLike(char) ? ((await tx`select id, name, owner_id from app.w_characters where id = ${char} and world_id = ${w.id} and state = 'ok' and owner_id is not null`) as unknown as Raw[]) : [];
+    const [c] = !gm && isIdLike(char) ? ((await tx`select id, name, owner_id, body from app.w_characters where id = ${char} and world_id = ${w.id} and state = 'ok' and owner_id is not null`) as unknown as Raw[]) : [];
     if (!gm && char !== null && (!c || worldCan(v, "bag.see", { ...w.t, own: v.id !== null && c.owner_id === v.id }).result !== "ok")) return NOT_FOUND;
     const me = (c?.id as string | undefined) ?? null;
     const inside = gm || me !== null;
@@ -106,7 +106,7 @@ export const w_dex = defineDoor<{ id: unknown; char: unknown; gm: boolean }, Dex
       hs.set(k, { def: hs.get(k)?.def ?? readHandout(k, x.name as string, x.data), list: [...(hs.get(k)?.list ?? []), x] });
     }
     if (gm) for (const x of items!) if (x.kind === "handout" && x.draft !== true && !hs.has(x.id as string)) hs.set(x.id as string, { def: readHandout(x.id as string, x.name as string, x.data), list: [] });
-    const canOpen = me !== null && worldCan(v, "quest.act", { ...w.t, done: false, own: true, in_room: true, body: "ok" }).result === "ok";
+    const canOpen = me !== null && worldCan(v, "quest.act", { ...w.t, done: false, own: true, in_room: true, body: c!.body as "ok" }).result === "ok";
     for (const { def, list } of hs.values()) {
       const open = def.open === "all" || list.some((x) => x.open === true);
       const own = list.find((x) => x.character_id === me);

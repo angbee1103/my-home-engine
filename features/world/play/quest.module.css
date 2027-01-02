@@ -30,7 +30,7 @@
 }
 
 /* 아직 못 얻은 도감 줄(???) */
-.it[data-off="1"] {
+.list .it[data-off="1"] {
   border-style: dashed;
   color: var(--mu);
 }
