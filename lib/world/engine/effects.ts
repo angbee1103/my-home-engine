@@ -97,7 +97,7 @@ export type BlockKey = (typeof BLOCKS)[number];
 /** 지금 고를 수 있는 것 — "말하기"는 뺐어요(역극 글은 턴이 아니라서 · 확정 2026-12-25 · D11-W7-5 12-8 ⓓ). 이미 걸린 줄은 표시만 남고 끝나면 사라져요 */
 export const BLOCK_PICKS: readonly BlockKey[] = BLOCKS.filter((b) => b !== "talk");
 /** 행동 횟수의 종류(세계 설정 › 행동 횟수 — W5-③) */
-export const ACTS = ["search", "explore", "craft", "farm", "train"] as const;
+export const ACTS = ["search", "explore", "craft", "farm", "train", "heal"] as const;
 /** "생존 게이지 덜 줄기"의 "모든 게이지" */
 export const ALL_GAUGES = "all";
 

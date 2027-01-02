@@ -4,7 +4,7 @@ import type { MoveFail, RunWhy } from "../engine/run";
 
 export const RUN_WHY: Record<Exclude<RunWhy, "entry_gone">, WorldReason> = {
   locked: "entry_locked", count_end: "count_end", room_busy: "room_busy", char_busy: "char_busy", not_in_room: "not_in_room", char_dead: "char_dead",
-  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", paused: "battle_paused", running: "battle_on", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
+  no_run: "run_gone", late: "late", not_yours: "not_yours", bad_pick: "bad_pick", too_fast: "too_fast", act_none: "act_none", heal_none: "heal_none", paused: "battle_paused", running: "battle_on", item_gone: "item_gone", item_no: "item_no", skill_no: "skill_no",
   spar_off: "spar_off", spar_real: "spar_real", spar_dare: "spar_dare", spar_mut: "spar_mut", spar_day: "spar_day", spar_who: "spar_who", spar_gone: "spar_gone",
   item_nogive: "item_nogive", item_held: "item_held", item_quest: "item_quest", no_money: "no_money", no_room: "no_room", to_full: "to_full",
 };

@@ -16,7 +16,7 @@ import { sysDoor, type In } from "./sysDoor";
 
 /**
  * 전투 밖 회복(+ 메뉴의 〈회복〉 창 — W8-① · 기획서 8장 · D11-W8-1). what = 무엇을(hp · pol · men) · to = 누구를(이 방의 살아 있는 캐릭터 · 나도) · lv = 단계(0부터).
- * 셈은 전투의 회복과 같은 함수(engine/heal.ts) — 스탯 · 주사위는 서버가 정해요. 횟수 · 비용은 없어요(남용은 롤플로 — 기획서). 싸우는 중이거나 싸우는 사람에게는 행동 줄로만
+ * 셈은 전투의 회복과 같은 함수(engine/heal.ts) — 스탯 · 주사위는 서버가 정해요. 횟수는 행동 횟수의 "회복"(세계 설정 · 0 = 무제한 · 회복하는 사람의 것). 싸우는 중이거나 싸우는 사람에게는 행동 줄로만
  */
 export const w_heal = defineDoor<In & { what: BarKey; to: string; lv: number }, MakeDone>({
   name: "w_heal",

@@ -180,7 +180,7 @@ export function mutTurn(r: Round, kit0: Kit, w: BattleWait, dc: { stat: string; 
   else if (a.t === "skill") skill(x, kit0, side, id, a);
   else if (a.t === "heal") {
     const got = heal(b.sheets, id, id, a.k, a.lv, kit);
-    if (!got.ok) add(FT.line.healNo(n));
+    if (!got.ok) add(FT.line.healNo(n, got.why === "heal_none"));
     else {
       put(b, id, got.to);
       add(got.text, "ok");

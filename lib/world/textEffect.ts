@@ -5,7 +5,7 @@ import type { CharRules } from "./rules";
 import type { FxView } from "./types";
 
 /** 행동 횟수 종류의 이름(시안 World-Set — 훈련은 "성장" 시스템) */
-export const ACT_NAME: Record<(typeof ACTS)[number], string> = { search: "조사", explore: "탐색", craft: "제작", farm: "키우기", train: "훈련" };
+export const ACT_NAME: Record<(typeof ACTS)[number], string> = { search: "조사", explore: "탐색", craft: "제작", farm: "키우기", train: "훈련", heal: "회복" };
 export const GROUP_NAME: Record<EffectGroup, string> = {
   state: "상태", stat: "스탯", roll: "판정 보너스", atk: "전투 공격", def: "전투 방어", bat: "전투 기타", heal: "회복 행동", make: "제작·키우기·탐색", live: "생존", shop: "경제·관계", act: "행동", unlock: "해금",
 };

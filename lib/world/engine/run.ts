@@ -210,6 +210,7 @@ export type RunWhy =
   | "skill_no" /** 지금 이 전투에서 못 쓰는 스킬(W8-①-나 — 남의 스킬 · 횟수 · 비용까지 같은 답) */
   | "spar_off" | "spar_real" | "spar_dare" | "spar_mut" | "spar_day" | "spar_who" | "spar_gone" /** 대련을 할 수 없음(W8-③-나) — 끈 세계 · 실제 상태를 막음 · 걸기를 막음 · 변이한 캐릭터 · 하루 횟수 · 없는 상대 · 상대가 지금 못 함 */
   | "item_nogive" | "item_held" | "item_quest" | "no_money" | "no_room" | "to_full" /** 걸 수 없는 것 · 이긴 쪽이 받을 자리가 없음(내 가방 · 상대 가방) */
+  | "heal_none" /** 회복 횟수를 다 씀(W10-①-가) */
   | "act_none"; /** 행동 횟수가 모자람(W5-③-가) — msg = 그 종류(★ ACTS) */
 export type RunRes<T = unknown> = ({ ok: true } & T) | { ok: false; why: RunWhy; msg?: string };
 

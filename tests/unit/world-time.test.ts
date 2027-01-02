@@ -16,7 +16,7 @@ import { placeFxFace } from "@/lib/world/textTime";
 /** 시간대 · 행동 횟수 · 장소 효과(W5-③-가 · D11-W5-3) — DB 없이 엔진만. 진짜 문으로 하는 일은 tests/db/world-time.test.ts */
 const H = 3_600_000;
 const NOW = Date.UTC(2026, 11, 20, 3); // 한국 12시
-const RULES = { ...RULES_0, stats: [{ id: "s1", n: "힘", d: "" }], acts: { search: 0, explore: 2, craft: 0, farm: 0, train: 0 } };
+const RULES = { ...RULES_0, stats: [{ id: "s1", n: "힘", d: "" }], acts: { search: 0, explore: 2, craft: 0, farm: 0, train: 0, heal: 0 } };
 function kitOf(o: Partial<Kit> = {}): Kit {
   let n = 0;
   return { rules: RULES, item: () => undefined, method: (c) => methodOf(LISTS_0, c), now: NOW, roll: (_a, m) => m, id: () => `id-${++n}`, battle: false, actAt: "r:2026-12-20", ...o };

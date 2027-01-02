@@ -5,7 +5,7 @@
  * - 주스탯 · 특성 · 프로필 칸에는 **바뀌지 않는 번호(id)**가 있어요. 캐릭터는 이름이 아니라 번호로 점수를 적어서, GM이 이름을 고쳐도 안 끊겨요.
  * - 특성 한 줄에는 효과(e) · 단위(u) · 1점당 값(v)이 같이 있어요(W3-①). 효과가 없는 특성은 e가 빈 글자예요.
  * - 상태(bars) · 시작 아이템과 화폐(items · money) · 가방 칸(bag) · 장비칸(eq)은 W3-①이 더했어요. 저절로 회복(bars의 regen) · 사망과 부활(revive · reviveV · newChar)은 W8-①-나 · 끝에 닿으면(bars의 end · mut · grace · mutE)은 W8-②-나.
- * - 행동 횟수(acts · refill · refillH · refillBase)는 W5-③-가가 더했어요 — 종류는 엔진의 ACTS(조사 · 탐색 · 제작 · 키우기 · 훈련) · 0 = 무제한.
+ * - 행동 횟수(acts · refill · refillH · refillBase)는 W5-③-가가 더했어요 — 종류는 엔진의 ACTS(조사 · 탐색 · 제작 · 키우기 · 훈련 · 회복) · 0 = 무제한.
  * - 화면과 서버가 같은 함수를 써요.
  */
 import { lineText } from "./text-clean";
@@ -84,7 +84,7 @@ export const RULES_0: CharRules = {
     { id: "e2", n: "방어구", c: 1, k: "txt" },
   ],
   // 기획서 2장 "행동 횟수: 처음 값 무제한 · 횟수 채우기: 둘 다, 새벽 5시"(시안의 예시 값 탐색 3 · 훈련 2는 예시라 안 가져와요)
-  acts: { search: 0, explore: 0, craft: 0, farm: 0, train: 0 },
+  acts: { search: 0, explore: 0, craft: 0, farm: 0, train: 0, heal: 0 },
   refill: "both",
   refillH: 5,
   refillBase: "real",

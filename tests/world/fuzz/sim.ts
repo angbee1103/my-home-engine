@@ -374,7 +374,7 @@ export class Sim {
   constructor(public world: SimWorld, data: unknown, public p: Palette = PALETTE_MEM, board?: Board, kit?: Omit<Kit, "now" | "roll" | "id">, entry?: Entry) {
     this.entry = entry ?? readEntry({ id: "e-fuzz", place_id: null, name: "무작위", kind: (data as { kind?: string }).kind ?? "act", ord: 1, rev: 1, data });
     this.item = ITEM(p.item);
-    const rules = { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts }, ...bodyRulesOf(world, p.stat) };
+    const rules = { ...RULES_0, eq: [...RULES_0.eq, GUN_EQ], acts: { ...RULES_0.acts, explore: world.acts, heal: world.acts }, ...bodyRulesOf(world, p.stat) };
     const body = bodyKitOf(p, world, rules);
     for (const r of [...bodyRowsOf(p), ...mindRowsOf(p)]) if (r.kind === "item") this.arms.set(r.id, readItem(r.id, r.name, r.data, FIGHT_LISTS, body.seen, RULES_0.eq));
     for (const r of fightRowsOf(p)) if (r.kind === "item") this.arms.set(r.id, readItem(r.id, r.name, r.data, FIGHT_LISTS, { stats: RULES_0.stats, traits: RULES_0.traits, bars: RULES_0.bars }, RULES_0.eq));

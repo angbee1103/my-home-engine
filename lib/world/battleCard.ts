@@ -45,6 +45,8 @@ export type BattleMine = {
   /** 스킬(W8-①-나) — aims = 고를 사람 수 · back = 사망한 사람을 고름 · foes = 고를 적의 수 · why = 지금 못 쓰는 까닭 · 글(효과 · 횟수 · 비용)은 문이 채워요 */
   skills: BattleSkill[];
   heals: { k: BarKey; n: string; statN: string; sv: number; dice: string[]; /** "페어만"이면 지금 고를 수 있는 사람(없으면 빈 목록 — W8-③-가) */ to?: string[] }[];
+  /** 남은 회복 횟수(null = 안 세는 세계 · 가상 체력 대련 — W10-①-가) */
+  healCnt: { left: number; max: number } | null;
   /** 협동 스킬(W8-③-가) — 이 전투에 같이 쓸 사람이 있는 것만 · calls = 나와 같이 쓰려고 이미 낸 것(고른 상대에게만 — Y180) */
   coops: BattleCoop[];
   calls: BattleCall[];

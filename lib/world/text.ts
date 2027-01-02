@@ -109,6 +109,7 @@ export const WORLD_WHY: Record<WorldReason, string> = {
   pet_full: "포만 · 성장 완료 — 줄 먹이 없음",
   pet_who: "이 방에 있는 살아 있는 캐릭터만 선택 가능",
   heal_off: "지금은 회복 불가",
+  heal_none: "회복 횟수를 모두 사용함",
   heal_pair: "페어에게만 가능한 회복",
   pair_off: "페어를 쓰지 않는 세계",
   pair_full: "페어 칸이 가득 참 — 보낸 신청도 칸 사용",

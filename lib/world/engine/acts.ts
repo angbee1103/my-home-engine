@@ -1,7 +1,7 @@
 /**
  * 행동 횟수(W5-③-가 · 기획서 2장 · F장 · 시안 World-Set `acts` · `refill` · `refillH` · D6b 6장 · D11 6 · 7장 · D11-W5-3 4장).
  *
- * - 종류는 조사 · 탐색 · 제작 · 키우기 · 훈련(★ ACTS). 세계 설정의 수 = 하루 가득(0 = 무제한).
+ * - 종류는 조사 · 탐색 · 제작 · 키우기 · 훈련 · 회복(★ ACTS · 회복은 2027-01-02 확정 — 상태 셋을 합쳐서 하나 · 전투 안과 밖을 합쳐서). 세계 설정의 수 = 하루 가득(0 = 무제한).
  * - 가득 = 세계 설정의 수 + 걸린 효과 "행동 횟수 +N"(오늘 하루 · 실제 시간 · 다음 스토리 · 영구 — 걸린 효과 줄) + 특성. 캐릭터에는 **쓴 수**만 적어요.
  *   그래서 "+N" 효과가 걸리는 순간 남은 수도 N 늘고, 효과가 끝나면 줄어요.
  * - **무제한은 세계 설정이 0일 때뿐이에요**(늘 null로). 정한 횟수가 효과로 깎여 0이 된 것은 "0 / 0" — 막혀요(확인 고침 2027-01-02 · D11-W9-5 16장).
@@ -16,7 +16,7 @@ import type { Kit, Sheet } from "./types";
 
 export type ActKind = (typeof ACTS)[number];
 /** 그 행동 횟수가 기대는 시스템(꺼져 있으면 세지 않아요 — 시안 "횟수를 셀 시스템이 꺼져 있어요" · 훈련 = 성장) */
-export const ACT_SYS: Record<ActKind, SysKey> = { search: "search", explore: "explore", craft: "craft", farm: "farm", train: "growth" };
+export const ACT_SYS: Record<ActKind, SysKey> = { search: "search", explore: "explore", craft: "craft", farm: "farm", train: "growth", heal: "heal" };
 export const isAct = (k: unknown): k is ActKind => typeof k === "string" && (ACTS as readonly string[]).includes(k);
 
 const H = 3_600_000;

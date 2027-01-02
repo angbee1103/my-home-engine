@@ -123,6 +123,32 @@ describe("도주 · 회복", () => {
     expect(heal(all, "a", "a", "hp", 9, k)).toEqual({ ok: false, why: "bad_pick" });
     expect(heal(all, "a", "a", "hp", 0, k).ok).toBe(true);
   });
+  it("회복 횟수: 하는 사람의 것 · 셋을 합쳐서 · 들어갔을 때만 · 다 쓰면 막힘 · 0은 무제한", () => {
+    const k0 = kitOf();
+    const bar = k0.rules.bars;
+    const k = { ...k0, rules: { ...k0.rules, bars: { ...bar, pol: { ...bar.pol, on: true }, men: { ...bar.men, on: true } }, acts: { ...k0.rules.acts, heal: 2 } } };
+    const half = (id: string) => sheet(id, { bars: { hp: 20, pol: 90, men: 20 } });
+    let all = new Map([["a", half("a")], ["b", half("b")], ["f", sheet("f")]]);
+    const go = (me: string, to: string, what: "hp" | "pol" | "men", kit = k) => {
+      const r = heal(all, me, to, what, 0, kit);
+      if (r.ok) all = new Map(all).set(to, r.to).set(me, r.me);
+      return r.ok ? [all.get("a")!.acts?.used.heal ?? 0, all.get("b")!.acts?.used.heal ?? 0] : r.why;
+    };
+    expect([go("a", "f", "hp"), go("a", "b", "hp"), go("a", "a", "pol"), go("a", "a", "men"), go("a", "b", "hp"), go("b", "a", "hp")]).toEqual(["no_change", [1, 0], [2, 0], "heal_none", "heal_none", [2, 1]]);
+    // 가상 체력 대련(free)과 무제한은 안 세요
+    expect(go("a", "b", "hp", { ...k, fight: { ...k.fight!, free: true } })).toEqual([2, 1]);
+    expect(go("a", "b", "hp", k0)).toEqual([2, 1]);
+  });
+  it("전투: 남은 회복이 없으면 낼 때 막혀요 · 내고 나서 없어졌으면 계산할 때 막혀요 · 다른 행동은 그대로", () => {
+    const s = start("zom", {}, ["a", "b"], { a: { bars: { hp: 40, pol: 0, men: 100 } } });
+    s.k.rules = { ...s.k.rules, acts: { ...s.k.rules.acts, heal: 1 } };
+    const H: BattleAct = { t: "heal", k: "hp", to: "a", lv: 0 };
+    expect(s.act("a", H).ok).toBe(true);
+    s.b.sheets.set("a", { ...s.b.sheets.get("a")!, acts: { used: { heal: 1 }, at: "" } });
+    s.act("b", HIT);
+    expect(JSON.stringify(s.b.out)).toContain("회복 무효화 (회복 횟수 없음)");
+    expect([s.b.sheets.get("a")!.acts?.used.heal, s.act("a", H), s.act("a", HIT).ok]).toEqual([1, { ok: false, why: "heal_none" }, true]);
+  });
 });
 
 describe("도주 기본 스탯(28 문서 8-14)", () => {

@@ -2,13 +2,15 @@
 /**
  * 회복 창(W8-① · 시안 World-Play "회복") — 입력 칸의 [+] › 회복. 말하는 캐릭터로 이 방의 살아 있는 캐릭터(나도)를 회복해요.
  * 단계는 플레이어가 롤플을 보고 골라요. 값은 서버가 정해요(전투의 회복과 같은 셈). 전투 중이면 행동 줄에서 해요.
+ * 회복 횟수를 정한 세계면 남은 횟수를 보여 줘요(가방 문의 행동 횟수 — 주인 · GM 쪽만 받아요 · W10-①-가).
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { useToast } from "@/components/common/toast/ToastProvider";
-import { w_heal } from "@/lib/world/data";
+import { useDoor } from "@/lib/data/useDoor";
+import { w_bag, w_heal } from "@/lib/world/data";
 import type { BarKey } from "@/lib/world/keys";
 import { whyText } from "@/lib/world/text";
 import { FT } from "@/lib/world/textBattle";
@@ -29,6 +31,9 @@ export function HealBox({ v, room, char, fighting, onClose, onDone }: { v: PlayV
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const qc = useQueryClient();
+  const bag = useDoor("w_bag", [char.id], () => w_bag(char.id), true, true);
+  const cnt = bag.data?.ok ? bag.data.data.acts.find((a) => a.k === "heal") : undefined;
+  const out = cnt?.left === 0;
   const h = v.heals.find((x) => x.k === k) ?? v.heals[0]!;
   // "페어만"인 상태면 이 방의 내 페어만(나 자신도 안 됨 — W8-③-가 · Y178)
   const mates = h.pair && v.pair ? matesOf(v.pair, char.id) : null;
@@ -74,9 +79,10 @@ export function HealBox({ v, room, char, fighting, onClose, onDone }: { v: PlayV
           {none ? "" : `${T.now(h.n, now)} · `}
           {T.calc(h.statN, sv, h.dice[at]!, h.k === "pol")}
         </p>
+        {cnt ? <p className={world.small} data-testid="heal-left">{`${T.left(cnt.left, cnt.max)}${out ? ` — ${T.out}` : ""}`}</p> : null}
         {fighting || (full && !none) ? <p className={world.small}>{fighting ? T.busy : T.full}</p> : null}
         <div className={bagCss.acts}>
-          <Button data-k="btn pri" tone="solid" disabled={busy || none || full || fighting} onClick={() => void go()} data-testid="heal-go">
+          <Button data-k="btn pri" tone="solid" disabled={busy || none || full || fighting || out} onClick={() => void go()} data-testid="heal-go">
             {T.go}
           </Button>
           <Button data-k="btn" onClick={onClose}>

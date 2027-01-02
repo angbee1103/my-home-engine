@@ -93,7 +93,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
     tab === "hit" ? (way === "gun" && gun ? { t: "gun", foe, ammo: shot?.id ?? null } : { t: "hit", foe })
     : tab === "item" ? (item && itemOk ? { t: "item", row: item.row, ...(itemMany ? { tos: itemTos } : {}), to: item.aim && !itemMany ? (item.back ? back : item.mut ? cured : to) : null, ...(itemFoes.length ? { foes: itemFoes } : {}) } : null)
     : tab === "skill" ? (co ? (skOk ? { t: "coop", id: co.id, with: team, to: skTo, foes: foesOf(co.foes) } : null) : sk && skOk ? { t: "skill", id: sk.id, to: skTo, foes: foesOf(sk.foes) } : null)
-    : tab === "heal" ? (h && healTo ? { t: "heal", k: h.k, to: healTo, lv: Math.min(lv, h.dice.length - 1) } : null)
+    : tab === "heal" ? (h && healTo && me.healCnt?.left !== 0 ? { t: "heal", k: h.k, to: healTo, lv: Math.min(lv, h.dice.length - 1) } : null)
     : { t: tab };
   const send = async (a = act) => {
     if (!a || busy) return;
@@ -209,6 +209,7 @@ function Bar({ bt: all, me, mine, onMe, aim, onAim, onAnswer, fold, onFold, last
                 {segs(FT.heal.lv, h.dice.map((d, i) => ({ id: String(i), n: FT.heal.lvOf(i + 1, d) })), String(Math.min(lv, h.dice.length - 1)), (id) => setLv(Number(id)), "battle-heal-lv")}
                 {h.to ? (h.to.length ? segs(T.toWho, h.to.map((id) => ({ id, n: nm.get(id) ?? "" })), healTo, setTo, "battle-to") : <p className={css.say}>{PRT.healNoneBat}</p>) : people}
                 <p className={css.say}>{`${h.n} · ${FT.heal.calc(h.statN, h.sv, h.dice[Math.min(lv, h.dice.length - 1)]!, h.k === "pol")}`}</p>
+                {me.healCnt ? <p className={css.say} data-testid="battle-heal-left">{`${FT.heal.left(me.healCnt.left, me.healCnt.max)}${me.healCnt.left ? "" : ` — ${FT.heal.out}`}`}</p> : null}
               </>
             ) : null}
             {tab === "skill" ? (

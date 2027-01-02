@@ -52,7 +52,7 @@ const boardOf = (b: Board, w: BattleWait): Board => (w.spar!.v ? { ...b, sheets:
 /** 가상 체력에서 뜻이 있는 효과만 — 오염도 · 정신력 · 게이지 · 행동 횟수 · 유대처럼 진짜를 바꾸는 것은 빼요(그런 것뿐인 스킬은 못 써요) */
 const VIRT: ReadonlySet<string> = new Set(["stat", "roll", "atk", "def", "bat", "heal"]);
 const virtOk = (e: unknown): boolean => { const k = (e as { k?: unknown } | null)?.k; return isEffect(k) && (VIRT.has(groupOf(k)) || ["hp", "ail_add", "ail_cure", "ail_resist", "stun"].includes(k)) && !(e as Effect).k.startsWith("pet_"); };
-/** 대련의 kit — 펫(버프도) · 페어만 회복이 없어요. 가상 체력이면 아이템 · 오염도와 정신력의 회복도 */
+/** 대련의 kit — 펫(버프도) · 페어만 회복이 없어요. 가상 체력이면 아이템 · 오염도와 정신력의 회복도 없고, 회복 횟수도 안 세요 */
 function sparKit(kit: Kit, w: BattleWait): Kit {
   const f = kit.fight!;
   const virt = !!w.spar!.v;
@@ -60,7 +60,7 @@ function sparKit(kit: Kit, w: BattleWait): Kit {
     ...kit,
     ...(kit.live ? { live: { ...kit.live, petOn: false, far: [], petFx: new Map() } } : {}),
     ...(kit.pair ? { pair: { ...kit.pair, on: false } } : {}),
-    fight: { ...f, set: { ...f.set, pet: false, item: f.set.item && !virt }, heal: virt ? { ...f.heal, pol: { ...f.heal.pol, who: "off" }, men: { ...f.heal.men, who: "off" } } : f.heal },
+    fight: { ...f, ...(virt ? { free: true as const } : {}), set: { ...f.set, pet: false, item: f.set.item && !virt }, heal: virt ? { ...f.heal, pol: { ...f.heal.pol, who: "off" }, men: { ...f.heal.men, who: "off" } } : f.heal },
     ...(virt && kit.skills ? { skills: (id) => kit.skills!(id).map((d) => ({ ...d, eff: d.eff.filter(virtOk) })) } : {}),
   };
 }
@@ -173,7 +173,7 @@ export function resolveSpar(b: Board, kit0: Kit, run: Run, timeout: boolean): vo
     if (a.t === "skill") return skill(r, side.kit, side.w, id, a);
     if (a.t !== "heal") return;
     const x = heal(B.sheets, id, id, a.k, a.lv, inBattle(side.kit, side.w));
-    if (!x.ok) return add(FT.line.healNo(n(id)));
+    if (!x.ok) return add(FT.line.healNo(n(id), x.why === "heal_none"));
     put(B, id, x.to);
     add(x.text, "ok");
   });

@@ -281,7 +281,7 @@ export type MadUse = MadDef & { now: readonly Effect[]; stay: readonly Effect[] 
 export type ReachUse = ReachDef & { now: readonly Effect[]; stay: readonly Effect[] };
 /** 그 세계의 광기 표(on = 시스템을 켰나 · mads = 뽑는 것(숨긴 것 빼고) · get은 숨긴 것도 — 이미 나온 사람은 끝까지) · 뽑는 때 · 수치 도달 문구 · 상태마다 변이한 동안 효과 */
 export type MindKit = { on: boolean; set: MadSet; mads: readonly MadUse[]; get: (id: string) => MadUse | undefined; reach: readonly ReachUse[]; mut: Readonly<Partial<Record<BarKey, readonly Effect[]>>> };
-export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules };
+export type FightKit = { set: CombatSet; heal: HealSet; healOn: boolean; roll: RollRules; /** 가상 체력 대련 — 회복 횟수를 안 세요(진짜 상태가 안 바뀌어서 · 확정 2027-01-02) */ free?: true };
 export type PairKit = { on: boolean; set: PairSet; of: Map<string, ReadonlySet<string>> };
 /** 그 세계의 유대 — stages = 단계(기준이 낮은 것부터) · coops = 협동 스킬(기준이 낮은 것부터) */
 export type BondKit = { on: boolean; set: BondSet; stages: readonly BondStage[]; coops: readonly CoopDef[] };

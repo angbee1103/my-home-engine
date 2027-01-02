@@ -28,7 +28,7 @@ import { rollAmt } from "./happen";
 import { rigRoll } from "./rig";
 import { RG } from "../textRig";
 import { oneOfCat } from "./gacha";
-import { heal, healFits, healsNow } from "./heal";
+import { heal, healCnt, healFits, healsNow } from "./heal";
 import { fleeOf, huntEnd, punish, startHunt, trackerOf } from "./hunt";
 import { moveChars } from "./move";
 import { startOf } from "./places";
@@ -202,7 +202,7 @@ export function battleAct(b: Board, kit: Kit, run: Run, char: string | null, gm:
   return { ok: true };
 }
 /** 그 행동을 낼 수 없는 까닭 — 결과가 날 때 다시 봐요(그사이 물건이 없어졌을 수 있어서) */
-function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad_pick" | "item_gone" | "item_no" | "skill_no" | null {
+function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad_pick" | "item_gone" | "item_no" | "skill_no" | "heal_none" | null {
   if ((a.t === "hit" || a.t === "gun") && a.foe !== null && !alive(w).some((f) => f.id === a.foe)) return "bad_pick";
   const here = (id: string) => fighters(w).includes(id);
   /** 부활이면 이 방의 사망한 사람 · 변이 풀기면 이 방의 변이한 사람 · 아니면 같이 싸우는 사람 */
@@ -241,7 +241,7 @@ function actWhy(b: Board, kit: Kit, w: BattleWait, s: Sheet, a: BattleAct): "bad
     case "coop":
       return coopWhy(b, kit, w, s, a);
     case "heal":
-      return healsNow(kit).some((h) => h.k === a.k && a.lv >= 0 && a.lv < h.dice.length && healFits(h, s.id, a.to, kit)) && here(a.to) ? null : "bad_pick";
+      return healsNow(kit).some((h) => h.k === a.k && a.lv >= 0 && a.lv < h.dice.length && healFits(h, s.id, a.to, kit)) && here(a.to) ? (healCnt(s, kit)?.left === 0 ? "heal_none" : null) : "bad_pick";
     case "flee":
       return w.spar ? "bad_pick" : null;
     case "yield":
@@ -372,7 +372,7 @@ function resolve(b: Board, kit0: Kit, run: Run, timeout: boolean): void {
     } else if (a.t === "yield") void 0; // 대련에서만(낼 때 막아요)
     else if (a.t === "heal") {
       const got = b.sheets.get(a.to) && !w.out[a.to] ? heal(b.sheets, id, a.to, a.k, a.lv, kit) : null;
-      if (!got?.ok) add(FT.line.healNo(n));
+      if (!got?.ok) add(FT.line.healNo(n, got?.why === "heal_none"));
       else {
         put(b, a.to, got.to);
         if (a.to !== id) put(b, id, got.me);
@@ -638,7 +638,7 @@ export function battleMine(b: Board, kit0: Kit, chars: readonly string[]): Battl
           const used = usedOf(B, K, W, id, d);
           return [{ id: d.id, n: d.n, aims: skillAims(eff), back: revives(eff), ...(aimAt(eff) === "mut" ? { mut: true as const } : {}), foes: foeAims(eff), why: skillWhy(d, s, used, K), used, pic: d.pic }];
         }),
-        heals: healsNow(K).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, K, h.statK, h.stat), dice: h.dice, ...(h.pair ? { to: mu ? [] : fighters(W).filter((c) => healFits(h, id, c, K)) } : {}) })),
+        heals: healsNow(K).map((h) => ({ k: h.k, n: h.n, statN: h.statN, sv: scoreOf(s, K, h.statK, h.stat), dice: h.dice, ...(h.pair ? { to: mu ? [] : fighters(W).filter((c) => healFits(h, id, c, K)) } : {}) })), healCnt: healCnt(s, K),
         coops: mu || W.out[id] ? [] : coopsFor(B, K, W, s), calls: mu ? [] : callsFor(B, K, W, id),
         flee: { stat: fst?.n ?? "", sv: sumOf(s, K, "roll_flee").n + (fst ? scoreOf(s, K, fst.k, fst.id) + sumOf(s, K, "roll_stat", fst.id).n : 0), die: dieText(dieOf(B.roll, "flee", null)), dc: dcOf(W, blk).dc },
       }];
