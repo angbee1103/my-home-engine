@@ -350,6 +350,7 @@ span.pin {
 }
 
 .side {
+  composes: thin from "../scroll.module.css";
   flex: none;
   width: 360px;
   max-height: min(560px, calc(100dvh - 240px));

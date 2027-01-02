@@ -1,0 +1,81 @@
+/*
+ * 세계 화면의 스크롤 막대(확정 2027-01-02 · 28 문서 8-15) — 모양은 이 파일 한 곳에만 있어요. 내려가는 칸은 셋 가운데 하나를 `composes`로 가리켜요.
+ *   thin   = 얇게: 대화창 · 길게 내리는 목록 · GM 화면. 뒤 배경과 화살표 없이 그 세계의 글자색을 연하게(마우스를 올리면 조금 진하게)
+ *   thinIn = 얇게 · 펼쳤다 닫는 작은 목록용(막대 자리를 미리 비워 두지 않아요)
+ *   none   = 숨김: 상태 칸 · 탭 칸 · 작은 창. 휠 · 손가락 · 키보드로는 그대로 내려가요. 아래에 더 있으면 끝이 흐려져요
+ * 새 화면도 이것을 써요. 색은 그 세계의 것이라 테마 · 라이트 · 다크를 저절로 따라가요. 홈의 막대는 안 바꿔요.
+ */
+.thin,
+.thinIn {
+  --sb: color-mix(in srgb, var(--w-tx, var(--c-tx)) 30%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb) transparent;
+}
+
+/* 막대가 생겼다 없어질 때 칸의 폭이 안 바뀌게 */
+.thin {
+  scrollbar-gutter: stable;
+}
+
+@media (hover: hover) {
+  .thin:hover,
+  .thinIn:hover {
+    --sb: color-mix(in srgb, var(--w-tx, var(--c-tx)) 52%, transparent);
+  }
+}
+
+.none {
+  scrollbar-width: none;
+}
+
+/* 위의 두 속성을 모르는 브라우저(옛 사파리) */
+@supports not (scrollbar-color: red transparent) {
+  .thin::-webkit-scrollbar,
+  .thinIn::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .thin::-webkit-scrollbar-track,
+  .thinIn::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .thin::-webkit-scrollbar-thumb,
+  .thinIn::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 99px;
+    background-color: var(--sb);
+    background-clip: padding-box;
+  }
+
+  .none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 숨긴 칸은 아래에 더 있으면 끝이 흐려지고, 다 내려가면 또렷해져요. 내릴 것이 없으면 아무 일도 안 해요(움직임이 아니라 자리에 맞춰 바뀌는 것) */
+@supports (animation-timeline: scroll(self)) {
+  .none {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--more, 0px)), transparent);
+    animation: more linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@property --more {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes more {
+  0%,
+  92% {
+    --more: 22px;
+  }
+
+  100% {
+    --more: 0px;
+  }
+}

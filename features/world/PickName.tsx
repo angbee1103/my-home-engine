@@ -5,6 +5,7 @@
  */
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { showRow, usePop } from "./usePop";
+import scroll from "./scroll.module.css";
 import styles from "./world.module.css";
 
 export type NameOption = { id: string; n: string; /** 이름 옆의 작은 말(분류) */ sub?: string; /** 이미 다른 줄에서 고른 것 */ off?: boolean };
@@ -77,7 +78,7 @@ export function PickName({ label, value, options, onPick, testId }: { label: str
         ▾
       </button>
       {open ? (
-        <ul ref={ul} id={id} role="listbox" aria-label={label} onMouseDown={(e) => e.preventDefault()}>
+        <ul ref={ul} id={id} className={scroll.thinIn} role="listbox" aria-label={label} onMouseDown={(e) => e.preventDefault()}>
           {show.map((o, i) => (
             <li key={o.id} id={`${id}-${i}`} role="option" aria-selected={o.id === value} aria-disabled={o.off} data-at={i === at ? "1" : undefined} tabIndex={-1} onClick={() => pick(o)}>
               {o.n}

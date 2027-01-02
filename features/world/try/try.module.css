@@ -40,6 +40,7 @@
 }
 
 .dock {
+  composes: thin from "../scroll.module.css";
   flex: none;
   display: flex;
   flex-direction: column;
@@ -49,7 +50,6 @@
   padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 /* 줄어들지 않고 안에서 넘겨 봐요(폰의 전투 행동 줄이 잘리지 않게) */

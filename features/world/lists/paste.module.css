@@ -4,6 +4,7 @@
 }
 
 .box {
+  composes: thinIn from "../scroll.module.css";
   font-family: ui-monospace, monospace;
   font-size: 13px;
   line-height: 1.5;

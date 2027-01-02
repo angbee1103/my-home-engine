@@ -277,6 +277,7 @@ button.foe {
 
 /* ── 행동 줄 ── */
 .act {
+  composes: none from "../scroll.module.css";
   display: grid;
   gap: 6px;
   max-height: 46vh;

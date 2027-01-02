@@ -199,6 +199,7 @@
 
 /* 스킬의 "고른 여러 명"(W7-⑦) — 이름을 눌러 골라요. 사람이 많으면 이 칸 안에서만 굴러요 */
 .many {
+  composes: none from "../scroll.module.css";
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

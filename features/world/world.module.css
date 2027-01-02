@@ -11,6 +11,8 @@
   --c-line-soft: color-mix(in srgb, var(--w-tx) 24%, var(--w-sf));
   --border: var(--w-bd);
   --font-title: var(--w-ft);
+  /* 브라우저가 그리는 것(스크롤 막대 · 달력 그림)도 그 세계의 밝기대로 */
+  color-scheme: var(--w-scheme, light);
   background-color: var(--w-sf);
   color: var(--w-tx);
   font-family: var(--w-fn);
@@ -341,6 +343,7 @@
 }
 
 .introBody {
+  composes: thin from "./scroll.module.css";
   flex: 1;
   min-height: 0;
   overflow-y: auto;

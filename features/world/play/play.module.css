@@ -187,6 +187,7 @@
 }
 
 .lk {
+  composes: none from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -404,6 +405,7 @@
 
 /* 아래부터 쌓이는 칸 — 맨 아래에 있으면 새 글이 붙어도 늘 맨 아래예요(scrollTop 0 = 맨 아래 · Talk.tsx) */
 .log {
+  composes: thin from "../scroll.module.css";
   flex: 1;
   min-width: 0;
   display: flex;
@@ -776,6 +778,7 @@
 }
 
 .people {
+  composes: none from "../scroll.module.css";
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -811,6 +814,7 @@ dialog .people {
 }
 
 .sc {
+  composes: none from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   padding: 4px 12px 14px;
@@ -1249,6 +1253,7 @@ dialog .people {
   color: var(--mu);
 }
 .soundBox {
+  composes: none from "../scroll.module.css";
   position: absolute;
   top: calc(100% + 6px);
   right: 0;

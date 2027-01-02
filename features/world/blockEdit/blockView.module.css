@@ -11,10 +11,10 @@
   border-radius: var(--w-rd);
   background-color: var(--w-bg);
   overflow: auto;
-  scrollbar-width: thin;
 }
 
 .rows {
+  composes: thinIn from "../scroll.module.css";
   padding: 8px 8px 2px;
   overflow-x: hidden;
 }
@@ -320,6 +320,7 @@
 
 /* 흐름도 */
 .flow {
+  composes: thinIn from "../scroll.module.css";
   min-height: 260px;
 }
 

@@ -328,6 +328,7 @@
 }
 
 .pop {
+  composes: thinIn from "../scroll.module.css";
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;

@@ -172,6 +172,7 @@ label.lab {
 }
 
 .pop {
+  composes: thinIn from "../scroll.module.css";
   position: absolute;
   z-index: 5;
   top: 100%;

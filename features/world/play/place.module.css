@@ -28,6 +28,7 @@
 }
 
 .pv {
+  composes: none from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   overflow-y: auto;

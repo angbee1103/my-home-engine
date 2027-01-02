@@ -10,6 +10,7 @@ import { callsIn, canGmSay, closedOf, dayBefore, isMine, lineActs, speakersOf, t
 import { typingText } from "@/lib/world/live";
 import { PT } from "@/lib/world/textPlay";
 import { PLT } from "@/lib/world/textPlace";
+import scroll from "../scroll.module.css";
 import place from "./place.module.css";
 import { w_answer, w_ask_answer, w_dice_open, w_entries, w_msg_delete, w_msg_edit, w_tick, w_trade_answer } from "@/lib/world/data";
 import { useDoor } from "@/lib/data/useDoor";
@@ -458,7 +459,7 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
               <Icon name="close" size={18} />
             </button>
           </div>
-          <p>{hold.text}</p>
+          <p className={scroll.thinIn} tabIndex={0}>{hold.text}</p>
         </div>
       ) : null}
       {/* 진입 버튼 줄은 이 방에 든 살아 있는 내 캐릭터가 있거나 GM 쪽일 때만(구경꾼은 서버를 안 불러요) */}

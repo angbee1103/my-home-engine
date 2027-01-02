@@ -107,6 +107,7 @@
 
 /* ── 가운데 ── */
 .body {
+  composes: thin from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   display: flex;
@@ -119,10 +120,10 @@
   box-sizing: border-box;
   background-color: var(--w-sf);
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .nav {
+  composes: thin from "../scroll.module.css";
   display: flex;
   flex-direction: column;
   width: 236px;
@@ -261,13 +262,13 @@
 }
 
 .lines {
+  composes: thin from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .lines .pick {
@@ -337,11 +338,11 @@
 }
 
 .scroll {
+  composes: thin from "../scroll.module.css";
   flex: 1;
   min-height: 0;
   padding: 4px 12px 24px;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 /* 글이 너무 옆으로 길어지지 않게(세계 설정) */
@@ -376,6 +377,7 @@
 
 /* ── 미리보기 ── */
 .pv {
+  composes: thin from "../scroll.module.css";
   width: 320px;
   padding: 10px 12px 16px;
   border-left: var(--w-bd) solid var(--ln);
