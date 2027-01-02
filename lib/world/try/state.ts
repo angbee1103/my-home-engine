@@ -34,12 +34,13 @@ export type TryState = {
   /** 켜진 플래그 — 세계 = 번호 / 방 = 번호@r:방 / 캐릭터 = 번호@캐릭터 */ on: Set<string>;
   counts: Map<string, number>; seen: Set<string>; /** 시설@장소 → 레벨 */ lv: Map<string, number>; /** 내보낼 때를 기다리는 캐릭터 */ due: Set<string>;
   /** 페어인 두 사람(옆 칸에서 맺고 풀어요 — 협동 스킬 · 페어만 되는 회복) */ pairs: [string, string][];
+  /** 공개된 비밀 핸드아웃(W10-①-가) */ opened: Set<string>;
   lines: TryLine[]; trail: Trail[]; letters: TryLetter[];
 };
 
 /** 사본 — 고칠 것만 새로(한 벌 · 줄은 통째로 갈아 끼우기만 해요) */
 export const fork = (s: TryState): TryState => ({
-  ...s, rooms: structuredClone(s.rooms), sheets: new Map(s.sheets), on: new Set(s.on), counts: new Map(s.counts), seen: new Set(s.seen), lv: new Map(s.lv), due: new Set(s.due), pairs: [...s.pairs], lines: [...s.lines], trail: [...s.trail], letters: s.letters.map((l) => ({ ...l })),
+  ...s, rooms: structuredClone(s.rooms), sheets: new Map(s.sheets), on: new Set(s.on), counts: new Map(s.counts), seen: new Set(s.seen), lv: new Map(s.lv), due: new Set(s.due), pairs: [...s.pairs], opened: new Set(s.opened), lines: [...s.lines], trail: [...s.trail], letters: s.letters.map((l) => ({ ...l })),
 });
 export const roomOf = (s: TryState, id: string): TryRoom => s.rooms.find((r) => r.id === id) ?? s.rooms[0]!;
 export const roomWith = (s: TryState, char: string): TryRoom | undefined => s.rooms.find((r) => r.chars.includes(char));
@@ -73,7 +74,7 @@ export function rebase(c: TryChar, id: string, flow: number, dayN: number): Shee
 export function startTry(w: TryWorld, x: TrySetup, copied: TryChar | null, now: number): TryState {
   const { rules } = w.defs;
   const s: TryState = {
-    now, from: now, n: 0, k: 0, day: x.day, dayN: 0, rooms: [], at: "", sheets: new Map(), skills: copied?.skills.map((r) => ({ ...r, owner_char: ME })) ?? [], on: new Set(), counts: new Map(), seen: new Set(), lv: new Map(), due: new Set(), pairs: [], lines: [], trail: [], letters: [],
+    now, from: now, n: 0, k: 0, day: x.day, dayN: 0, rooms: [], at: "", sheets: new Map(), skills: copied?.skills.map((r) => ({ ...r, owner_char: ME })) ?? [], on: new Set(), counts: new Map(), seen: new Set(), lv: new Map(), due: new Set(), pairs: [], opened: new Set(), lines: [], trail: [], letters: [],
   };
   const room: TryRoom = { id: "try-room", name: TY.room, place: x.place || null, tz: x.tz, chars: [ME], visited: x.place ? [x.place] : [], run: null, timer: null, hunt: { rest: HUNT_0.rest, chase: null } };
   s.rooms.push(room);

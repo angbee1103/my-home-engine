@@ -82,7 +82,7 @@ describe("블록 무작위 조합", () => {
       // 지역(W5-②): 지역을 고르면 처음 장소로
       "move:area",
       // 시간대 · 행동 횟수(W5-③-가 — 세 씨앗에 하나는 진입에 시간대 칸 · 행동 횟수 소모를 붙여요)
-      "tz", "act", "act:lost", "act:back", "act:zero",
+      "dex:info", "dex:handout", "dex:enemy", "dex:tracker", "tz", "act", "act:lost", "act:back", "act:zero",
       // 상점 · 호감도 · 선물(W6-①): MPC 카드 · 호감도가 바뀜
       "mpc:card", "favor",
       // 퀘스트 · 게시판(W6-②): 받음 · 완료 카드 · 게시판 카드 · 진행도가 채워짐

@@ -126,6 +126,8 @@ async function readsOk(at: () => string, chars: boolean): Promise<void> {
   await ask("co", at, "w_char_desk", WORLD);
   for (const d of ["w_entries", "w_act_view", "w_track"]) await ask("co", at, d, R.open);
   await ask("co", at, "w_places", WORLD, R.open);
+  await ask("co", at, "w_dex", WORLD, P.one, false);
+  await ask("member1", at, "w_dex", WORLD, null, true);
   for (const d of ["w_bag", "w_char_get"]) await ask("co", at, d, P.one);
   for (const d of ["w_quests", "w_growth", "w_base", "w_store", "w_craft", "w_farm", "w_letters", "w_bond", "w_pet", "w_radio"]) await ask("co", at, d, P.one, R.open);
 }

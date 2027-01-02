@@ -110,7 +110,8 @@ export function setEdit(r: Rng, l: Look, deep = false): Edit | null {
       return put("healSet", h, { ...h, [k]: { ...h[k], [f]: v } });
     }
     case 17: {
-      const k = r.pick(["pairSet", "sparSet", "craftSet", "farmSet", "boxSet", "letterSet", "shop"]);
+      const k = r.pick(["pairSet", "sparSet", "craftSet", "farmSet", "boxSet", "letterSet", "shop", "dexSet"]);
+      if (k === "dexSet") { const d = s.dexSet as unknown as Raw; const x = r.pick(Object.keys(d)); return put(k, d, { ...d, [x]: d[x] === "q" ? "hide" : "q" }); }
       const to = flip(r, s[k]);
       return to ? put(k, s[k], to) : null;
     }
@@ -279,6 +280,7 @@ export function paletteOf(r: Rng, l: Look, flags: FlagRow[] = []): Palette {
     mpc: { on: any("mpc", "mp-none"), off: any("mpc", "mp-none"), ghost: any("mpc", "mp-none") },
     quest: { on: any("quest", "qs-none"), hard: any("quest", "qs-none"), ghost: any("quest", "qs-none"), board: String((l.cfg.boards as { id: string }[] | undefined)?.[0]?.id ?? "bd-none") },
     recipe: { on: any("recipe", "rc-none"), start: any("recipe", "rc-none"), ghost: any("recipe", "rc-none") },
+    hand: { all: any("handout", "ho-none"), self: any("handout", "ho-none"), flag: any("handout", "ho-none"), ghost: any("handout", "ho-none") },
     live: { turn: any("gauge", "gg-none"), day: any("gauge", "gg-none"), pet: any("pet", "pt-none"), summon: any("pet", "pt-none"), ghost: any("pet", "gp-none") },
     bond: { free: any("gacha", "gc-none"), coin: any("gacha", "gc-none"), hidden: any("gacha", "gc-none"), ghost: any("gacha", "gc-none"), rare: item() },
     explore: { on: any("explore", "ex-none"), tz: any("explore", "ex-none"), hidden: any("explore", "ex-none"), empty: any("explore", "ex-none"), ghost: any("explore", "ex-none") },

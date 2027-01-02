@@ -47,6 +47,9 @@ import { readQuest } from "@/lib/world/quests";
 import { QROW_0 } from "@/lib/world/engine/quest";
 import { ROLL_0, readSys } from "@/lib/world/rollRules";
 import { RULES_0 } from "@/lib/world/rules";
+import { readFlow } from "@/lib/world/flowCards";
+import { takeDex } from "@/lib/world/engine/dex";
+import { readHandout } from "@/lib/world/handouts";
 import { CANARY, PALETTE_MEM, rngOf, type Palette, type RawBlock, type Rng } from "./gen";
 import { readPlace } from "@/lib/world/engine/places";
 import { DAY_RULES_0 } from "@/lib/world/day";
@@ -290,6 +293,9 @@ export const bondRowsOf = (p: Palette): { id: string; kind: "gacha" | "bond_stag
     { id: "cp-fz-4", kind: "coop_skill", name: "둥글게 모여", hidden: false, data: { bond: 0, ppl: "3", eff: [{ ...COOP_FX, k: "hp", parts: [{ sign: 1, kind: "stat", v: p.stat, who: "sum" }] }], cnt: "inf", cost: "none" } },
   ];
 };
+/** 핸드아웃 셋(W10-①-가) — 메모리 판과 진짜 DB가 같은 줄을 써요 */
+export const handRowsOf = (p: Palette): { id: string; name: string; data: Record<string, unknown> }[] =>
+  p.hand ? [{ id: p.hand.all, name: "안내문", data: { open: "all", body: "모두 보는 글" } }, { id: p.hand.self, name: "쪽지", data: { open: "never", self: true, body: "혼자 보는 글" } }, { id: p.hand.flag, name: "봉투", data: { open: "flag", flag: p.flags.world, body: "때가 되면 보는 글" } }] : [];
 /** 탐색 표 넷의 목록 줄(W9-②-나) — 이름은 GM의 것이라 표식 낱말로(방의 줄에 실리면 안 돼요 · Y195). 진짜 DB와 견주는 시험도 이 줄을 넣어요 */
 export const exploreRowsOf = (p: Palette): { id: string; name: string; hidden: boolean; data: Record<string, unknown> }[] => {
   const E = p.explore;
@@ -426,6 +432,7 @@ export class Sim {
       ...fightKitOf(p, world), ...body.kit,
       pair: { on: world.pair, set: { n: 2, coop: world.pairCoop }, of: new Map(world.paired && world.chars.length > 1 ? [["c1", new Set(["c2"])], ["c2", new Set(["c1"])]] : []) },
       spar: world.spar ?? SPAR_SET_0,
+      ...(p.hand ? { dex: { on: world.sys.endings !== false, handOn: true, hand: (id: string) => handRowsOf(p).map((h) => readHandout(h.id, h.name, h.data)).find((h) => h.id === id), info: () => undefined } } : {}),
       quest: (id) => quests.find((q) => q.id === id), board: (id) => (id === p.quest?.board ? { id, n: "게시판", m: "gm", c: 3, h: 24 } : undefined), questOn: world.quest, today: "r:2026-12-19",
     };
     this.board = board ?? {
@@ -533,6 +540,11 @@ export class Sim {
     }
     // 턴이 끝나며 체력이 0이 된 사람도(saveBoard와 같게 — W8-①)
     reap(b, kit);
+    // 도감에 적을 것 · 아직 안 보여 준 카드(W10-①-가 — lib/world/kit/board.ts lastLines와 같게)
+    const note = takeDex(b.sheets, kit, new Set(b.chars.map((c) => c.id)));
+    b.out.dex.push(...note.out);
+    for (const l of note.lines) b.out.lines.push({ id: kit.id(), room: b.room, kind: l.kind, scope: l.to.length ? "chars" : "room", to: l.to, by: null, name: "", text: l.text, card: l.card });
+    for (const x of note.out) this.seen.add(`dex:${x.k}`);
     // 부활한 사람의 게이지는 다음에 판을 실을 때 처음 값으로 생겨요(진짜 판과 같게 — W8-①-나)
     if (live) for (const [id, s] of b.sheets) if (s.alive && !this.board.sheets.get(id)?.alive) b.sheets.set(id, liveFresh(s, kit));
     this.turns(this.board, b, req);
@@ -611,6 +623,14 @@ export class Sim {
   }
 
   private commit(b: Board): void {
+    // 비밀 핸드아웃(W10-①-가)의 줄은 받은 한 사람에게만 · 비밀이 아니면 방 전체에 · 한 사람이 같은 것을 두 번 안 받아요 · 적고 나면 한 벌에 안 남아요
+    for (const l of b.out.lines) {
+      const c = l.kind === "handout" ? readFlow("handout", l.card) : null;
+      if (c?.t === "handout" && (c.sec ? l.scope !== "chars" || l.to.length !== 1 || c.who.length !== 1 || c.who[0]!.id !== l.to[0] : l.scope !== "room")) bad("3-비밀", `핸드아웃의 줄이 엉뚱한 사람에게 가요: ${l.scope} ${l.to.join(",")}`);
+    }
+    const got = b.out.dex.flatMap((x) => (x.k === "handout" || x.k === "info" ? [`${x.char} ${x.k} ${x.id}`] : []));
+    if (new Set(got).size !== got.length) bad("3-모양", `같은 핸드아웃이나 정보를 두 번 받았어요: ${got.join(" / ")}`);
+    for (const s of b.sheets.values()) if (s.dex?.length) bad("3-모양", `도감에 적을 것이 안 적힌 채 남았어요(${s.id})`);
     const leak = (what: string, x: unknown) => {
       const s = JSON.stringify(x);
       if (s.includes("CANARY-")) bad("3-비밀", `참여자가 받는 ${what}에 숨겨야 하는 것이 실렸어요: ${s.slice(0, 300)}`);

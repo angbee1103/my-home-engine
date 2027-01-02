@@ -80,7 +80,7 @@ function Body({ v, got }: { v: PlayView; got: GrowthView }) {
                   <p>
                     <b>{L.at(x.place, x.name)}</b>
                   </p>
-                  <small>{[x.k === "edu" ? `${L.edu}${x.by ? ` · ${x.by}` : ""}` : L.train, x.price, L.use(x.n)].filter(Boolean).join(" · ")}</small>
+                  <small>{[x.k === "edu" ? `${L.edu}${x.by ? ` · ${x.by}` : ""}` : L.train, x.price, L.cnt(x.n)].filter(Boolean).join(" · ")}</small>
                   <small>{x.k === "edu" ? x.up : x.up ? L.res(x.up) : L.unk}</small>
                 </li>
               ))}

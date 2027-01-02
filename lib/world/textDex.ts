@@ -104,7 +104,7 @@ export const DT = {
     at: (place: string, n: string) => (place ? `${place} — ${n}` : n),
     train: "훈련",
     edu: "교육",
-    use: (n: number) => `행동 횟수(훈련) ${num(n)}`,
+    cnt: (n: number) => `행동 횟수(훈련) ${num(n)}`,
     res: (t: string) => `지난번 결과: ${t}`,
     unk: "해 보면 결과가 기록됨",
   },

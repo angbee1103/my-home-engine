@@ -36,7 +36,7 @@ export function RichText({ runs }: { runs: readonly Rich[] }) {
 }
 
 /** 카드를 누르는 사람이 될 수 있는 것 — mine = 이 방에 든 살아 있는 내 캐릭터 · gm = GM 쪽인가 · room = 이 방의 살아 있는 캐릭터(방에서 정한 사람 고르기) · at · place = 이 방과 지금 장소의 번호(뽑기 카드 — W7-⑤) · draws = 지금 누르는 뽑기 카드의 번호들(같은 뽑기가 여럿이면 가장 새 것만 — 지난 카드마다 서버에 묻지 않게) */
-export type CardWho = { /** 대련에 걸 수 있는 세계인가(W8-③-나) */ dare?: boolean; mine: PlayChar[]; gm: boolean; room: PlayChar[]; at: string; place: string; draws: string;
+export type CardWho = { /** 대련에 걸 수 있는 세계인가(W8-③-나) */ dare?: boolean; mine: PlayChar[]; gm: boolean; room: PlayChar[]; at: string; place: string; draws: string; /** 이미 공개한 핸드아웃들(빈칸으로 이음 — W10-①-가) */ shown?: string;
   /** 뽑기 카드의 몫을 서버 대신 셈해 줘요(시험 플레이만 — W9-⑤-나) */ draw?: { look: (line: string) => DrawLook["rows"]; go: (line: string, char: string) => void };
   /** 전투(W8-①) — 내 행동 줄의 것(그 사람에게만)과 고른 공격 대상 */ bt?: { view: BattleView; block: string; round: number; aim: string | null; onAim: (id: string | null) => void } | null };
 type Answer = (block: string, act: Act, char: string | null) => Promise<void>;

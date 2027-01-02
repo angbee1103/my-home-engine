@@ -13,7 +13,7 @@ import { delegatesOf } from "../seed/seedDb";
 import { I, seedState } from "../seed/stateSeed";
 import { W, seedWorlds } from "../seed/worldSeed";
 import { CANARY, makeFlow, type Palette } from "../world/fuzz/gen";
-import { FIGHT_LISTS, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, exploreRowsOf, fightRowsOf, fightSetOf, huntRowsOf, gunBag, liveRowsOf, makeWorld } from "../world/fuzz/sim";
+import { FIGHT_LISTS, healOf, bodyRowsOf, bodyRulesOf, madSetOf, mindRowsOf, skillRowsOf, bondRowsOf, exploreRowsOf, fightRowsOf, fightSetOf, huntRowsOf, handRowsOf, gunBag, liveRowsOf, makeWorld } from "../world/fuzz/sim";
 import type { Sql } from "postgres";
 
 /** 무작위 조합 시험의 세계를 DB에 심고 · 판의 모습을 견줄 모양으로(world-fuzz = 메모리 ↔ 진짜 문 · world-try = 메모리 ↔ 시험 플레이가 같이 써요) */
@@ -26,6 +26,7 @@ export const PAL: Palette = {
   quest: { on: "q-fz-on", hard: "q-fz-hard", ghost: "q-none", board: "bdfz" },
   // 레시피(W7-①) — 진짜 목록 줄 둘
   recipe: { on: "rc-fz-on", start: "rc-fz-start", ghost: "rc-none" },
+  hand: { all: "ho-fz-all", self: "ho-fz-self", flag: "ho-fz-flag", ghost: "ho-none" },
   live: { turn: "gg-fz-turn", day: "gg-fz-day", pet: "pt-fz-dog", summon: "pt-fz-crow", ghost: "gp-none" },
   // 뽑기 표 · 귀한 아이템(W7-⑤) — 진짜 목록 줄
   bond: { free: "gc-fz-free", coin: "gc-fz-coin", hidden: "gc-fz-hid", ghost: "gc-none", rare: "it-fz-rare" },
@@ -66,6 +67,7 @@ export async function seedFuzz(sql: Sql, seed: number, minSecs: number): Promise
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${id}, ${W.guest}, 'quest', ${name}, ${name}, ${sql.json(data as never)})`;
   for (const [id, name, know] of [[PAL.recipe!.on, "죽 끓이기", "learn"], [PAL.recipe!.start, "묶기", "start"]] as const)
     await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${id}, ${W.guest}, 'recipe', ${name}, ${name}, ${sql.json({ know, gm: "none", res: PAL.item, mats: [{ i: PAL.item, c: 1 }] } as never)})`;
+  for (const x of handRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, 'handout', ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   for (const x of liveRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${sql.json(x.data as never)})`;
   for (const x of bondRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, hidden, data) values (${x.id}, ${W.guest}, ${x.kind}, ${x.name}, ${x.name}, ${x.hidden}, ${sql.json(x.data as never)})`;
   for (const x of exploreRowsOf(PAL)) await sql`insert into app.w_list_items (id, world_id, kind, name, name_key, hidden, data) values (${x.id}, ${W.guest}, 'explore', ${x.name}, ${x.name}, ${x.hidden}, ${sql.json(x.data as never)})`;
@@ -149,7 +151,7 @@ export async function fuzzBoard(sql: Sql, room: string = R.open): Promise<{ b: B
     if (isFail(r)) throw new Error("방을 못 읽었어요");
     const x = await loadBoard(ctx, r, false);
     const k = x.l.w.kit;
-    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, explore: k.explore, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, spar: k.spar, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
+    return { b: x.b, kit: { rules: k.rules, item: k.item, method: k.method, battle: false, recipe: k.recipe, dex: k.dex, quest: k.quest, board: k.board, questOn: k.questOn, today: k.today, live: k.live, bond: k.bond, gacha: k.gacha, explore: k.explore, itemsOf: k.itemsOf, hides: k.hides, rars: k.rars, catName: k.catName, pair: k.pair, spar: k.spar, skills: k.skills, skillFx: k.skillFx, enemy: k.enemy, trackers: k.trackers, ails: k.ails, mind: k.mind, fight: k.fight, catA: k.catA, guns: k.guns }, entry: x.entries.find((e) => e.id === ENTRY)! };
   }) as Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }>;
 }
 
@@ -182,7 +184,7 @@ export function digest(b: Board): Rec {
       id: s.id, alive: s.alive, money: s.money, dare: s.dareC ?? 0, held: sorted(Object.entries(s.held).map(([r, n]) => [s.bag.find((x) => x.id === r)?.item ?? "?", n])), bars: s.bars, stats: s.stats,
       bag: sorted(s.bag.map((x) => [x.item, x.n, x.left, x.slot])), fx: sorted(s.fx.map((f) => [f.k, f.pick, f.amt, f.ends, f.left, f.uses ?? null])), claims: sorted(s.claims.map((c) => [c.item, c.n, c.src])),
       quests: sorted(Object.entries(s.quests ?? {}).map(([id, r]) => [id, r.st, [...r.prog].sort(), r.n, r.day, r.via, r.team !== ""])),
-      know: [...(s.know ?? [])].sort(),
+      know: [...(s.know ?? [])].sort(), hands: [...(s.hands ?? [])].sort(),
       mut: s.mut?.bar ?? null, mads: sorted((s.mads ?? []).map((m) => [m.mad, m.left, m.until !== null])), met: [...(s.met ?? [])].sort(),
       ails: sorted((s.ails ?? []).map((a) => [a.ail, a.n, a.left])), gauges: sorted(Object.entries(s.gauges ?? {}).map(([id, g]) => [id, g.v])), pet: s.pet ? [s.pet.pet, s.pet.hp, s.pet.grow, s.pet.low] : null,
       bonds: sorted(Object.entries(s.bonds ?? {}).filter(([, n]) => n)), pity: sorted(Object.entries(s.pity ?? {}).filter(([, n]) => n)),

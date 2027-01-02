@@ -60,6 +60,8 @@ export type Palette = {
   quest?: { on: string; hard: string; ghost: string; board: string };
   /** 레시피(W7-①) — on = 배워야 아는 것 · start = 처음부터 아는 것(배우면 바뀐 것 없음) · ghost = 목록에 없는 번호. 없으면 [얻기 · 레시피]는 늘 없는 레시피 */
   recipe?: { on: string; start: string; ghost: string };
+  /** 핸드아웃(W10-①-가) — all = 비밀 아님 · self = 비밀(본인 공개) · flag = 플래그가 켜지면 공개 · ghost = 목록에 없는 번호. 없으면 안 나와요 */
+  hand?: { all: string; self: string; flag: string; ghost: string };
   /** 생존 게이지 · 펫(W7-④) — turn = 턴마다 줄고 0이면 체력이 깎이는 게이지 · day = 일차마다 · pet = 그냥 얻는 펫(턴마다 배고픔 · 버프) · summon = 소환 판정으로 얻는 펫 · ghost = 목록에 없는 번호 */
   live?: { turn: string; day: string; pet: string; summon: string; ghost: string };
   /** 유대 · 뽑기(W7-⑤) — free = 보상으로 바로 나오는 표(천장 있음) · coin = 화폐가 드는 표(열린 카드) · hidden = 숨긴 표 · ghost = 목록에 없는 번호 / rare = 표에 든 귀한 아이템. 없으면 [뽑기]는 늘 없는 표 · 효과와 조건 "유대"도 안 만들어요 */
@@ -83,6 +85,7 @@ export const PALETTE_MEM: Palette = {
   mpc: { on: "mp-on", off: "mp-off", ghost: "mp-none" },
   quest: { on: "qs-on", hard: "qs-hard", ghost: "qs-none", board: "bd1" },
   recipe: { on: "rc-on", start: "rc-start", ghost: "rc-none" },
+  hand: { all: "ho-all", self: "ho-self", flag: "ho-flag", ghost: "ho-none" },
   live: { turn: "gg-turn", day: "gg-day", pet: "pt-dog", summon: "pt-crow", ghost: "gp-none" },
   bond: { free: "gc-free", coin: "gc-coin", hidden: "gc-hid", ghost: "gc-none", rare: "it-rare" },
   explore: { on: "ex-on", tz: "ex-tz", hidden: "ex-hid", empty: "ex-empty", ghost: "ex-none" },
@@ -231,6 +234,8 @@ export const MAKERS: Record<BlockKind, (c: Ctx, id: string, depth: number) => Om
     const kind = c.r.pick(["item", "item", "coin", "coin", "explore", "info", "pet", "pet", "pet", "recipe", "recipe"]);
     const name = kind === "recipe" ? anyRecipe(c) : c.r.chance(0.85) ? c.p.item : c.p.itemGhost;
     if (c.time && c.seq % 3 === 1) return { v: { kind: "act", name: c.seq % 5 ? "explore" : "craft", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
+    // 핸드아웃(W10-①-가) — 차례로 골라서 옛 씨앗의 다른 자리는 그대로
+    if (c.p.hand && kind === "item" && c.seq % 3 === 2) { const h = c.p.hand; return { v: { kind: "handout", name: [h.self, h.all, h.flag, h.self, h.ghost][c.seq % 5]!, to: c.r.pick(WHO5), ...aim(c) } }; }
     return { v: { kind, name: kind === "pet" && c.p.live ? anyPet(c) : kind === "explore" && c.p.explore ? anyExplore(c) : name, ...(kind === "explore" ? { rare: c.seq % 3 === 0 } : {}), title: "소문", body: "들은 것", cnt: amt(c), to: c.r.pick(WHO5), ...aim(c) } };
   },
   // 행동 횟수(time 흐름만 — 차례로 골라서 옛 씨앗의 다른 자리는 그대로)

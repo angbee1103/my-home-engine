@@ -5,6 +5,8 @@
 import { HUNT_0 } from "../trackers";
 import { condsOk, kickDest, kickedOut, lookIn, type PlaceDef } from "../engine/places";
 import { tzFit } from "../day";
+import { handKey } from "../engine/dex";
+import { DT } from "../textDex";
 import { condCtx, newOut, placeSeen, regroup, type Board, type Emit } from "../engine/run";
 import { tidyTimer } from "../engine/flow";
 import type { Kit, Sheet } from "../engine/types";
@@ -111,6 +113,7 @@ export function save(env: Env, x: Loaded): void {
   for (const e of b.out.endings) for (const c of e.chars === "world" ? [...s.sheets.keys()].filter((id) => alive(s, id) && !b.chars.some((y) => y.id === id)) : e.chars) s.seen.add(`${c}:${e.ending}`);
   for (const k of b.seen) s.seen.add(k);
   for (const [id, sh] of b.sheets) s.sheets.set(id, sh);
+  opens(env, b);
   for (const e of b.out.lines) {
     put(s, e);
     const win = e.kind === "mpc" || e.kind === "board" || e.kind === "base" ? windowOf(readFlow(e.kind, e.card)) : null;
@@ -139,6 +142,22 @@ export function save(env: Env, x: Loaded): void {
   for (const id of died) {
     const r = s.rooms.find((y) => y.chars.includes(id) && y.run);
     if (r) again(env, r.id);
+  }
+}
+/** 방금 켜진 플래그로 공개되는 비밀 핸드아웃의 줄 — 받은 사람이 있는 것만 · 이미 켜져 있을 때 받았으면 처음부터 공개(server/dex.ts와 같은 셈) */
+function opens(env: Env, b: Board): void {
+  const { w, s } = env;
+  const mine = (f: string, c: string) => s.on.has(f) || s.on.has(`${f}@r:${b.room}`) || s.on.has(`${f}@${c}`);
+  for (const x of b.out.dex) if (x.k === "handout") { const h = w.defs.hands.get(x.id); if (h?.open === "flag" && mine(h.flag, x.char)) s.opened.add(h.id); }
+  for (const [k, on] of b.out.flags) {
+    if (!on) continue;
+    const [f, at] = k.split("@") as [string, string | undefined];
+    const who = at === undefined ? [...s.sheets.keys()] : at === "r" || at.startsWith("r:") ? roomOf(s, at === "r" ? b.room : at.slice(2)).chars : [at];
+    for (const h of w.defs.hands.values()) {
+      if (h.open !== "flag" || h.flag !== f || s.opened.has(h.id) || !who.some((c) => s.sheets.get(c)?.hands?.includes(handKey("handout", h.id)))) continue;
+      s.opened.add(h.id);
+      sys(s, b.room, DT.line.flag(h.n));
+    }
   }
 }
 /** 그 방에서 기다리던 것을 지금 있는 사람으로 다시 세요 */

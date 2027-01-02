@@ -77,7 +77,6 @@ const learn = async (who: Person = "co", char: string = P.one) => (await good<Gr
 const url = async (who: Person, f: string) => (await call(who, "file_url", { file: f })).ok;
 const pic = (x: string, ref: string) => sql`insert into app.files (id, owner_id, state, world_id, w_ref, type, bytes, w, h, name, variants) values (${x}, null, 'w_mat', ${W.guest}, ${ref}, 'image/png', 100, 10, 10, '그림', ${["orig", "view", "thumb"]})`;
 const setHp = (char: string, n: number) => sql`insert into app.w_char_state (character_id, world_id, hp, pol, men, money) values (${char}, ${W.guest}, ${n}, 0, 100, 0) on conflict (character_id) do update set hp = ${n}`;
-const hp = async (char: string) => Number((await sql`select hp from app.w_char_state where character_id = ${char}`)[0]!.hp);
 const setActs = async (o: Record<string, number>) => setRules({ acts: { ...((await rules()).acts as object), ...o } });
 const healOnce = (who: Person = "co", char: string = P.one, to: string = P.two) => call(who, "w_heal", R.open, char, "hp", to, 0, key());
 /** 바뀐 것이 없나 */

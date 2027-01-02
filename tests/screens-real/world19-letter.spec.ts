@@ -285,13 +285,13 @@ test("무전: 갈 수 있는 방만 나와요 → 두 방에 한 줄씩 / 세계
   for (const x of [g, m, c]) expect([...x.w.errors, ...x.w.csp]).toEqual([]);
 });
 
-test("성장창: 스탯 · 찾기 · 훈련하는 곳 → 훈련 진입 → 기록 · 남은 횟수 / 끄면 세 줄이 사라져요(구경꾼에게는 처음부터 없음)", async ({ browser }) => {
+test("성장창: 스탯 · 찾기 · 배울 곳 → 훈련 진입 → 기록 · 남은 횟수 / 끄면 세 줄이 사라져요(구경꾼에게는 처음부터 없음)", async ({ browser }) => {
   const [m, o] = [await person(browser, M2), await person(browser, OWNER)];
   await open(m.page);
   await goSys(m.page, "growth");
   const p = pane(m.page, "growth");
-  await expect(p.getByTestId("growth-where")).toContainText("장터 · 눈썰미를 기른다");
-  await expect(p.getByTestId("growth-where")).toContainText("쉼터 · 쉼터 앞을 달린다");
+  // 배울 곳(W10-①-가 · 바뀜 2027-01-02) — 그 자리에서 본 훈련만. 안 가 본 쉼터의 것은 안 나와요
+  await expect(p.getByTestId("growth-tab-learn")).toHaveText("배울 곳 1");
   const left = await p.getByTestId("growth-left").textContent();
   await shot(m.page, "13-growth");
   const all = await p.getByTestId("growth-stat").count();

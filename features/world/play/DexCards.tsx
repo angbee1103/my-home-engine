@@ -9,7 +9,7 @@ import { Icon } from "@/components/icons/Icon";
 import type { HandCard, InfoCard } from "@/lib/world/flowCards";
 import { DT } from "@/lib/world/textDex";
 import { FitPic } from "../FitPic";
-import styles from "./play.module.css";
+import styles from "./lines.module.css";
 import type { CardWho } from "./RunCards";
 
 const T = DT.card;
@@ -77,7 +77,7 @@ export function HandCardView({ c, who, can, onDex, onOpen }: { c: HandCard; who:
                 {T.open}
               </Button>
             ) : null}
-            {mine && c.self && can ? (
+            {mine && c.self && can && !who.shown?.split(" ").includes(c.id) ? (
               <Button data-k="btn" onClick={() => setAsk(true)} data-testid="hand-open">
                 {DT.reveal}
               </Button>

@@ -60,7 +60,7 @@ function OneLine({ l, v, room, now, cardWho, myVotes, ...rest }: { l: MsgLine; v
   const can = lineActs(v, room, l, now);
   const t = tradeSide(v, room, l);
   // 진입 카드(W4-① · 흐름 카드 W4-③)는 진행 중인 세계의 안 닫힌 방에서만 눌러요(마지막 답은 서버)
-  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "sparask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha";
+  const run = l.kind === "choice" || l.kind === "judge" || l.kind === "item" || l.kind === "vote" || l.kind === "puzzle" || l.kind === "send" || l.kind === "battle" || l.kind === "hunt" || l.kind === "mutask" || l.kind === "sparask" || l.kind === "mpc" || l.kind === "quest" || l.kind === "board" || l.kind === "base" || l.kind === "ask" || l.kind === "letter" || l.kind === "gacha" || l.kind === "handout";
   const live = !room.done_at && (v.world.status === "live" || v.world.status === "rest");
   return <Line l={l} char={l.char ? v.chars.find((c) => c.id === l.char) : undefined} mine={isMine(v, l)} canEdit={can.edit} canDel={can.del} canOpen={can.open} side={t.side} canTrade={run ? live : t.can} cardWho={run ? cardWho : undefined} dayRules={v.day.rules} sysFace={v.world.sys_face} myVotes={l.kind === "vote" ? myVotes : undefined} {...rest} />;
 }
@@ -280,10 +280,12 @@ export function Talk({ v, room, feed, live, rev, onList, onFresh, onFace, onChan
   useEffect(() => {
     if (late) tick();
   }, [late, tick]);
+  // 이미 공개한 핸드아웃(W10-①-가) — 앞에 나온 비밀 카드의 [공개하기]를 거둬요
+  const shown = useMemo(() => got.flatMap((l) => (l.flow?.t === "handout" && l.flow.shown ? [l.flow.id] : [])).join(" "), [got]);
   const cardWho = useMemo<CardWho>(() => {
     const here = v.chars.filter((c) => room.chars.includes(c.id) && c.body !== "dead" && !c.gone);
-    return { dare: v.spar?.dare === true, mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws, bt };
-  }, [v, vv.gm, room.chars, room.id, room.place?.id, draws, bt]);
+    return { dare: v.spar?.dare === true, mine: here.filter((c) => c.mine), gm: vv.gm, room: here, at: room.id, place: room.place?.id ?? "", draws, shown, bt };
+  }, [shown, v, vv.gm, room.chars, room.id, room.place?.id, draws, bt]);
   // 진입 버튼 줄이 새로 받을 때 — 대화(캐릭터 글 · 주사위 · 사진)가 아닌 마지막 줄 · 카드의 상태가 바뀌면.
   // 대화가 오갈 때마다 서버를 부르지 않아요(무료 한도 · "보는 쪽은 서버를 안 불러요" — world4-live 시험)
   const stamp = useMemo(() => {

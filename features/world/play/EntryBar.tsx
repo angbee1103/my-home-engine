@@ -6,6 +6,7 @@
  * - 잠긴 버튼을 누르면 잠긴 문구 · 진행 중인 방에서 누르면 〈"○○" 진행 중 — 끝나면 누를 수 있어요〉(시안 문구).
  * - GM 쪽에는 "진행 중 · ○○"과 [강제로 끝내기].
  */
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
@@ -48,6 +49,7 @@ type Props = {
 /** 이미 알린 훈련의 모습(이 화면을 여는 동안) */
 const told = new Set<string>();
 export function EntryBar({ room, speaker, onDone }: Props) {
+  const client = useQueryClient();
   const toast = useToast();
   // 줄 모양이 바뀔 때 새로 받는 것은 Talk가 해요(전투 중에는 이 줄 대신 행동 줄이 떠서)
   const q = useDoor("w_entries", [room.id], () => w_entries(room.id), !room.done_at, true);
@@ -80,8 +82,15 @@ export function EntryBar({ room, speaker, onDone }: Props) {
     const key = `${room.id}:${room.place?.id ?? ""}:${spot}:${train}`;
     if (told.has(key)) return;
     told.add(key);
-    void w_learn_seen(room.id, spot, null).then((r) => !r.ok && told.delete(key), () => told.delete(key));
-  }, [room.id, room.place?.id, spot, train]);
+    void w_learn_seen(room.id, spot, null).then(
+      // 성장창이 열려 있으면 배울 곳이 바로 늘어나게
+      (r) => {
+        if (r.ok) void client.invalidateQueries({ predicate: (x) => x.queryKey[2] === "w_growth" });
+        else told.delete(key);
+      },
+      () => void told.delete(key),
+    );
+  }, [client, room.id, room.place?.id, spot, train]);
   if (!v || (!v.chars.length && !v.gm)) return null;
   // 누구로: 말하는 이가 이 방의 내 캐릭터면 그 캐릭터 · 시스템 계정이면 GM 쪽 · 모르면 첫 캐릭터 → GM
   const actor = speaker && v.chars.some((c) => c.id === speaker) ? speaker : speaker === "acct" && v.gm ? "gm" : (v.chars[0]?.id ?? "gm");
