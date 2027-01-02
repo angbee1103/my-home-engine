@@ -259,6 +259,9 @@ export const Y: Line[] = [
   // ── 8단계 뒤 짧은 검토(D11-review-8 3장) — 캐릭터가 여러 방에 들어 있을 때 · 해 보는 일은 tests/db/world-review8.test.ts ──
   { id: "Y186", who: "co", seat: "in_room", action: "w_item_use", target: "char:다른 방에서 싸우는 사람", via: ["api"], expect: "blocked", say: "다른 방에서 싸우는 중인 캐릭터(이 방에도 같이 든)에게 이 방에서 물건 쓰기 · 스킬 · 회복 창 = 거절 · 그대로(전투가 끝나면 됨)", since: "W8-4" },
   { id: "Y187", who: ["co2", "member1"], seat: ["in_room", "gm"], action: "w_revive", target: "char:다른 방의 전투에서 쓰러진 캐릭터", via: ["api"], expect: "blocked", say: "다른 방의 전투에서 쓰러진 캐릭터(이 방에도 같이 든)의 부활 버튼: 본인 · GM 쪽 모두 그 전투가 끝나기 전에는 거절 · 그대로(끝나면 됨)", since: "W8-4" },
+  // ── 9단계 뒤 짧은 검토(D11-review-9 3장) — 세계 설정끼리 안 맞는 조합 · 해 보는 일은 tests/db/world-review9.test.ts ──
+  { id: "Y213", who: "member1", seat: "gm", action: "w_save", target: "world:지운 스탯을 든 회복 · 전투 설정", via: ["api"], expect: "ok", say: "지운 주스탯 · 특성의 번호가 남아 있는 회복 · 전투 설정: 그 칸을 안 바꾼 저장은 됨(꺼 둔 상태의 옛 번호가 안 막음) · 새로 고르는 스탯은 이 세계의 것만", since: "W9-6" },
+  { id: "Y214", who: "member1", seat: "gm", action: "w_save", target: "world:정신력 상태와 광기 시스템", via: ["api"], expect: "denied", say: "〈정신력 · 광기〉 시스템을 켠 채 정신력 상태만 끄는 저장 = 거절(둘을 같이 끄면 됨) · 전에 그렇게 저장된 세계의 다른 칸은 그대로 고쳐짐", since: "W9-6" },
   // ── W9-① 세계 설정의 배경 · 효과 · 알림 기본값(D11-W9-1) — 해 보는 일은 tests/db/world-set.test.ts ──
   { id: "Y188", who: ["guest", "pending", "owner"], seat: "watcher", action: "w_get", target: "file:세계의 배경 · 효과 그림", via: ["api", "inner"], expect: "absent", leak: ["CANARY-BG", "CANARY-FXM"], say: "세계 안을 못 읽는 사람(구경을 막은 세계 · 준비 중인 세계)에게 배경 그림과 효과 그림의 번호 · 주소 = 0(세계 목록 · 소개 · 그림 문)", since: "W9-1" },
   { id: "Y189", who: ["member1", "co", "guest", "owner"], seat: ["gm", "in_room", "watcher"], action: "w_save", target: "world:배경 · 효과 칸의 틀린 값", via: ["api"], expect: "denied", say: "세계 설정의 배경 · 효과 그림 칸에 남이 올린 그림 · 다른 세계의 그림 · 영상(배경 칸) · 정한 범위 밖의 값 = 거절 · 그대로 / 참여자 · 구경꾼 · 홈 주인의 저장 = 거절", since: "W9-1" },

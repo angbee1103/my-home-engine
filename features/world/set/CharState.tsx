@@ -34,14 +34,16 @@ export function BarSub({ dr, d }: P) {
   const lock = d.gm_side?.locked === true;
   const [at, setAt] = useState<BarKey>("hp");
   const b = f.bars[at];
-  const one = (o: Partial<typeof b>) => put({ bars: { ...f.bars, [at]: { ...b, ...o } } });
+  // 정신력을 끄면 〈정신력 · 광기〉 시스템도 같이 꺼요 — 그 시스템은 정신력 상태가 켜져 있어야 해요(서버도 같은 것을 봐요 · D11-review-9 3장)
+  const madToo = at === "men" && f.sys.madness;
+  const one = (o: Partial<typeof b>) => put({ bars: { ...f.bars, [at]: { ...b, ...o } }, ...(madToo && o.on === false ? { sys: { ...f.sys, madness: false } } : {}) });
   const last = b.on && barsOn(f).length === 1;
   // 오염도는 줄어드는 쪽이 회복이에요
   const dir = at === "pol" ? -1 : 1;
   return (
     <>
       <Segs label={S.bar.pick} items={BARS.map((k) => [k, `${f.bars[k].n || BAR_NAME[k]} · ${f.bars[k].on ? S.bar.on : S.bar.off}`] as const)} value={at} onPick={setAt} testId="rule-bar" />
-      {lock ? <p className={styles.small}>{S.bar.lock}</p> : <Toggle on={b.on} label={S.bar.toggle(BAR_NAME[at])} sub={last ? S.bar.last : S.bar.sub} onChange={(on) => (last ? undefined : one({ on }))} testId="rule-bar-on" />}
+      {lock ? <p className={styles.small}>{S.bar.lock}</p> : <Toggle on={b.on} label={S.bar.toggle(BAR_NAME[at])} sub={last ? S.bar.last : madToo && b.on ? S.bar.madOff : S.bar.sub} onChange={(on) => (last ? undefined : one({ on }))} testId="rule-bar-on" />}
       {b.on ? (
         <>
           <CountField label={S.bar.name} value={b.n} max={BAR.name} onChange={(n) => one({ n })} testId="rule-bar-name" />

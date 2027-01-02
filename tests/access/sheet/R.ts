@@ -111,4 +111,6 @@ export const R: Line[] = [
   { id: "R61", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_block_save", target: "entry:장소 · 플래그 지우기와 저장", via: ["api"], expect: "ok", say: "한 GM이 장소나 플래그를 지우는 것과 다른 GM이 그것을 쓰는 진입을 저장하는 것이 겹침 — 하나만 · 없는 곳을 가리키는 진입이 안 남아요", since: "W9-4" },
   { id: "R62", who: ["member1", "co"], seat: ["gm", "in_room"], action: "w_tool_save", target: "char:적용과 참여자의 행동", via: ["api"], expect: "ok", say: "GM의 적용과 참여자의 행동(물건 쓰기)이 같은 순간 — 늦은 GM은 그사이 바뀐 값을 다시 확인 · 참여자의 것은 안 사라짐 · 같은 번호표로 두 번이면 한 번", since: "W9-5" },
   { id: "R63", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_tool_save", target: "char:두 GM의 같은 값", via: ["api"], expect: "ok", say: "두 GM이 같은 값을 같은 순간에 적용 — 하나만 들어가고 늦은 쪽에 지금 값을 알려 줌", since: "W9-5" },
+  // 9단계 뒤 짧은 검토(D11-review-9) — 서로 다른 화면의 저장이 겹칠 때(항목의 고친 차례 번호로는 못 막는 자리) · 해 보는 일은 tests/db/world-review9.test.ts
+  { id: "R64", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_list_save", target: "list:새로 쓰게 하는 저장과 지우기", via: ["api"], expect: "ok", say: "한 GM이 아이템을 새로 쓰게 하는 저장(세계 설정의 시작 아이템 · 블록 편집기의 새 진입 · 목록의 다른 항목)과 다른 GM이 그 아이템을 지우는 저장이 겹침 — 하나만 · 없는 것을 가리키는 칸이 안 남아요", since: "W9-6" },
 ];

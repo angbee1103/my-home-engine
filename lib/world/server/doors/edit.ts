@@ -219,10 +219,14 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
       const rules = change.filter(isRule);
       // 판정 · 주사위 — 대성공 · 대실패의 끝이 주사위와 맞아야 해요(진행 중에도 바꿀 수 있고, 다음 판정부터 바뀌어요)
       if (rules.some(isRoll) && !rollFit({ ...readRoll(p?.rules), ...Object.fromEntries(rules.filter(isRoll).map((k) => [k, next[k]])) } as RollRules)) return invalid("critHi");
-      // 정신력 · 광기는 정신력 상태가 켜져 있어야 켜요(시안 World-Set — 끄는 것은 늘 돼요)
-      if (change.includes("sys") && (next.sys as SysRules).madness && !(now.sys as SysRules).madness) {
+      // 정신력 · 광기는 정신력 상태가 켜져 있어야 켜요(시안 World-Set — 끄는 것은 늘 돼요).
+      // 거꾸로 — 그 시스템을 켠 채 정신력 상태만 끄는 저장도 거절해요(9단계 뒤 검토 · D11-review-9 3장 — 화면은 둘을 같이 꺼서 보내요). 이미 그렇게 저장된 세계의 다른 저장은 그대로 돼요
+      if (change.includes("sys") || change.includes("bars")) {
         const bars = change.includes("bars") ? (next.bars as CharRules["bars"]) : readRules(p?.rules).bars;
-        if (!bars.men.on) return invalid("sys");
+        const mad = change.includes("sys") ? (next.sys as SysRules).madness : (now.sys as SysRules).madness;
+        const turnedOn = mad && !(now.sys as SysRules).madness;
+        const barOff = change.includes("bars") && !bars.men.on && now.bars.men.on;
+        if (mad && !bars.men.on && (turnedOn || barOff)) return invalid(turnedOn ? "sys" : "bars");
       }
       if (rules.some((k) => !isRoll(k) && !isTime(k)) || change.includes("per_char")) {
         const chars = await charStats(tx, w.id);
@@ -260,13 +264,15 @@ export const w_save = defineDoor<{ id: unknown; raw: unknown; key: unknown }, Wo
                  (select count(*)::int from app.w_places where world_id = ${w.id} and id = any(${c.pl})) as p`) as unknown as Raw[];
         if (Number(n!.i) !== its.length || Number(n!.p) !== c.pl.length) return invalid("commSet");
       }
-      // 전투 · 회복(W8-①) — 고른 스탯 · 깨어날 장소가 이 세계의 것인지
+      // 전투 · 회복(W8-①) — 고른 스탯 · 깨어날 장소가 이 세계의 것인지.
+      // **이번에 바꾼 칸만** 봐요(9단계 뒤 검토 · D11-review-9 3장): 주스탯 · 특성은 캐릭터가 없는 동안 지울 수 있어서, 지운 스탯의 번호가 이 묶음에 남아 있을 수 있어요(놀 때는 첫 주스탯으로 셈해요 — statPick).
+      // 남은 옛 번호까지 보면, 그 칸을 화면에서 고를 수 없을 때(꺼 둔 상태의 회복 스탯) 이 묶음의 다른 칸을 영영 못 고쳐요
       const stat = (id: string) => id === "" || [...(next.stats as WorldFields["stats"] | undefined ?? readRules(p?.rules).stats), ...(next.traits as WorldFields["traits"] | undefined ?? readRules(p?.rules).traits)].some((x) => x.id === id);
       if (change.includes("combatSet")) {
-        const c = next.combatSet as WorldFields["combatSet"];
-        if (!stat(c.atk) || !stat(c.def) || !stat(c.flee) || (c.wipeTo && !(await tx`select 1 from app.w_places where world_id = ${w.id} and id = ${c.wipeTo}`).length)) return invalid("combatSet");
+        const [c, was] = [next.combatSet as WorldFields["combatSet"], now.combatSet];
+        if ((["atk", "def", "flee"] as const).some((k) => c[k] !== was[k] && !stat(c[k])) || (c.wipeTo && !(await tx`select 1 from app.w_places where world_id = ${w.id} and id = ${c.wipeTo}`).length)) return invalid("combatSet");
       }
-      if (change.includes("healSet") && !Object.values(next.healSet as WorldFields["healSet"]).every((h) => stat(h.stat))) return invalid("healSet");
+      if (change.includes("healSet") && BARS.some((k) => (next.healSet as WorldFields["healSet"])[k].stat !== now.healSet[k].stat && !stat((next.healSet as WorldFields["healSet"])[k].stat))) return invalid("healSet");
       // 지도 그림(W5-③-나): 내가 올린 떠도는 그림 · 이미 이 세계의 지도 그림만(파일 상태 w_design)
       const mapPic = change.includes("map") ? (next.map as WorldFields["map"]).pic : undefined;
       if (mapPic && !(await attachDesignPic(tx, v.id!, w.id, mapPic.file, "map"))) return invalid("map");
