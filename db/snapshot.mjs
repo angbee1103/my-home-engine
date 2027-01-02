@@ -51,6 +51,8 @@ export const SNAPSHOT_TABLES = [
   "w_gm_log",
   "w_list_items",
   "w_char_state",
+  "w_dex",
+  "w_handouts",
   "w_inventory",
   "w_effects",
   "w_claims",
@@ -168,10 +170,10 @@ export async function takeSnapshot(sql) {
     data[t] = await rowsOf(sql, have, t, () => sql`select coalesce(jsonb_agg((to_jsonb(r_) - 'at_room') order by to_jsonb(r_) ->> 'world_id', to_jsonb(r_) ->> 'character_id', to_jsonb(r_) ->> 'id'), '[]'::jsonb) as rows from ${sql(`app.${t}`)} r_ where r_.world_id in (${liveWorlds})`);
   // 블록 엔진(W4-①): 진입 · 플래그 정의 · 켜진 플래그 · 횟수 기록 · GM 덧칸. 도는 흐름(w_runs)은 그 순간의 상태라 안 담아요(D6b 15-5)
   // 블록이 바꾼 브금(W4-② — w_world_state · w_room_marks) · 일차(W4-③ — w_world_state) · 본 엔딩(W4-③ — w_endings)도 같은 모양. 제한시간(w_timers)은 그 순간의 상태라 안 담아요
-  // 장소 · 연결(W5-①)도 같은 모양 · 호감도 · 상점 재고(W6-①) · 퀘스트(W6-②) · 배운 레시피 · 만드는 중 · 심은 칸(W7-①) · 시설 레벨 · 공동 창고와 그 기록(W7-②) · 편지 · 훈련 기록(W7-③) · 펫(W7-④) · 유대 · 뽑기 천장(W7-⑤) · 걸린 상태이상(W8-①-나)도. 승인을 기다리는 부탁(w_asks)은 그 순간의 상태라 안 담아요
+  // 장소 · 연결(W5-①)도 같은 모양 · 호감도 · 상점 재고(W6-①) · 퀘스트(W6-②) · 배운 레시피 · 만드는 중 · 심은 칸(W7-①) · 시설 레벨 · 공동 창고와 그 기록(W7-②) · 편지 · 훈련 기록(W7-③) · 펫(W7-④) · 유대 · 뽑기 천장(W7-⑤) · 걸린 상태이상(W8-①-나) · 도감과 받은 핸드아웃(W10-①-가)도. 승인을 기다리는 부탁(w_asks)은 그 순간의 상태라 안 담아요
   // 페어(W8-③-가) — 맺은 것만. 기다리는 신청은 그 순간의 상태이고 두 사람만 보는 것이라 안 담아요(Y177)
   data.w_pairs = await rowsOf(sql, have, "w_pairs", () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by r_.world_id, r_.a, r_.b), '[]'::jsonb) as rows from app.w_pairs r_ where r_.at is not null and r_.world_id in (${liveWorlds})`);
-  for (const t of ["w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_gacha_pity", "w_char_ails", "w_places", "w_place_links", "w_entries", "w_flag_defs", "w_flag_values", "w_counters", "w_message_gm", "w_world_state", "w_room_marks", "w_endings"])
+  for (const t of ["w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_gacha_pity", "w_char_ails", "w_dex", "w_handouts", "w_places", "w_place_links", "w_entries", "w_flag_defs", "w_flag_values", "w_counters", "w_message_gm", "w_world_state", "w_room_marks", "w_endings"])
     data[t] = await rowsOf(sql, have, t, () => sql`select coalesce(jsonb_agg(to_jsonb(r_) order by to_jsonb(r_) ->> 'world_id', to_jsonb(r_)::text), '[]'::jsonb) as rows from ${sql(`app.${t}`)} r_ where r_.world_id in (${liveWorlds})`);
   // 파일 표의 세계 칸은 0018부터 있어요(옛 모양의 DB에서는 세계 파일도 없어요)
   const worldFiles = have.has("w_worlds") ? sql`and (r_.world_id is null or r_.world_id in (${liveWorlds})) and not (r_.state = 'w_char' and r_.w_ref = 'draft')` : sql``;

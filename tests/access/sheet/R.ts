@@ -113,4 +113,7 @@ export const R: Line[] = [
   { id: "R63", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_tool_save", target: "char:두 GM의 같은 값", via: ["api"], expect: "ok", say: "두 GM이 같은 값을 같은 순간에 적용 — 하나만 들어가고 늦은 쪽에 지금 값을 알려 줌", since: "W9-5" },
   // 9단계 뒤 짧은 검토(D11-review-9) — 서로 다른 화면의 저장이 겹칠 때(항목의 고친 차례 번호로는 못 막는 자리) · 해 보는 일은 tests/db/world-review9.test.ts
   { id: "R64", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_list_save", target: "list:새로 쓰게 하는 저장과 지우기", via: ["api"], expect: "ok", say: "한 GM이 아이템을 새로 쓰게 하는 저장(세계 설정의 시작 아이템 · 블록 편집기의 새 진입 · 목록의 다른 항목)과 다른 GM이 그 아이템을 지우는 저장이 겹침 — 하나만 · 없는 것을 가리키는 칸이 안 남아요", since: "W9-6" },
+  // ── W10-①-가(D11-W10-1) ──
+  { id: "R65", who: "co", seat: "in_room", action: "w_heal", target: "char:남은 회복 1번", via: ["api"], expect: "ok", say: "남은 회복 1번을 두 기기에서 같은 순간에 씀 — 한 번만 되고 횟수가 0 아래로 안 가요", since: "W10-1" },
+  { id: "R66", who: ["member1", "member2"], seat: ["gm", "cogm"], action: "w_hand_give", target: "handout:같은 캐릭터에게", via: ["api"], expect: "ok", say: "같은 핸드아웃을 두 GM이 같은 캐릭터에게 같은 순간에 줌 · 공개하기를 두 번 — 한 번만 들어가고 카드도 한 장", since: "W10-1" },
 ];

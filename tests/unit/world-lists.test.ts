@@ -31,13 +31,13 @@ const hp = (o: Raw = {}) => ({ k: "hp", pick: "", tg: "me", parts: [{ sign: 1, k
 /** 새 항목에서 꼭 적어야 하는 것만 채운 모습 */
 const NEED: Record<string, Raw> = { ailment: { mark: "출" }, madness: { t: "글" }, threshold: { t: "글" }, skill: { owner: "ch1", eff: [hp()] }, coop_skill: { eff: [hp()] },
   recipe: { res: "it1", mats: [{ i: "it1", c: 1 }] }, explore: { rows: [{ kind: "item", ref: "it1", min: 1, max: 2, w: 5 }] }, gacha: { rows: [{ i: "it1", c: 1, w: 1 }] }, tracker: { inT: "긁는 소리" }, quest: { goals: [{ k: "give", x: "it1", c: 1, t: "" }] },
-  farm: { seed: "it1", stages: [{ n: "싹", h: 1, t: "", p: null }], yield: [{ i: "it1", a: 1, b: 2, w: 1 }] }, ending: { body: "글" },
+  farm: { seed: "it1", stages: [{ n: "싹", h: 1, t: "", p: null }], yield: [{ i: "it1", a: 1, b: 2, w: 1 }] }, ending: { body: "글" }, handout: { body: "글" },
 };
 const pick: FxPick = { rules: RULES, w: c.fx, of: { ail: [{ id: "ail1", n: "출혈" }], gauge: [{ id: "g1", n: "허기" }], flag: [{ id: "fl1", n: "문" }], place: [{ id: "pl1", n: "다락" }] }, tz: ["낮"] };
 
 describe("목록의 칸 정의", () => {
-  it("핸드아웃(W10-①)만 빼고 스무 목록 — 열쇠가 겹치지 않고 · 종류는 정해진 스물한 가지 안", () => {
-    expect([...LIST_NOW].sort()).toEqual(LIST_KINDS.filter((k) => k !== "handout").sort());
+  it("스물한 목록(핸드아웃은 W10-①-가부터) — 열쇠가 겹치지 않고 · 종류는 정해진 스물한 가지 안", () => {
+    expect([...LIST_NOW].sort()).toEqual([...LIST_KINDS].sort());
     for (const k of LIST_NOW) {
       expect(LIST_KINDS).toContain(k);
       const keys = fieldsOfKind(k).flatMap(({ f }) => (f.t === "note" ? [] : [f.k]));

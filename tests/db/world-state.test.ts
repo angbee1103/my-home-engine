@@ -198,8 +198,10 @@ const PROBES: Record<string, () => Promise<void>> = {
     }
     for (const who of ["co", "member1", "member2"] as const) expect((await inner(who, `select id from app.files where id = '${I.pic}'`)).length, `${who}(가진 사람 · GM 쪽)`).toBe(1);
     for (const who of ["guest", "co2", "owner"] as const) expect((await inner(who, `select id from app.files where id = '${I.picPipe}'`)).length, `${who} — 누가 장착한 것`).toBe(1);
-    // 다 쓰면 다시 안 열려요
+    // 다 써도 도감에 남아서 그대로 열려요(W10-①-가) · 도감에도 없으면 안 열려요
     await sql`delete from app.w_inventory where id = ${B.kit}`;
+    expect((await inner("co", `select id from app.files where id = '${I.pic}'`)).length).toBe(1);
+    await sql`delete from app.w_dex where character_id = ${P.one}`;
     expect(await inner("co", `select id from app.files where id = '${I.pic}'`)).toEqual([]);
   },
   Y47: async () => {

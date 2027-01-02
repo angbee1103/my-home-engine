@@ -11,6 +11,8 @@ import { readMad, readReach } from "@/lib/world/minds";
 import { madUse, mutUse, reachUse } from "@/lib/world/engine/body";
 import { LAB_DROP_FOE, LAB_HUNT_AT, labDropFoe, labHuntEntries, labTrackers } from "@/lib/world/labHunt";
 import { readTracker } from "@/lib/world/trackers";
+import { labDexEntries, labHands } from "@/lib/world/labDex";
+import { readHandout } from "@/lib/world/handouts";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey } from "@/lib/world/labBattle";
 import { labAilEntries, labAils, labFightSkills, labMeds } from "@/lib/world/labAil";
 import { readAil } from "@/lib/world/ailments";
@@ -57,7 +59,8 @@ const coops = LAB_COOPS.map((t, i) => readCoop(`cp${i}`, t.name, t.data));
 const skill = readSkill("sk", LAB_SKILL.name, LAB_SKILL.data, "c1");
 const farms = labFarms(made).map((f) => readFarm(`fm-${f.key}`, f.name, f.data));
 // 블록 연습실 + 장소 연습실(W5-① — [이동] · 지도 · 탐색)
-const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-"), ...labHuntEntries({ tk: (k) => `tk-${k}`, foe: "en-drop", flag: "f-h" }, "z-"), ...labMutEntries((k) => `it-${k}`, "m-")];
+const lab = [...labEntries({ fw: "f-w", fc: "f-c" }, "i-band", "p-"), ...labDexEntries({ hand: (k) => `ho-${k}`, flag: "f-o" }, "h-"), ...labPlaceEntries(ids, "q-"), ...labBattleEntries({ foe: (k) => `en-${k}`, item: (k) => `it-${k}` }, "x-", "s1"), ...labAilEntries({ ail: (k) => `ai-${k}`, item: (k) => `it-${k}` }, "y-"), ...labHuntEntries({ tk: (k) => `tk-${k}`, foe: "en-drop", flag: "f-h" }, "z-"), ...labMutEntries((k) => `it-${k}`, "m-")];
+const hands = labHands("f-o").map((h) => readHandout(`ho-${h.key}`, h.name, h.data));
 const read = lab.map((e, i) => readEntry({ id: `e${i}`, place_id: null, name: e.name, kind: e.kind, ord: i, rev: 1, data: e.data }));
 
 describe("빠짐 검사", () => {
@@ -134,6 +137,12 @@ describe("빠짐 검사", () => {
     if (coops.some((c) => c.ppl === "2") && coops.some((c) => c.ppl === "3")) used.add("pair");
     // 대련(W8-③-나): 진입이 아니라 + 메뉴라서 — 연습실이 시스템을 켜고, 걸 수 있는(주고받는) 연습 물건이 있으면 돼요
     if (LAB_SYS.includes("spar") && labArms({ gun: "cgun", ammo: "cammo" }, "e1", (k) => `it-${k}`).some((a) => a.data.give !== false)) used.add("spar");
+    // 핸드아웃 · 도감 · 엔딩 수집(W10-①-가): 핸드아웃을 주는 블록 · 도감에 쌓일 정보 · 본 엔딩을 적는 블록
+    for (const e of read) walk(e.blocks, (b) => {
+      if (b.t === "gain" && b.v.kind === "handout" && hands.some((h) => h.id === b.v.name)) used.add("handout");
+      if (b.t === "gain" && b.v.kind === "info") used.add("dex");
+      if (b.t === "ending") used.add("endings");
+    });
     const missing = SYSTEMS.filter((k) => W_DONE.includes(SYS_BUNDLE[k]) && !used.has(k));
     expect(missing).toEqual([]);
   });
@@ -414,5 +423,10 @@ describe("빠짐 검사", () => {
       goMut: lab.some((e) => e.name.startsWith("변이 · 오염도")), goMad: lab.some((e) => e.name.startsWith("광기 ·")), goReach: lab.some((e) => e.name.startsWith("수치 도달")), back: lab.some((e) => e.name.startsWith("수치 되돌리기")),
     };
     for (const p of MUT_PARTS) if (W_DONE.includes(p.bundle)) expect(has[p.key], p.part).toBe(true);
+  });
+
+  it("W10-①-가: 연습 핸드아웃 셋 — 비밀 아님 · 본인 공개 · 플래그로 공개가 하나씩", () => {
+    for (const [i, h] of labHands("f-o").entries()) expect([hands[i]!.n, hands[i]!.open], h.name).toEqual([h.name, h.open]);
+    expect([hands.some((h) => h.open === "all"), hands.some((h) => h.open === "never" && h.self), hands.some((h) => h.open === "flag" && h.flag === "f-o")]).toEqual([true, true, true]);
   });
 });

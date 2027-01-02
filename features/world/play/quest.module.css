@@ -42,13 +42,29 @@
 }
 
 /* 한 줄로 옆으로 미는 단추들(도감의 아이템 종류) */
-.many.one {
-  flex-wrap: nowrap;
+.slide {
+  composes: none from "../scroll.module.css";
+  display: flex;
+  gap: 6px;
   overflow-x: auto;
 }
 
-.many.one > button {
+.slide > button {
   flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 4px 12px;
+  border: 1px solid var(--c-line-soft);
+  background: none;
+  color: var(--c-tx);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.slide > button[aria-pressed="true"] {
+  border-color: var(--w-ac);
+  color: var(--w-ac);
 }
 
 .it[data-ready="1"] {

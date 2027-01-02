@@ -109,6 +109,8 @@ export const TABLES: TableEntry[] = [
   { name: "app.w_spar_offers", readers: "아무도(대련에 걸린 물건과 돈의 잠금 — 서버만 · 겉은 대련 카드로 방 전체에 · W8-③-나)", direct: false, inner: false, since: "W8-3b" },
   { name: "app.w_gacha_pity", readers: "그 캐릭터의 주인 · GM 쪽(문으로만 · 뽑기 카드의 남은 수 · W7-⑤)", direct: false, inner: false, since: "W7-5" },
   { name: "app.w_char_ails", readers: "세계 안을 읽는 사람(이름 · 겹 · 남은 길이 — 문으로만 · 푸는 아이템의 이름은 주인 · GM 쪽에게 가진 것만 · W8-①-나)", direct: false, inner: false, since: "W8-1b" },
+  { name: "app.w_dex", readers: "그 캐릭터의 주인 · GM 쪽(도감 — 얻은 아이템 · 정보 · 만난 적 · 배울 곳 · 문으로만 · W10-①-가)", direct: false, inner: false, since: "W10-1" },
+  { name: "app.w_handouts", readers: "받은 캐릭터의 주인 · GM 쪽 / 공개된 것은 세계 안을 읽는 사람 모두(문으로만 · W10-①-가)", direct: false, inner: false, since: "W10-1" },
   { name: "app.w_recent_edits", readers: "그 세계의 GM · 공동 GM(최근 고친 것 — 누가 · 언제 · 무엇을 저장했나 · 값은 없음 · 참여자 · 구경꾼 · 홈 주인 0줄 · W9-①)", direct: false, inner: true, since: "W9-1" },
   { name: "app.w_import_undo", readers: "방금 붙여넣은 그 GM · 공동 GM 본인만(가져오기 되돌리기 묶음 — 덮어쓴 것의 옛 값 · 다른 공동 GM · 참여자 · 구경꾼 · 홈 주인 0줄 · W9-②-다)", direct: false, inner: true, since: "W9-2c" },
   { name: "app.w_wake", readers: "아무도(1분 예약의 상태 한 줄 — 서버만 · 겉은 제어판의 점검 줄로 · W7-③)", direct: false, inner: false, since: "W7-3" },

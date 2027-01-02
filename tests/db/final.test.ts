@@ -180,6 +180,9 @@ async function readCalls(s: Sql): Promise<Call[]> {
   // 게시판 창 · 퀘스트창(W6-②) — 방 × 게시판 번호 / 캐릭터(방 없이 · 방마다)
   for (const r of [...((await s`select id from app.w_rooms`).map((x) => x.id as string)), "no-such"]) for (const b of ["labnotice", "no-such"]) calls.push(["w_board", [r, b, null]]);
   for (const c of await s`select c.id, rc.room_id from app.w_characters c left join app.w_room_chars rc on rc.character_id = c.id`) calls.push(["w_quests", [c.id as string, null]], ["w_quests", [c.id as string, c.room_id as string | null]], ["w_craft", [c.id as string, null]], ["w_farm", [c.id as string, null]], ["w_craft", [c.id as string, c.room_id as string | null]], ["w_farm", [c.id as string, c.room_id as string | null]], ...["w_base", "w_store", "w_letters", "w_radio", "w_growth", "w_pet", "w_bond"].flatMap((d): [string, unknown[]][] => [[d, [c.id as string, null]], [d, [c.id as string, c.room_id as string | null]]]));
+  // 도감(W10-①-가) — 세계 × (캐릭터를 안 고름 · GM 모드 · 그 세계의 캐릭터) / 핸드아웃을 줄 수 있는 캐릭터(없는 핸드아웃)
+  for (const w of await s`select id from app.w_worlds`) calls.push(["w_dex", [w.id as string, null, false]], ["w_dex", [w.id as string, null, true]], ["w_hand_who", [w.id as string, "no-such"]]);
+  for (const c of await s`select id, world_id from app.w_characters`) calls.push(["w_dex", [c.world_id as string, c.id as string, false]]);
   // 뽑기 카드의 내 몫(W7-⑤) — 방 × 그 방의 줄 하나 · 없는 줄
   for (const r of await s`select room_id, min(id) as line from app.w_messages group by room_id`) calls.push(["w_draw_look", [r.room_id as string, r.line as string]], ["w_draw_look", [r.room_id as string, "no-such"]]);
   for (const r of await s`select id, world_id from app.w_rooms`) calls.push(["w_places", [r.world_id as string, r.id as string]]);

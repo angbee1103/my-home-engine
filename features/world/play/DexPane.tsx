@@ -139,7 +139,7 @@ function Body({ v, room, got, again, onDone }: { v: PlayView; room: PlayRoom | n
           ) : null}
           <input type="search" className={world.input} value={find} placeholder={DT.find} aria-label={DT.find} onChange={(e) => turn(() => setFind(e.target.value))} data-testid="dex-find" />
           {view === "item" && cats.length > 1 ? (
-            <div className={`${styles.many} ${styles.one}`} role="group" aria-label={DT.cat} data-testid="dex-cats">
+            <div className={styles.slide} role="group" aria-label={DT.cat} data-testid="dex-cats">
               {["", ...cats].map((x) => (
                 <button key={x} type="button" aria-pressed={cat === x} onClick={() => turn(() => setCat(x))}>
                   {x || DT.catAll}

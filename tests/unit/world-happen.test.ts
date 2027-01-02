@@ -135,10 +135,10 @@ describe("얻기 · 잃기", () => {
     expect(texts(b).slice(1)).toEqual(["[a] 하나 — 가방 가득 참, 붕대 4개 받을 것에 보관", "하나 — 붕대 4개 획득"]);
     expect(b.sheets.get("a")!.claims.map((c) => [c.item, c.n, c.src])).toEqual([["i-band", 4, "block"]]);
   });
-  it("아직 못 주는 것(탐색 표 · 정보 · 레시피 · 핸드아웃 · 펫) · 목록에 없는 아이템은 건너뛰어요", () => {
+  it("정보는 바로 카드로(W10-①-가) · 목록에 없는 아이템은 건너뛰어요", () => {
     const b = boardOf(["a"]);
     press(b, kitOf(), entry([{ id: "g1", t: "gain", v: { kind: "info", title: "메모", body: "열쇠는 원장실에", to: "presser" } }, { id: "g2", t: "gain", v: { kind: "item", name: "i-gone", to: "presser" } }]), "a");
-    expect(texts(b).slice(1)).toEqual(["[gm] 아직 지원하지 않는 종류 — 건너뜀(얻기 · info)", "[gm] 목록에 없는 아이템 — 건너뜀"]);
+    expect(texts(b).slice(1)).toEqual(["하나 — 정보 \"메모\" 획득", "[gm] 목록에 없는 아이템 — 건너뜀"]);
   });
   it("잃기 — 가진 만큼만 · 장착 안 한 것부터 · 장착한 것을 가져가면 그 효과도 끝 · 화폐는 '냈어요'", () => {
     const s0 = sheet("a", {

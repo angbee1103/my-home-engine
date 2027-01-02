@@ -70,4 +70,5 @@ export const P: Line[] = [
   // ── W9-②-다 되돌리기 묶음 · 장소 연결(D11-W9-2 16장) — 해 보는 일은 tests/db/world-paste.test.ts ──
   { id: "P18-undo", who: ["guest", "pending", "co", "co2", "world_only", "owner", "member2"], seat: ["watcher", "in_room", "dead", "cogm"], action: "table.select", target: "table:app.w_import_undo", via: ["inner", "rls"], expect: "rows0", leak: ["CANARY-OLD"], say: "방금 붙여넣은 것의 되돌리기 묶음(덮어쓴 것의 옛 값) = 넣은 그 GM 말고는 0줄 — 다른 공동 GM도 · 남의 묶음은 되돌리지도 못해요", since: "W9-2c" },
   { id: "P24-paste", who: "member1", seat: "gm", action: "w_paste_put", target: "place:표로 온 장소 연결", via: ["api"], expect: "denied", say: "장소 · 장소의 연결은 표 붙여넣기에 표가 없음 — 붙여넣기로 장소와 연결 줄이 안 생겨요", since: "W9-2c" },
+  { id: "P8", who: ["co", "co2", "guest"], seat: ["in_room", "watcher"], action: "w_dex", target: "dex:못 얻은 것 · 남이 얻은 것", via: ["api"], expect: "absent", leak: ["CANARY-DX"], say: "도감: 못 얻은 것은 물음표의 수만(이름 · 번호 · 그림 0) · '숨김' 세계는 그 수도 0(엔딩의 전체 수만 늘) · 남이 얻은 것과 누가 같이 얻었나 = 0(GM 쪽만)", since: "W10-1" },
 ];

@@ -473,6 +473,15 @@ describe("전투 — 진짜 문으로", () => {
     expect([(await card()).end, await body(P.one), await body(P.two)]).toEqual(["flee", "ok", "dead"]);
     expect(await texts()).toContain("튐");
   });
+  it("회복 횟수를 정한 세계 — 전투의 회복 행동도 한 번을 쓰고 · 다 쓰면 거절(Y215)", async () => {
+    await setRules({ acts: { ...((await rules()).acts as object), heal: 1 } });
+    await setHp(P.one, 20);
+    await press();
+    await act("co2", P.two, { t: "heal", k: "hp", to: P.one, lv: 0 });
+    await act("co", P.one, HIT);
+    expect((await sql`select acts from app.w_char_state where character_id = ${P.two}`)[0]!.acts).toEqual({ heal: 1 });
+    await no(() => act("co2", P.two, { t: "heal", k: "hp", to: P.one, lv: 0 }), stop("heal_none"), "다 씀");
+  });
   it("전투 중 회복 · 아이템 — 같은 셈 · 물건은 하나 줄어요 / 아이템을 끈 세계는 막힘", async () => {
     await setHp(P.one, 50);
     await setHp(P.two, 50);

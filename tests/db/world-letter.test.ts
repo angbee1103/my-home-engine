@@ -431,26 +431,15 @@ const PROBES: Record<string, () => Promise<void>> = {
   Y131: async () => {
     for (const who of peopleOf(line("Y131"))) expect(await call(who, "w_growth", P.one, R.open), who).toEqual(who === "guest" ? FORBID : who === "member1" ? expect.objectContaining({ ok: true }) : NONE);
     expect(await call("co2", "w_growth", P.one, R.open)).toEqual(await call("co2", "w_growth", "no-such", R.open));
-    // 지금 방(장터)의 훈련 · 마당처럼 이어진 곳만이 아니라 지도에 보이는 곳(쉼터)의 훈련
-    const v = async () => (await good<GrowthView>("co", "w_growth", P.one, R.open)).where.map((w) => `${w.place}:${w.name}:${w.n}`).sort();
-    expect(await v()).toEqual(["쉼터:쉼터 앞을 달린다:1", "장터:눈썰미를 기른다:1"]);
-    // 해금 전 장소로 옮기면 · 숨긴 진입(조건이 안 맞음)이면 안 나옴 · 잠긴 진입이면 이름만
-    const [run, aim, lab] = [await entryOf("쉼터 앞을 달린다"), await entryOf("눈썰미를 기른다"), await placeOf("secret")];
+    // 배울 곳 = 그 캐릭터가 그 자리에서 본 것만(W10-①-가 · 바뀜 2027-01-02 — 적히는 길은 tests/db/world-dex.test.ts Y220)
+    const v = async () => (await good<GrowthView>("co", "w_growth", P.one, R.open)).learn.map((w) => `${w.place}:${w.name}:${w.n}`).sort();
+    expect(await v()).toEqual([]);
+    expect(await call("co", "w_learn_seen", R.open, P.one, null)).toEqual(DONE);
+    expect(await v()).toEqual(["장터:눈썰미를 기른다:1"]);
     const flag = (await sql`select id from app.w_flag_defs where world_id = ${W.guest} order by id limit 1`)[0]!.id as string;
     await sql`update app.w_flag_defs set name = 'CANARY-FLAG' where id = ${flag}`;
-    const cond = { conds: [{ what: "flag", name: flag, st: "on", cmp: "eq", val: 0 }], lock: "" };
-    await sql`update app.w_entries set place_id = ${lab} where id = ${run}`;
-    await sql`update app.w_entries set data = data || ${sql.json({ ...cond, hide: "hide" })} where id = ${aim}`;
-    expect(await v()).toEqual([]);
-    await sql`update app.w_entries set place_id = ${await placeOf("rest")}, data = data || ${sql.json({ ...cond, hide: "hide" })} where id = ${run}`;
-    expect(await v()).toEqual([]);
-    await sql`update app.w_entries set data = data || ${sql.json({ hide: "lock" })} where id = any(${[run, aim]})`;
-    expect(await v()).toHaveLength(2);
-    expect(JSON.stringify(await good<GrowthView>("co", "w_growth", P.one, R.open))).not.toMatch(/CANARY/);
-    // 연결된 곳만 지도에 — 이어지지 않은 곳의 훈련은 안 나옴
-    await sql`delete from app.w_place_links where world_id = ${W.guest}`;
-    await setRules({ map: { ...((await rules()).map as object), near_only: true } });
-    expect(await v()).toEqual(["장터:눈썰미를 기른다:1"]);
+    await sql`update app.w_entries set data = data || ${sql.json({ conds: [{ what: "flag", name: flag, st: "on", cmp: "eq", val: 0 }], lock: "" })} where id = ${await entryOf("쉼터 앞을 달린다")}`;
+    expect(JSON.stringify(await good<GrowthView>("co", "w_growth", P.one, R.open))).not.toMatch(/CANARY|쉼터/);
   },
   Y133: async () => {
     const mail = async (to: string = P.two) => {

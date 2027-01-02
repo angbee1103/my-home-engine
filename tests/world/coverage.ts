@@ -21,7 +21,7 @@ export const SYS_BUNDLE: Record<SysKey, string> = {
   search: "W4-1", explore: "W5-1", battle: "W8-1", spar: "W8-3b", heal: "W8-1", map: "W5-1",
   craft: "W7-1", farm: "W7-1", shop: "W6-1", quest: "W6-2", base: "W7-2", storage: "W7-2", gacha: "W7-5",
   pair: "W8-3", bond: "W7-5", letter: "W7-3", comm: "W7-3", vote: "W4-3", handout: "W10-1",
-  dex: "W10-1", journal: "W10-1", endings: "W10-1",
+  dex: "W10-1", journal: "W10-1b", endings: "W10-1",
   pet: "W7-4", growth: "W7-3", madness: "W8-2b", ailment: "W8-1b", timer: "W4-3", gauge: "W7-4", puzzle: "W4-3",
 };
 

@@ -21,7 +21,8 @@ const gaugesOk = (v: unknown): boolean =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 50 &&
   Object.entries(v as Raw).every(([k, x]) => { const r = x as Raw | null; return /^[A-Za-z0-9_-]{1,64}$/.test(k) && !!r && int(r.v, GAUGE.v.min, GAUGE.v.max) && typeof r.t === "number" && Number.isFinite(r.t) && int(r.d, 0, 1_000_000) && Object.keys(r).length === 3; });
 
-export const STATE_TABLES = ["w_list_items", "w_char_state", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_pairs", "w_gacha_pity", "w_char_ails"] as const;
+/** 이 차례대로 넣어요 — 도감은 가방보다 먼저(가방에 넣는 순간 방아쇠가 도감에도 적어서 · W10-①-가) */
+export const STATE_TABLES = ["w_list_items", "w_char_state", "w_dex", "w_handouts", "w_inventory", "w_effects", "w_claims", "w_favor", "w_shop_stock", "w_quests", "w_recipes", "w_crafting", "w_farm_slots", "w_facility_levels", "w_storage", "w_storage_log", "w_letters", "w_growth_log", "w_pets", "w_bonds", "w_pairs", "w_gacha_pity", "w_char_ails"] as const;
 /** 장소(베이스캠프)를 가리켜서 장소를 들인 뒤에 넣는 표 */
 export const AFTER_PLACES: readonly StateTable[] = ["w_farm_slots", "w_facility_levels"];
 /** 방을 가리켜서(다음 시간대를 기다리는 편지) 방을 들인 뒤에 넣는 표 */
@@ -41,6 +42,23 @@ const bar = (v: unknown) => int(v, BAR.min, BAR.max);
 /** 아이템 한 개의 내용 묶음이 이보다 크면 손으로 고친 것이에요(효과 열두 줄 × 조각 여섯이어도 한참 작아요) */
 const DATA_MAX = 64 * 1024;
 const LEFT_MAX = 99 * 3600;
+/** 도감의 줄(W10-①-가) — 얻은 곳의 이름 · 일차 */
+const DEX_KINDS = ["item", "enemy", "tracker", "info", "train", "edu"] as const;
+const spotOk = (r: Raw) => lineText(r.place ?? "", 60) !== null && int(r.day ?? 0, 0, 99_999);
+/** 도감 한 줄의 묶음을 다시 읽은 모양 — 정보 = 제목과 글 · 배울 곳 = 이름 · 쓰는 횟수 · MPC · 오르는 것 · 값 · 지난번 결과. 모르는 칸은 떨어져 나가요 · 틀리면 null */
+function dexData(r: Raw): Raw | null {
+  const d = r.data as Raw;
+  if (r.kind === "info") {
+    const [t, b] = [lineText(d.t, 60), bodyText(d.b ?? "", 4000)];
+    return t && b !== null ? { t, b } : null;
+  }
+  if (r.kind !== "train" && r.kind !== "edu") return {};
+  const out: Raw = { n: lineText(d.n, 60) };
+  if (!out.n) return null;
+  for (const k of ["by", "u", "c", "r"]) if (d[k] !== undefined) { out[k] = lineText(d[k], 400); if (out[k] === null) return null; }
+  if (d.a !== undefined) { if (!int(d.a, 1, 1000)) return null; out.a = d.a; }
+  return out;
+}
 
 export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   w_list_items: (r) =>
@@ -106,6 +124,11 @@ export const STATE_ROW_OK: Record<StateTable, (r: Raw) => boolean> = {
   // 걸린 상태이상(W8-①-나 · 0045의 검사와 같은 끝)
   w_char_ails: (r) =>
     okId(r.world_id) && okId(r.character_id) && okId(r.ail_id) && int(r.n ?? 1, 1, AIL.stackN.max) && orNull(r.left_n, (x) => int(x, 1, AIL.left)) && orNull(r.until_at, isTime) && !(r.left_n && r.until_at) && isTime(r.tick_at) && isTime(r.auto_at) && int(r.ord ?? 1, 0, 1_000_000),
+  // 도감 · 받은 핸드아웃(W10-①-가 · 0057의 검사와 같은 끝)
+  w_dex: (r) =>
+    okId(r.world_id) && okId(r.character_id) && (DEX_KINDS as readonly unknown[]).includes(r.kind) && typeof r.ref_id === "string" && r.ref_id.length >= 1 && r.ref_id.length <= 260 && int(r.n ?? 0, 0, 1_000_000) && spotOk(r) && isTime(r.at) &&
+    !!r.data && typeof r.data === "object" && !Array.isArray(r.data) && dexData(r) !== null,
+  w_handouts: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.handout_id) && ["boolean", "undefined"].includes(typeof r.open) && spotOk(r) && isTime(r.at),
 };
 
 /** 들여놓을 것: 들이는 세계의 것만 · 주인이 이어진 승인된 캐릭터의 것만(나간 캐릭터는 이름만 남아요) · 같은 세계의 아이템만 · 한 장비칸에 하나만 */
@@ -178,5 +201,8 @@ export function planState(rows: StateRows, worlds: ReadonlySet<string>, chars: r
     w_gacha_pity: uniqBy(rows.w_gacha_pity.filter((r) => mine(r) && kindOf.get(r.table_id as string) === `${r.world_id}\u0000gacha`), (r) => `${r.character_id}\u0000${r.table_id}`),
     // 걸린 상태이상(W8-①-나)은 주인이 이어진 캐릭터 · 같은 세계의 상태이상만
     w_char_ails: uniqBy(rows.w_char_ails.filter((r) => mine(r) && kindOf.get(r.ail_id as string) === `${r.world_id}\u0000ailment`), (r) => `${r.character_id}\u0000${r.ail_id}`),
+    // 도감(W10-①-가)은 주인이 이어진 캐릭터의 것 · 아이템 / 적 / 추적자는 같은 세계의 그 목록만(정보 · 배울 곳은 글로 남는 것이라 그대로) · 핸드아웃은 같은 세계의 핸드아웃만
+    w_dex: uniqBy(rows.w_dex.filter((r) => mine(r) && (!["item", "enemy", "tracker"].includes(r.kind as string) || kindOf.get(r.ref_id as string) === `${r.world_id}\u0000${r.kind}`)), (r) => `${r.character_id}\u0000${r.kind}\u0000${r.ref_id}`).map((r) => ({ ...r, data: dexData(r) })),
+    w_handouts: uniqBy(rows.w_handouts.filter((r) => mine(r) && kindOf.get(r.handout_id as string) === `${r.world_id}\u0000handout`), (r) => `${r.character_id}\u0000${r.handout_id}`),
   };
 }

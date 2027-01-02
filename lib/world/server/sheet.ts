@@ -212,12 +212,14 @@ const at = (v: number | null) => (v === null ? null : new Date(v));
 /** 적을 돈 — 대련에 건 만큼도 지갑에 그대로 있어요(W8-③-나) */
 const cash = (s: Sheet): number => Math.min(BAG.moneyMax, s.money + (s.dareC ?? 0));
 /** 바뀐 것만 적어요. 장비칸은 "한 칸에 하나"가 DB에 잠겨 있어서 지우기 → 벗기기 → 넣기의 차례로 */
+/** 도감에 적힌 것만 달라진 한 벌(W10-①-가) — 도감은 따로 적어요(saveDex). 여기서는 안 바뀐 것과 같아서 겉을 다시 안 보내요 */
+const quiet = (a: Sheet, b: Sheet): boolean => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === "hands" || k === "dex" || a[k as keyof Sheet] === b[k as keyof Sheet]);
 export async function saveSheets(tx: Tx, world: string, before: ReadonlyMap<string, Sheet>, after: ReadonlyMap<string, Sheet>, now: Date): Promise<string[]> {
   const moved: string[] = [];
   const pairs = new Map<string, { a: string; b: string; n: number }>();
   for (const [id, s] of [...after].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const was = before.get(id);
-    if (was === s) continue;
+    if (was === s || (was && quiet(was, s))) continue;
     moved.push(id);
     if (!was || !same(was.bars, s.bars) || cash(was) !== cash(s) || !same(was.acts ?? null, s.acts ?? null) || !same(was.pat ?? null, s.pat ?? null) || !same(was.gauges ?? {}, s.gauges ?? {}) || (was.gsay ?? "") !== (s.gsay ?? "") || (was.asay ?? "") !== (s.asay ?? "") || bodyMoved(was, s)) {
       const acts = s.acts?.used ?? {};

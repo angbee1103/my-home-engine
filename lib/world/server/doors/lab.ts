@@ -32,6 +32,7 @@ import { LAB_BANDAGE, LAB_ENDING, LAB_FLAGS, LAB_SYS, labEntries } from "../../l
 import { labBody } from "../labBody";
 import { labMadPick, labMut } from "../labMut";
 import { isMadPick, madReady } from "../../labMut";
+import { labDex } from "../labDex";
 import { labHunt, tieHunt } from "../labHunt";
 import { LAB_CATS, labArms, labBattleEntries, labFoes, type LabArmKey, type LabFoeKey } from "../../labBattle";
 import { CRAFT_SET_0, checkCraftSet, checkFarmSet, FARM_SET_0 } from "../../crafts";
@@ -271,7 +272,7 @@ async function labBlocks(ctx: DoorCtx, world: string, op: "blocks" | "flag", cha
   // 상태이상 · 부활 · 전투 스킬(W8-①-나)
   const body = await labBody(tx, now, world, room, { stat, gauze: fight.item("gauze") });
   // 추적자 · 드롭(W8-②-가)
-  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...body, ...(await labHunt(tx, now, world, { stat, gauze: fight.item("gauze") })), ...(await labMut(tx, now, world, { stat }))]; // 끝은 변이 · 광기 · 도달(W8-②-나)
+  const list = [...list0, ...labBattleEntries(fight, `${newId().slice(0, 8)}-`, stat), ...body, ...(await labHunt(tx, now, world, { stat, gauze: fight.item("gauze") })), ...(await labMut(tx, now, world, { stat })), ...(await labDex(tx, now, world))]; // 변이 · 광기 · 도달(W8-②-나) · 끝은 정보와 핸드아웃(W10-①-가)
   for (const [i, e] of list.entries())
     await tx`
       insert into app.w_entries (id, world_id, place_id, name, kind, ord, data, created_at, updated_at)

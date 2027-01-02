@@ -318,6 +318,9 @@ export async function mergeWorlds(tx: Tx, plan: WorldRows, put: Put): Promise<Se
   await put("w_list_items", plan.w_list_items.filter((x) => ids.has(x.world_id as string) && (!x.owner_char || own.has(x.owner_char as string))), "nothing");
   const items = new Set(((await tx`select id from app.w_list_items where world_id = any(${[...ids]})`) as unknown as Raw[]).map((r) => r.id as string));
   await put("w_char_state", plan.w_char_state.filter(here), "nothing");
+  // 도감 · 받은 핸드아웃(W10-①-가) — 가방보다 먼저(가방에 넣는 순간 방아쇠가 도감에 적어서, 나중이면 처음 얻은 때가 지금으로 바뀌어요)
+  await put("w_dex", plan.w_dex.filter((x) => here(x) && (!["item", "enemy", "tracker"].includes(x.kind as string) || items.has(x.ref_id as string))), "nothing");
+  await put("w_handouts", plan.w_handouts.filter((x) => here(x) && items.has(x.handout_id as string)), "nothing");
   await put("w_inventory", plan.w_inventory.filter((x) => here(x) && items.has(x.item_id as string)), "nothing");
   await put("w_effects", plan.w_effects.filter(here), "nothing");
   await put("w_claims", plan.w_claims.filter((x) => here(x) && items.has(x.item_id as string)), "nothing");

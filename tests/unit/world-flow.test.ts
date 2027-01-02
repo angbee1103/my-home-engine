@@ -208,7 +208,7 @@ describe("시간 넘기기 · 엔딩 · 잠깐 멈춤", () => {
     press(b, kitOf(), entry([{ id: "x", t: "ending", v: { name: "e9", to: "presser" } }]), "a");
     const l = b.out.lines.find((x) => x.kind === "ending")!;
     expect(readFlow("ending", l.card)).toMatchObject({ name: "탈출 엔딩", who: [{ id: "a", n: "하나" }] });
-    expect(b.out.endings).toEqual([{ ending: "e9", chars: ["a"] }]);
+    expect(b.out.endings).toEqual([{ ending: "e9", chars: ["a"], at: { p: "", d: 0 } }]);
     expect(b.seen.has("a:e9")).toBe(true);
     const off = boardOf(["a"], { sys: readSys({ endings: false }), endings: new Map([["e9", { n: "탈출 엔딩", card: "" }]]) });
     press(off, kitOf(), entry([{ id: "x", t: "ending", v: { name: "e9", to: "world" } }]), "a");

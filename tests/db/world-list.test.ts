@@ -138,7 +138,7 @@ const PROBES: Record<string, () => Promise<void>> = {
     await bad(await fresh("item", " "), "빈 이름");
     await bad(await fresh("skill", "주인 없는 스킬", { eff: [eff("hp", 5)] }), "주인 없음");
     await bad({ ...(await open(I.herb)), id: "i-far", rev: 1 }, "다른 세계의 항목");
-    for (const kind of ["handout", "없는 종류"]) expect((await save("member1", [{ ...(await fresh("item", "x")), kind }])).ok, kind).toBe(false);
+    for (const kind of ["hand", "없는 종류"]) expect((await save("member1", [{ ...(await fresh("item", "x")), kind }])).ok, kind).toBe(false);
     const g = await fresh("gauge", "배고픔");
     await setRules({ sys: { ...SYS, gauge: false } });
     await bad(g, "끈 시스템");

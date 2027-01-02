@@ -21,6 +21,7 @@ import styles from "./quest.module.css";
 import { Bar, PaneWait, WhoPick, useFresh, useWho, type PaneProps } from "./SysParts";
 
 const L = DT.learn;
+
 export function GrowthPane({ v, room, tick }: PaneProps) {
   const who = useWho({ v, room });
   const { c } = who;

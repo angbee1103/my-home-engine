@@ -39,7 +39,7 @@ export const PLAY_ROW_OK: Record<PlayTable, (r: Raw) => boolean> = {
   w_world_state: (r) => okId(r.world_id) && (r.hunt_off === undefined || typeof r.hunt_off === "boolean") && (r.bgm === null || r.bgm === undefined || readBgmNow(r.bgm) !== null) && (r.day === undefined || (Number.isInteger(r.day) && Number(r.day) >= 1 && Number(r.day) <= FLOW.time.dayMax)) && (r.day_n === undefined || (Number.isInteger(r.day_n) && Number(r.day_n) >= 0 && Number(r.day_n) <= 1_000_000)),
   w_room_marks: (r) => okId(r.room_id) && okId(r.world_id) && (r.bgm === null || r.bgm === undefined || readBgmNow(r.bgm) !== null),
   // 본 엔딩(W4-③ — 엔딩 블록이 기록 · D6b 15-5 "도감")
-  w_endings: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.ending_id) && orNullId(r.room_id),
+  w_endings: (r) => okId(r.world_id) && okId(r.character_id) && okId(r.ending_id) && orNullId(r.room_id) && (r.day === undefined || (Number.isInteger(r.day) && Number(r.day) >= 0 && Number(r.day) <= 99_999)) && (r.place === undefined || lineText(r.place, 60) !== null),
 };
 /** 브금 값은 화면과 같은 함수로 다시 읽은 모양으로(모르는 칸은 떨어져 나가요) */
 const cleanBgm = (r: Raw): Raw => ({ ...r, bgm: readBgmNow(r.bgm) });
