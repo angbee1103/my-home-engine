@@ -126,7 +126,7 @@ describe("도주 · 회복", () => {
   it("회복 횟수: 하는 사람의 것 · 셋을 합쳐서 · 들어갔을 때만 · 다 쓰면 막힘 · 0은 무제한", () => {
     const k0 = kitOf();
     const bar = k0.rules.bars;
-    const k = { ...k0, rules: { ...k0.rules, bars: { ...bar, pol: { ...bar.pol, on: true }, men: { ...bar.men, on: true } }, acts: { ...k0.rules.acts, heal: 2 } } };
+    const k: Kit = { ...k0, rules: { ...k0.rules, bars: { ...bar, pol: { ...bar.pol, on: true }, men: { ...bar.men, on: true } }, acts: { ...k0.rules.acts, heal: 2 } } };
     const half = (id: string) => sheet(id, { bars: { hp: 20, pol: 90, men: 20 } });
     let all = new Map([["a", half("a")], ["b", half("b")], ["f", sheet("f")]]);
     const go = (me: string, to: string, what: "hp" | "pol" | "men", kit = k) => {
