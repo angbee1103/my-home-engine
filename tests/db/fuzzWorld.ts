@@ -119,6 +119,28 @@ export async function seedFuzz(sql: Sql, seed: number, minSecs: number): Promise
   await sql`update app.w_char_state set at_room = ${R.open} where character_id in (select character_id from app.w_room_chars where room_id = ${R.open}) and at_room is null`;
 }
 
+/** DB에 적힌 "끝나는 때"를 ms만큼 앞으로(= 시간이 그만큼 흐름) — 흐름의 기다림 · 제한시간 · 퍼즐의 마지막으로 낸 때 */
+export async function shiftTime(sql: Sql, ms: number): Promise<void> {
+  for (const run of await sql`select room_id, data from app.w_runs`) {
+    const d = run.data as { since: number; wait: { ends?: number | null; last?: Record<string, number> } | null };
+    d.since -= ms;
+    if (d.wait && typeof d.wait.ends === "number") d.wait.ends -= ms;
+    if (d.wait?.last) for (const c of Object.keys(d.wait.last)) d.wait.last[c]! -= ms;
+    await sql`update app.w_runs set data = ${sql.json(d as never)}, deadline = deadline - ${ms} * interval '1 millisecond' where room_id = ${run.room_id as string}`;
+  }
+  // 변이의 유예 · 실제 시간인 증상(W8-②-나)
+  for (const c of await sql`select character_id, mut, mads from app.w_char_state where mut is not null or mads <> '[]'::jsonb`) {
+    const mut = c.mut as { from: number; until: number } | null;
+    const mads = (c.mads as { from: number; until: number | null }[]).map((m) => ({ ...m, from: m.from - ms, until: m.until === null ? null : m.until - ms }));
+    await sql`update app.w_char_state set mut = ${mut ? sql.json({ ...mut, from: mut.from - ms, until: mut.until - ms } as never) : null}, mads = ${sql.json(mads as never)} where character_id = ${c.character_id as string}`;
+  }
+  for (const tm of await sql`select room_id, data from app.w_timers`) {
+    const d = tm.data as { ends: number };
+    d.ends -= ms;
+    await sql`update app.w_timers set data = ${sql.json(d as never)}, ends = ${new Date(d.ends)} where room_id = ${tm.room_id as string}`;
+  }
+}
+
 /** 그 방의 판을 진짜 싣는 함수로(잠그지 않고) — 메모리 판의 처음 모습 · 요청마다 견줄 모습 */
 export async function fuzzBoard(sql: Sql, room: string = R.open): Promise<{ b: Board; kit: Omit<Kit, "now" | "roll" | "id">; entry: Entry }> {
   return sql.begin(async (tx) => {

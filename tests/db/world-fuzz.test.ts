@@ -9,7 +9,7 @@ import { W, clearWorlds } from "../seed/worldSeed";
 import { diceOf, rngOf } from "../world/fuzz/gen";
 import { type SparWant } from "@/lib/world/spars";
 import { Broken, Sim, makeWorld, nextStep, type DriveState, type Req, type Res } from "../world/fuzz/sim";
-import { ENTRY, PAL, digest, fuzzBoard, seedFuzz, sorted } from "./fuzzWorld";
+import { ENTRY, PAL, digest, fuzzBoard, seedFuzz, shiftTime, sorted } from "./fuzzWorld";
 import { browserKit, restoreDb, snapshotDb, type Browser, type LOGIN, type Snap } from "./browser";
 import { connect } from "./helpers";
 import { memoryStore } from "./memStore";
@@ -61,27 +61,7 @@ afterAll(async () => {
   await sql.end();
 });
 
-/** DB에 적힌 "끝나는 때"를 ms만큼 앞으로(= 시간이 그만큼 흐름) — 흐름의 기다림 · 제한시간 · 퍼즐의 마지막으로 낸 때 */
-async function passTime(ms: number): Promise<void> {
-  for (const run of await sql`select room_id, data from app.w_runs`) {
-    const d = run.data as { since: number; wait: { ends?: number | null; last?: Record<string, number> } | null };
-    d.since -= ms;
-    if (d.wait && typeof d.wait.ends === "number") d.wait.ends -= ms;
-    if (d.wait?.last) for (const c of Object.keys(d.wait.last)) d.wait.last[c]! -= ms;
-    await sql`update app.w_runs set data = ${sql.json(d as never)}, deadline = deadline - ${ms} * interval '1 millisecond' where room_id = ${run.room_id as string}`;
-  }
-  // 변이의 유예 · 실제 시간인 증상(W8-②-나)
-  for (const c of await sql`select character_id, mut, mads from app.w_char_state where mut is not null or mads <> '[]'::jsonb`) {
-    const mut = c.mut as { from: number; until: number } | null;
-    const mads = (c.mads as { from: number; until: number | null }[]).map((m) => ({ ...m, from: m.from - ms, until: m.until === null ? null : m.until - ms }));
-    await sql`update app.w_char_state set mut = ${mut ? sql.json({ ...mut, from: mut.from - ms, until: mut.until - ms } as never) : null}, mads = ${sql.json(mads as never)} where character_id = ${c.character_id as string}`;
-  }
-  for (const tm of await sql`select room_id, data from app.w_timers`) {
-    const d = tm.data as { ends: number };
-    d.ends -= ms;
-    await sql`update app.w_timers set data = ${sql.json(d as never)}, ends = ${new Date(d.ends)} where room_id = ${tm.room_id as string}`;
-  }
-}
+const passTime = (ms: number): Promise<void> => shiftTime(sql, ms);
 
 /** 요청 하나를 진짜 문에 — 답을 메모리 판의 답과 같은 모양으로 */
 async function door(req: Req, room: string = R.open, one = true): Promise<Res> {

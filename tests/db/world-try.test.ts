@@ -221,13 +221,13 @@ async function one(seed: number): Promise<{ steps: number; cut: string }> {
   const sameRow = (char: string | null, item: string | undefined, row: string): string => (item === undefined ? row : (st.sheets.get(char ?? "")?.bag.find((x) => x.item === item && x.slot === null)?.id ?? row));
   const itemAt = (char: string | null, row: string | undefined) => (row === undefined ? undefined : sim.board.sheets.get(char ?? "")?.bag.find((x) => x.id === row)?.item);
   for (;;) {
-    const s = nextStep(sim, r, ds, { mutate: false });
+    // 대련은 사람 줄의 단추로 신청해요 — 시험 플레이에는 그 단추가 없어서, 대련을 켠 세계(다섯에 하나)는 **신청만 빼고** 끝까지 견줘요(9단계 뒤 검토 — 전에는 첫 신청에서 그만뒀어요)
+    const s = nextStep(sim, r, ds, { mutate: false, spar: false });
     if (!s) break;
     if (++steps > 400) throw new Error(at("400걸음 안에 안 끝났어요"));
     const req: Req = s.t === "req" ? s.req : { t: "end" };
     if (s.t === "deadend") sim.deadEnds.push(s.what);
-    // 대련은 사람 줄의 단추로 시작해요 — 시험 플레이에는 그 단추가 없어요
-    if (req.t === "spar" || req.t === "crowd") { cut = req.t; break; }
+    if (req.t === "spar" || req.t === "crowd") { cut = req.t; break; } // 이제 안 나와요(위에서 뺐어요) — 나오면 그만둔 것으로 세서 아래가 잡아요
     if (s.t === "req" && s.adv) sim.now += s.adv;
     st.now = sim.now;
     st.at = map.get(sim.board.room)!;
@@ -295,5 +295,6 @@ describe("시험 플레이 = 놀 때", () => {
     }
     console.log(`[시험 플레이 견주기] 씨앗 ${N}개 · 걸음 ${steps} · 도중에 그만둔 것 ${JSON.stringify(cuts)}`);
     expect(steps).toBeGreaterThan(N * 2);
+    expect(cuts).toEqual({});
   }, 60_000 + N * 4_000);
 });

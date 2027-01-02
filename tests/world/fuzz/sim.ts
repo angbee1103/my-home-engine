@@ -1107,6 +1107,8 @@ export type DriveOpt = {
   /** 방의 사람을 바꾸는 일(사망 · 빠짐 · 들어옴 · 다른 방에 묶임)을 섞나 — 진짜 DB와 견줄 때는 꺼요 */
   mutate?: boolean;
   presses?: number;
+  /** 대련 신청을 안 섞어요(false) — 시험 플레이에는 대련을 신청하는 자리가 없어서, 대련을 켠 세계도 끝까지 견주려고(9단계 뒤 검토 · D11-review-9 4장) */
+  spar?: boolean;
   /** 시간을 넘길 때 끝나는 때보다 이만큼 더(밀리초 · 처음 값 1) — 진짜 DB와 견줄 때는 두 시계의 작은 차가 답을 가르지 않게 넉넉히 */
   slack?: number;
 };
@@ -1241,14 +1243,14 @@ function betFor(sim: Sim, r: Rng, char: string): SparWant {
   return { i: row ? { row: row.id, c: r.int(1, Math.max(1, row.n)) } : null, coin: r.chance(0.6) ? 5 * r.int(0, Math.floor((s?.money ?? 0) / 5)) : 0 };
 }
 /** 일부러 틀리게 보내는 요청(막히거나 아무 일도 없어야 해요) */
-function hostile(sim: Sim, r: Rng): Step {
+function hostile(sim: Sim, r: Rng, spar = true): Step {
   const b = sim.board;
   const w = b.run?.wait;
   const anyone = r.pick([...b.chars.map((c) => c.id), "c-none", null]);
   const acts: Act[] = [{ t: "yes", on: r.chance(0.5) }, { t: "drop" }, { t: "pick", n: 15 }, { t: "roll" }, { t: "choose", char: "c-none" }, { t: "join" }, { t: "vote", n: 63 }, { t: "vote", n: -1 }, { t: "tie", n: 0 }, { t: "guess", a: "" }, { t: "guess", a: "x".repeat(80) }, { t: "pause", on: r.chance(0.5) }, { t: "battle", round: 99, a: { t: "flee" } }, { t: "battle", round: w?.t === "battle" ? w.round : 1, a: { t: "gun", foe: null, ammo: "it-none" } }, { t: "battle", round: 1, a: { t: "item", row: "none", to: null } }];
   const who = b.chars.map((c) => c.id);
   const req: Req = r.pick<Req>([
-    ...(sim.world.spar && who.length > 1 ? ([{ t: "spar", me: who[0]!, to: r.pick([...who.slice(1), "c-none"]), x: { real: true, max: 1, memo: "", bet: { i: { row: "none", c: 1 }, coin: 5 } } }] as Req[]) : []),
+    ...(spar && sim.world.spar && who.length > 1 ? ([{ t: "spar", me: who[0]!, to: r.pick([...who.slice(1), "c-none"]), x: { real: true, max: 1, memo: "", bet: { i: { row: "none", c: 1 }, coin: 5 } } }] as Req[]) : []),
     { t: "answer", block: w && r.chance(0.7) ? w.block : "b-none", char: anyone, act: r.pick(acts) },
     { t: "press", char: anyone, day: r.pick([null, 1, b.day + 5]) },
     { t: "stop" },
@@ -1293,7 +1295,7 @@ export function nextStep(sim: Sim, r: Rng, st: DriveState, o: DriveOpt = {}): St
     }
   }
   // 대련을 켠 세계(W8-③-나) — 이 방의 두 사람이 두 번까지
-  if (!run && !b.timer && sim.world.spar && (st.sparred ?? 0) < 2 && r.chance(0.5)) {
+  if (o.spar !== false && !run && !b.timer && sim.world.spar && (st.sparred ?? 0) < 2 && r.chance(0.5)) {
     const me = actors(b).filter((c) => !b.sheets.get(c.id)?.mut).map((c) => c.id);
     const from = me.length ? r.pick(me) : null;
     const to = from ? sparFoes(b, from) : [];
@@ -1303,7 +1305,7 @@ export function nextStep(sim: Sim, r: Rng, st: DriveState, o: DriveOpt = {}): St
     }
   }
   if (!run && !b.timer) return st.left > 0 ? pressNow() : null;
-  if (r.chance(0.06)) return hostile(sim, r);
+  if (r.chance(0.06)) return hostile(sim, r, o.spar !== false);
   if (o.mutate && r.chance(0.04)) {
     const c = b.chars.length ? r.pick(b.chars) : null;
     const k = r.int(0, 4);
